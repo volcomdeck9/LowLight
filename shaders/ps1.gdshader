@@ -8,7 +8,7 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
 
-const int MAX_LIGHTS = 64;
+const int MAX_LIGHTS = 96;
 
 uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0);

@@ -14,6 +14,11 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
 - `scripts/world.gd` - generates the district (Tallow Ward), the apartment interior, props,
   lights, courier job. Interiors are built far outside the ward (see `APT`) and reached by
   door teleports (`world.teleport`).
+- `scripts/detail.gd` - the detail pass, run after the district is built: kerbs, road
+  markings, street lamps, shopfronts and awnings, facade units and pipes, blade signs,
+  rooftops, street furniture, lanterns, footbridges, alley junk, apartment extras. Uses
+  its own RNG (so it never changes the layout) and merges static boxes into one mesh per
+  material (`_box`). Add new set dressing here.
 - `scripts/player.gd` - first-person controller, interaction raycast, getting in and out
   of the car.
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
@@ -36,7 +41,8 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
   Rerun it after changing the FBX or the reference images.
 - `tools/extract_walks.gd` - turns Mixamo walk FBX files into small on-the-spot loops in
   `models/anims/`. The source FBX files are not in the repo.
-- `scripts/textures.gd` - procedural textures (walls, road, paving, wood, plaster, fabric, panels, screens, signs).
+- `scripts/textures.gd` - procedural textures (walls, road, paving, wood, plaster, fabric,
+  panels, screens, signs, shopfronts, awnings, vending machines, vehicle skins).
 - `shaders/ps1.gdshader` - vertex snap, affine UVs, vertex lighting, fog.
 - `shaders/post.gdshader` - 15-bit colour and dithering on the low-res view.
 
@@ -45,11 +51,15 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
 - Environment textures are 64x64; character and plain-colour textures are 32x32.
   Nothing larger than 64x64. Nearest filtering, no mipmaps.
 - Texture alpha 0 means "self-lit pixel". Use it for windows, screens, stripes.
-- No Godot light nodes. Lights are entries in `world.add_light()` (max 64), applied per vertex.
+- No Godot light nodes. Lights are entries in `world.add_light()` (max 96, and the shader's
+  `MAX_LIGHTS` must match), applied per vertex. Props and neon signs use the first 64;
+  street lamps use the rest. Characters only read the first 64 (`light_cap` meta).
 - Large meshes must be subdivided (about every 2 m; `world.box` does this) or lighting
   and texture swim look wrong up close.
 - Texture swim is deliberately mild (`affine = 0.3` in the shader). Full strength (1.0)
   was tiring in first person.
+- New static scenery goes through `detail.gd`'s batches, not one node per object; only
+  things the player must collide with get their own node.
 - Keep props low-poly (under ~100 triangles). The character is the exception: a 95k
   triangle model shown at full detail, with smooth animation, no vertex wobble and a
   brighter base light (set in `world._spawn_npcs`). Coarse LODs and stepped animation

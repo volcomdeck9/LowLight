@@ -536,3 +536,86 @@ static func car_wheel(rng: RandomNumberGenerator, glow := Color(0.2, 0.95, 1.0))
 					c = Color(0.86, 0.88, 0.92)                    # rim lip
 				img.set_pixel(x, y, c)
 	return _finish(img)
+
+
+# --- street detail ---------------------------------------------------------------
+
+## Ground-floor shop: signboard, lit window with shelves, and a door.
+static func shopfront(rng: RandomNumberGenerator, glass: Color, sign_colour: Color) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var frame := Color(0.08, 0.08, 0.10)
+	for y in S:
+		for x in S:
+			img.set_pixel(x, y, _noisy(rng, frame, 0.015))
+	var lit := sign_colour
+	lit.a = 0.0
+	for g in 7:                                        # signboard lettering
+		for row in 3:
+			for col in 3:
+				if rng.randf() < 0.6:
+					img.fill_rect(Rect2i(4 + g * 8 + col * 2, 2 + row * 2, 2, 2), lit)
+	for y in range(13, 59):                            # shop window
+		for x in range(3, 41):
+			var c := glass.darkened(0.35 * float(y - 13) / 46.0)
+			if (y - 13) % 11 == 10:
+				c = glass.darkened(0.7)                # shelf
+			elif (y - 13) % 11 > 4 and rng.randf() < 0.45:
+				c = Color.from_hsv(rng.randf(), 0.5, 0.75) if rng.randf() < 0.5 else glass.darkened(0.55)  # goods
+			if x == 21 or x == 22:
+				c = frame
+			else:
+				c.a = 0.0
+			img.set_pixel(x, y, c)
+	for y in range(14, 62):                            # door
+		for x in range(45, 60):
+			var c := frame.lightened(0.12)
+			if y < 44 and x > 46 and x < 58:
+				c = glass.darkened(0.45)
+				c.a = 0.0
+			img.set_pixel(x, y, c)
+	img.fill_rect(Rect2i(47, 46, 2, 5), Color(0.6, 0.6, 0.65))  # handle
+	return _finish(img)
+
+
+static func awning(rng: RandomNumberGenerator, a: Color, b: Color) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	for y in S:
+		for x in S:
+			var c := a if (x / 8) % 2 == 0 else b
+			c = c.darkened(0.25 * float(y) / 63.0)
+			if rng.randf() < 0.03:
+				c = c.darkened(0.25)                   # grime
+			img.set_pixel(x, y, _noisy(rng, c, 0.02))
+	return _finish(img)
+
+
+static func vending(rng: RandomNumberGenerator, glow: Color) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var body := Color(0.12, 0.12, 0.15)
+	for y in S:
+		for x in S:
+			var c := _noisy(rng, body, 0.02)
+			if x < 2 or y < 2:
+				c = c.lightened(0.15)
+			elif x > 61 or y > 61:
+				c = c.darkened(0.4)
+			img.set_pixel(x, y, c)
+	var lit := glow
+	lit.a = 0.0
+	img.fill_rect(Rect2i(5, 4, 54, 5), lit)            # header strip
+	for y in range(12, 44):                            # product window
+		for x in range(5, 44):
+			var c := glow.darkened(0.75)
+			c.a = 0.0
+			img.set_pixel(x, y, c)
+	for row in 4:
+		for col in 6:
+			var c := Color.from_hsv(rng.randf(), 0.7, 0.95)
+			c.a = 0.0
+			img.fill_rect(Rect2i(7 + col * 6, 14 + row * 8, 4, 5), c)
+	for row in 4:                                      # keypad
+		for col in 3:
+			img.fill_rect(Rect2i(48 + col * 4, 14 + row * 4, 3, 3), Color(0.4, 0.4, 0.45))
+	img.fill_rect(Rect2i(48, 34, 11, 4), lit.darkened(0.3))
+	img.fill_rect(Rect2i(8, 50, 34, 8), Color(0.03, 0.03, 0.04))  # pickup slot
+	return _finish(img)

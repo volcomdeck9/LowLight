@@ -6,8 +6,10 @@ const Tex := preload("res://scripts/textures.gd")
 const Npc := preload("res://scripts/npc.gd")
 const Car := preload("res://scripts/car.gd")
 const Vehicles := preload("res://scripts/vehicles.gd")
+const Detail := preload("res://scripts/detail.gd")
 
-const MAX_LIGHTS := 64
+const MAX_LIGHTS := 96       # must match MAX_LIGHTS in ps1.gdshader
+const SIGN_LIGHTS := 64      # props and neon signs use the first 64; street lamps the rest
 const GRID := 4            # blocks per side; streets are numbered 0..GRID
 const BLOCK := 20.0
 const STREET := 8.0
@@ -39,6 +41,8 @@ var spawn_yaw := -PI / 2.0
 var street_door_pos := Vector3.ZERO
 var player: CharacterBody3D
 var cars: Array[CharacterBody3D] = []
+var towers: Array = []      # one Dictionary per building, used by detail.gd
+var stall_pos := Vector3.ZERO
 
 signal computer_used
 var terminal_pos := Vector3.ZERO
@@ -57,6 +61,7 @@ func _ready() -> void:
 	_build_bounds()
 	_build_cables()
 	_build_vehicles()
+	Detail.new().build(self)
 	_spawn_npcs()
 	_push_lights()
 
@@ -141,7 +146,9 @@ func _push_lights() -> void:
 	for m in materials:
 		m.set_shader_parameter("light_pos", p)
 		m.set_shader_parameter("light_col", c)
-		m.set_shader_parameter("light_count", light_pos.size())
+		# A material can opt out of the later (street lamp) lights with a
+		# "light_cap" meta; the characters do, to keep their vertex cost down.
+		m.set_shader_parameter("light_count", mini(light_pos.size(), int(m.get_meta("light_cap", MAX_LIGHTS))))
 
 
 func _make_textures() -> void:
@@ -205,6 +212,8 @@ func _build_tower(cx: float, cz: float, a: float, b: float, lot: float) -> void:
 	var tiles_y := maxf(1.0, roundf(h / 5.0))
 	var m := mat(wall_tex[rng.randi() % wall_tex.size()], face_uv(tiles_x, tiles_y))
 	box(Vector3(x, h / 2.0, z), Vector3(w, h, d), m, true)
+	var info := {"x": x, "z": z, "w": w, "d": d, "h": h, "a": a, "b": b, "sign_face": ""}
+	towers.append(info)
 
 	if rng.randf() < 0.8:
 		var col: Color = NEON[rng.randi() % NEON.size()]
@@ -215,11 +224,18 @@ func _build_tower(cx: float, cz: float, a: float, b: float, lot: float) -> void:
 		if rng.randf() < 0.5:
 			var sx := x + a * (w / 2.0 + 0.12)
 			box(Vector3(sx, sy, z), Vector3(0.2, sh, sw), sm)
-			add_light(Vector3(sx + a * 1.5, sy, z), col)
+			if light_pos.size() < SIGN_LIGHTS:
+				add_light(Vector3(sx + a * 1.5, sy, z), col)
+			info["sign_face"] = "x"
 		else:
 			var sz := z + b * (d / 2.0 + 0.12)
 			box(Vector3(x, sy, sz), Vector3(sw, sh, 0.2), sm)
-			add_light(Vector3(x, sy, sz + b * 1.5), col)
+			if light_pos.size() < SIGN_LIGHTS:
+				add_light(Vector3(x, sy, sz + b * 1.5), col)
+			info["sign_face"] = "z"
+		info["sign_y"] = sy
+		info["sign_w"] = sw
+		info["sign_h"] = sh
 
 
 func _build_bounds() -> void:
@@ -271,7 +287,8 @@ func _build_props() -> void:
 
 	# Noodle stall (food).
 	var pink: Color = NEON[0]
-	var stall := box(Vector3(kerb, 1.1, 10.0), Vector3(1.2, 2.2, 3.0),
+	stall_pos = Vector3(kerb, 1.1, 10.0)
+	var stall := box(stall_pos, Vector3(1.2, 2.2, 3.0),
 		mat(Tex.panel(rng, Color(0.30, 0.20, 0.20), pink), face_uv(1, 1)), true)
 	stall.set_meta("prompt", func() -> String: return "E: Eat noodles (%d cr)" % Game.FOOD_COST)
 	stall.set_meta("action", func() -> void: Game.buy_food())
@@ -409,6 +426,7 @@ func _spawn_npcs() -> void:
 		body.set_shader_parameter("ambient", Vector3(0.95, 0.92, 1.0))
 		body.set_shader_parameter("snap_res", Vector2(4000.0, 3000.0))
 		body.set_shader_parameter("recolour", 1.0)
+		body.set_meta("light_cap", SIGN_LIGHTS)
 		body.set_shader_parameter("outfit_tint", outfits[i % outfits.size()])
 		body.set_shader_parameter("hair_tint", hairs[rng.randi() % hairs.size()])
 		body.set_shader_parameter("skin_tint", skins[rng.randi() % skins.size()])
