@@ -1,0 +1,34 @@
+# LOWLIGHT - design notes (v0.1)
+
+## Pitch
+You arrive in Tallow Ward, a sealed district of an off-world megacity, with 60 credits
+and a rented one-room apartment. Earn enough each day to eat and make rent, then work your
+way up from courier to owning a piece of the ward.
+
+## Pillars
+1. Street-level and small. One dense district beats a big empty city.
+2. Money is the game. Every system feeds earning, spending or owing.
+3. The look is the mood: low-res, neon, fog, stiff little people.
+
+## Core loop (built in v0.1)
+- Wake in your apartment (Unit 4-C) at 07:00. The computer shows your account. The day runs to 02:00 (about 9.5 real minutes).
+- Take a parcel from the amber courier terminal, carry it to the marked drop box, get paid
+  by distance.
+- Eat at the noodle stall (12 cr) before hunger hits zero and slows you down.
+- Sleep in your bed: rent (40 cr) is charged. If you can't pay, it becomes debt.
+- Debt of 200 cr gets you evicted and the run restarts.
+
+## Next steps, in order
+1. Sound: footsteps, city hum, terminal beeps, one music loop.
+2. A second job type with a different rhythm (e.g. repair minigame or stall shifts).
+3. Shop interiors and an inventory: buy goods low, sell high between vendors.
+4. Housing ladder: room -> apartment -> penthouse, each with storage and a bonus.
+5. Owning a business: buy a stall, stock it, collect income overnight.
+6. NPC dialogue, a debt collector, and a handful of named characters.
+7. Districts beyond Tallow Ward, reached by lift or tram.
+
+## Open questions
+- Final title.
+- Is there combat or crime, or is it purely economic?
+- Fixed story arc, or open-ended sandbox with goals?
+- Does the day/night cycle change the light, or is the ward always dark?

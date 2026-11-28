@@ -1,0 +1,218 @@
+extends Control
+## Entry point. Renders the 3D world at 320x240 inside a SubViewport, scales it
+## up with hard pixels, and draws a sharp HUD on top.
+
+const World := preload("res://scripts/world.gd")
+const Player := preload("res://scripts/player.gd")
+const POST := preload("res://shaders/post.gdshader")
+const PIXEL_SCALE := 4  # 1280x960 / 4 = 320x240
+
+var world: Node3D
+var player: CharacterBody3D
+var stats: Label
+var prompt: Label
+var toast: Label
+var toast_time := 0.0
+var frames := 0
+var pc_panel: ColorRect
+var pc_text: Label
+
+
+func _ready() -> void:
+	var container := SubViewportContainer.new()
+	container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	container.stretch = true
+	container.stretch_shrink = PIXEL_SCALE
+	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var post := ShaderMaterial.new()
+	post.shader = POST
+	container.material = post
+	add_child(container)
+
+	var view := SubViewport.new()
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	container.add_child(view)
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = World.FOG
+	var we := WorldEnvironment.new()
+	we.environment = env
+	view.add_child(we)
+
+	world = World.new()
+	view.add_child(world)
+	player = Player.new()
+	player.position = world.spawn_point
+	player.rotation.y = world.spawn_yaw
+	view.add_child(player)
+	world.player = player
+	world.computer_used.connect(_open_computer)
+
+	_build_hud()
+	_build_computer_screen()
+	Game.message.connect(_show_toast)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_show_toast("Home. The door leads to the street; work is at the amber terminal.")
+	_apply_debug_camera()
+
+
+func _label(size: int, colour: Color) -> Label:
+	var l := Label.new()
+	var s := LabelSettings.new()
+	s.font_size = size
+	s.font_color = colour
+	s.outline_size = 6
+	s.outline_color = Color(0, 0, 0)
+	l.label_settings = s
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	return l
+
+
+func _build_hud() -> void:
+	stats = _label(24, Color(0.6, 1.0, 0.9))
+	stats.position = Vector2(24, 18)
+
+	toast = _label(26, Color(1.0, 0.9, 0.4))
+	toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	toast.offset_top = 110
+	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	prompt = _label(26, Color(1, 1, 1))
+	prompt.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	prompt.offset_top = -200
+	prompt.offset_bottom = -160
+	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	var cross := _label(24, Color(1, 1, 1, 0.7))
+	cross.text = "+"
+	cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cross.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cross.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+	var help := _label(18, Color(0.7, 0.7, 0.8))
+	help.text = "WASD move   Shift run   Space jump   E use   Esc free mouse"
+	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	help.offset_left = 24
+	help.offset_top = -48
+	help.offset_bottom = -18
+
+
+func _show_toast(text: String) -> void:
+	toast.text = text
+	toast_time = 4.0
+
+
+func _build_computer_screen() -> void:
+	pc_panel = ColorRect.new()
+	pc_panel.color = Color(0.01, 0.05, 0.04, 0.94)
+	pc_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pc_panel.offset_left = 180
+	pc_panel.offset_right = -180
+	pc_panel.offset_top = 140
+	pc_panel.offset_bottom = -140
+	pc_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc_panel.visible = false
+	add_child(pc_panel)
+	pc_text = Label.new()
+	var s := LabelSettings.new()
+	s.font_size = 28
+	s.font_color = Color(0.3, 1.0, 0.5)
+	pc_text.label_settings = s
+	pc_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pc_text.offset_left = 40
+	pc_text.offset_top = 30
+	pc_panel.add_child(pc_text)
+
+
+func _open_computer() -> void:
+	pc_text.text = "\n".join([
+		"WARDNET // RESIDENT TERMINAL",
+		"Unit 4-C, Tallow Ward",
+		"",
+		"DAY %d   %s" % [Game.day, Game.clock_text()],
+		"",
+		"BALANCE ........ %d cr" % Game.credits,
+		"DEBT ........... %d cr" % Game.debt,
+		"RENT (nightly) . %d cr" % Game.RENT,
+		"DELIVERIES ..... %d" % Game.deliveries,
+		"",
+		"NOTICES",
+		"> Courier work: amber terminal, street level.",
+		"> Debt over %d cr means eviction." % Game.EVICT_DEBT,
+		"",
+		"[E] or [Esc] log off",
+	])
+	pc_panel.visible = true
+	Game.paused = true
+
+
+func _close_computer() -> void:
+	pc_panel.visible = false
+	Game.paused = false
+
+
+func _input(event: InputEvent) -> void:
+	if pc_panel.visible:
+		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
+			_close_computer()
+		return
+	if event is InputEventMouseMotion:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			player.look(event.relative)
+	elif event is InputEventMouseButton:
+		if event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event.is_action_pressed("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event.is_action_pressed("interact"):
+		player.interact()
+
+
+func _process(delta: float) -> void:
+	var lines := [
+		"DAY %d   %s" % [Game.day, Game.clock_text()],
+		"CR %d" % Game.credits + ("   DEBT %d" % Game.debt if Game.debt > 0 else ""),
+		"FOOD %d   ENERGY %d" % [int(Game.hunger), int(Game.energy)],
+	]
+	var hint: String = world.delivery_hint(player)
+	if hint != "":
+		lines.append(hint)
+	stats.text = "\n".join(lines)
+	prompt.text = player.prompt()
+
+	toast_time = maxf(0.0, toast_time - delta)
+	toast.modulate.a = clampf(toast_time, 0.0, 1.0)
+
+	_debug_screenshot()
+
+
+# --- development aids -----------------------------------------------------
+# LOWLIGHT_CAM="x,y,z,yaw_degrees" places the player.
+# LOWLIGHT_SHOT="/path/out.png" saves a frame after 60 frames, then quits.
+# LOWLIGHT_PC=1 opens the computer screen at start.
+
+func _apply_debug_camera() -> void:
+	if OS.get_environment("LOWLIGHT_PC") != "":
+		_open_computer.call_deferred()
+	var spec := OS.get_environment("LOWLIGHT_CAM")
+	if spec == "":
+		return
+	var p := spec.split_floats(",")
+	if p.size() >= 3:
+		player.position = Vector3(p[0], p[1], p[2])
+	if p.size() >= 4:
+		player.rotation.y = deg_to_rad(p[3])
+
+
+
+func _debug_screenshot() -> void:
+	var path := OS.get_environment("LOWLIGHT_SHOT")
+	if path == "":
+		return
+	frames += 1
+	if frames == 60:
+		get_viewport().get_texture().get_image().save_png(path)
+		get_tree().quit()

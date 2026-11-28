@@ -1,0 +1,73 @@
+// PS1-style surface shader.
+// - vertex snapping (geometry wobble)
+// - affine texture mapping (texture swim)
+// - per-vertex lighting from a fixed list of neon lights
+// - linear distance fog
+// - texture alpha < 1 marks self-lit pixels (windows, stripes)
+shader_type spatial;
+render_mode unshaded, cull_back;
+
+const int MAX_LIGHTS = 64;
+
+uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform vec2 uv_scale = vec2(1.0);
+uniform float emission = 0.0;
+
+uniform vec2 snap_res = vec2(160.0, 120.0);
+uniform float affine = 1.0;
+
+uniform vec3 ambient = vec3(0.24, 0.21, 0.34);
+uniform vec3 fog_color : source_color = vec3(0.05, 0.02, 0.09);
+uniform float fog_start = 14.0;
+uniform float fog_end = 72.0;
+
+uniform vec3 light_pos[MAX_LIGHTS];
+uniform vec3 light_col[MAX_LIGHTS];
+uniform int light_count = 0;
+uniform float light_radius = 20.0;
+
+varying vec3 v_uvw;
+varying vec3 v_light;
+varying float v_fog;
+
+void vertex() {
+	vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 world_nrm = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+
+	// Per-vertex lighting.
+	// Ambient is slightly stronger on upward faces so shapes read without a nearby light.
+	vec3 lit = ambient * (0.8 + 0.35 * world_nrm.y);
+	for (int i = 0; i < light_count; i++) {
+		vec3 to_light = light_pos[i] - world_pos;
+		float dist = length(to_light);
+		if (dist < light_radius) {
+			float att = 1.0 - dist / light_radius;
+			float ndl = max(dot(world_nrm, to_light / max(dist, 0.001)), 0.0);
+			lit += light_col[i] * att * att * (0.25 + 0.75 * ndl);
+		}
+	}
+	v_light = lit;
+
+	// Vertex snapping in screen space.
+	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec4 clip = PROJECTION_MATRIX * view_pos;
+	vec3 ndc = clip.xyz / clip.w;
+	ndc.xy = floor(ndc.xy * snap_res + 0.5) / snap_res;
+	clip.xyz = ndc * clip.w;
+	POSITION = clip;
+
+	// Affine mapping: cancel perspective correction.
+	float w = mix(1.0, clip.w, affine);
+	v_uvw = vec3(UV * uv_scale * w, w);
+
+	v_fog = clamp((length(view_pos.xyz) - fog_start) / (fog_end - fog_start), 0.0, 1.0);
+}
+
+void fragment() {
+	vec2 uv = v_uvw.xy / v_uvw.z;
+	vec4 tex = texture(albedo_tex, uv);
+	float self_lit = max(emission, 1.0 - tex.a);
+	vec3 col = tex.rgb * tint.rgb * mix(v_light, vec3(1.0), self_lit);
+	ALBEDO = mix(col, fog_color, v_fog);
+}

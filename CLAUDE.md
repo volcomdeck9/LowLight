@@ -1,0 +1,44 @@
+# LOWLIGHT (working title)
+
+Single-player life sim in a neon sci-fi dystopia, rendered in a PS1 style.
+Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the game design.
+
+## Run
+Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
+
+## Layout
+- `project.godot` - window is 1280x960; the 3D view renders at 320x240 (see main.gd).
+- `scenes/main.tscn` - one Control node. Everything else is built in code.
+- `scripts/main.gd` - SubViewport setup, HUD, input routing, debug screenshot hooks.
+- `scripts/game.gd` - autoload `Game`: clock, credits, hunger, energy, rent, save file.
+- `scripts/world.gd` - generates the district (Tallow Ward), the apartment interior, props,
+  lights, courier job. Interiors are built far outside the ward (see `APT`) and reached by
+  door teleports (`world.teleport`).
+- `scripts/player.gd` - first-person controller and interaction raycast.
+- `scripts/npc.gd` - street characters: `models/character.fbx` (Mixamo rig, one dance
+  animation, no texture), flat-tinted, standing on the spot. They do not walk yet.
+- `scripts/textures.gd` - procedural textures (walls, road, paving, wood, plaster, fabric, panels, screens, signs).
+- `shaders/ps1.gdshader` - vertex snap, affine UVs, vertex lighting, fog.
+- `shaders/post.gdshader` - 15-bit colour and dithering on the low-res view.
+
+## Rules for the look (do not break these)
+- Every 3D surface uses `ps1.gdshader` through `world.mat()`. No StandardMaterial3D.
+- Environment textures are 64x64; character and plain-colour textures are 32x32.
+  Nothing larger than 64x64. Nearest filtering, no mipmaps.
+- Texture alpha 0 means "self-lit pixel". Use it for windows, screens, stripes.
+- No Godot light nodes. Lights are entries in `world.add_light()` (max 64), applied per vertex.
+- Large meshes must be subdivided (about every 4 m) or lighting and wobble look wrong.
+- Keep props low-poly (under ~100 triangles). The character FBX is 95k triangles; npc.gd
+  forces a coarse LOD (`LOD_BIAS`) and 12 fps animation so it fits the look.
+- The 3D view stays at 320x240. HUD text is drawn at window resolution on top.
+
+## Conventions
+- Interactable objects are StaticBody3D with two metas: `prompt` (Callable -> String)
+  and `action` (Callable). The player raycast finds them.
+- No `class_name`; scripts reference each other with `preload`.
+- World generation uses a fixed RNG seed so the district is identical every run.
+- Game state lives only in `Game`. Add new stats there and to save/load.
+
+## Testing without a screen
+`LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
+saves a frame after 60 frames and quits.
