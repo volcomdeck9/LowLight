@@ -66,6 +66,10 @@ func _init() -> void:
 
 	var colours := PackedColorArray()
 	colours.resize(count)
+	# UV2 carries two masks so the shader can recolour each character:
+	# x = outfit (the pink clothes), y = hair. Everything else is skin.
+	var masks := PackedVector2Array()
+	masks.resize(count)
 	for v in count:
 		var p := rest[v]
 		var up := (hi.y - p.y) / size.y
@@ -79,8 +83,13 @@ func _init() -> void:
 		var t := smoothstep(-0.45, -0.05, rest_n[v].z)
 		var c := back.lerp(from_front, t)
 		c.a = 1.0
+		var brightest := maxf(c.r, maxf(c.g, c.b))
+		var is_outfit := c.r > 0.45 and c.g < 0.5 * c.r and c.b > c.g
+		var is_hair := not is_outfit and brightest < 0.36 and up < 0.45
+		masks[v] = Vector2(1.0 if is_outfit else 0.0, 1.0 if is_hair else 0.0)
 		colours[v] = c.srgb_to_linear()  # the shader works in linear colour
 	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_TEX_UV2] = masks
 
 	var flags := 0
 	if per == 8:

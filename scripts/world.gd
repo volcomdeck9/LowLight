@@ -12,7 +12,8 @@ const STREET := 8.0
 const PITCH := BLOCK + STREET
 const HALF := (GRID * BLOCK + (GRID + 1) * STREET) / 2.0  # 60
 const INSET := 1.5         # pavement strip between kerb and building face
-const NPC_COUNT := 10
+const WALKER_COUNT := 16
+const NPC_LOOKS := 8
 const FOG := Color(0.05, 0.02, 0.09)
 
 const NEON := [
@@ -372,38 +373,48 @@ func _build_apartment() -> void:
 
 
 func _spawn_npcs() -> void:
-	# One plain white material: the character's colours come from its vertex colours.
-	var body := mat(Tex.noise(rng, Color(1, 1, 1), 0.0))
-	# Characters are detailed models, so they skip the vertex wobble and get a
-	# strong base light; otherwise they shimmer and turn muddy in the dark.
-	body.set_shader_parameter("ambient", Vector3(0.95, 0.92, 1.0))
-	body.set_shader_parameter("snap_res", Vector2(4000.0, 3000.0))
+	# Each look is one material: the painted character recoloured through the
+	# shader's outfit, hair and skin tints.
+	var outfits := [
+		Color(0.95, 0.2, 0.55), Color(0.1, 0.8, 0.9), Color(0.92, 0.92, 0.95), Color(0.12, 0.12, 0.16),
+		Color(0.95, 0.8, 0.15), Color(0.85, 0.12, 0.12), Color(0.5, 0.25, 0.9), Color(0.35, 0.9, 0.3),
+	]
+	var hairs := [
+		Color(0.16, 0.09, 0.06), Color(0.04, 0.04, 0.05), Color(0.8, 0.65, 0.3),
+		Color(0.45, 0.14, 0.06), Color(0.1, 0.5, 0.9), Color(0.9, 0.3, 0.6),
+	]
+	var skins := [Color(1.0, 1.0, 1.0), Color(1.15, 1.1, 1.05), Color(0.8, 0.72, 0.68), Color(0.55, 0.47, 0.43)]
+	var looks: Array[ShaderMaterial] = []
+	for i in NPC_LOOKS:
+		var body := mat(Tex.noise(rng, Color(1, 1, 1), 0.0))
+		# Characters are detailed models, so they skip the vertex wobble and get a
+		# strong base light; otherwise they shimmer and turn muddy in the dark.
+		body.set_shader_parameter("ambient", Vector3(0.95, 0.92, 1.0))
+		body.set_shader_parameter("snap_res", Vector2(4000.0, 3000.0))
+		body.set_shader_parameter("recolour", 1.0)
+		body.set_shader_parameter("outfit_tint", outfits[i % outfits.size()])
+		body.set_shader_parameter("hair_tint", hairs[rng.randi() % hairs.size()])
+		body.set_shader_parameter("skin_tint", skins[rng.randi() % skins.size()])
+		looks.append(body)
 
-	# Two near the apartment door, the rest on random street corners.
-	var spots: Array[Vector3] = [Vector3(-2.0, 0.0, -7.0), Vector3(2.0, 0.0, -15.5)]
-	var corner := STREET / 2.0 + INSET / 2.0
-	while spots.size() < NPC_COUNT:
-		var k := rng.randi_range(0, GRID)
-		var l := rng.randi_range(0, GRID)
-		var sx := 1.0 if rng.randf() < 0.5 else -1.0
-		var sz := 1.0 if rng.randf() < 0.5 else -1.0
-		if k == 0:
-			sx = 1.0
-		elif k == GRID:
-			sx = -1.0
-		if l == 0:
-			sz = 1.0
-		elif l == GRID:
-			sz = -1.0
-		var p := intersection(k, l) + Vector3(sx * corner, 0.0, sz * corner)
-		if not spots.has(p):
-			spots.append(p)
-	for p in spots:
+	for n in WALKER_COUNT:
 		var npc := Npc.new()
-		npc.position = p
+		add_child(npc)
+		npc.setup(self, rng, looks[n % looks.size()], n % Npc.WALKS.size(), rng.randf_range(1.58, 1.78))
+
+	# A few dancers: one outside the apartment door, the rest on street corners.
+	var corner := STREET / 2.0 + INSET / 2.0
+	var spots: Array[Vector3] = [
+		Vector3(-2.0, 0.0, -7.0),
+		intersection(2, 2) + Vector3(corner, 0.0, corner),
+		intersection(1, 1) + Vector3(-corner, 0.0, corner),
+	]
+	for n in spots.size():
+		var npc := Npc.new()
+		npc.position = spots[n]
 		npc.rotation.y = rng.randf() * TAU
 		add_child(npc)
-		npc.setup(rng, body)
+		npc.setup(self, rng, looks[(n * 3 + 1) % looks.size()], -1, rng.randf_range(1.58, 1.78))
 
 
 # --- courier job ----------------------------------------------------------

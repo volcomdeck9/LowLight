@@ -15,12 +15,15 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
   lights, courier job. Interiors are built far outside the ward (see `APT`) and reached by
   door teleports (`world.teleport`).
 - `scripts/player.gd` - first-person controller and interaction raycast.
-- `scripts/npc.gd` - street characters: `models/character.fbx` (Mixamo rig, one dance
-  animation) with `models/character_painted.res` as the mesh, standing on the spot.
-  They do not walk yet.
-- `tools/paint_character.gd` - bakes vertex colours onto the character from the two
-  reference views in `tools/ref/` and writes `character_painted.res`. Rerun it after
-  changing the FBX or the reference images.
+- `scripts/npc.gd` - street characters: `models/character.fbx` (Mixamo rig plus the dance)
+  with `models/character_painted.res` as the mesh. Walkers follow the street grid using a
+  walk loop from `models/anims/`; a few dancers stand on the spot. Looks (outfit, hair and
+  skin tints) are materials made in `world._spawn_npcs`.
+- `tools/paint_character.gd` - bakes vertex colours and outfit/hair masks (in UV2) onto the
+  character from the two reference views in `tools/ref/`, writes `character_painted.res`.
+  Rerun it after changing the FBX or the reference images.
+- `tools/extract_walks.gd` - turns Mixamo walk FBX files into small on-the-spot loops in
+  `models/anims/`. The source FBX files are not in the repo.
 - `scripts/textures.gd` - procedural textures (walls, road, paving, wood, plaster, fabric, panels, screens, signs).
 - `shaders/ps1.gdshader` - vertex snap, affine UVs, vertex lighting, fog.
 - `shaders/post.gdshader` - 15-bit colour and dithering on the low-res view.

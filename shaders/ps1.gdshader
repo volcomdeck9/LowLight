@@ -15,6 +15,13 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform float emission = 0.0;
 
+// Character recolouring (off for everything else). The painted character mesh
+// stores masks in UV2: x = outfit, y = hair; the rest is skin.
+uniform float recolour = 0.0;
+uniform vec3 outfit_tint : source_color = vec3(1.0);
+uniform vec3 hair_tint : source_color = vec3(1.0);
+uniform vec3 skin_tint : source_color = vec3(1.0);
+
 uniform vec2 snap_res = vec2(160.0, 120.0);
 uniform float affine = 1.0;
 
@@ -31,6 +38,7 @@ uniform float light_radius = 20.0;
 varying vec3 v_uvw;
 varying vec3 v_light;
 varying float v_fog;
+varying vec2 v_mask;
 
 void vertex() {
 	vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -49,6 +57,7 @@ void vertex() {
 		}
 	}
 	v_light = lit;
+	v_mask = UV2;
 
 	// Vertex snapping in screen space.
 	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -70,6 +79,14 @@ void fragment() {
 	vec4 tex = texture(albedo_tex, uv);
 	float self_lit = max(emission, 1.0 - tex.a);
 	// COLOR is the mesh's vertex colour (white when a mesh has none).
-	vec3 col = tex.rgb * tint.rgb * COLOR.rgb * mix(v_light, vec3(1.0), self_lit);
+	vec3 paint = COLOR.rgb;
+	if (recolour > 0.5) {
+		float lum = dot(paint, vec3(0.3, 0.5, 0.2));
+		vec3 skin = paint * skin_tint;
+		vec3 hair = lum * 12.0 * hair_tint;
+		vec3 outfit = lum * 3.0 * outfit_tint;
+		paint = mix(mix(skin, hair, v_mask.y), outfit, v_mask.x);
+	}
+	vec3 col = tex.rgb * tint.rgb * paint * mix(v_light, vec3(1.0), self_lit);
 	ALBEDO = mix(col, fog_color, v_fog);
 }

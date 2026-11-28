@@ -1,37 +1,54 @@
 extends Node3D
-## Street character: the imported model (models/character.fbx) playing its
-## animation on the spot. Its colours are baked into vertex colours in
-## models/character_painted.res by tools/paint_character.gd.
+## Street character built from models/character.fbx (Mixamo rig) with the
+## painted mesh from tools/paint_character.gd. Each one either walks the street
+## grid with one of the walk loops in models/anims/, or dances on the spot.
 
 const MODEL := preload("res://models/character.fbx")
 const PAINTED := preload("res://models/character_painted.res")
-const HEIGHT := 1.7        # metres, feet to top of head
+const WALKS := [
+	preload("res://models/anims/walk_standard.res"),
+	preload("res://models/anims/walk_brisk.res"),
+	preload("res://models/anims/walk_relaxed.res"),
+	preload("res://models/anims/walk_catwalk.res"),
+]
 const LOD_BIAS := 8.0      # high value = always use the full-detail mesh
+const SOLE := 0.01         # model units between the lowest foot bone and the sole
+const TURN_SPEED := 6.0
 
-const SOLE := 0.01        # model units between the lowest foot bone and the sole
+## Ground level (model units) per animation name, measured once and shared.
+static var ground := {}
 
-static var ground_y := NAN
-
+var world
 var anim: AnimationPlayer
+var skeleton: Skeleton3D
+var walking := false
+var speed := 0.0
+var side := 0.0
+var k := 0
+var l := 0
+var prev_k := -1
+var prev_l := -1
+var target := Vector3.ZERO
 
 
-func setup(rng: RandomNumberGenerator, body: ShaderMaterial) -> void:
+## walk_index picks an entry of WALKS; -1 means dance on the spot.
+func setup(w, rng: RandomNumberGenerator, body: ShaderMaterial, walk_index: int, height: float) -> void:
+	world = w
 	var model: Node3D = MODEL.instantiate()
 
-	# Scale the model to HEIGHT using its rest pose.
+	# Scale the model to the requested height using its rest pose.
 	var feet := 0.0
 	var top := 1.0
-	var sk: Skeleton3D = null
 	var skeletons := model.find_children("*", "Skeleton3D", true, false)
 	if not skeletons.is_empty():
-		sk = skeletons[0]
+		skeleton = skeletons[0]
 		feet = INF
 		top = -INF
-		for b in sk.get_bone_count():
-			var y := sk.get_bone_global_rest(b).origin.y
+		for b in skeleton.get_bone_count():
+			var y := skeleton.get_bone_global_rest(b).origin.y
 			feet = minf(feet, y)
 			top = maxf(top, y)
-	var s := HEIGHT / maxf(top - feet, 0.001)
+	var s := height / maxf(top - feet, 0.001)
 	model.scale = Vector3.ONE * s
 	add_child(model)
 
@@ -42,34 +59,95 @@ func setup(rng: RandomNumberGenerator, body: ShaderMaterial) -> void:
 		mi.lod_bias = LOD_BIAS
 
 	var players := model.find_children("*", "AnimationPlayer", true, false)
-	var names := PackedStringArray()
-	if not players.is_empty():
-		anim = players[0]
-		names = anim.get_animation_list()
-	if names.is_empty():
-		anim = null
+	if players.is_empty():
 		model.position.y = -feet * s
 		return
-	anim.get_animation(names[0]).loop_mode = Animation.LOOP_LINEAR
-	anim.play(names[0])
+	anim = players[0]
+	var clip := ""
+	if walk_index >= 0:
+		clip = "walk_%d" % walk_index
+		var library := anim.get_animation_library("")
+		if not library.has_animation(clip):
+			library.add_animation(clip, WALKS[walk_index])
+	else:
+		for n in anim.get_animation_list():
+			if not n.begins_with("walk_"):
+				clip = n
+				break
+		if clip == "":
+			model.position.y = -feet * s
+			return
+		anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	anim.play(clip)
 
-	# Stand her on the ground. The animation puts the feet at a different height
-	# from the rest pose (this model rests with its origin at the waist), so the
-	# ground level is measured from the animation itself, once, and shared.
-	if is_nan(ground_y):
-		ground_y = feet
-		if sk != null:
-			var lowest: Array[float] = []
-			var length := anim.current_animation_length
-			for i in 40:
-				anim.seek(length * float(i) / 40.0, true)
-				var low := INF
-				for b in sk.get_bone_count():
-					low = minf(low, sk.get_bone_global_pose(b).origin.y)
-				lowest.append(low)
-			lowest.sort()
-			ground_y = lowest[lowest.size() / 4] - SOLE  # lower quartile: ignore lifted feet
-	model.position.y = -ground_y * s
+	# Stand on the ground. Animations place the feet at a different height from
+	# the rest pose (this model rests with its origin at the waist), so the
+	# ground level is measured from the animation itself.
+	if not ground.has(clip):
+		ground[clip] = _measure_ground(feet)
+	model.position.y = -float(ground[clip]) * s
 
 	anim.seek(rng.randf() * anim.current_animation_length, true)
 	anim.speed_scale = rng.randf_range(0.9, 1.1)
+
+	if walk_index >= 0:
+		walking = true
+		speed = float(WALKS[walk_index].get_meta("speed", 1.2)) * s * anim.speed_scale
+		side = rng.randf_range(2.4, 3.6) * (1.0 if rng.randf() < 0.5 else -1.0)
+		k = rng.randi_range(0, world.GRID)
+		l = rng.randi_range(0, world.GRID)
+		position = _node_pos(k, l)
+		_pick_next()
+		var to := target - position
+		rotation.y = atan2(to.x, to.z)
+
+
+func _measure_ground(fallback: float) -> float:
+	if skeleton == null:
+		return fallback
+	var lowest: Array[float] = []
+	var length := anim.current_animation_length
+	for i in 40:
+		anim.seek(length * float(i) / 40.0, true)
+		var low := INF
+		for b in skeleton.get_bone_count():
+			low = minf(low, skeleton.get_bone_global_pose(b).origin.y)
+		lowest.append(low)
+	lowest.sort()
+	return lowest[lowest.size() / 4] - SOLE  # lower quartile: ignore lifted feet
+
+
+func _node_pos(a: int, b: int) -> Vector3:
+	return world.intersection(a, b) + Vector3(side, 0.0, side)
+
+
+func _pick_next() -> void:
+	var options: Array[Vector2i] = []
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var n: Vector2i = Vector2i(k, l) + d
+		if n.x < 0 or n.y < 0 or n.x > world.GRID or n.y > world.GRID:
+			continue
+		if n.x == prev_k and n.y == prev_l:
+			continue
+		options.append(n)
+	if options.is_empty():
+		options.append(Vector2i(prev_k, prev_l))
+	var pick: Vector2i = options[randi() % options.size()]
+	prev_k = k
+	prev_l = l
+	k = pick.x
+	l = pick.y
+	target = _node_pos(k, l)
+
+
+func _process(delta: float) -> void:
+	if not walking:
+		return
+	var to := target - position
+	to.y = 0.0
+	if to.length() < 0.3:
+		_pick_next()
+		return
+	var dir := to.normalized()
+	position += dir * speed * delta
+	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(1.0, TURN_SPEED * delta))
