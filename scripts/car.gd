@@ -13,7 +13,6 @@ const COAST := 3.0
 const GRAVITY := 18.0
 const CANOPY_POINTS := 13
 const CEILING := 66.0      # aircraft cannot climb above this; the ward's walls are 70 m
-const TAXI_SPEED := 7.0    # aircraft top speed while on the ground
 
 var world
 var spec := {}
@@ -30,6 +29,9 @@ var vy := 0.0
 var clock := 0.0
 var cockpit_cam: Camera3D # only on vehicles with a "cockpit" eye position
 var in_cockpit := false
+var pods: Array[Node3D] = []
+var fold := 1.0           # 1 = pods upright as wheels, 0 = pods flat as lift thrusters
+var ground_speed := 18.0  # top speed of a hover vehicle while rolling on its pods
 
 var speed := 0.0
 var driver: Node3D = null
@@ -53,6 +55,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	lean = spec.get("lean", 0.0)
 	flyer = spec.get("fly", false)
 	climb = spec.get("climb", 9.0)
+	ground_speed = spec.get("ground_speed", 18.0)
 	_top_ratio = spec.get("top_ratio", 0.8)
 
 	var body: Array = spec["body"]
@@ -184,19 +187,30 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		_plate(PackedVector2Array(plate[1]), plate[2], plate[3], mats[plate[0]])
 	for fin in spec.get("fins", []):          # upright shapes: [material, side profile (z, y), half thickness, x]
 		_prism(PackedVector2Array(fin[1]), fin[2], mats[fin[0]], fin[3])
-	for pod in spec.get("pods", []):          # lift thrusters: [x, y, z, radius]
-		for part in [[mats["trim"], pod[3], 0.28, 0.0], [mats["glow"], float(pod[3]) * 0.72, 0.05, -0.15]]:
+	# Thruster pods: [x, y, z, radius]. On the ground they stand upright and act
+	# as wheels; in the air they fold flat to push down, and tilt to push forward.
+	for pod in spec.get("pods", []):
+		var pivot := Node3D.new()
+		pivot.position = Vector3(pod[0], pod[1], pod[2])
+		pivot.set_meta("side", signf(pod[0]))
+		shell.add_child(pivot)
+		var spin := Node3D.new()
+		spin.set_meta("radius", pod[3])
+		pivot.add_child(spin)
+		for part in [[wheel_mat, pod[3], 0.2, 0.0], [mats["glow"], float(pod[3]) * 0.7, 0.03, -0.105]]:
 			var ring := CylinderMesh.new()
 			ring.top_radius = part[1]
 			ring.bottom_radius = part[1]
 			ring.height = part[2]
-			ring.radial_segments = 14
+			ring.radial_segments = 18
 			ring.rings = 1
 			var ring_mi := MeshInstance3D.new()
 			ring_mi.mesh = ring
 			ring_mi.material_override = part[0]
-			ring_mi.position = Vector3(pod[0], float(pod[1]) + float(part[3]), pod[2])
-			shell.add_child(ring_mi)
+			ring_mi.position.y = part[3]
+			spin.add_child(ring_mi)
+		pods.append(pivot)
+	_pose_pods(0.0)
 	if spec.has("cockpit"):                   # pilot's eye position, for the cockpit view
 		cockpit_cam = Camera3D.new()
 		cockpit_cam.position = spec["cockpit"]
@@ -558,8 +572,10 @@ func _physics_process(delta: float) -> void:
 		_follow_camera(delta)
 
 
-## Flight: W/S thrust, A/D turn, Space climb, Shift descend. The craft hovers
-## when nothing is held, so it can be landed anywhere flat, rooftops included.
+## Hover vehicles. On the ground they roll on their pods and steer like a
+## car. Space lifts off: the pods fold flat and the craft hovers wherever it
+## is left, so it can be set down anywhere flat, rooftops included.
+## W/S thrust, A/D turn, Space climb, Shift descend.
 func _fly(delta: float) -> void:
 	var throttle := 0.0
 	var steer := 0.0
@@ -575,14 +591,24 @@ func _fly(delta: float) -> void:
 	elif throttle < 0.0:
 		speed -= (BRAKE * 0.6 if speed > 0.0 else accel * 0.5) * delta
 	else:
-		speed = move_toward(speed, 0.0, (COAST * 2.0 if grounded else COAST * 0.7) * delta)
-	speed = clampf(speed, -REVERSE_SPEED, TAXI_SPEED if grounded else max_speed)
-	rotate_y(steer * turn * delta)
+		speed = move_toward(speed, 0.0, (COAST if grounded else COAST * 0.7) * delta)
+	speed = clampf(speed, -REVERSE_SPEED, ground_speed if grounded else max_speed)
+	if grounded:
+		# Rolling: steering needs speed to bite, and reverses when backing up.
+		rotate_y(steer * turn * clampf(absf(speed) / 6.0, 0.0, 1.0) * signf(speed) * delta)
+	else:
+		rotate_y(steer * turn * delta)
 
 	# With no pilot it settles to the ground instead of hanging in the air.
 	var want := lift * climb if driver != null else -4.0
 	if global_position.y >= CEILING and want > 0.0:
 		want = 0.0
+	if driver != null and not grounded and is_zero_approx(lift):
+		# Left hovering just above a surface: set it down the rest of the way.
+		var below := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.3, 0), global_position - Vector3(0, 0.7, 0))
+		below.exclude = [get_rid()]
+		if not get_world_3d().direct_space_state.intersect_ray(below).is_empty():
+			want = -2.0
 	vy = move_toward(vy, want, 22.0 * delta)
 	if grounded and want <= 0.0:
 		vy = -0.5  # keep contact with the ground
@@ -599,15 +625,33 @@ func _fly(delta: float) -> void:
 	# Bank into turns, nose up when climbing, and a slight bob while hovering.
 	clock += delta
 	var airborne := not is_on_floor()
-	var roll := -steer * 0.55 * clampf(absf(speed) / 14.0, 0.25, 1.0) if airborne else 0.0
-	var tilt := clampf(-vy * 0.025 + speed * 0.004, -0.3, 0.3) if airborne else 0.0
+	var roll := -steer * 0.5 * clampf(absf(speed) / 14.0, 0.25, 1.0) if airborne else 0.0
+	var tilt := clampf(-vy * 0.02 + speed * 0.003, -0.25, 0.25) if airborne else 0.0
 	var ease := minf(1.0, 5.0 * delta)
 	shell.rotation.z = lerpf(shell.rotation.z, roll, ease)
 	shell.rotation.x = lerpf(shell.rotation.x, tilt, ease)
 	shell.position.y = lerpf(shell.position.y, sin(clock * 2.0) * 0.05 if airborne else 0.0, ease)
 
+	# Pods: wheels on the ground, flat thrusters in the air, tilted for thrust.
+	fold = move_toward(fold, 0.0 if (airborne or lift > 0.0) else 1.0, 3.5 * delta)
+	_pose_pods(clampf(speed / max_speed, -0.3, 1.0) * 0.75 if airborne else 0.0)
+	for pivot in pods:
+		var spin: Node3D = pivot.get_child(0)
+		if fold > 0.5:
+			spin.rotate_y(-float(pivot.get_meta("side")) * speed * delta / float(spin.get_meta("radius")))  # rolling
+		else:
+			spin.rotate_y(16.0 * delta)                                                                     # turbine
+
 	if driver != null and not in_cockpit:
 		_follow_camera(delta)
+
+
+## Sets every pod's angle. `thrust` tips the flat pods forward (radians).
+func _pose_pods(thrust: float) -> void:
+	for pivot in pods:
+		var side: float = pivot.get_meta("side")
+		# Folding is a quarter turn about the car's length, outer face outward.
+		pivot.rotation = Vector3(thrust * (1.0 - fold), 0.0, -side * PI / 2.0 * fold)
 
 
 func _follow_camera(delta: float) -> void:

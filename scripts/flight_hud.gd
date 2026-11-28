@@ -1,5 +1,5 @@
 extends Control
-## Flight display, drawn over the game while piloting an aircraft: heading
+## Flight display, drawn over the game while piloting a hover vehicle: heading
 ## tape, speed and altitude readouts, and (in the cockpit view) a horizon line
 ## and reticle. Uses the cyberdeck palette and fonts from computer.gd.
 
@@ -87,7 +87,7 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([a + Vector2(-9, -d * 8), a + Vector2(9, -d * 8), a + Vector2(0, d * 10)]), GREEN)
 
 	# Status line.
-	var status := "AIRBORNE"
+	var status := "FLIGHT"
 	var status_colour := CYAN
 	if craft.can_exit():
 		status = "LANDED   [E] GET OUT"
@@ -96,7 +96,10 @@ func _draw() -> void:
 		status = "CEILING"
 		status_colour = MAGENTA
 	elif craft.is_on_floor():
-		status = "TAXI"
+		status = "WHEELS DOWN   [SPACE] LIFT OFF"
+	elif absf(craft.speed) < 3.0:
+		status = "HOVER"
+		status_colour = AMBER
 	_text(MONO, Vector2(0.0, size.y - 120.0), status, 18, status_colour, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 
 	if not craft.in_cockpit:

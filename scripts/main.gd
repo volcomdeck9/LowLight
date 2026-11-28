@@ -158,7 +158,7 @@ func _process(delta: float) -> void:
 	prompt.text = player.prompt()
 	var keys := "WASD move   Shift run   Space jump   E use   Esc free mouse"
 	if flying:
-		keys = "W/S thrust   A/D turn   Space up   Shift down   C view   E get out (landed)"
+		keys = "W/S thrust   A/D turn   Space up   Shift down   C view   E get out (stopped on the ground)"
 	elif driving:
 		keys = "WASD drive   Space brake   E get out"
 	help.text = keys + "      build " + build_id

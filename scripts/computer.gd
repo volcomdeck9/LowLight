@@ -302,7 +302,7 @@ func _draw_status() -> void:
 		["WORK", CYAN, "Courier jobs at the amber terminal, street level."],
 		["WARN", AMBER, "Debt over %d cr means eviction." % Game.EVICT_DEBT],
 		["INFO", GREEN, "Poker module online. Play responsibly."],
-		["INFO", GREEN, "Aircraft HALCYON is parked by the north wall."],
+		["INFO", GREEN, "Hover car HALCYON is parked outside your door."],
 	]
 	for i in notices.size():
 		var at := n + Vector2(0, 26 + 42 * i)

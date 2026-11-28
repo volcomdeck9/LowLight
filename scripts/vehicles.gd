@@ -7,7 +7,8 @@ extends RefCounted
 ## body:    stations nose to tail, [z, half width, floor, shoulder height, top height]
 ## canopy:  stations, [z, half width, base height, top height]
 ## wheels:  axles, [z, x, radius, width]; x = 0 means a single centre wheel; omit for aircraft
-## fly:     true for an aircraft (see car.gd _fly); adds climb, plates, fins, pods, cockpit
+## fly:     true for a hover vehicle (see car.gd _fly); adds climb, ground_speed, pods
+##          ([x, y, z, radius] thrusters that double as wheels), fins, plates, cockpit
 ## skin:    options for Tex.car_skin (doors, intake, vents, louvres, stripe, band, arches,
 ##          windows)
 ## extras:  loose parts, [material, position, size]; materials are paint, trim,
@@ -249,48 +250,38 @@ static func all() -> Array:
 			"spot": [2.4, -12.2, PI],
 		},
 		{
-			"name": "HALCYON", "kind": "vtol aircraft",
-			"paint": Color(0.80, 0.83, 0.90), "glow": Color(0.2, 0.95, 1.0),
-			"fly": true, "max_speed": 38.0, "accel": 12.0, "turn": 1.5, "climb": 10.0, "top_ratio": 0.72,
+			# A hover car: 5.4 m long, 2.1 m wide (3.3 m across the pods), 1.1 m tall.
+			"name": "HALCYON", "kind": "hover car",
+			"paint": Color(0.72, 0.76, 0.84), "glow": Color(1.0, 0.25, 0.6),
+			"fly": true, "max_speed": 38.0, "ground_speed": 18.0, "accel": 12.0, "turn": 1.6, "climb": 10.0,
+			"top_ratio": 0.78,
 			"body": [
-				[3.00, 0.18, 0.62, 0.74, 0.78], [2.60, 0.42, 0.48, 0.80, 0.90], [1.80, 0.66, 0.38, 0.92, 1.04],
-				[0.80, 0.80, 0.34, 1.00, 1.12], [-0.60, 0.86, 0.34, 1.02, 1.14], [-1.80, 0.80, 0.38, 0.98, 1.10],
-				[-2.60, 0.62, 0.48, 0.92, 1.02], [-3.00, 0.46, 0.58, 0.88, 0.96],
+				[2.70, 0.50, 0.30, 0.36, 0.38], [2.45, 0.82, 0.24, 0.44, 0.48], [1.90, 0.98, 0.22, 0.56, 0.62],
+				[1.10, 1.04, 0.22, 0.64, 0.70], [0.00, 1.02, 0.22, 0.68, 0.74], [-1.00, 1.06, 0.22, 0.72, 0.78],
+				[-1.90, 1.04, 0.24, 0.74, 0.80], [-2.45, 0.90, 0.30, 0.72, 0.80], [-2.70, 0.70, 0.40, 0.68, 0.78],
 			],
 			"canopy": [
-				[2.00, 0.36, 0.98, 0.99], [1.60, 0.52, 1.00, 1.28], [0.90, 0.60, 1.06, 1.52], [0.10, 0.60, 1.10, 1.56],
-				[-0.70, 0.50, 1.10, 1.36], [-1.30, 0.30, 1.10, 1.12],
+				[1.75, 0.46, 0.60, 0.61], [1.35, 0.62, 0.63, 0.86], [0.70, 0.70, 0.68, 1.08], [-0.10, 0.70, 0.72, 1.12],
+				[-0.90, 0.60, 0.76, 1.00], [-1.60, 0.42, 0.78, 0.86], [-2.00, 0.24, 0.79, 0.80],
 			],
-			"skin": {"doors": 0, "arches": false, "stripe": Color(1.0, 0.25, 0.6), "louvres": false},
-			"mirrors": false, "auto_trim": false, "half_width": 1.4, "height": 1.2,
-			"cockpit": Vector3(0.0, 1.34, 0.72),
-			"plates": [
-				# Swept wings and small canards, as (x, z) outlines.
-				["paint", [Vector2(0.6, 0.5), Vector2(0.6, -1.7), Vector2(2.5, -2.1), Vector2(2.5, -1.5)], 0.82, 0.07],
-				["paint", [Vector2(-0.6, 0.5), Vector2(-0.6, -1.7), Vector2(-2.5, -2.1), Vector2(-2.5, -1.5)], 0.82, 0.07],
-				["paint", [Vector2(0.45, 2.2), Vector2(0.45, 1.7), Vector2(1.15, 1.55), Vector2(1.15, 1.75)], 0.80, 0.05],
-				["paint", [Vector2(-0.45, 2.2), Vector2(-0.45, 1.7), Vector2(-1.15, 1.55), Vector2(-1.15, 1.75)], 0.80, 0.05],
-			],
+			"skin": {"doors": 0, "arches": false, "stripe": Color(1.0, 0.25, 0.6)},
+			"mirrors": false, "half_width": 1.45, "height": 1.15,
+			"cockpit": Vector3(0.0, 0.98, 0.45),
+			# Four thruster pods where wheels would be: upright to roll, flat to hover.
+			"pods": [[1.30, 0.34, 1.75, 0.34], [-1.30, 0.34, 1.75, 0.34], [1.34, 0.38, -1.85, 0.38], [-1.34, 0.38, -1.85, 0.38]],
 			"fins": [
-				# Twin tail fins, as (z, y) profiles.
-				["paint", [Vector2(-1.7, 1.05), Vector2(-2.7, 1.0), Vector2(-3.0, 1.8), Vector2(-2.55, 1.8)], 0.035, 0.55],
-				["paint", [Vector2(-1.7, 1.05), Vector2(-2.7, 1.0), Vector2(-3.0, 1.8), Vector2(-2.55, 1.8)], 0.035, -0.55],
+				["paint", [Vector2(-1.9, 0.80), Vector2(-2.6, 0.80), Vector2(-2.72, 1.12), Vector2(-2.42, 1.12)], 0.03, 0.62],
+				["paint", [Vector2(-1.9, 0.80), Vector2(-2.6, 0.80), Vector2(-2.72, 1.12), Vector2(-2.42, 1.12)], 0.03, -0.62],
 			],
-			"pods": [[2.15, 0.78, -1.75, 0.42], [-2.15, 0.78, -1.75, 0.42], [0.95, 0.76, 1.68, 0.30], [-0.95, 0.76, 1.68, 0.30]],
 			"extras": [
-				["trim", Vector3(0.6, 0.08, 0.0), Vector3(0.08, 0.08, 2.6)],       # landing skids
-				["trim", Vector3(-0.6, 0.08, 0.0), Vector3(0.08, 0.08, 2.6)],
-				["trim", Vector3(0.6, 0.24, 0.9), Vector3(0.06, 0.26, 0.06)],
-				["trim", Vector3(-0.6, 0.24, 0.9), Vector3(0.06, 0.26, 0.06)],
-				["trim", Vector3(0.6, 0.24, -0.9), Vector3(0.06, 0.26, 0.06)],
-				["trim", Vector3(-0.6, 0.24, -0.9), Vector3(0.06, 0.26, 0.06)],
-				["glow", Vector3(0.24, 0.80, -3.02), Vector3(0.3, 0.22, 0.06)],    # main engines
-				["glow", Vector3(-0.24, 0.80, -3.02), Vector3(0.3, 0.22, 0.06)],
-				["lamp", Vector3(0.0, 0.66, 2.98), Vector3(0.2, 0.05, 0.05)],      # nose light
-				["tail", Vector3(2.5, 0.84, -1.8), Vector3(0.05, 0.05, 0.5)],      # wingtip lights
-				["lamp", Vector3(-2.5, 0.84, -1.8), Vector3(0.05, 0.05, 0.5)],
-				["glow", Vector3(0.0, 0.33, 0.0), Vector3(0.9, 0.02, 3.0)],        # belly glow
+				["trim", Vector3(1.08, 0.34, 1.75), Vector3(0.34, 0.09, 0.2)],     # outriggers carrying the pods
+				["trim", Vector3(-1.08, 0.34, 1.75), Vector3(0.34, 0.09, 0.2)],
+				["trim", Vector3(1.12, 0.38, -1.85), Vector3(0.34, 0.09, 0.22)],
+				["trim", Vector3(-1.12, 0.38, -1.85), Vector3(0.34, 0.09, 0.22)],
+				["glow", Vector3(0.32, 0.60, -2.71), Vector3(0.38, 0.2, 0.05)],    # main engines
+				["glow", Vector3(-0.32, 0.60, -2.71), Vector3(0.38, 0.2, 0.05)],
+				["glow", Vector3(0.0, 0.205, 0.0), Vector3(1.1, 0.02, 3.2)],       # belly glow
 			],
-			"spot": [0.0, -57.4, PI / 2.0],
+			"spot": [2.3, -5.5, 0.0],
 		},
 	]
