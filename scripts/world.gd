@@ -3,7 +3,6 @@ extends Node3D
 
 const SHADER := preload("res://shaders/ps1.gdshader")
 const Tex := preload("res://scripts/textures.gd")
-const Npc := preload("res://scripts/npc.gd")
 const Car := preload("res://scripts/car.gd")
 const Vehicles := preload("res://scripts/vehicles.gd")
 const Detail := preload("res://scripts/detail.gd")
@@ -16,6 +15,7 @@ const STREET := 8.0
 const PITCH := BLOCK + STREET
 const HALF := (GRID * BLOCK + (GRID + 1) * STREET) / 2.0  # 60
 const INSET := 1.5         # pavement strip between kerb and building face
+const NPCS_ENABLED := false  # street characters are switched off for now; set true to bring them back
 const WALKER_COUNT := 16
 const NPC_LOOKS := 8
 const FOG := Color(0.05, 0.02, 0.09)
@@ -62,7 +62,8 @@ func _ready() -> void:
 	_build_cables()
 	_build_vehicles()
 	Detail.new().build(self)
-	_spawn_npcs()
+	if NPCS_ENABLED:
+		_spawn_npcs()
 	_push_lights()
 
 
@@ -407,6 +408,8 @@ func _build_apartment() -> void:
 
 
 func _spawn_npcs() -> void:
+	# Loaded here, not preloaded, so the character model costs nothing while NPCs are off.
+	var Npc = load("res://scripts/npc.gd")
 	# Each look is one material: the painted character recoloured through the
 	# shader's outfit, hair and skin tints.
 	var outfits := [

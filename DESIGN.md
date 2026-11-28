@@ -23,7 +23,7 @@ way up from courier to owning a piece of the ward.
 - Ten drivable vehicles parked around the ward (supercar, saloon, city pod, pickup,
   courier van, off-roader, muscle coupe, shuttle bus, buggy, motorcycle). They are free
   and always there for now; buying, fuel and damage are not modelled.
-- Street characters: walkers and dancers with varied looks.
+- Street characters (walkers and dancers with varied looks) exist but are switched off for now.
 - A hover car (HALCYON) outside the apartment: rolls on four thruster pods, which fold flat
   to lift off; hover flight, rooftop landings, cockpit and chase views, flight HUD.
 

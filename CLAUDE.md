@@ -35,7 +35,8 @@ view in the hover car.
   chamfered panels, brackets and meters follow the user's "Exosuit Command Deck" artifact;
   keep new modules in that style. Fonts are in `fonts/` (Chakra Petch, IBM Plex Mono, OFL).
 - `scripts/poker.gd` - five-card draw (Jacks or Better) rules and hand scoring.
-- `scripts/npc.gd` - street characters: `models/character.fbx` (Mixamo rig plus the dance)
+- `scripts/npc.gd` - street characters, currently switched off (`NPCS_ENABLED` in world.gd; the
+  code, model and animations are all still here). When on: `models/character.fbx` (Mixamo rig plus the dance)
   with `models/character_painted.res` as the mesh. Walkers follow the street grid using a
   walk loop from `models/anims/`; a few dancers stand on the spot. Looks (outfit, hair and
   skin tints) are materials made in `world._spawn_npcs`.
