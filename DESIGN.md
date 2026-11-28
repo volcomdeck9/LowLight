@@ -18,6 +18,12 @@ way up from courier to owning a piece of the ward.
 - Sleep in your bed: rent (40 cr) is charged. If you can't pay, it becomes debt.
 - Debt of 200 cr gets you evicted and the run restarts.
 
+## Also built
+- Computer poker: five-card draw (Jacks or Better) for credits, bets of 5 to 50.
+- A drivable car parked outside the apartment. It is free and always there for now;
+  buying, fuel and damage are not modelled.
+- Street characters: walkers and dancers with varied looks.
+
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.
 2. A second job type with a different rhythm (e.g. repair minigame or stall shifts).

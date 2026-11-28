@@ -9,12 +9,17 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
 ## Layout
 - `project.godot` - window is 1280x960; the 3D view renders at 320x240 (see main.gd).
 - `scenes/main.tscn` - one Control node. Everything else is built in code.
-- `scripts/main.gd` - SubViewport setup, HUD, input routing, debug screenshot hooks.
+- `scripts/main.gd` - SubViewport setup, HUD, input routing, debug hooks.
 - `scripts/game.gd` - autoload `Game`: clock, credits, hunger, energy, rent, save file.
 - `scripts/world.gd` - generates the district (Tallow Ward), the apartment interior, props,
   lights, courier job. Interiors are built far outside the ward (see `APT`) and reached by
   door teleports (`world.teleport`).
-- `scripts/player.gd` - first-person controller and interaction raycast.
+- `scripts/player.gd` - first-person controller, interaction raycast, getting in and out
+  of the car.
+- `scripts/car.gd` - the drivable car: body built from code, arcade driving, chase camera.
+- `scripts/computer.gd` - the apartment computer screen (account summary, poker), drawn
+  with `_draw` and driven by keys forwarded from main.gd.
+- `scripts/poker.gd` - five-card draw (Jacks or Better) rules and hand scoring.
 - `scripts/npc.gd` - street characters: `models/character.fbx` (Mixamo rig plus the dance)
   with `models/character_painted.res` as the mesh. Walkers follow the street grid using a
   walk loop from `models/anims/`; a few dancers stand on the spot. Looks (outfit, hair and
@@ -53,4 +58,5 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
 
 ## Testing without a screen
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
-saves a frame after 60 frames and quits.
+saves a frame after 60 frames and quits. `LOWLIGHT_PC=poker` opens the poker screen and
+`LOWLIGHT_DRIVE=1` starts in the car.

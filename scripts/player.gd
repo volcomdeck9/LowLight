@@ -12,6 +12,8 @@ var cam: Camera3D
 var pitch := 0.0
 var bob := 0.0
 var focus: Object = null
+var vehicle = null  # the car being driven, if any
+var body_shape: CollisionShape3D
 
 
 func _ready() -> void:
@@ -22,6 +24,7 @@ func _ready() -> void:
 	cs.shape = shape
 	cs.position.y = 0.85
 	add_child(cs)
+	body_shape = cs
 
 	cam = Camera3D.new()
 	cam.position.y = EYE_HEIGHT
@@ -40,6 +43,11 @@ func look(rel: Vector2) -> void:
 
 func _physics_process(delta: float) -> void:
 	if Game.paused:
+		return
+	if vehicle != null:
+		# Ride along so position-based things (delivery hints) follow the car.
+		global_position = vehicle.global_position
+		rotation.y = vehicle.rotation.y + PI
 		return
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var dir := (transform.basis * Vector3(input.x, 0.0, input.y)).normalized()
@@ -70,12 +78,38 @@ func _update_focus() -> void:
 		focus = hit.collider
 
 
+func enter_vehicle(car) -> void:
+	vehicle = car
+	focus = null
+	body_shape.disabled = true
+	velocity = Vector3.ZERO
+	car.enter(self)
+
+
+func exit_vehicle() -> void:
+	var car = vehicle
+	vehicle = null
+	global_position = car.exit_point()
+	rotation.y = car.rotation.y + PI  # face the way the car is pointing
+	pitch = 0.0
+	cam.rotation.x = 0.0
+	velocity = Vector3.ZERO
+	body_shape.disabled = false
+	car.leave()
+	cam.current = true
+
+
 func prompt() -> String:
+	if vehicle != null:
+		return ""
 	if focus == null:
 		return ""
 	return focus.get_meta("prompt").call()
 
 
 func interact() -> void:
+	if vehicle != null:
+		exit_vehicle()
+		return
 	if focus != null:
 		focus.get_meta("action").call()

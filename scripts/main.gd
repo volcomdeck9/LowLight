@@ -4,6 +4,7 @@ extends Control
 
 const World := preload("res://scripts/world.gd")
 const Player := preload("res://scripts/player.gd")
+const Computer := preload("res://scripts/computer.gd")
 const POST := preload("res://shaders/post.gdshader")
 const PIXEL_SCALE := 4  # 1280x960 / 4 = 320x240
 
@@ -14,8 +15,9 @@ var prompt: Label
 var toast: Label
 var toast_time := 0.0
 var frames := 0
-var pc_panel: ColorRect
-var pc_text: Label
+var build_id := "?"
+var computer: Control
+var help: Label
 
 
 func _ready() -> void:
@@ -48,10 +50,12 @@ func _ready() -> void:
 	player.rotation.y = world.spawn_yaw
 	view.add_child(player)
 	world.player = player
-	world.computer_used.connect(_open_computer)
 
+	build_id = _build_id()
 	_build_hud()
-	_build_computer_screen()
+	computer = Computer.new()
+	add_child(computer)
+	world.computer_used.connect(computer.open)
 	Game.message.connect(_show_toast)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_show_toast("Home. The door leads to the street; work is at the amber terminal.")
@@ -92,8 +96,7 @@ func _build_hud() -> void:
 	cross.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cross.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
-	var help := _label(18, Color(0.7, 0.7, 0.8))
-	help.text = "WASD move   Shift run   Space jump   E use   Esc free mouse      build " + _build_id()
+	help = _label(18, Color(0.7, 0.7, 0.8))
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.offset_left = 24
 	help.offset_top = -48
@@ -115,62 +118,12 @@ func _show_toast(text: String) -> void:
 	toast_time = 4.0
 
 
-func _build_computer_screen() -> void:
-	pc_panel = ColorRect.new()
-	pc_panel.color = Color(0.01, 0.05, 0.04, 0.94)
-	pc_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pc_panel.offset_left = 180
-	pc_panel.offset_right = -180
-	pc_panel.offset_top = 140
-	pc_panel.offset_bottom = -140
-	pc_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pc_panel.visible = false
-	add_child(pc_panel)
-	pc_text = Label.new()
-	var s := LabelSettings.new()
-	s.font_size = 28
-	s.font_color = Color(0.3, 1.0, 0.5)
-	pc_text.label_settings = s
-	pc_text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pc_text.offset_left = 40
-	pc_text.offset_top = 30
-	pc_panel.add_child(pc_text)
-
-
-func _open_computer() -> void:
-	pc_text.text = "\n".join([
-		"WARDNET // RESIDENT TERMINAL",
-		"Unit 4-C, Tallow Ward",
-		"",
-		"DAY %d   %s" % [Game.day, Game.clock_text()],
-		"",
-		"BALANCE ........ %d cr" % Game.credits,
-		"DEBT ........... %d cr" % Game.debt,
-		"RENT (nightly) . %d cr" % Game.RENT,
-		"DELIVERIES ..... %d" % Game.deliveries,
-		"",
-		"NOTICES",
-		"> Courier work: amber terminal, street level.",
-		"> Debt over %d cr means eviction." % Game.EVICT_DEBT,
-		"",
-		"[E] or [Esc] log off",
-	])
-	pc_panel.visible = true
-	Game.paused = true
-
-
-func _close_computer() -> void:
-	pc_panel.visible = false
-	Game.paused = false
-
-
 func _input(event: InputEvent) -> void:
-	if pc_panel.visible:
-		if event.is_action_pressed("interact") or event.is_action_pressed("ui_cancel"):
-			_close_computer()
+	if computer.visible:
+		computer.handle_input(event)
 		return
 	if event is InputEventMouseMotion:
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and player.vehicle == null:
 			player.look(event.relative)
 	elif event is InputEventMouseButton:
 		if event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -190,8 +143,13 @@ func _process(delta: float) -> void:
 	var hint: String = world.delivery_hint(player)
 	if hint != "":
 		lines.append(hint)
+	var driving: bool = player.vehicle != null
+	if driving:
+		lines.append("%d KM/H" % player.vehicle.kmh())
 	stats.text = "\n".join(lines)
 	prompt.text = player.prompt()
+	var keys := "WASD drive   Space brake   E get out" if driving else "WASD move   Shift run   Space jump   E use   Esc free mouse"
+	help.text = keys + "      build " + build_id
 
 	toast_time = maxf(0.0, toast_time - delta)
 	toast.modulate.a = clampf(toast_time, 0.0, 1.0)
@@ -202,11 +160,21 @@ func _process(delta: float) -> void:
 # --- development aids -----------------------------------------------------
 # LOWLIGHT_CAM="x,y,z,yaw_degrees" places the player.
 # LOWLIGHT_SHOT="/path/out.png" saves a frame after 60 frames, then quits.
-# LOWLIGHT_PC=1 opens the computer screen at start.
+# LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
+# LOWLIGHT_DRIVE=1 starts in the car.
 
 func _apply_debug_camera() -> void:
-	if OS.get_environment("LOWLIGHT_PC") != "":
-		_open_computer.call_deferred()
+	var pc := OS.get_environment("LOWLIGHT_PC")
+	if pc != "":
+		computer.open.call_deferred()
+		if pc == "poker":
+			(func() -> void:
+				computer.mode = "poker"
+				computer.poker.deal()
+				computer.poker.toggle_hold(0)
+				computer.queue_redraw()).call_deferred()
+	if OS.get_environment("LOWLIGHT_DRIVE") != "":
+		player.enter_vehicle.call_deferred(world.car)
 	var spec := OS.get_environment("LOWLIGHT_CAM")
 	if spec == "":
 		return
