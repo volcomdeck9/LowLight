@@ -16,7 +16,11 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
   door teleports (`world.teleport`).
 - `scripts/player.gd` - first-person controller and interaction raycast.
 - `scripts/npc.gd` - street characters: `models/character.fbx` (Mixamo rig, one dance
-  animation, no texture), flat-tinted, standing on the spot. They do not walk yet.
+  animation) with `models/character_painted.res` as the mesh, standing on the spot.
+  They do not walk yet.
+- `tools/paint_character.gd` - bakes vertex colours onto the character from the two
+  reference views in `tools/ref/` and writes `character_painted.res`. Rerun it after
+  changing the FBX or the reference images.
 - `scripts/textures.gd` - procedural textures (walls, road, paving, wood, plaster, fabric, panels, screens, signs).
 - `shaders/ps1.gdshader` - vertex snap, affine UVs, vertex lighting, fog.
 - `shaders/post.gdshader` - 15-bit colour and dithering on the low-res view.

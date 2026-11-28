@@ -1,8 +1,10 @@
 extends Node3D
 ## Street character: the imported model (models/character.fbx) playing its
-## animation on the spot. The model has no texture, so each one gets a flat tint.
+## animation on the spot. Its colours are baked into vertex colours in
+## models/character_painted.res by tools/paint_character.gd.
 
 const MODEL := preload("res://models/character.fbx")
+const PAINTED := preload("res://models/character_painted.res")
 const HEIGHT := 1.7        # metres, feet to top of head
 const LOD_BIAS := 0.12     # low value = coarser mesh, for the low-poly look
 const ANIM_FPS := 12.0     # stepped playback for era-correct stiffness
@@ -34,6 +36,7 @@ func setup(rng: RandomNumberGenerator, body: ShaderMaterial) -> void:
 
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = node
+		mi.mesh = PAINTED
 		mi.material_override = body
 		mi.lod_bias = LOD_BIAS
 

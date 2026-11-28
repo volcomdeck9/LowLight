@@ -372,13 +372,9 @@ func _build_apartment() -> void:
 
 
 func _spawn_npcs() -> void:
-	var tints := [
-		Color(0.75, 0.3, 0.4), Color(0.3, 0.55, 0.8), Color(0.75, 0.7, 0.45),
-		Color(0.55, 0.55, 0.62), Color(0.4, 0.75, 0.6), Color(0.7, 0.45, 0.85),
-	]
-	var bodies: Array[ShaderMaterial] = []
-	for c in tints:
-		bodies.append(mat(Tex.noise(rng, c, 0.05)))
+	# One plain white material: the character's colours come from its vertex colours.
+	var body := mat(Tex.noise(rng, Color(1, 1, 1), 0.0))
+	body.set_shader_parameter("ambient", Vector3(0.62, 0.58, 0.72))  # keep figures readable in the dark
 
 	# Two near the apartment door, the rest on random street corners.
 	var spots: Array[Vector3] = [Vector3(-2.0, 0.0, -7.0), Vector3(2.0, 0.0, -15.5)]
@@ -404,7 +400,7 @@ func _spawn_npcs() -> void:
 		npc.position = p
 		npc.rotation.y = rng.randf() * TAU
 		add_child(npc)
-		npc.setup(rng, bodies[rng.randi() % bodies.size()])
+		npc.setup(rng, body)
 
 
 # --- courier job ----------------------------------------------------------

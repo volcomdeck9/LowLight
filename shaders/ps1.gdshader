@@ -4,6 +4,7 @@
 // - per-vertex lighting from a fixed list of neon lights
 // - linear distance fog
 // - texture alpha < 1 marks self-lit pixels (windows, stripes)
+// - vertex colours multiply the texture (used for the painted character)
 shader_type spatial;
 render_mode unshaded, cull_back;
 
@@ -68,6 +69,7 @@ void fragment() {
 	vec2 uv = v_uvw.xy / v_uvw.z;
 	vec4 tex = texture(albedo_tex, uv);
 	float self_lit = max(emission, 1.0 - tex.a);
-	vec3 col = tex.rgb * tint.rgb * mix(v_light, vec3(1.0), self_lit);
+	// COLOR is the mesh's vertex colour (white when a mesh has none).
+	vec3 col = tex.rgb * tint.rgb * COLOR.rgb * mix(v_light, vec3(1.0), self_lit);
 	ALBEDO = mix(col, fog_color, v_fog);
 }
