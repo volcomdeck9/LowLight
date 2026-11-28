@@ -93,11 +93,21 @@ func _build_hud() -> void:
 	cross.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 	var help := _label(18, Color(0.7, 0.7, 0.8))
-	help.text = "WASD move   Shift run   Space jump   E use   Esc free mouse"
+	help.text = "WASD move   Shift run   Space jump   E use   Esc free mouse      build " + _build_id()
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.offset_left = 24
 	help.offset_top = -48
 	help.offset_bottom = -18
+
+
+## Short git commit id of the copy that is running, so it is easy to tell
+## whether the latest pull is the one being played. "?" outside a git clone.
+func _build_id() -> String:
+	var git := ProjectSettings.globalize_path("res://.git/")
+	var head := FileAccess.get_file_as_string(git + "HEAD").strip_edges()
+	if head.begins_with("ref: "):
+		head = FileAccess.get_file_as_string(git + head.substr(5)).strip_edges()
+	return head.substr(0, 7) if head.length() >= 7 else "?"
 
 
 func _show_toast(text: String) -> void:
