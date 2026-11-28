@@ -6,12 +6,9 @@ extends Node3D
 const MODEL := preload("res://models/character.fbx")
 const PAINTED := preload("res://models/character_painted.res")
 const HEIGHT := 1.7        # metres, feet to top of head
-const LOD_BIAS := 0.12     # low value = coarser mesh, for the low-poly look
-const ANIM_FPS := 12.0     # stepped playback for era-correct stiffness
+const LOD_BIAS := 8.0      # high value = always use the full-detail mesh
 
 var anim: AnimationPlayer
-var clock := 0.0
-var speed := 1.0
 
 
 func setup(rng: RandomNumberGenerator, body: ShaderMaterial) -> void:
@@ -49,17 +46,6 @@ func setup(rng: RandomNumberGenerator, body: ShaderMaterial) -> void:
 		anim = null
 		return
 	anim.get_animation(names[0]).loop_mode = Animation.LOOP_LINEAR
-	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	anim.play(names[0])
 	anim.seek(rng.randf() * anim.current_animation_length, true)
-	speed = rng.randf_range(0.9, 1.1)
-
-
-func _process(delta: float) -> void:
-	if anim == null:
-		return
-	clock += delta * speed
-	var step := 1.0 / ANIM_FPS
-	if clock >= step:
-		anim.advance(clock)
-		clock = 0.0
+	anim.speed_scale = rng.randf_range(0.9, 1.1)

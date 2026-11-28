@@ -374,7 +374,10 @@ func _build_apartment() -> void:
 func _spawn_npcs() -> void:
 	# One plain white material: the character's colours come from its vertex colours.
 	var body := mat(Tex.noise(rng, Color(1, 1, 1), 0.0))
-	body.set_shader_parameter("ambient", Vector3(0.62, 0.58, 0.72))  # keep figures readable in the dark
+	# Characters are detailed models, so they skip the vertex wobble and get a
+	# strong base light; otherwise they shimmer and turn muddy in the dark.
+	body.set_shader_parameter("ambient", Vector3(0.95, 0.92, 1.0))
+	body.set_shader_parameter("snap_res", Vector2(4000.0, 3000.0))
 
 	# Two near the apartment door, the rest on random street corners.
 	var spots: Array[Vector3] = [Vector3(-2.0, 0.0, -7.0), Vector3(2.0, 0.0, -15.5)]

@@ -32,8 +32,10 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
 - Texture alpha 0 means "self-lit pixel". Use it for windows, screens, stripes.
 - No Godot light nodes. Lights are entries in `world.add_light()` (max 64), applied per vertex.
 - Large meshes must be subdivided (about every 4 m) or lighting and wobble look wrong.
-- Keep props low-poly (under ~100 triangles). The character FBX is 95k triangles; npc.gd
-  forces a coarse LOD (`LOD_BIAS`) and 12 fps animation so it fits the look.
+- Keep props low-poly (under ~100 triangles). The character is the exception: a 95k
+  triangle model shown at full detail, with smooth animation, no vertex wobble and a
+  brighter base light (set in `world._spawn_npcs`). Coarse LODs and stepped animation
+  were tried and looked broken.
 - The 3D view stays at 320x240. HUD text is drawn at window resolution on top.
 
 ## Conventions
