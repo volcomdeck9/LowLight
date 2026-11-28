@@ -1,6 +1,8 @@
 extends CharacterBody3D
-## Drivable car: an original low, wide, red mid-engined wedge in the spirit of
-## 1990s supercars. Built from code (no model file). The nose points along +Z.
+## Drivable car: an original low, wide, red mid-engined supercar with a glass
+## teardrop canopy. Built from code (no model file): the body and canopy are
+## smooth skins over interpolated cross-sections, textured by textures.gd.
+## The nose points along +Z.
 ## The player gets in with E (see player.gd), drives with WASD, brakes with
 ## Space and gets out with E. The camera follows from behind while driving.
 
@@ -14,8 +16,37 @@ const COAST := 3.0
 const TURN := 1.9         # radians per second at full lock
 const GRAVITY := 18.0
 const WHEEL_RADIUS := 0.31
-const HALF_WIDTH := 0.98
+const HALF_WIDTH := 1.0
 const CAM_OFFSET := Vector3(0.0, 2.2, -6.0)
+const NOSE_Z := 2.30
+const LENGTH := 4.55
+const CANOPY_POINTS := 13
+
+## Body stations, nose to tail: [z, half width, floor, shoulder height, top height].
+## Low narrow nose, a crest over the front wheels, a pinched waist, wide rear
+## haunches and a raised tail.
+const BODY := [
+	[2.30, 0.55, 0.24, 0.28, 0.30],
+	[2.10, 0.80, 0.17, 0.36, 0.40],
+	[1.75, 0.92, 0.16, 0.50, 0.55],
+	[1.38, 0.97, 0.16, 0.63, 0.68],
+	[0.95, 0.94, 0.16, 0.62, 0.67],
+	[0.20, 0.93, 0.16, 0.63, 0.68],
+	[-0.60, 0.97, 0.16, 0.67, 0.72],
+	[-1.32, 1.03, 0.16, 0.72, 0.77],
+	[-1.90, 1.00, 0.19, 0.73, 0.79],
+	[-2.25, 0.94, 0.30, 0.71, 0.81],
+]
+## Canopy stations: [z, half width, base height, top height].
+const CANOPY := [
+	[1.05, 0.50, 0.66, 0.67],
+	[0.70, 0.62, 0.66, 0.86],
+	[0.20, 0.68, 0.67, 1.06],
+	[-0.30, 0.68, 0.69, 1.10],
+	[-0.90, 0.62, 0.72, 0.98],
+	[-1.50, 0.48, 0.74, 0.82],
+	[-1.85, 0.30, 0.76, 0.775],
+]
 
 var world
 var speed := 0.0
@@ -27,80 +58,92 @@ var front_pivots: Array[Node3D] = []
 
 func build(w, rng: RandomNumberGenerator) -> void:
 	world = w
-	var paint: ShaderMaterial = w.mat(Tex.noise(rng, Color(0.86, 0.05, 0.07), 0.02))
-	var glass: ShaderMaterial = w.mat(Tex.noise(rng, Color(0.05, 0.07, 0.12), 0.02))
+	var red := Color(0.86, 0.05, 0.07)
+	var skin: ShaderMaterial = w.mat(Tex.car_skin(rng, red, [13, 51], LENGTH / 64.0))
+	var paint: ShaderMaterial = w.mat(Tex.noise(rng, red, 0.02))
+	var glass: ShaderMaterial = w.mat(Tex.car_glass(rng))
+	var tail_panel: ShaderMaterial = w.mat(Tex.car_tail(rng))
+	var wheel: ShaderMaterial = w.mat(Tex.car_wheel(rng))
 	var trim: ShaderMaterial = w.mat(Tex.noise(rng, Color(0.07, 0.07, 0.08), 0.02))
-	var tyre: ShaderMaterial = w.mat(Tex.noise(rng, Color(0.05, 0.05, 0.06), 0.03))
 	var alloy: ShaderMaterial = w.mat(Tex.noise(rng, Color(0.7, 0.7, 0.75), 0.04))
-	var lamp: ShaderMaterial = w.mat(Tex.noise(rng, Color(1.0, 0.95, 0.75), 0.0), Vector2.ONE, Color.WHITE, 1.0)
+	var lamp: ShaderMaterial = w.mat(Tex.noise(rng, Color(0.9, 0.97, 1.0), 0.0), Vector2.ONE, Color.WHITE, 1.0)
 	var tail: ShaderMaterial = w.mat(Tex.noise(rng, Color(1.0, 0.1, 0.08), 0.0), Vector2.ONE, Color.WHITE, 1.0)
-	var amber: ShaderMaterial = w.mat(Tex.noise(rng, Color(1.0, 0.6, 0.1), 0.0), Vector2.ONE, Color.WHITE, 1.0)
-	var plate: ShaderMaterial = w.mat(Tex.noise(rng, Color(0.8, 0.8, 0.75), 0.03))
-	for m in [paint, glass, trim, tyre, alloy]:
+	var glow: ShaderMaterial = w.mat(Tex.noise(rng, Color(0.2, 0.95, 1.0), 0.0), Vector2.ONE, Color.WHITE, 1.0)
+	for m in [skin, paint, glass, tail_panel, wheel, trim, alloy]:
 		# Lift the base light a little so the car reads on a dark street.
 		m.set_shader_parameter("ambient", Vector3(0.45, 0.42, 0.52))
 
-	# Body: cross-sections lofted from nose to tail. Each station is
-	# [z, half width, floor, shoulder height, top height]. The nose is low and
-	# narrow, the body widens over the rear wheels and ends in a raised tail lip.
-	_loft([
-		[2.25, 0.70, 0.22, 0.32, 0.36],
-		[2.00, 0.86, 0.17, 0.42, 0.48],
-		[1.38, 0.94, 0.17, 0.64, 0.69],
-		[0.90, 0.93, 0.17, 0.63, 0.68],
-		[0.00, 0.94, 0.17, 0.64, 0.69],
-		[-0.80, 0.97, 0.17, 0.67, 0.72],
-		[-1.32, 1.00, 0.17, 0.70, 0.75],
-		[-2.00, 0.98, 0.20, 0.71, 0.77],
-		[-2.22, 0.93, 0.28, 0.70, 0.80],
-	], paint)
+	# Body: a smooth skin over interpolated cross-sections.
+	var grid: Array = []
+	var uvs: Array = []
+	for st in _smooth(BODY, 3):
+		var half := _half_ring(st[1], st[2], st[3], st[4])
+		var last := half.size() - 1
+		var u := _texel((NOSE_Z - float(st[0])) / LENGTH)
+		var ring := PackedVector3Array()
+		var ring_uv := PackedVector2Array()
+		for j in half.size():                    # right side, floor to roof
+			ring.append(Vector3(half[j].x, half[j].y, st[0]))
+			ring_uv.append(Vector2(u, _texel(float(j) / float(last))))
+		for j in range(last - 1, 0, -1):          # left side, roof back to floor
+			ring.append(Vector3(-half[j].x, half[j].y, st[0]))
+			ring_uv.append(Vector2(u, _texel(float(j) / float(last))))
+		grid.append(ring)
+		uvs.append(ring_uv)
+	_skin_mesh(grid, uvs, true, 0.45, skin)
+	_cap(grid[0], Vector3(0, 0, 1), trim)
+	_cap(grid[grid.size() - 1], Vector3(0, 0, -1), tail_panel)
 
-	# Glasshouse: raked windscreen, short roof, long sloping rear glass,
-	# framed by body-coloured pillars and sail panels.
-	_prism(PackedVector2Array([
-		Vector2(-1.55, 0.74), Vector2(0.92, 0.67), Vector2(0.2, 1.13), Vector2(-0.6, 1.13),
-	]), 0.68, glass)
-	w.box(Vector3(0.0, 1.14, -0.2), Vector3(1.32, 0.03, 0.84), paint, false, self)
+	# Canopy: one teardrop of glass from the bonnet to the engine cover.
+	grid = []
+	uvs = []
+	var canopy := _smooth(CANOPY, 3)
+	for i in canopy.size():
+		var st: Array = canopy[i]
+		var ring := PackedVector3Array()
+		var ring_uv := PackedVector2Array()
+		for j in CANOPY_POINTS:
+			var angle := PI * (1.0 - float(j) / float(CANOPY_POINTS - 1))
+			ring.append(Vector3(st[1] * cos(angle), st[2] + (st[3] - st[2]) * sin(angle), st[0]))
+			ring_uv.append(Vector2(_texel(float(i) / float(canopy.size() - 1)), _texel(float(j) / float(CANOPY_POINTS - 1))))
+		grid.append(ring)
+		uvs.append(ring_uv)
+	_skin_mesh(grid, uvs, false, 0.6, glass)
+
+	# Aero and lights.
+	w.box(Vector3(0.0, 1.03, -2.05), Vector3(1.72, 0.035, 0.3), paint, false, self)          # wing blade
+	w.box(Vector3(0.0, 0.2, 2.18), Vector3(1.5, 0.03, 0.34), trim, false, self)              # front splitter
+	w.box(Vector3(0.0, 0.66, -2.265), Vector3(1.72, 0.035, 0.03), tail, false, self)         # rear light bar
 	for s in [-1.0, 1.0]:
+		w.box(Vector3(0.86 * s, 0.99, -2.05), Vector3(0.03, 0.17, 0.36), paint, false, self)  # wing end plates
 		_prism(PackedVector2Array([
-			Vector2(0.9, 0.67), Vector2(0.99, 0.67), Vector2(0.27, 1.15), Vector2(0.18, 1.15),
-		]), 0.03, paint, 0.67 * s)
-		_prism(PackedVector2Array([
-			Vector2(-0.58, 1.15), Vector2(-1.62, 0.75), Vector2(-0.58, 0.75),
-		]), 0.03, paint, 0.67 * s)
+			Vector2(-1.72, 0.76), Vector2(-1.94, 0.76), Vector2(-2.12, 1.02), Vector2(-2.0, 1.02),
+		]), 0.025, paint, 0.46 * s)                                                           # swept wing pylons
+		w.box(Vector3(0.8 * s, 0.85, 0.58), Vector3(0.22, 0.045, 0.09), paint, false, self)   # mirror blades
+		w.box(Vector3(0.42 * s, 0.437, 2.08), Vector3(0.5, 0.02, 0.05), lamp, false, self)    # front light strips
+		w.box(Vector3(0.9 * s, 0.13, 0.0), Vector3(0.04, 0.02, 2.6), glow, false, self)       # underglow
+		w.box(Vector3(0.25 * s, 0.42, -2.27), Vector3(0.16, 0.08, 0.05), alloy, false, self)  # exhausts
+	for i in 5:
+		w.box(Vector3(-0.6 + 0.3 * float(i), 0.3, -2.18), Vector3(0.03, 0.09, 0.26), trim, false, self)  # diffuser fins
 
-	for s in [-1.0, 1.0]:
-		w.box(Vector3(0.9 * s, 0.82, 0.5), Vector3(0.16, 0.09, 0.1), paint, false, self)      # mirrors
-		w.box(Vector3(0.5 * s, 0.5, 1.95), Vector3(0.34, 0.03, 0.2), lamp, false, self)       # headlamps
-		w.box(Vector3(0.55 * s, 0.29, 2.255), Vector3(0.2, 0.05, 0.03), amber, false, self)   # front indicators
-		w.box(Vector3(0.965 * s, 0.45, -0.55), Vector3(0.03, 0.2, 0.6), trim, false, self)    # side intake
-		w.box(Vector3(0.95 * s, 0.2, 0.0), Vector3(0.02, 0.06, 2.2), trim, false, self)       # sill
-		for z in [0.55, -0.22]:
-			w.box(Vector3(0.945 * s, 0.42, z), Vector3(0.012, 0.42, 0.02), trim, false, self)  # door shut lines
-		w.box(Vector3(0.6 * s, 0.6, -2.235), Vector3(0.5, 0.12, 0.03), tail, false, self)     # tail lamps
-		w.box(Vector3(0.88 * s, 0.6, -2.235), Vector3(0.08, 0.12, 0.03), amber, false, self)  # rear indicators
-		w.box(Vector3(0.3 * s, 0.3, -2.24), Vector3(0.14, 0.09, 0.06), alloy, false, self)    # exhausts
-	w.box(Vector3(0.0, 0.26, 2.255), Vector3(0.9, 0.07, 0.03), trim, false, self)            # front intake
-	w.box(Vector3(0.0, 0.82, -2.2), Vector3(1.8, 0.04, 0.12), paint, false, self)            # tail lip
-	w.box(Vector3(0.0, 0.6, -2.232), Vector3(0.62, 0.12, 0.02), trim, false, self)           # panel between lamps
-	w.box(Vector3(0.0, 0.31, -2.225), Vector3(1.5, 0.1, 0.02), trim, false, self)            # rear valance
-	w.box(Vector3(0.0, 0.43, -2.238), Vector3(0.42, 0.1, 0.02), plate, false, self)          # number plate
-	for i in 4:  # engine cover louvres
-		w.box(Vector3(0.0, 0.775, -1.62 - 0.1 * float(i)), Vector3(1.3, 0.02, 0.05), trim, false, self)
-
-	for axle in [[1.38, 0.84, 0.944], [-1.32, 0.9, 1.004]]:  # [z, wheel x, arch x]
+	for axle in [[1.38, 0.855], [-1.32, 0.915]]:  # [z, wheel x]
 		for s in [-1.0, 1.0]:
-			var arch := Node3D.new()
-			arch.position = Vector3(axle[2] * s, WHEEL_RADIUS, axle[0])
-			add_child(arch)
-			_wheel_part(arch, WHEEL_RADIUS + 0.035, 0.02, 12, trim)  # dark disc that reads as the wheel arch
 			var pivot := Node3D.new()
 			pivot.position = Vector3(axle[1] * s, WHEEL_RADIUS, axle[0])
 			add_child(pivot)
 			var spin := Node3D.new()
 			pivot.add_child(spin)
-			_wheel_part(spin, WHEEL_RADIUS, 0.26, 12, tyre)
-			_wheel_part(spin, 0.2, 0.28, 5, alloy)  # five-sided hub reads as a star alloy
+			var mesh := CylinderMesh.new()
+			mesh.top_radius = WHEEL_RADIUS
+			mesh.bottom_radius = WHEEL_RADIUS
+			mesh.height = 0.26
+			mesh.radial_segments = 20
+			mesh.rings = 1
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.material_override = wheel
+			mi.rotation.z = PI / 2.0  # lay the cylinder on its side, axle along X
+			spin.add_child(mi)
 			spinners.append(spin)
 			if axle[0] > 0.0:
 				front_pivots.append(pivot)
@@ -123,51 +166,119 @@ func build(w, rng: RandomNumberGenerator) -> void:
 	set_meta("action", func() -> void: world.player.enter_vehicle(self))
 
 
-func _wheel_part(parent: Node3D, radius: float, width: float, sides: int, material: ShaderMaterial) -> void:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = width
-	mesh.radial_segments = sides
-	mesh.rings = 1
+# --- mesh building -------------------------------------------------------------
+
+## Centre of a texel, so 0 and 1 do not wrap round to the opposite edge.
+func _texel(t: float) -> float:
+	return (0.5 + clampf(t, 0.0, 1.0) * 63.0) / 64.0
+
+
+## Catmull-Rom interpolation through a list of stations (arrays of floats).
+func _smooth(control: Array, steps: int) -> Array:
+	var out: Array = []
+	var n := control.size()
+	for i in n - 1:
+		var p0: Array = control[maxi(i - 1, 0)]
+		var p1: Array = control[i]
+		var p2: Array = control[i + 1]
+		var p3: Array = control[mini(i + 2, n - 1)]
+		for k in steps:
+			var t := float(k) / float(steps)
+			var row: Array = []
+			for c in p1.size():
+				row.append(0.5 * ((2.0 * p1[c]) + (-p0[c] + p2[c]) * t
+					+ (2.0 * p0[c] - 5.0 * p1[c] + 4.0 * p2[c] - p3[c]) * t * t
+					+ (-p0[c] + 3.0 * p1[c] - 3.0 * p2[c] + p3[c]) * t * t * t))
+			out.append(row)
+	out.append(control[n - 1])
+	return out
+
+
+## Right half of a body cross-section, from the centre of the floor up the side
+## to the centre of the top, with the corners rounded off. Always 18 points, so
+## a given point index is the same feature (sill, flank, shoulder) at every
+## station; the body texture relies on that.
+func _half_ring(w: float, floor_y: float, shoulder: float, top: float) -> PackedVector2Array:
+	var h := shoulder - floor_y
+	var key := [
+		Vector2(0.0, floor_y), Vector2(0.80 * w, floor_y), Vector2(0.97 * w, floor_y + 0.12 * h),
+		Vector2(w, floor_y + 0.33 * h), Vector2(w, floor_y + 0.80 * h), Vector2(0.95 * w, shoulder),
+		Vector2(0.80 * w, top), Vector2(0.45 * w, top + 0.025), Vector2(0.0, top + 0.035),
+	]
+	var out := PackedVector2Array([key[0]])
+	for i in key.size() - 1:
+		out.append(key[i].lerp(key[i + 1], 0.25))
+		out.append(key[i].lerp(key[i + 1], 0.75))
+	out.append(key[key.size() - 1])
+	return out
+
+
+## Builds a smooth-shaded surface over a grid of points: grid[row][column].
+## `closed` joins the last column back to the first. Triangles are wound and
+## normals pointed away from the line y = axis_y running along the car.
+func _skin_mesh(grid: Array, uvs: Array, closed: bool, axis_y: float, material: ShaderMaterial) -> void:
+	var rows := grid.size()
+	var cols: int = grid[0].size()
+	var normals: Array = []
+	for i in rows:
+		var row := PackedVector3Array()
+		row.resize(cols)
+		normals.append(row)
+	var tris: Array = []
+	for i in rows - 1:
+		for j in (cols if closed else cols - 1):
+			var k := (j + 1) % cols
+			for t in [[Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, k)], [Vector2i(i, j), Vector2i(i + 1, k), Vector2i(i, k)]]:
+				var a: Vector3 = grid[t[0].x][t[0].y]
+				var b: Vector3 = grid[t[1].x][t[1].y]
+				var c: Vector3 = grid[t[2].x][t[2].y]
+				var n := (b - a).cross(c - a)
+				if n.length_squared() < 1e-12:
+					continue
+				var mid := (a + b + c) / 3.0
+				var outward := n.dot(mid - Vector3(0.0, axis_y, mid.z)) > 0.0
+				if not outward:
+					n = -n
+				for v in t:
+					normals[v.x][v.y] += n
+				# Front faces are clockwise seen from outside.
+				tris.append([t[0], t[2], t[1]] if outward else t)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t in tris:
+		for v in t:
+			st.set_normal(normals[v.x][v.y].normalized())
+			st.set_uv(uvs[v.x][v.y])
+			st.add_vertex(grid[v.x][v.y])
 	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
+	mi.mesh = st.commit()
 	mi.material_override = material
-	mi.rotation.z = PI / 2.0  # lay the cylinder on its side, axle along X
-	parent.add_child(mi)
+	add_child(mi)
 
 
-## Skins a row of cross-sections into one body mesh and caps both ends.
-func _loft(stations: Array, material: ShaderMaterial) -> void:
-	var rings: Array = []
-	for st in stations:
-		var w: float = st[1]
-		var b: float = st[2]
-		var sh: float = st[3]
-		var t: float = st[4]
-		var ring := PackedVector3Array()
-		for p in [Vector2(0.9 * w, b), Vector2(w, b + 0.1), Vector2(w, sh), Vector2(0.86 * w, t), Vector2(0.0, t + 0.02),
-				Vector2(-0.86 * w, t), Vector2(-w, sh), Vector2(-w, b + 0.1), Vector2(-0.9 * w, b)]:
-			ring.append(Vector3(p.x, p.y, st[0]))
-		rings.append(ring)
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in rings.size() - 1:
-		var r0: PackedVector3Array = rings[i]
-		var r1: PackedVector3Array = rings[i + 1]
-		for j in r0.size():
-			var k := (j + 1) % r0.size()
-			_tri(tool, r0[j], r1[j], r1[k])
-			_tri(tool, r0[j], r1[k], r0[k])
-	for ring in [rings[0], rings[rings.size() - 1]]:
-		var flat := PackedVector2Array()
-		for v in ring:
-			flat.append(Vector2(v.x, v.y))
-		var tris := Geometry2D.triangulate_polygon(flat)
-		for i in range(0, tris.size(), 3):
-			_tri(tool, ring[tris[i]], ring[tris[i + 1]], ring[tris[i + 2]])
+## Flat end cap over a ring of points, textured edge to edge.
+func _cap(ring: PackedVector3Array, facing: Vector3, material: ShaderMaterial) -> void:
+	var flat := PackedVector2Array()
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for v in ring:
+		flat.append(Vector2(v.x, v.y))
+		lo = lo.min(Vector2(v.x, v.y))
+		hi = hi.max(Vector2(v.x, v.y))
+	var idx := Geometry2D.triangulate_polygon(flat)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, idx.size(), 3):
+		var t := [idx[i], idx[i + 1], idx[i + 2]]
+		var n := (ring[t[1]] - ring[t[0]]).cross(ring[t[2]] - ring[t[0]])
+		if n.dot(facing) > 0.0:
+			t = [t[0], t[2], t[1]]
+		for v in t:
+			st.set_normal(facing)
+			st.set_uv(Vector2((ring[v].x - lo.x) / (hi.x - lo.x), 1.0 - (ring[v].y - lo.y) / (hi.y - lo.y)))
+			st.add_vertex(ring[v])
 	var mi := MeshInstance3D.new()
-	mi.mesh = tool.commit()
+	mi.mesh = st.commit()
 	mi.material_override = material
 	add_child(mi)
 

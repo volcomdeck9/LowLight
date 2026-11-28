@@ -16,7 +16,9 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
   door teleports (`world.teleport`).
 - `scripts/player.gd` - first-person controller, interaction raycast, getting in and out
   of the car.
-- `scripts/car.gd` - the drivable car: body built from code, arcade driving, chase camera.
+- `scripts/car.gd` - the drivable car: body and canopy skinned from cross-section tables
+  (`BODY`, `CANOPY`), arcade driving, chase camera. Its textures (`car_skin`, `car_glass`,
+  `car_tail`, `car_wheel` in textures.gd) are laid out to match the mesh's UVs.
 - `scripts/computer.gd` - the apartment computer, a cyberdeck console (STATUS and POKER
   modules) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
   chamfered panels, brackets and meters follow the user's "Exosuit Command Deck" artifact;
