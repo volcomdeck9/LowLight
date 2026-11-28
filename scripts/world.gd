@@ -95,7 +95,7 @@ func face_uv(tiles_x: float, tiles_y: float) -> Vector2:
 	return Vector2(3.0 * tiles_x, 2.0 * tiles_y)
 
 
-func box(pos: Vector3, size: Vector3, material: ShaderMaterial, collide := false, parent: Node = self, cell := 4.0) -> Node3D:
+func box(pos: Vector3, size: Vector3, material: ShaderMaterial, collide := false, parent: Node = self, cell := 2.0) -> Node3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	# Subdivide so vertex lighting and snapping have vertices to work with.
@@ -159,8 +159,8 @@ func _build_ground() -> void:
 	var size := HALF * 2.0
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(size, size)
-	plane.subdivide_width = 39
-	plane.subdivide_depth = 39
+	plane.subdivide_width = 79
+	plane.subdivide_depth = 79
 	var mi := MeshInstance3D.new()
 	mi.mesh = plane
 	mi.material_override = mat(tex_road, Vector2(size / 4.0, size / 4.0))
@@ -223,10 +223,10 @@ func _build_bounds() -> void:
 	var size := HALF * 2.0 + 8.0
 	var m := mat(wall_tex[3], face_uv(24, 14))
 	var edge := HALF + 2.0
-	box(Vector3(0, 35, -edge), Vector3(size, 70, 4), m, true, self, 8.0)
-	box(Vector3(0, 35, edge), Vector3(size, 70, 4), m, true, self, 8.0)
-	box(Vector3(-edge, 35, 0), Vector3(4, 70, size), m, true, self, 8.0)
-	box(Vector3(edge, 35, 0), Vector3(4, 70, size), m, true, self, 8.0)
+	box(Vector3(0, 35, -edge), Vector3(size, 70, 4), m, true, self, 4.0)
+	box(Vector3(0, 35, edge), Vector3(size, 70, 4), m, true, self, 4.0)
+	box(Vector3(-edge, 35, 0), Vector3(4, 70, size), m, true, self, 4.0)
+	box(Vector3(edge, 35, 0), Vector3(4, 70, size), m, true, self, 4.0)
 
 
 func _build_cables() -> void:

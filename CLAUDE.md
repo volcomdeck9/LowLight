@@ -34,7 +34,10 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
   Nothing larger than 64x64. Nearest filtering, no mipmaps.
 - Texture alpha 0 means "self-lit pixel". Use it for windows, screens, stripes.
 - No Godot light nodes. Lights are entries in `world.add_light()` (max 64), applied per vertex.
-- Large meshes must be subdivided (about every 4 m) or lighting and wobble look wrong.
+- Large meshes must be subdivided (about every 2 m; `world.box` does this) or lighting
+  and texture swim look wrong up close.
+- Texture swim is deliberately mild (`affine = 0.3` in the shader). Full strength (1.0)
+  was tiring in first person.
 - Keep props low-poly (under ~100 triangles). The character is the exception: a 95k
   triangle model shown at full detail, with smooth animation, no vertex wobble and a
   brighter base light (set in `world._spawn_npcs`). Coarse LODs and stepped animation
