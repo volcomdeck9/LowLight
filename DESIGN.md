@@ -20,8 +20,9 @@ way up from courier to owning a piece of the ward.
 
 ## Also built
 - Computer poker: five-card draw (Jacks or Better) for credits, bets of 5 to 50.
-- A drivable car parked outside the apartment. It is free and always there for now;
-  buying, fuel and damage are not modelled.
+- Ten drivable vehicles parked around the ward (supercar, saloon, city pod, pickup,
+  courier van, off-roader, muscle coupe, shuttle bus, buggy, motorcycle). They are free
+  and always there for now; buying, fuel and damage are not modelled.
 - Street characters: walkers and dancers with varied looks.
 
 ## Next steps, in order

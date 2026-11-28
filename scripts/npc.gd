@@ -93,7 +93,8 @@ func setup(w, rng: RandomNumberGenerator, body: ShaderMaterial, walk_index: int,
 	if walk_index >= 0:
 		walking = true
 		speed = float(WALKS[walk_index].get_meta("speed", 1.2)) * s * anim.speed_scale
-		side = rng.randf_range(2.4, 3.6) * (1.0 if rng.randf() < 0.5 else -1.0)
+		# Walk close to the kerb, outside the parked vehicles.
+		side = rng.randf_range(3.2, 3.75) * (1.0 if rng.randf() < 0.5 else -1.0)
 		k = rng.randi_range(0, world.GRID)
 		l = rng.randi_range(0, world.GRID)
 		position = _node_pos(k, l)

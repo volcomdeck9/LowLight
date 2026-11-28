@@ -161,7 +161,7 @@ func _process(delta: float) -> void:
 # LOWLIGHT_CAM="x,y,z,yaw_degrees" places the player.
 # LOWLIGHT_SHOT="/path/out.png" saves a frame after 60 frames, then quits.
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
-# LOWLIGHT_DRIVE=1 starts in the car.
+# LOWLIGHT_DRIVE=n starts in vehicle n (1 = first in vehicles.gd).
 
 func _apply_debug_camera() -> void:
 	var pc := OS.get_environment("LOWLIGHT_PC")
@@ -174,8 +174,9 @@ func _apply_debug_camera() -> void:
 				computer.poker.toggle_hold(0)
 				computer.poker.toggle_hold(3)
 				computer.queue_redraw()).call_deferred()
-	if OS.get_environment("LOWLIGHT_DRIVE") != "":
-		player.enter_vehicle.call_deferred(world.car)
+	var drive := OS.get_environment("LOWLIGHT_DRIVE")
+	if drive != "":
+		player.enter_vehicle.call_deferred(world.cars[clampi(int(drive) - 1, 0, world.cars.size() - 1)])
 	var spec := OS.get_environment("LOWLIGHT_CAM")
 	if spec == "":
 		return

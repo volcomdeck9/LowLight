@@ -5,6 +5,7 @@ const SHADER := preload("res://shaders/ps1.gdshader")
 const Tex := preload("res://scripts/textures.gd")
 const Npc := preload("res://scripts/npc.gd")
 const Car := preload("res://scripts/car.gd")
+const Vehicles := preload("res://scripts/vehicles.gd")
 
 const MAX_LIGHTS := 64
 const GRID := 4            # blocks per side; streets are numbered 0..GRID
@@ -37,7 +38,7 @@ var spawn_point := APT + Vector3(-0.2, 0.1, 0.5)
 var spawn_yaw := -PI / 2.0
 var street_door_pos := Vector3.ZERO
 var player: CharacterBody3D
-var car: CharacterBody3D
+var cars: Array[CharacterBody3D] = []
 
 signal computer_used
 var terminal_pos := Vector3.ZERO
@@ -55,7 +56,7 @@ func _ready() -> void:
 	_build_blocks()
 	_build_bounds()
 	_build_cables()
-	_build_car()
+	_build_vehicles()
 	_spawn_npcs()
 	_push_lights()
 
@@ -299,13 +300,17 @@ func _build_props() -> void:
 	marker.visible = false
 
 
-func _build_car() -> void:
-	# Parked across the street from the apartment door, nose pointing up the street.
-	car = Car.new()
-	car.position = Vector3(-2.3, 0.05, -12.5)
-	car.rotation.y = PI
-	add_child(car)
-	car.build(self, rng)
+func _build_vehicles() -> void:
+	# The fleet from vehicles.gd, each parked at its own spot. cars[0] sits
+	# across the street from the apartment door.
+	for recipe in Vehicles.all():
+		var spot: Array = recipe["spot"]
+		var car := Car.new()
+		car.position = Vector3(spot[0], 0.05, spot[1])
+		car.rotation.y = spot[2]
+		add_child(car)
+		car.build(self, rng, recipe)
+		cars.append(car)
 
 
 func teleport(pos: Vector3, yaw: float) -> void:

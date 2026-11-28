@@ -16,9 +16,12 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
   door teleports (`world.teleport`).
 - `scripts/player.gd` - first-person controller, interaction raycast, getting in and out
   of the car.
-- `scripts/car.gd` - the drivable car: body and canopy skinned from cross-section tables
-  (`BODY`, `CANOPY`), arcade driving, chase camera. Its textures (`car_skin`, `car_glass`,
-  `car_tail`, `car_wheel` in textures.gd) are laid out to match the mesh's UVs.
+- `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
+  from cross-section tables, shared neon trim, arcade driving, chase camera. Its textures
+  (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
+- `scripts/vehicles.gd` - the fleet: ten recipes (shape tables, colours, wheels, handling,
+  extra parts, parking spot). Add or change vehicles here, not in car.gd. All vehicles are
+  original designs with invented names; do not copy real cars or use real brand names.
 - `scripts/computer.gd` - the apartment computer, a cyberdeck console (STATUS and POKER
   modules) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
   chamfered panels, brackets and meters follow the user's "Exosuit Command Deck" artifact;
@@ -63,4 +66,4 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
 ## Testing without a screen
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=poker` opens the poker module and
-`LOWLIGHT_DRIVE=1` starts in the car.
+`LOWLIGHT_DRIVE=n` starts in vehicle n.

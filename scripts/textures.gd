@@ -376,12 +376,26 @@ static func screen(rng: RandomNumberGenerator, text_colour: Color) -> ImageTextu
 
 ## Body skin for car.gd. x runs nose (0) to tail (63); y runs around half the
 ## body, from the centre of the floor (0) up the side to the centre of the top
-## (63). Both sides of the car use the same half. `axles` are the wheel centres
-## as x pixel positions. Layout by row: 0-18 floor and sill, 19 glow line,
-## 20-38 flank, 39-41 shoulder, 42-63 top.
-static func car_skin(rng: RandomNumberGenerator, paint: Color, axles: Array, metres_per_px: float) -> ImageTexture:
+## (63). Both sides of the vehicle use the same half. Layout by row: 0-18 floor
+## and sill, 19 glow line, 20-38 flank, 39-41 shoulder, 42-63 top.
+## Options (all optional): axles (wheel centres as x pixels), metres_per_px,
+## floor and shoulder (body heights in metres, used to size the wheel arches),
+## wheel_radius, glow (pinstripe colour), arches, doors (0, 2 or 4), intake,
+## vents, louvres, stripe (colour along the top centre), band (colour along
+## the flank), windows ([start, end] in metres from the nose: side glass).
+static func car_skin(rng: RandomNumberGenerator, paint: Color, o: Dictionary) -> ImageTexture:
 	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var axles: Array = o.get("axles", [])
+	var mpp: float = o.get("metres_per_px", 0.07)
+	var floor_y: float = o.get("floor", 0.2)
+	var body_h: float = float(o.get("shoulder", 0.7)) - floor_y
+	var wheel_r: float = o.get("wheel_radius", 0.31)
+	var glow: Color = o.get("glow", Color(0.2, 0.95, 1.0))
+	glow.a = 0.0
+	var stripe = o.get("stripe")
+	var band = o.get("band")
 	var carbon := Color(0.07, 0.07, 0.085)
+	var dark := Color(0.04, 0.04, 0.05)
 	var gloss := _blotch(rng, 4)
 	for y in S:
 		for x in S:
@@ -389,47 +403,72 @@ static func car_skin(rng: RandomNumberGenerator, paint: Color, axles: Array, met
 			if y < 19:
 				c = carbon.lightened(0.06) if (x + y) % 2 == 0 else carbon  # carbon weave
 			elif y == 19:
-				c = Color(0.2, 0.95, 1.0, 0.0)                              # neon pinstripe
+				c = glow                                                    # neon pinstripe
 			elif y < 39:
 				c = paint.darkened(0.30 * (1.0 - float(y - 20) / 18.0))     # flank, darker low down
+				if band != null and y >= 28 and y <= 32:
+					c = band
 			elif y < 42:
 				c = paint.lightened(0.45 if y == 40 else 0.18)              # shoulder highlight
 			else:
 				c = paint.lightened(0.06 + 0.10 * gloss[y * S + x])         # top surfaces
+				if stripe != null and y >= 57:
+					c = stripe
 			if y != 19:
 				c = _noisy(rng, c, 0.012)
 			img.set_pixel(x, y, c)
 
 	# Wheel arches: dark discs behind where the wheels sit.
-	for ax in axles:
-		for y in range(0, 40):
-			var h := 0.22 + float(y - 19) / 18.0 * 0.4   # rough height of this row in metres
-			for x in S:
-				var dx := (float(x) - float(ax)) * metres_per_px
-				if dx * dx + (h - 0.31) * (h - 0.31) < 0.37 * 0.37 and y >= 12:
-					img.set_pixel(x, y, Color(0.03, 0.03, 0.04))
+	if o.get("arches", true):
+		var reach := wheel_r + 0.06
+		for ax in axles:
+			for y in range(12, 40):
+				var h := floor_y
+				if y >= 19:
+					h = floor_y + body_h * (0.25 + float(y - 19) / 19.0 * 0.65)  # rough height of this row
+				for x in S:
+					var dx := (float(x) - float(ax)) * mpp
+					if dx * dx + (h - wheel_r) * (h - wheel_r) < reach * reach:
+						img.set_pixel(x, y, Color(0.03, 0.03, 0.04))
 
 	var seam := paint.darkened(0.6)
-	var front: int = axles[0]
-	var rear: int = axles[1]
-	var door_a := front + 11
-	var door_b := rear - 14
-	for y in range(21, 42):                      # door shut lines
-		img.set_pixel(door_a, y, seam)
-		img.set_pixel(door_b, y, seam)
-	for y in range(25, 35):                      # side intake, a forward-raked scoop
-		for x in range(door_b + 2 + (34 - y) / 3, rear - 6):
-			img.set_pixel(x, y, Color(0.04, 0.04, 0.05) if (y % 3) != 0 else Color(0.12, 0.12, 0.14))
-	for y in range(44, S):                       # bonnet shut line
-		img.set_pixel(front + 5, y, seam)
-	for y in range(50, 59):                      # bonnet vents
-		for x in range(front - 3, front + 2):
-			img.set_pixel(x, y, Color(0.04, 0.04, 0.05) if x % 2 == 0 else seam)
-	for x in range(rear - 1, S - 3, 2):          # engine cover louvres
-		for y in range(47, S):
-			img.set_pixel(x, y, Color(0.04, 0.04, 0.05))
-	for x in range(S):                           # panel gap along the sill
-		if img.get_pixel(x, 20).r > 0.1:
+	var doors: int = o.get("doors", 2)
+	if axles.size() >= 2 and doors > 0:
+		var front: int = axles[0]
+		var rear: int = axles[axles.size() - 1]
+		var door_a := clampi(front + int(0.78 / mpp), 0, S - 1)
+		var door_b := clampi(rear - int(1.0 / mpp), 0, S - 1)
+		if door_b - door_a >= 5:
+			var seams := [door_a, door_b]
+			if doors == 4:
+				seams.append((door_a + door_b) / 2)
+			for x in seams:                           # door shut lines
+				for y in range(21, 42):
+					img.set_pixel(x, y, seam)
+		if o.get("intake", false):                    # side intake, a forward-raked scoop
+			for y in range(25, 35):
+				for x in range(door_b + 2 + (34 - y) / 3, rear - 6):
+					if x >= 0 and x < S:
+						img.set_pixel(x, y, dark if (y % 3) != 0 else Color(0.12, 0.12, 0.14))
+		var bonnet := clampi(front + int(0.35 / mpp), 0, S - 1)
+		for y in range(44, S):                        # bonnet shut line
+			if stripe == null or y < 57:
+				img.set_pixel(bonnet, y, seam)
+		if o.get("vents", false):                     # bonnet vents
+			for y in range(48, 56):
+				for x in range(maxi(front - 3, 0), mini(front + 2, S)):
+					img.set_pixel(x, y, dark if x % 2 == 0 else seam)
+		if o.get("louvres", false):                   # engine cover louvres
+			for x in range(rear - 1, S - 3, 2):
+				for y in range(47, S):
+					img.set_pixel(x, y, dark)
+	if o.has("windows"):                              # side glass painted on the upper flank
+		var span: Array = o["windows"]                # [start, end] in metres back from the nose
+		for x in range(clampi(int(float(span[0]) / mpp), 0, S - 1), clampi(int(float(span[1]) / mpp), 0, S - 1) + 1):
+			for y in range(34, 39):
+				img.set_pixel(x, y, Color(0.05, 0.08, 0.14) if (x + y) % 5 != 0 else Color(0.12, 0.2, 0.3))
+	for x in range(S):                                # panel gap along the sill
+		if img.get_pixel(x, 20).r > 0.1 or img.get_pixel(x, 20).g > 0.1:
 			img.set_pixel(x, 20, seam)
 	return _finish(img)
 
@@ -471,7 +510,7 @@ static func car_tail(rng: RandomNumberGenerator) -> ImageTexture:
 
 ## Wheel for a CylinderMesh: top half is the tread, bottom half holds the two
 ## side faces (each a disc: tyre wall, rim, five spokes, centre cap).
-static func car_wheel(rng: RandomNumberGenerator) -> ImageTexture:
+static func car_wheel(rng: RandomNumberGenerator, glow := Color(0.2, 0.95, 1.0)) -> ImageTexture:
 	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
 	for y in range(0, 32):
 		for x in S:
@@ -490,7 +529,7 @@ static func car_wheel(rng: RandomNumberGenerator) -> ImageTexture:
 					var spoke := fposmod(d.angle() / TAU * 5.0, 1.0)
 					c = Color(0.72, 0.74, 0.80) if spoke < 0.42 or r > 0.66 else Color(0.03, 0.03, 0.04)
 					if r < 0.2:
-						c = Color(0.2, 0.95, 1.0, 0.0)             # glowing centre cap
+						c = Color(glow.r, glow.g, glow.b, 0.0)     # glowing centre cap
 					elif r < 0.28:
 						c = Color(0.5, 0.52, 0.58)
 				elif r < 0.80:
