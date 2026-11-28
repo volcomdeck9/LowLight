@@ -109,7 +109,10 @@ func prompt() -> String:
 
 func interact() -> void:
 	if vehicle != null:
-		exit_vehicle()
+		if vehicle.can_exit():
+			exit_vehicle()
+		else:
+			Game.message.emit("Land and stop before getting out.")
 		return
 	if focus != null:
 		focus.get_meta("action").call()

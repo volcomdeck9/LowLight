@@ -12,6 +12,8 @@ const BRAKE := 22.0
 const COAST := 3.0
 const GRAVITY := 18.0
 const CANOPY_POINTS := 13
+const CEILING := 66.0      # aircraft cannot climb above this; the ward's walls are 70 m
+const TAXI_SPEED := 7.0    # aircraft top speed while on the ground
 
 var world
 var spec := {}
@@ -22,6 +24,12 @@ var turn := 1.8
 var lean := 0.0           # how far the body rolls into a turn (motorcycles)
 var half_width := 1.0
 var cam_offset := Vector3(0.0, 2.2, -6.0)
+var flyer := false        # an aircraft: Space climbs, Shift descends, no wheels needed
+var climb := 9.0          # vertical speed in m/s
+var vy := 0.0
+var clock := 0.0
+var cockpit_cam: Camera3D # only on vehicles with a "cockpit" eye position
+var in_cockpit := false
 
 var speed := 0.0
 var driver: Node3D = null
@@ -43,11 +51,13 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	accel = spec["accel"]
 	turn = spec["turn"]
 	lean = spec.get("lean", 0.0)
+	flyer = spec.get("fly", false)
+	climb = spec.get("climb", 9.0)
 	_top_ratio = spec.get("top_ratio", 0.8)
 
 	var body: Array = spec["body"]
 	var canopy: Array = spec["canopy"]
-	var wheels: Array = spec["wheels"]
+	var wheels: Array = spec.get("wheels", [])
 	var nose: Array = body[0]
 	var tail_st: Array = body[body.size() - 1]
 	var mid: Array = body[body.size() / 2]
@@ -78,7 +88,8 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	skin_opts["metres_per_px"] = _length / 64.0
 	skin_opts["floor"] = mid[2]
 	skin_opts["shoulder"] = mid[3]
-	skin_opts["wheel_radius"] = wheels[0][2]
+	if not wheels.is_empty():
+		skin_opts["wheel_radius"] = wheels[0][2]
 	skin_opts["glow"] = glow_colour
 	var mats := {
 		"paint": w.mat(Tex.noise(rng, colour, 0.02)),
@@ -138,8 +149,11 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		var n1: Array = body[1]
 		var tail_y: float = float(tail_st[2]) + 0.7 * (float(tail_st[4]) - float(tail_st[2]))
 		w.box(Vector3(0.0, tail_y, float(tail_st[0]) - 0.015), Vector3(1.83 * tail_st[1], 0.035, 0.03), mats["tail"], false, shell)  # rear light bar
-		var glow_len: float = float(wheels[0][0]) - float(wheels[wheels.size() - 1][0]) - 0.1
-		var glow_z: float = (float(wheels[0][0]) + float(wheels[wheels.size() - 1][0])) / 2.0
+		var glow_len: float = _length * 0.5
+		var glow_z: float = _nose_z - _length / 2.0
+		if not wheels.is_empty():
+			glow_len = float(wheels[0][0]) - float(wheels[wheels.size() - 1][0]) - 0.1
+			glow_z = (float(wheels[0][0]) + float(wheels[wheels.size() - 1][0])) / 2.0
 		for s in [-1.0, 1.0]:
 			w.box(Vector3(0.52 * n1[1] * s, float(n1[4]) + 0.037, float(n1[0]) - 0.02), Vector3(0.6 * n1[1], 0.02, 0.05), mats["lamp"], false, shell)  # front light strips
 			w.box(Vector3(0.9 * mid[1] * s, float(mid[2]) - 0.03, glow_z), Vector3(0.04, 0.02, glow_len), mats["glow"], false, shell)                  # underglow
@@ -166,6 +180,37 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			]), 0.025, mats["paint"], 0.27 * wing[2] * s)                                                             # swept pylons
 	for part in spec.get("extras", []):
 		w.box(part[1], part[2], mats[part[0]], false, shell)
+	for plate in spec.get("plates", []):      # flat shapes such as wings: [material, outline (x, z), y, thickness]
+		_plate(PackedVector2Array(plate[1]), plate[2], plate[3], mats[plate[0]])
+	for fin in spec.get("fins", []):          # upright shapes: [material, side profile (z, y), half thickness, x]
+		_prism(PackedVector2Array(fin[1]), fin[2], mats[fin[0]], fin[3])
+	for pod in spec.get("pods", []):          # lift thrusters: [x, y, z, radius]
+		for part in [[mats["trim"], pod[3], 0.28, 0.0], [mats["glow"], float(pod[3]) * 0.72, 0.05, -0.15]]:
+			var ring := CylinderMesh.new()
+			ring.top_radius = part[1]
+			ring.bottom_radius = part[1]
+			ring.height = part[2]
+			ring.radial_segments = 14
+			ring.rings = 1
+			var ring_mi := MeshInstance3D.new()
+			ring_mi.mesh = ring
+			ring_mi.material_override = part[0]
+			ring_mi.position = Vector3(pod[0], float(pod[1]) + float(part[3]), pod[2])
+			shell.add_child(ring_mi)
+	if spec.has("cockpit"):                   # pilot's eye position, for the cockpit view
+		cockpit_cam = Camera3D.new()
+		cockpit_cam.position = spec["cockpit"]
+		cockpit_cam.rotation.y = PI           # cameras look along -Z; the nose is +Z
+		cockpit_cam.fov = 78.0
+		cockpit_cam.near = 0.05
+		cockpit_cam.far = 120.0
+		shell.add_child(cockpit_cam)
+		var screen: ShaderMaterial = w.mat(Tex.screen(rng, glow_colour), w.face_uv(1, 1))
+		var eye: Vector3 = spec["cockpit"]
+		w.box(eye + Vector3(0.0, -0.3, 0.62), Vector3(0.92, 0.2, 0.3), mats["trim"], false, shell)   # dash
+		for s in [-1.0, 1.0]:
+			w.box(eye + Vector3(0.22 * s, -0.21, 0.465), Vector3(0.3, 0.13, 0.02), screen, false, shell)  # displays
+			w.box(eye + Vector3(0.44 * s, -0.3, 0.1), Vector3(0.1, 0.1, 0.9), mats["trim"], false, shell)  # side consoles
 
 	# Wheels: [z, x, radius, width]. x = 0 is a single centre wheel.
 	for wh in wheels:
@@ -206,7 +251,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	cam.far = 120.0
 	add_child(cam)
 
-	var verb := "Ride" if lean > 0.0 else "Drive"
+	var verb := "Fly" if flyer else ("Ride" if lean > 0.0 else "Drive")
 	set_meta("prompt", func() -> String: return "E: %s the %s" % [verb, title])
 	set_meta("action", func() -> void: world.player.enter_vehicle(self))
 
@@ -342,6 +387,28 @@ func _prism(profile: PackedVector2Array, half: float, material: ShaderMaterial, 
 	_add_mesh(st, material)
 
 
+## A flat shape (such as a wing) from an outline of (x, z) points, `thick` deep, centred on height y.
+func _plate(outline: PackedVector2Array, y: float, thick: float, material: ShaderMaterial) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tris := Geometry2D.triangulate_polygon(outline)
+	var lo := y - thick / 2.0
+	var hi := y + thick / 2.0
+	for level in [lo, hi]:
+		for i in range(0, tris.size(), 3):
+			_tri(st, _flat(outline[tris[i]], level), _flat(outline[tris[i + 1]], level), _flat(outline[tris[i + 2]], level))
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		_tri(st, _flat(a, lo), _flat(b, lo), _flat(b, hi))
+		_tri(st, _flat(a, lo), _flat(b, hi), _flat(a, hi))
+	_add_mesh(st, material)
+
+
+func _flat(p: Vector2, y: float) -> Vector3:
+	return Vector3(p.x, y, p.y)
+
+
 func _add_mesh(st: SurfaceTool, material: ShaderMaterial) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -370,12 +437,55 @@ func enter(who: Node3D) -> void:
 	driver = who
 	cam.global_position = global_transform * cam_offset
 	_aim_camera()
-	cam.current = true
+	in_cockpit = cockpit_cam != null
+	_use_camera()
 	Game.message.emit("%s  //  %s" % [title, str(spec["kind"]).to_upper()])
 
 
 func leave() -> void:
 	driver = null
+	in_cockpit = false
+
+
+## Switches between the chase view and the cockpit view, where there is one.
+func toggle_camera() -> void:
+	if cockpit_cam == null:
+		return
+	in_cockpit = not in_cockpit
+	if not in_cockpit:
+		cam.global_position = global_transform * cam_offset
+		_aim_camera()
+	_use_camera()
+
+
+func _use_camera() -> void:
+	if in_cockpit:
+		cockpit_cam.current = true
+	else:
+		cam.current = true
+
+
+## Aircraft can only be left once they are down and nearly stopped.
+func can_exit() -> bool:
+	return not flyer or (is_on_floor() and absf(speed) < 3.0)
+
+
+func altitude() -> int:
+	return int(maxf(global_position.y, 0.0))
+
+
+## Compass heading in degrees: 0 is north (-Z), 90 is east (+X).
+func heading() -> int:
+	var f := global_transform.basis.z
+	return int(fposmod(rad_to_deg(atan2(f.x, -f.z)), 360.0))
+
+
+func bank() -> float:
+	return shell.rotation.z
+
+
+func pitch() -> float:
+	return shell.rotation.x
 
 
 ## A clear spot beside the vehicle for the driver to step out to.
@@ -397,6 +507,9 @@ func kmh() -> int:
 
 func _physics_process(delta: float) -> void:
 	if Game.paused:
+		return
+	if flyer:
+		_fly(delta)
 		return
 	var throttle := 0.0
 	var steer := 0.0
@@ -442,6 +555,58 @@ func _physics_process(delta: float) -> void:
 		shell.rotation.z = lerpf(shell.rotation.z, target, minf(1.0, 6.0 * delta))
 
 	if driver != null:
+		_follow_camera(delta)
+
+
+## Flight: W/S thrust, A/D turn, Space climb, Shift descend. The craft hovers
+## when nothing is held, so it can be landed anywhere flat, rooftops included.
+func _fly(delta: float) -> void:
+	var throttle := 0.0
+	var steer := 0.0
+	var lift := 0.0
+	if driver != null:
+		throttle = Input.get_axis("move_back", "move_forward")
+		steer = Input.get_axis("move_right", "move_left")
+		lift = Input.get_axis("sprint", "jump")
+	var grounded := is_on_floor()
+
+	if throttle > 0.0:
+		speed += (accel if speed >= 0.0 else BRAKE) * delta
+	elif throttle < 0.0:
+		speed -= (BRAKE * 0.6 if speed > 0.0 else accel * 0.5) * delta
+	else:
+		speed = move_toward(speed, 0.0, (COAST * 2.0 if grounded else COAST * 0.7) * delta)
+	speed = clampf(speed, -REVERSE_SPEED, TAXI_SPEED if grounded else max_speed)
+	rotate_y(steer * turn * delta)
+
+	# With no pilot it settles to the ground instead of hanging in the air.
+	var want := lift * climb if driver != null else -4.0
+	if global_position.y >= CEILING and want > 0.0:
+		want = 0.0
+	vy = move_toward(vy, want, 22.0 * delta)
+	if grounded and want <= 0.0:
+		vy = -0.5  # keep contact with the ground
+
+	var forward := global_transform.basis.z
+	velocity = Vector3(forward.x * speed, vy, forward.z * speed)
+	move_and_slide()
+	var actual := Vector3(velocity.x, 0.0, velocity.z).dot(forward)
+	if absf(actual) < absf(speed):
+		speed = lerpf(speed, actual, 0.5)  # clipping a tower costs speed
+	if is_on_ceiling() and vy > 0.0:
+		vy = 0.0
+
+	# Bank into turns, nose up when climbing, and a slight bob while hovering.
+	clock += delta
+	var airborne := not is_on_floor()
+	var roll := -steer * 0.55 * clampf(absf(speed) / 14.0, 0.25, 1.0) if airborne else 0.0
+	var tilt := clampf(-vy * 0.025 + speed * 0.004, -0.3, 0.3) if airborne else 0.0
+	var ease := minf(1.0, 5.0 * delta)
+	shell.rotation.z = lerpf(shell.rotation.z, roll, ease)
+	shell.rotation.x = lerpf(shell.rotation.x, tilt, ease)
+	shell.position.y = lerpf(shell.position.y, sin(clock * 2.0) * 0.05 if airborne else 0.0, ease)
+
+	if driver != null and not in_cockpit:
 		_follow_camera(delta)
 
 

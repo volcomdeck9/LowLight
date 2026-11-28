@@ -24,6 +24,8 @@ way up from courier to owning a piece of the ward.
   courier van, off-roader, muscle coupe, shuttle bus, buggy, motorcycle). They are free
   and always there for now; buying, fuel and damage are not modelled.
 - Street characters: walkers and dancers with varied looks.
+- A VTOL aircraft (HALCYON) by the north wall: hover flight, rooftop landings, cockpit and
+  chase views, flight HUD.
 
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.

@@ -4,7 +4,8 @@ Single-player life sim in a neon sci-fi dystopia, rendered in a PS1 style.
 Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the game design.
 
 ## Run
-Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
+Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc; C switches
+view in the aircraft.
 
 ## Layout
 - `project.godot` - window is 1280x960; the 3D view renders at 320x240 (see main.gd).
@@ -24,7 +25,9 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
   from cross-section tables, shared neon trim, arcade driving, chase camera. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
-- `scripts/vehicles.gd` - the fleet: ten recipes (shape tables, colours, wheels, handling,
+- `scripts/flight_hud.gd` - heading tape, speed and altitude readouts and cockpit horizon,
+  drawn while piloting an aircraft.
+- `scripts/vehicles.gd` - the fleet: eleven recipes, ten ground vehicles and one aircraft (shape tables, colours, wheels, handling,
   extra parts, parking spot). Add or change vehicles here, not in car.gd. All vehicles are
   original designs with invented names; do not copy real cars or use real brand names.
 - `scripts/computer.gd` - the apartment computer, a cyberdeck console (STATUS and POKER
@@ -76,4 +79,5 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
 ## Testing without a screen
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=poker` opens the poker module and
-`LOWLIGHT_DRIVE=n` starts in vehicle n.
+`LOWLIGHT_DRIVE=n` starts in vehicle n (add `LOWLIGHT_ALT=30` to start an aircraft in the air,
+`LOWLIGHT_VIEW=chase` for its outside view).

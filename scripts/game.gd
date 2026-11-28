@@ -38,6 +38,7 @@ func _setup_input() -> void:
 		"sprint": KEY_SHIFT,
 		"jump": KEY_SPACE,
 		"interact": KEY_E,
+		"camera": KEY_C,
 	}
 	for action in keys:
 		if not InputMap.has_action(action):

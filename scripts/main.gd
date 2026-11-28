@@ -5,6 +5,7 @@ extends Control
 const World := preload("res://scripts/world.gd")
 const Player := preload("res://scripts/player.gd")
 const Computer := preload("res://scripts/computer.gd")
+const FlightHud := preload("res://scripts/flight_hud.gd")
 const POST := preload("res://shaders/post.gdshader")
 const PIXEL_SCALE := 4  # 1280x960 / 4 = 320x240
 
@@ -17,6 +18,7 @@ var toast_time := 0.0
 var frames := 0
 var build_id := "?"
 var computer: Control
+var flight_hud: Control
 var help: Label
 
 
@@ -53,6 +55,8 @@ func _ready() -> void:
 
 	build_id = _build_id()
 	_build_hud()
+	flight_hud = FlightHud.new()
+	add_child(flight_hud)
 	computer = Computer.new()
 	add_child(computer)
 	world.computer_used.connect(computer.open)
@@ -132,6 +136,8 @@ func _input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event.is_action_pressed("interact"):
 		player.interact()
+	elif event.is_action_pressed("camera") and player.vehicle != null:
+		player.vehicle.toggle_camera()
 
 
 func _process(delta: float) -> void:
@@ -144,11 +150,17 @@ func _process(delta: float) -> void:
 	if hint != "":
 		lines.append(hint)
 	var driving: bool = player.vehicle != null
-	if driving:
+	var flying: bool = driving and player.vehicle.flyer
+	if driving and not flying:
 		lines.append("%d KM/H" % player.vehicle.kmh())
+	flight_hud.show_for(player.vehicle if flying else null)
 	stats.text = "\n".join(lines)
 	prompt.text = player.prompt()
-	var keys := "WASD drive   Space brake   E get out" if driving else "WASD move   Shift run   Space jump   E use   Esc free mouse"
+	var keys := "WASD move   Shift run   Space jump   E use   Esc free mouse"
+	if flying:
+		keys = "W/S thrust   A/D turn   Space up   Shift down   C view   E get out (landed)"
+	elif driving:
+		keys = "WASD drive   Space brake   E get out"
 	help.text = keys + "      build " + build_id
 
 	toast_time = maxf(0.0, toast_time - delta)
@@ -161,7 +173,9 @@ func _process(delta: float) -> void:
 # LOWLIGHT_CAM="x,y,z,yaw_degrees" places the player.
 # LOWLIGHT_SHOT="/path/out.png" saves a frame after 60 frames, then quits.
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
-# LOWLIGHT_DRIVE=n starts in vehicle n (1 = first in vehicles.gd).
+# LOWLIGHT_DRIVE=n starts in vehicle n (1 = first in vehicles.gd); with it,
+# LOWLIGHT_ALT=metres starts an aircraft in the air and LOWLIGHT_VIEW=chase
+# starts it in the chase view.
 
 func _apply_debug_camera() -> void:
 	var pc := OS.get_environment("LOWLIGHT_PC")
@@ -176,7 +190,17 @@ func _apply_debug_camera() -> void:
 				computer.queue_redraw()).call_deferred()
 	var drive := OS.get_environment("LOWLIGHT_DRIVE")
 	if drive != "":
-		player.enter_vehicle.call_deferred(world.cars[clampi(int(drive) - 1, 0, world.cars.size() - 1)])
+		var car: Node3D = world.cars[clampi(int(drive) - 1, 0, world.cars.size() - 1)]
+		player.enter_vehicle.call_deferred(car)
+		var at := OS.get_environment("LOWLIGHT_CAM").split_floats(",")
+		if at.size() >= 4:  # with LOWLIGHT_DRIVE, LOWLIGHT_CAM places the vehicle instead
+			car.global_position = Vector3(at[0], car.global_position.y, at[2])
+			car.rotation.y = deg_to_rad(at[3])
+		var alt := OS.get_environment("LOWLIGHT_ALT")
+		if alt != "":
+			car.global_position.y = float(alt)
+		if OS.get_environment("LOWLIGHT_VIEW") == "chase":
+			car.toggle_camera.call_deferred()
 	var spec := OS.get_environment("LOWLIGHT_CAM")
 	if spec == "":
 		return
