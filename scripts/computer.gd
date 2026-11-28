@@ -1,40 +1,59 @@
 extends Control
-## The apartment computer: a keyboard-driven terminal drawn over the game.
-## Screens: "home" (account summary) and "poker" (five-card draw for credits).
+## The apartment computer: a cyberdeck console drawn over the game.
+## Modules: STATUS (account and vitals) and POKER (five-card draw for credits).
 ## Game time is paused while it is open. main.gd forwards key presses here.
+##
+## Look: dark visor glass, cyan readouts, amber for values, magenta accents,
+## chamfered panels with corner brackets and segmented meters. Everything is
+## drawn in _draw on the 1280x960 canvas.
 
 signal closed
 
 const Poker := preload("res://scripts/poker.gd")
+const HEAD := preload("res://fonts/ChakraPetch-SemiBold.ttf")
+const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
 
-const PANEL := Rect2(180, 140, 920, 680)
-const BACK := Color(0.01, 0.05, 0.04, 0.95)
-const GREEN := Color(0.3, 1.0, 0.5)
-const DIM := Color(0.18, 0.55, 0.3)
-const AMBER := Color(1.0, 0.8, 0.25)
-const RED_SUIT := Color(1.0, 0.3, 0.5)
-const DARK_SUIT := Color(0.75, 0.95, 1.0)
-const CARD_SIZE := Vector2(130, 180)
-const CARD_GAP := 24.0
-const CARD_TOP := 410.0
+const BG := Color("04050b")
+const PANEL := Color("0b1020")
+const PANEL2 := Color("111a30")
+const LINE := Color("1a2742")
+const LINE2 := Color("2c4268")
+const FG := Color("d6e5ef")
+const MUTE := Color("8097aa")
+const CYAN := Color("4fd6e8")
+const CYAN2 := Color("27a3b4")
+const CYAN_BG := Color("0e2f38")
+const AMBER := Color("f2b441")
+const AMBER_BG := Color("2f240c")
+const MAGENTA := Color("ff3d9a")
+const GREEN := Color("4dffb0")
+const BAD := Color("ef6b5c")
+const INK := Color("04050b")
+
+const BAR := Rect2(80, 70, 1120, 76)
+const SIDE := Rect2(80, 162, 250, 660)
+const MAIN := Rect2(346, 162, 854, 660)
+const KEYS := Rect2(80, 838, 1120, 48)
+const CARD_SIZE := Vector2(120, 170)
+const CARD_GAP := 20.0
+const CARD_TOP := 478.0
 const BETS := [5, 10, 25, 50]
+const MODULES := ["status", "poker"]
 
-var mode := "home"
+var mode := "status"
 var poker := Poker.new()
 var bet_index := 1
 var note := ""
-var font: Font
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	font = ThemeDB.fallback_font
 
 
 func open() -> void:
-	mode = "home"
+	mode = "status"
 	note = ""
 	visible = true
 	Game.paused = true
@@ -51,11 +70,14 @@ func handle_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var key: int = event.physical_keycode
-	if mode == "home":
-		if key == KEY_1:
-			mode = "poker"
+	if key == KEY_TAB:
+		if mode == "poker" and poker.state == "hold":
+			note = "FINISH THE HAND FIRST"
+		else:
+			mode = MODULES[(MODULES.find(mode) + 1) % MODULES.size()]
 			note = ""
-		elif key == KEY_E or key == KEY_ESCAPE:
+	elif mode == "status":
+		if key == KEY_E or key == KEY_ESCAPE:
 			close()
 			return
 	else:
@@ -67,7 +89,7 @@ func _poker_key(key: int) -> void:
 	var deal_key := key == KEY_SPACE or key == KEY_ENTER or key == KEY_KP_ENTER
 	if key == KEY_ESCAPE:
 		poker.state = "bet"  # leaving mid-hand forfeits the bet
-		mode = "home"
+		mode = "status"
 		note = ""
 		return
 	match poker.state:
@@ -87,6 +109,7 @@ func _poker_key(key: int) -> void:
 		"hold":
 			if key >= KEY_1 and key <= KEY_5:
 				poker.toggle_hold(key - KEY_1)
+				note = ""
 			elif deal_key:
 				poker.draw()
 				var win: int = BETS[bet_index] * poker.multiplier()
@@ -98,68 +121,220 @@ func _poker_key(key: int) -> void:
 				note = ""
 
 
-# --- drawing -------------------------------------------------------------------
+# --- drawing helpers -----------------------------------------------------------
 
-func _text(pos: Vector2, text: String, size: int, colour: Color) -> void:
-	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
+func _t(font: Font, pos: Vector2, text: String, size: int, colour: Color,
+		align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	draw_string(font, pos, text, align, width, size, colour)
 
 
-func _centred(y: float, text: String, size: int, colour: Color) -> void:
-	draw_string(font, Vector2(PANEL.position.x, y), text, HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x, size, colour)
+## Rectangle with the top-right and bottom-left corners cut off.
+func _chamfer(r: Rect2, cut: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		r.position, Vector2(r.end.x - cut, r.position.y), Vector2(r.end.x, r.position.y + cut),
+		r.end, Vector2(r.position.x + cut, r.end.y), Vector2(r.position.x, r.end.y - cut),
+	])
 
+
+func _module(r: Rect2, cut: float, fill: Color, border: Color, width := 2.0) -> void:
+	var pts := _chamfer(r, cut)
+	draw_colored_polygon(pts, fill)
+	pts.append(pts[0])
+	draw_polyline(pts, border, width)
+
+
+func _brackets(r: Rect2, colour: Color) -> void:
+	var leg := 18.0
+	draw_polyline(PackedVector2Array([r.position + Vector2(0, leg), r.position, r.position + Vector2(leg, 0)]), colour, 3.0)
+	draw_polyline(PackedVector2Array([r.end - Vector2(0, leg), r.end, r.end - Vector2(leg, 0)]), colour, 3.0)
+
+
+## Small filled label with a slanted right edge.
+func _tag(pos: Vector2, text: String, fill: Color) -> float:
+	var w := MONO.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 18.0
+	draw_colored_polygon(PackedVector2Array([
+		pos, pos + Vector2(w, 0), pos + Vector2(w - 6, 20), pos + Vector2(0, 20)]), fill)
+	_t(MONO, pos + Vector2(7, 15), text, 13, INK)
+	return w
+
+
+## Outlined pill; filled when `solid`.
+func _pill(pos: Vector2, text: String, colour: Color, solid := false, size := 14) -> float:
+	var w := MONO.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 18.0
+	var r := Rect2(pos, Vector2(w, size + 10.0))
+	if solid:
+		draw_rect(r, colour)
+	else:
+		draw_rect(r, colour, false, 1.5)
+	_t(MONO, pos + Vector2(9, size + 3.0), text, size, INK if solid else colour)
+	return w
+
+
+## Row of skewed segments, `value` from 0 to 1.
+func _meter(pos: Vector2, value: float, colour: Color, segments := 16) -> void:
+	var lit := int(round(clampf(value, 0.0, 1.0) * segments))
+	for i in segments:
+		var x := pos.x + 12.0 * float(i)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(x + 4, pos.y), Vector2(x + 12, pos.y), Vector2(x + 8, pos.y + 14), Vector2(x, pos.y + 14)]),
+			colour if i < lit else LINE)
+
+
+func _stat(x: float, label: String, value: String, colour: Color) -> void:
+	var r := Rect2(x, BAR.position.y + 12.0, 148, 52)
+	draw_rect(r, Color(CYAN, 0.05))
+	draw_rect(Rect2(r.position, Vector2(3, r.size.y)), colour)
+	_t(MONO, r.position + Vector2(14, 18), label, 12, MUTE)
+	_t(HEAD, r.position + Vector2(14, 44), value, 22, colour)
+
+
+# --- screens -------------------------------------------------------------------
 
 func _draw() -> void:
-	draw_rect(PANEL, BACK)
-	draw_rect(PANEL, DIM, false, 3.0)
-	if mode == "home":
-		_draw_home()
+	# Visor glass with a faint grid.
+	draw_rect(Rect2(Vector2.ZERO, size), Color(BG, 0.94))
+	var x := 0.0
+	while x < size.x:
+		draw_line(Vector2(x, 0), Vector2(x, size.y), Color(CYAN, 0.04))
+		x += 32.0
+	var y := 0.0
+	while y < size.y:
+		draw_line(Vector2(0, y), Vector2(size.x, y), Color(CYAN, 0.04))
+		y += 32.0
+
+	_draw_bar()
+	_draw_side()
+	_module(MAIN, 18.0, Color(PANEL2, 0.95), LINE2)
+	_brackets(MAIN, MAGENTA)
+	if mode == "status":
+		_draw_status()
 	else:
 		_draw_poker()
+	_draw_keys()
+
+	# Scanlines over everything.
+	y = 0.0
+	while y < size.y:
+		draw_line(Vector2(0, y), Vector2(size.x, y), Color(0, 0, 0, 0.16))
+		y += 4.0
 
 
-func _draw_home() -> void:
-	var lines := [
-		"WARDNET // RESIDENT TERMINAL",
-		"Unit 4-C, Tallow Ward",
-		"",
-		"DAY %d   %s" % [Game.day, Game.clock_text()],
-		"",
-		"BALANCE ........ %d cr" % Game.credits,
-		"DEBT ........... %d cr" % Game.debt,
-		"RENT (nightly) . %d cr" % Game.RENT,
-		"DELIVERIES ..... %d" % Game.deliveries,
-		"",
-		"NOTICES",
-		"> Courier work: amber terminal, street level.",
-		"> Debt over %d cr means eviction." % Game.EVICT_DEBT,
-		"",
-		"PROGRAMS",
-		"[1] Poker (five-card draw)",
-		"",
-		"[E] or [Esc] log off",
+func _draw_bar() -> void:
+	_module(BAR, 14.0, PANEL, LINE2)
+	var c := BAR.position + Vector2(34, 38)
+	draw_colored_polygon(PackedVector2Array([
+		c + Vector2(0, -17), c + Vector2(17, 0), c + Vector2(0, 17), c + Vector2(-17, 0)]), MAGENTA)
+	draw_colored_polygon(PackedVector2Array([
+		c + Vector2(0, -7), c + Vector2(7, 0), c + Vector2(0, 7), c + Vector2(-7, 0)]), PANEL)
+	_t(HEAD, BAR.position + Vector2(64, 38), "T A L L O W   D E C K", 24, FG)
+	_t(MONO, BAR.position + Vector2(64, 60), "WARDNET // UNIT 4-C", 12, CYAN)
+
+	var sx := BAR.end.x - 12.0 - 4.0 * 156.0
+	_stat(sx, "DAY", "%d  %s" % [Game.day, Game.clock_text()], CYAN)
+	_stat(sx + 156.0, "CREDITS", "%d CR" % Game.credits, AMBER)
+	_stat(sx + 312.0, "DEBT", "%d CR" % Game.debt, BAD if Game.debt > 0 else MUTE)
+	_stat(sx + 468.0, "LINK", "ONLINE", GREEN)
+
+
+func _draw_side() -> void:
+	_module(SIDE, 18.0, Color(PANEL2, 0.95), LINE2)
+	_brackets(SIDE, MAGENTA)
+	var p := SIDE.position
+	draw_rect(Rect2(p + Vector2(1, 1), Vector2(SIDE.size.x - 20, 40)), Color(CYAN, 0.08))
+	_tag(p + Vector2(14, 11), "NAV", CYAN)
+	_t(HEAD, p + Vector2(66, 28), "MODULES", 16, FG)
+
+	var entries := [["status", "STATUS"], ["poker", "POKER"], ["", "JOBS"], ["", "MARKET"]]
+	for i in entries.size():
+		var r := Rect2(p + Vector2(14, 60 + 52 * i), Vector2(SIDE.size.x - 28, 42))
+		var live: bool = entries[i][0] != ""
+		var selected: bool = live and entries[i][0] == mode
+		_module(r, 8.0, CYAN if selected else Color(1, 1, 1, 0.03), CYAN if selected else LINE, 1.0)
+		_t(HEAD, r.position + Vector2(14, 28), entries[i][1], 17, INK if selected else (FG if live else LINE2))
+		if not live:
+			_t(MONO, r.position + Vector2(r.size.x - 74, 27), "OFFLINE", 11, LINE2)
+
+	var v := p + Vector2(18, 300)
+	_t(MONO, v, "V I T A L S", 12, CYAN2)
+	draw_line(v + Vector2(0, 10), v + Vector2(SIDE.size.x - 36, 10), LINE)
+	var rows := [
+		["FOOD", Game.hunger / 100.0, GREEN, "%d%%" % int(Game.hunger)],
+		["ENERGY", Game.energy / 100.0, CYAN, "%d%%" % int(Game.energy)],
+		["DEBT LOAD", float(Game.debt) / float(Game.EVICT_DEBT), MAGENTA, "%d/%d" % [Game.debt, Game.EVICT_DEBT]],
 	]
-	var y := PANEL.position.y + 56.0
-	for line in lines:
-		_text(Vector2(PANEL.position.x + 40.0, y), line, 26, GREEN)
-		y += 34.0
+	for i in rows.size():
+		var at := v + Vector2(0, 40 + 64 * i)
+		_t(MONO, at, rows[i][0], 12, MUTE)
+		_t(MONO, at + Vector2(0, 0), rows[i][3], 12, rows[i][2], HORIZONTAL_ALIGNMENT_RIGHT, SIDE.size.x - 36)
+		_meter(at + Vector2(0, 10), rows[i][1], rows[i][2])
+
+	_t(MONO, p + Vector2(18, SIDE.size.y - 46), "DECK OS 2.1", 12, LINE2)
+	_t(MONO, p + Vector2(18, SIDE.size.y - 26), "NODE TW-04C", 12, LINE2)
+
+
+func _main_header(tag: String, title: String, tag_colour: Color) -> void:
+	var p := MAIN.position
+	draw_rect(Rect2(p + Vector2(1, 1), Vector2(MAIN.size.x - 20, 40)), Color(CYAN, 0.08))
+	draw_line(p + Vector2(0, 41), p + Vector2(MAIN.size.x, 41), LINE2)
+	var w := _tag(p + Vector2(14, 11), tag, tag_colour)
+	_t(HEAD, p + Vector2(24 + w, 28), title, 16, FG)
+
+
+func _draw_status() -> void:
+	_main_header("SYS-01", "RESIDENT STATUS", CYAN)
+	var p := MAIN.position + Vector2(30, 90)
+	var rows := [
+		["RESIDENT", "Unit 4-C, Tallow Ward", FG],
+		["BALANCE", "%d cr" % Game.credits, AMBER],
+		["DEBT", "%d cr" % Game.debt, BAD if Game.debt > 0 else FG],
+		["RENT", "%d cr, charged nightly" % Game.RENT, FG],
+		["DELIVERIES", "%d completed" % Game.deliveries, FG],
+	]
+	for i in rows.size():
+		var at := p + Vector2(0, 44 * i)
+		_t(MONO, at, rows[i][0], 15, MUTE)
+		_t(MONO, at + Vector2(200, 0), rows[i][1], 20, rows[i][2])
+		draw_line(at + Vector2(0, 14), at + Vector2(MAIN.size.x - 60, 14), LINE)
+
+	var n := p + Vector2(0, 270)
+	_t(MONO, n, "N O T I C E S", 13, CYAN2)
+	var notices := [
+		["WORK", CYAN, "Courier jobs at the amber terminal, street level."],
+		["WARN", AMBER, "Debt over %d cr means eviction." % Game.EVICT_DEBT],
+		["INFO", GREEN, "Poker module online. Play responsibly."],
+	]
+	for i in notices.size():
+		var at := n + Vector2(0, 26 + 42 * i)
+		var w := _pill(at, notices[i][0], notices[i][1])
+		_t(MONO, at + Vector2(w + 14, 19), notices[i][2], 17, FG)
 
 
 func _draw_poker() -> void:
-	var left := PANEL.position.x + 40.0
-	var top := PANEL.position.y
-	_text(Vector2(left, top + 50.0), "WARDNET CASINO // FIVE-CARD DRAW", 28, GREEN)
-	_text(Vector2(left, top + 96.0), "CREDITS  %d" % Game.credits, 26, AMBER)
-	_text(Vector2(left + 320.0, top + 96.0), "BET  %d" % BETS[bet_index], 26, AMBER)
+	_main_header("CAS-02", "FIVE-CARD DRAW  //  JACKS OR BETTER", MAGENTA)
+	var p := MAIN.position + Vector2(30, 76)
 
-	# Pay table, three columns. The winning line lights up.
+	_t(MONO, p + Vector2(0, 16), "BET", 13, MUTE)
+	var bx := p.x + 52.0
+	for i in BETS.size():
+		var chosen := i == bet_index
+		var r := Rect2(bx, p.y - 2.0, 62, 28)
+		_module(r, 7.0, CYAN_BG if chosen else Color(0, 0, 0, 0), CYAN if chosen else LINE2, 1.5)
+		_t(MONO, r.position + Vector2(0, 20), str(BETS[i]), 16, CYAN if chosen else MUTE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		bx += 72.0
+	_t(MONO, p + Vector2(380, 16), "CREDITS", 13, MUTE)
+	_t(HEAD, p + Vector2(462, 20), "%d" % Game.credits, 26, AMBER)
+
+	# Pay table, three columns. The winning entry fills in.
 	for i in Poker.PAYOUTS.size():
 		var entry: Array = Poker.PAYOUTS[i]
-		var pos := Vector2(left + 290.0 * float(i % 3), top + 146.0 + 30.0 * float(i / 3))
 		var won := poker.state == "result" and poker.outcome == i
-		_text(pos, "%s  x%d" % [entry[0], entry[1]], 19, AMBER if won else DIM)
+		var at := p + Vector2(265.0 * float(i % 3), 56.0 + 34.0 * float(i / 3))
+		_pill(at, "%s x%d" % [entry[0], entry[1]], AMBER if won else LINE2, won, 13)
+		if not won:
+			_t(MONO, at + Vector2(9, 16), "%s x%d" % [entry[0], entry[1]], 13, MUTE)
 
 	var total := CARD_SIZE.x * 5.0 + CARD_GAP * 4.0
-	var x := PANEL.position.x + (PANEL.size.x - total) / 2.0
+	var x := MAIN.position.x + (MAIN.size.x - total) / 2.0
 	for i in 5:
 		var rect := Rect2(Vector2(x + (CARD_SIZE.x + CARD_GAP) * float(i), CARD_TOP), CARD_SIZE)
 		if poker.state == "bet":
@@ -167,40 +342,35 @@ func _draw_poker() -> void:
 		else:
 			_draw_card(rect, poker.hand[i], poker.held[i])
 			if poker.state == "hold":
-				var tag := "[%d] HELD" % (i + 1) if poker.held[i] else "[%d] hold" % (i + 1)
-				draw_string(font, Vector2(rect.position.x, rect.end.y + 34.0), tag,
-					HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 20, AMBER if poker.held[i] else DIM)
+				var label := "[%d] HELD" % (i + 1) if poker.held[i] else "[%d] HOLD" % (i + 1)
+				var w := MONO.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 18.0
+				_pill(Vector2(rect.position.x + (rect.size.x - w) / 2.0, rect.end.y + 12.0), label,
+					AMBER if poker.held[i] else LINE2, poker.held[i], 13)
+				if not poker.held[i]:
+					_t(MONO, Vector2(rect.position.x + (rect.size.x - w) / 2.0 + 9.0, rect.end.y + 28.0), label, 13, MUTE)
 
 	if note != "":
-		_centred(top + 560.0, note, 30, AMBER)
-	var keys := ""
-	match poker.state:
-		"bet":
-			keys = "[A]/[D] change bet     [Space] deal     [Esc] back"
-		"hold":
-			keys = "[1]-[5] hold or release     [Space] draw     [Esc] quit hand"
-		"result":
-			keys = "[Space] next hand     [Esc] back"
-	_centred(top + 640.0, keys, 22, GREEN)
+		var good := poker.state == "result" and poker.outcome >= 0
+		_t(HEAD, Vector2(MAIN.position.x, MAIN.end.y - 60.0), note, 28, AMBER if good else MUTE,
+			HORIZONTAL_ALIGNMENT_CENTER, MAIN.size.x)
 
 
 func _draw_card_back(rect: Rect2) -> void:
-	draw_rect(rect, Color(0.03, 0.12, 0.09))
-	draw_rect(rect, DIM, false, 3.0)
-	var step := 20.0
-	var y := rect.position.y + 12.0
-	while y < rect.end.y - 8.0:
-		draw_line(Vector2(rect.position.x + 12.0, y), Vector2(rect.end.x - 12.0, y), Color(0.08, 0.3, 0.18), 2.0)
-		y += step
+	_module(rect, 12.0, PANEL, LINE2)
+	var c := rect.get_center()
+	for k in 3:
+		var s := 46.0 - 14.0 * float(k)
+		draw_polyline(PackedVector2Array([
+			c + Vector2(0, -s), c + Vector2(s * 0.7, 0), c + Vector2(0, s), c + Vector2(-s * 0.7, 0), c + Vector2(0, -s)]),
+			Color(CYAN2, 0.7 - 0.2 * float(k)), 2.0)
 
 
 func _draw_card(rect: Rect2, card: int, is_held: bool) -> void:
 	var suit := card % 4
-	var colour := RED_SUIT if suit == Poker.HEARTS or suit == Poker.DIAMONDS else DARK_SUIT
-	draw_rect(rect, Color(0.03, 0.09, 0.08))
-	draw_rect(rect, AMBER if is_held else GREEN, false, 5.0 if is_held else 3.0)
-	_text(rect.position + Vector2(12.0, 46.0), Poker.RANK_NAMES[card / 4], 42, colour)
-	_draw_suit(rect.position + Vector2(rect.size.x / 2.0, rect.size.y * 0.62), 34.0, suit, colour)
+	var colour := MAGENTA if suit == Poker.HEARTS or suit == Poker.DIAMONDS else FG
+	_module(rect, 12.0, AMBER_BG if is_held else PANEL, AMBER if is_held else CYAN, 3.0 if is_held else 2.0)
+	_t(HEAD, rect.position + Vector2(12, 44), Poker.RANK_NAMES[card / 4], 40, colour)
+	_draw_suit(rect.position + Vector2(rect.size.x / 2.0, rect.size.y * 0.64), 32.0, suit, colour)
 
 
 func _draw_suit(c: Vector2, r: float, suit: int, colour: Color) -> void:
@@ -225,3 +395,17 @@ func _draw_suit(c: Vector2, r: float, suit: int, colour: Color) -> void:
 			draw_circle(c + Vector2(-0.5 * r, 0.15 * r), 0.45 * r, colour)
 			draw_circle(c + Vector2(0.5 * r, 0.15 * r), 0.45 * r, colour)
 			draw_colored_polygon(stem, colour)
+
+
+func _draw_keys() -> void:
+	_module(KEYS, 10.0, PANEL, LINE2)
+	var keys := "[TAB] NEXT MODULE     [E] / [ESC] LOG OFF"
+	if mode == "poker":
+		match poker.state:
+			"bet":
+				keys = "[A] [D] BET     [SPACE] DEAL     [TAB] NEXT MODULE     [ESC] BACK"
+			"hold":
+				keys = "[1]-[5] HOLD / RELEASE     [SPACE] DRAW     [ESC] QUIT HAND"
+			"result":
+				keys = "[SPACE] NEXT HAND     [TAB] NEXT MODULE     [ESC] BACK"
+	_t(MONO, KEYS.position + Vector2(0, 31), keys, 16, CYAN, HORIZONTAL_ALIGNMENT_CENTER, KEYS.size.x)

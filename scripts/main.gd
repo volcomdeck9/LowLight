@@ -172,6 +172,7 @@ func _apply_debug_camera() -> void:
 				computer.mode = "poker"
 				computer.poker.deal()
 				computer.poker.toggle_hold(0)
+				computer.poker.toggle_hold(3)
 				computer.queue_redraw()).call_deferred()
 	if OS.get_environment("LOWLIGHT_DRIVE") != "":
 		player.enter_vehicle.call_deferred(world.car)

@@ -17,8 +17,10 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
 - `scripts/player.gd` - first-person controller, interaction raycast, getting in and out
   of the car.
 - `scripts/car.gd` - the drivable car: body built from code, arcade driving, chase camera.
-- `scripts/computer.gd` - the apartment computer screen (account summary, poker), drawn
-  with `_draw` and driven by keys forwarded from main.gd.
+- `scripts/computer.gd` - the apartment computer, a cyberdeck console (STATUS and POKER
+  modules) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
+  chamfered panels, brackets and meters follow the user's "Exosuit Command Deck" artifact;
+  keep new modules in that style. Fonts are in `fonts/` (Chakra Petch, IBM Plex Mono, OFL).
 - `scripts/poker.gd` - five-card draw (Jacks or Better) rules and hand scoring.
 - `scripts/npc.gd` - street characters: `models/character.fbx` (Mixamo rig plus the dance)
   with `models/character_painted.res` as the mesh. Walkers follow the street grid using a
@@ -58,5 +60,5 @@ Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc.
 
 ## Testing without a screen
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
-saves a frame after 60 frames and quits. `LOWLIGHT_PC=poker` opens the poker screen and
+saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=poker` opens the poker module and
 `LOWLIGHT_DRIVE=1` starts in the car.
