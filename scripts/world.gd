@@ -436,7 +436,7 @@ func _spawn_npcs() -> void:
 		looks.append(body)
 
 	for n in WALKER_COUNT:
-		var npc := Npc.new()
+		var npc: Node3D = Npc.new()
 		add_child(npc)
 		npc.setup(self, rng, looks[n % looks.size()], n % Npc.WALKS.size(), rng.randf_range(1.58, 1.78))
 
@@ -448,7 +448,7 @@ func _spawn_npcs() -> void:
 		intersection(1, 1) + Vector3(-corner, 0.0, corner),
 	]
 	for n in spots.size():
-		var npc := Npc.new()
+		var npc: Node3D = Npc.new()
 		npc.position = spots[n]
 		npc.rotation.y = rng.randf() * TAU
 		add_child(npc)
