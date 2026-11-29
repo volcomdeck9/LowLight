@@ -212,9 +212,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   Mixamo FBX files). The rig is Z-up, so root motion is removed in scene space; each
   clip records its natural ground speed, which `hero.move` uses to keep the feet from sliding.
 - `tools/bake_figure.gd` - turns a textured, unrigged model into a vertex-coloured mesh
-  (subdivides it, samples the texture, drops the UVs). Made `models/droid.res`, the TV-headed
-  robot standing in the penthouse (`world._place_figure`); he has no skeleton, so he is a
-  fixed pose.
+  (subdivides it, samples the texture, drops the UVs), to be stood in the world with
+  `world._place_figure`. Nothing uses it at present (the test robot it made was removed); such a
+  figure has no skeleton, so it is a fixed pose.
 - `tools/extract_stand.gd` - makes `models/anims/stand.res`, her standing pose.
 - `tools/extract_walks.gd` - turns Mixamo walk FBX files into small on-the-spot loops in
   `models/anims/`. The source FBX files are not in the repo.

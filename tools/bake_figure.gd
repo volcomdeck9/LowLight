@@ -9,7 +9,7 @@ extends SceneTree
 ##   godot --headless --path <scratch> -s res://bake_figure.gd
 
 const SRC := "res://guy.glb"
-const OUT := "/home/claude/lowlight/models/droid.res"
+const OUT := "res://figure.res"   # copy the result into the game's models/ folder
 const LEVELS := 2
 
 var img: Image

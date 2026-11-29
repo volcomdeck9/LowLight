@@ -106,7 +106,6 @@ func _ready() -> void:
 	ring_traffic.setup(self, "ring")
 	add_child(ring_traffic)
 	_spawn_roommate()
-	_place_figure(load("res://models/droid.res"), APT + Vector3(-5.2, 0.0, 4.1), PI / 2.0, 1.85)
 	make_offers()
 	combat = Combat.new()
 	add_child(combat)
