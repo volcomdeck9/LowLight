@@ -45,6 +45,16 @@ way up from courier to owning a piece of the ward.
 - Two more vehicles south of the apartment: PETREL, a tilt-wing flyer, and LANCE, an
   open-wheel track car.
 
+- Home is now a penthouse on Harbour Tower on the east coast: glass wall onto the sea, balcony,
+  landing pad with the hover car, kitchen (cheap meals), bed, computer, courier uplink. A lift
+  goes to the street below and a tube to Tallow Ward.
+- The loop: take a contract (three on the computer's JOBS screen, or a random one from any amber
+  terminal), carry it across the island, beat the express clock for +50%, get paid. 22 drop
+  points, three of them reachable only by air. Deliveries raise your rank (five ranks, +15% fees
+  each). Money goes on rent, food and instalments on the lease; paying off 4,000 cr ends the rent.
+- Atmosphere pass: glowing kerb lines per district, a lit coastline, rooftop clutter and neon,
+  twice the street lamps, hover traffic threading the streets, a far city across the water.
+
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.
 2. A second job type with a different rhythm (e.g. repair minigame or stall shifts).

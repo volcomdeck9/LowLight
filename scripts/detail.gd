@@ -36,7 +36,6 @@ func build(world) -> void:
 	_furniture()
 	_overhead()
 	_alleys()
-	_apartment()
 	for material in batches:
 		var mi := MeshInstance3D.new()
 		mi.mesh = batches[material].commit()
@@ -418,27 +417,3 @@ func _alleys() -> void:
 
 
 # --- apartment -----------------------------------------------------------------
-
-func _apartment() -> void:
-	var o: Vector3 = w.APT
-	var rug: ShaderMaterial = w.mat(Tex.fabric(rng, Color(0.42, 0.12, 0.16)), w.face_uv(2, 2))
-	w.box(o + Vector3(-0.2, 0.012, 0.3), Vector3(2.2, 0.024, 1.5), rug)
-	# Bedside table with a lamp.
-	w.box(o + Vector3(-2.2, 0.25, 0.32), Vector3(0.5, 0.5, 0.45), m["wood"], true)
-	w.box(o + Vector3(-2.2, 0.56, 0.32), Vector3(0.08, 0.12, 0.08), m["metal"])
-	w.box(o + Vector3(-2.2, 0.71, 0.32), Vector3(0.2, 0.18, 0.2), m["lamp"])
-	# Shelf with books on the north wall, and a poster beside it.
-	w.box(o + Vector3(-0.5, 1.75, -1.88), Vector3(1.2, 0.05, 0.22), m["wood"])
-	var px := -1.0
-	for n in 9:
-		var thick := rng.randf_range(0.05, 0.1)
-		var tall := rng.randf_range(0.2, 0.3)
-		w.box(o + Vector3(px + thick / 2.0, 1.775 + tall / 2.0, -1.88), Vector3(thick, tall, 0.17),
-			_noise(Color.from_hsv(rng.randf(), 0.5, 0.5), 0.03))
-		px += thick + 0.012
-	var poster: ShaderMaterial = w.mat(w.sign_tex[0], w.face_uv(1, 1), Color(0.7, 0.12, 0.4), 1.0)
-	w.box(o + Vector3(0.9, 1.6, -1.985), Vector3(0.9, 1.2, 0.02), poster)
-	# Wall vent, a takeaway box on the floor, and a mug on the desk.
-	w.box(o + Vector3(1.5, 2.45, -1.985), Vector3(0.5, 0.3, 0.03), w.mat(Tex.panel(rng, Color(0.3, 0.31, 0.34), Color(0.2, 0.22, 0.26)), w.face_uv(1, 1)))
-	w.box(o + Vector3(0.9, 0.035, 1.3), Vector3(0.36, 0.05, 0.36), _noise(Color(0.5, 0.4, 0.28), 0.04))
-	w.box(o + Vector3(2.0, 0.83, -0.3), Vector3(0.08, 0.1, 0.08), _noise(Color(0.8, 0.8, 0.82), 0.02))

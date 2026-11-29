@@ -96,5 +96,23 @@ void sky() {
 
 	// Everything sinks into the haze at the horizon; below it there is only haze.
 	col = mix(haze, col, smoothstep(0.0, 0.05, dir.y));
+
+	// The mainland: a far megacity across the water, a jagged strip of towers
+	// standing in the haze with a scatter of lit floors. Thickest to the east.
+	float az = atan(dir.z, dir.x);
+	float presence = max(1.0 - smoothstep(0.7, 1.5, abs(az)), smoothstep(0.45, 0.7, noise(vec2(az * 1.7, 11.0))));
+	float tower = floor(az * 160.0);
+	float block = floor(az * 44.0);
+	float rise = 0.008 + 0.030 * pow(hash(vec2(tower, 7.0)), 4.0) + 0.016 * hash(vec2(block, 3.0));
+	rise *= presence * (0.6 + 0.4 * noise(vec2(az * 5.0, 2.0)));
+	if (dir.y > 0.0 && dir.y < rise) {
+		vec3 far = mix(haze, haze * 0.5 + vec3(0.0, 0.004, 0.012), smoothstep(0.0, 0.012, dir.y));
+		float lit = step(0.80, hash(vec2(floor(az * 480.0), floor(dir.y * 1100.0))));
+		vec3 window = mix(vec3(1.0, 0.75, 0.42), vec3(0.45, 0.85, 1.0), step(0.7, hash(vec2(tower, 5.0))));
+		far += window * lit * 0.42 * smoothstep(0.002, 0.01, dir.y);
+		// A red marker on the tallest ones.
+		far += vec3(0.9, 0.1, 0.08) * step(rise - 0.0016, dir.y) * step(0.036, rise);
+		col = far;
+	}
 	COLOR = col;
 }

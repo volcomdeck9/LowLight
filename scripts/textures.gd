@@ -637,3 +637,29 @@ static func water(rng: RandomNumberGenerator) -> ImageTexture:
 		for i in rng.randi_range(2, 5):
 			img.set_pixel((x + i) % 64, y, tone)
 	return _finish(img)
+
+
+## Flat roof seen from above: felt panels, seams, vents and hatches, with the odd
+## lit pixel (a roof light) so rooftops are not dead black from the air.
+static func roof(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var b := _blotch(rng, 5)
+	for y in 64:
+		for x in 64:
+			var c := _shade(_noisy(rng, Color(0.13, 0.13, 0.16), 0.02), (b[y * 64 + x] - 0.5) * 0.3)
+			if x % 16 == 0 or y % 32 == 0:
+				c = c.darkened(0.45)                      # seams between sheets
+			img.set_pixel(x, y, c)
+	for n in 5:                                           # vents and hatches
+		var ox := rng.randi_range(2, 52)
+		var oy := rng.randi_range(2, 52)
+		var w := rng.randi_range(4, 9)
+		var h := rng.randi_range(4, 8)
+		img.fill_rect(Rect2i(ox, oy, w, h), Color(0.24, 0.25, 0.28))
+		img.fill_rect(Rect2i(ox + 1, oy + 1, w - 2, h - 2), Color(0.07, 0.07, 0.09))
+		for i in range(1, w - 1, 2):
+			img.fill_rect(Rect2i(ox + i, oy + 1, 1, h - 2), Color(0.18, 0.19, 0.22))
+	for n in 3:                                           # roof lights
+		var tone: Color = [Color(1.0, 0.8, 0.5), Color(0.5, 0.9, 1.0), Color(1.0, 0.25, 0.2)][rng.randi() % 3]
+		img.set_pixel(rng.randi() % 64, rng.randi() % 64, Color(tone.r, tone.g, tone.b, 0.0))
+	return _finish(img)

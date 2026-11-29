@@ -20,9 +20,9 @@ const CHUNK := 3             # cells per chunk side
 const CORE := Vector2(6.4, 6.0)     # lattice position of the downtown core
 const SPIRE := Vector2i(6, 6)       # the megatower's block
 const ZIGGURAT := Vector2i(-2, 5)   # the stepped arcology's block
+const HOME := Vector2i(9, 5)        # Harbour Tower, with the player's penthouse on top (home.gd)
 const AIRSPACE := 640.0      # how far from the island centre vehicles may go
 const SEA_Y := -0.45
-const TRAFFIC := 44
 
 var w                        # the world
 var rng := RandomNumberGenerator.new()
@@ -35,7 +35,7 @@ var chunks := {}             # Vector2i -> {"batches", "mats", "body", "centre"}
 var lights_pos: Array[Vector3] = []
 var lights_col: Array[Vector3] = []
 var traffic: MultiMesh
-var craft: Array = []        # air traffic: [origin, direction, speed, length]
+var craft: Array = []        # air traffic: [start, direction, speed, phase, span]
 var clock := 0.0
 var relight := 0.0
 var warned := 0.0
@@ -61,11 +61,14 @@ func build(world) -> void:
 				_spire(cell)
 			elif cell == ZIGGURAT:
 				_ziggurat(cell)
+			elif cell == HOME:
+				_home_tower(cell)
 			else:
 				match zone[cell]:
 					"core": _core_block(cell)
 					"mid": _mid_block(cell)
 					"dock": _dock_block(cell)
+	_courier_points()
 	_commit()
 	_air_traffic()
 
@@ -74,8 +77,7 @@ func _process(delta: float) -> void:
 	clock += delta
 	for n in craft.size():
 		var c: Array = craft[n]
-		var along: float = fposmod(clock * c[2] + c[3], 1400.0) - 700.0
-		var p: Vector3 = c[0] + c[1] * along
+		var p: Vector3 = c[0] + c[1] * fposmod(clock * c[2] + c[3], c[4])
 		traffic.set_instance_transform(n, Transform3D(Basis.looking_at(c[1], Vector3.UP), p))
 
 	var player: Node3D = w.player
@@ -101,9 +103,16 @@ func _process(delta: float) -> void:
 	if relight <= 0.0 and player.has_meta("mats"):
 		relight = 0.25
 		_light_materials(player.get_meta("mats"), player.global_position, 26.0, 48)
-	if player.global_position.y < -6.0:
-		w.teleport(w.street_door_pos + Vector3(-2.0, -1.0, 0.0), -PI / 2.0)
-		Game.message.emit("Somebody fished you out of the harbour.")
+	# On foot in the sea (a fall from the landing pad, say): back home, unless a
+	# vehicle is right there to climb back into.
+	var p: Vector3 = player.global_position
+	var cell := Vector2i(floori((p.x - w.block_centre(0)) / w.PITCH + 0.5), floori((p.z - w.block_centre(0)) / w.PITCH + 0.5))
+	if p.y < -6.0 or (p.y < 0.2 and not land.has(cell) and player.is_on_floor()):
+		for car in w.cars:
+			if car.global_position.distance_to(p) < 7.0:
+				return
+		w.teleport(w.home_arrival, -PI / 2.0)
+		Game.message.emit("Somebody fished you out of the harbour and sent you home.")
 
 
 # --- layout ---------------------------------------------------------------------
@@ -126,7 +135,7 @@ func _plan() -> void:
 			var r := sqrt(dx * dx + dz * dz) + wobble
 			var bay := Vector2(float(i) - 10.5, float(j) + 2.0).length() < 3.2   # the harbour mouth
 			var near_ward: bool = i >= -1 and i <= w.GRID and j >= -1 and j <= w.GRID
-			if (r < 1.0 and not bay) or near_ward:
+			if (r < 1.0 and not bay) or near_ward or Vector2i(i, j) == HOME:
 				land[Vector2i(i, j)] = true
 	for cell in land:
 		if _is_ward(cell):
@@ -169,7 +178,7 @@ func _materials() -> void:
 			by_zone["core"].erase(key)    # used for billboards, not whole towers
 	_def("road", w.tex_road)
 	_def("paving", w.tex_paving)
-	_def("roof", Tex.noise(rng, Color(0.09, 0.09, 0.11), 0.04))
+	_def("roof", Tex.roof(rng))
 	_def("concrete", Tex.noise(rng, Color(0.36, 0.36, 0.40), 0.05))
 	_def("metal", Tex.noise(rng, Color(0.10, 0.10, 0.12)))
 	_def("rust", Tex.noise(rng, Color(0.32, 0.18, 0.11), 0.06))
@@ -361,6 +370,8 @@ func _coast(cell: Vector2i) -> void:
 		var mid := c + Vector3(d.x, 0, d.y) * (h - 0.4)
 		var size := Vector3(0.8, 2.4, w.PITCH) if d.x != 0 else Vector3(w.PITCH, 2.4, 0.8)
 		_box("concrete", mid + Vector3(0, -0.3, 0), size, 2.0)
+		# A line of light along the top, so the coast shows from the air.
+		_box("neon1", mid + Vector3(0, 0.94, 0), Vector3(0.5, 0.08, w.PITCH) if d.x != 0 else Vector3(w.PITCH, 0.08, 0.5), 0.0)
 		# Taller than it looks, so nothing on the ground goes over the edge.
 		_solid(mid + Vector3(0, 2.0, 0), Vector3(size.x, 6.0, size.z))
 		for s in [-9.0, 0.0, 9.0]:
@@ -410,14 +421,23 @@ func _ground(cell: Vector2i) -> void:
 		var s := -11.2 + k * 5.6
 		_box("marking", c + Vector3(h, 0.012, s), Vector3(0.16, 0.02, 1.6), 1.0)
 		_box("marking", c + Vector3(s, 0.012, h), Vector3(1.6, 0.02, 0.16), 1.0)
-	# Two street lamps on opposite corners.
-	var cool: bool = zone[cell] == "core"
+	# A glowing kerb line round the block: each district has its colour, and from
+	# the air the lines draw the street grid.
+	var kerb: String = {"core": "neon1", "mid": "neon2", "dock": "neon4"}[zone[cell]]
 	for s in [-1.0, 1.0]:
-		var foot := c + Vector3(s * 9.3, 0, -s * rng.randf_range(4.0, 9.0))
+		_box(kerb, c + Vector3(s * 10.2, 0.05, 0), Vector3(0.4, 0.08, 20.8), 0.0)
+		_box(kerb, c + Vector3(0, 0.05, s * 10.2), Vector3(20.0, 0.08, 0.4), 0.0)
+	# A street lamp on each side of the block, so the streets read as lit from above.
+	var cool: bool = zone[cell] == "core"
+	for side in 4:
+		var s := 1.0 if side < 2 else -1.0
+		var along := rng.randf_range(-7.0, 7.0)
+		var out := Vector3(s, 0, 0) if side % 2 == 0 else Vector3(0, 0, s)
+		var foot := c + out * 9.3 + (Vector3(0, 0, along) if side % 2 == 0 else Vector3(along, 0, 0))
 		_box("metal", foot + Vector3(0, 2.5, 0), Vector3(0.14, 5.0, 0.14), 1.0)
-		_box("metal", foot + Vector3(s * 0.5, 4.95, 0), Vector3(1.0, 0.1, 0.12), 1.0)
-		_box("lamp_cool" if cool else "lamp", foot + Vector3(s * 0.9, 4.86, 0), Vector3(0.5, 0.12, 0.3), 0.0)
-		_light(foot + Vector3(s * 0.9, 4.4, 0), Color(0.6, 0.9, 1.0) if cool else Color(1.0, 0.78, 0.5), 0.6)
+		_box("metal", foot + out * 0.5 + Vector3(0, 4.95, 0), Vector3(1.0, 0.1, 0.12) if side % 2 == 0 else Vector3(0.12, 0.1, 1.0), 1.0)
+		_box("lamp_cool" if cool else "lamp", foot + out * 1.0 + Vector3(0, 4.84, 0), Vector3(0.6, 0.14, 0.6), 0.0)
+		_light(foot + out * 1.6 + Vector3(0, 4.2, 0), Color(0.6, 0.9, 1.0) if cool else Color(1.0, 0.78, 0.5), 0.75)
 
 
 # --- districts ----------------------------------------------------------------------
@@ -462,6 +482,7 @@ func _mid_block(cell: Vector2i) -> void:
 			var key := _pick("mid")
 			var pos := Vector3(c.x, h / 2.0, c.z + s * (lot - 3.9))
 			_box(key, pos, Vector3(lot * 2.0, h, 7.8), 5.0, true, "roof")
+			_roof(Vector3(pos.x, h, pos.z), lot * 2.0, 7.8)
 			_sign(pos.x, pos.z, lot * 2.0, 7.8, s, s)
 			if h > 40.0:
 				_beacon(Vector3(pos.x, h, pos.z))
@@ -478,12 +499,45 @@ func _mid_block(cell: Vector2i) -> void:
 			var x: float = c.x + a * (lot - wd / 2.0)
 			var z: float = c.z + b * (lot - dp / 2.0)
 			_box(_pick("mid"), Vector3(x, h / 2.0, z), Vector3(wd, h, dp), 5.0, true, "roof")
+			_roof(Vector3(x, h, z), wd, dp)
 			if rng.randf() < 0.65:
 				_sign(x, z, wd, dp, a, b)
 			if h > 44.0:
 				_beacon(Vector3(x, h, z))
-			elif rng.randf() < 0.4:
-				_box("metal", Vector3(x + rng.randf_range(-1.5, 1.5), h + 0.6, z + rng.randf_range(-1.5, 1.5)), Vector3(2.0, 1.2, 1.6), 2.0)
+
+
+## Rooftop clutter: a parapet, plant, the odd tank, skylight or billboard. It is
+## what gives the city a texture when seen from above.
+func _roof(top: Vector3, wd: float, dp: float) -> void:
+	for s in [-1.0, 1.0]:
+		_box("concrete", top + Vector3(s * (wd / 2.0 - 0.12), 0.25, 0), Vector3(0.24, 0.5, dp), 2.0)
+		_box("concrete", top + Vector3(0, 0.25, s * (dp / 2.0 - 0.12)), Vector3(wd - 0.48, 0.5, 0.24), 2.0)
+	if rng.randf() < 0.3:                                  # a neon line round the roof edge
+		var tube := "neon%d" % (rng.randi() % w.NEON.size())
+		for s in [-1.0, 1.0]:
+			_box(tube, top + Vector3(s * (wd / 2.0 - 0.12), 0.56, 0), Vector3(0.3, 0.12, dp), 0.0)
+			_box(tube, top + Vector3(0, 0.56, s * (dp / 2.0 - 0.12)), Vector3(wd - 0.6, 0.12, 0.3), 0.0)
+	var rx := wd / 2.0 - 1.4
+	var rz := dp / 2.0 - 1.4
+	for n in rng.randi_range(1, 3):
+		var at := top + Vector3(rng.randf_range(-rx, rx), 0, rng.randf_range(-rz, rz))
+		var roll := rng.randf()
+		if roll < 0.45:                                    # air handling unit
+			_box("metal", at + Vector3(0, 0.55, 0), Vector3(1.6, 1.1, 1.2), 2.0)
+			_box("roof", at + Vector3(0, 1.13, 0), Vector3(1.1, 0.06, 0.8), 2.0)
+		elif roll < 0.65:                                  # water tank on legs
+			_box("rust", at + Vector3(0, 1.5, 0), Vector3(1.4, 1.6, 1.4), 2.0)
+			_box("metal", at + Vector3(0, 0.35, 0), Vector3(1.0, 0.7, 1.0), 2.0)
+		elif roll < 0.85:                                  # lit skylight
+			_box("lamp" if rng.randf() < 0.6 else "lamp_cool", at + Vector3(0, 0.12, 0), Vector3(1.3, 0.24, 1.3), 0.0)
+		else:                                              # aerial with a marker light
+			_box("metal", at + Vector3(0, 1.6, 0), Vector3(0.1, 3.2, 0.1), 2.0)
+			_box("beacon", at + Vector3(0, 3.3, 0), Vector3(0.24, 0.24, 0.24), 0.0)
+	if rng.randf() < 0.14 and wd > 6.0:                    # rooftop billboard, lit from within
+		var i: int = rng.randi() % w.NEON.size()
+		var face_x := rng.randf() < 0.5
+		_box("sign%d" % i, top + Vector3(0, 3.0, 0), Vector3(0.2, 2.4, minf(dp, 6.0)) if face_x else Vector3(minf(wd, 6.0), 2.4, 0.2), 0.0)
+		_box("metal", top + Vector3(0, 0.9, 0), Vector3(0.2, 1.8, 0.2), 2.0)
 
 
 ## One stepped tower: tiers that narrow as they rise, each crowned with a neon band.
@@ -545,6 +599,9 @@ func _dock_block(cell: Vector2i) -> void:
 		var size := Vector3(17.0, h, 11.0) if along_x else Vector3(11.0, h, 17.0)
 		var off := Vector3(0, 0, -3.0) if along_x else Vector3(-3.0, 0, 0)
 		_box(_pick("dock"), c + off + Vector3(0, h / 2.0, 0), size, 5.0, true, "roof")
+		for k in 3:   # a row of roof lights
+			var along := (float(k) - 1.0) * 5.0
+			_box("lamp", c + off + Vector3(along if along_x else 0.0, h + 0.08, 0.0 if along_x else along), Vector3(2.4, 0.16, 1.0) if along_x else Vector3(1.0, 0.16, 2.4), 0.0)
 		_box("lamp", c + off + Vector3(0, h - 1.0, 0) - off.normalized() * 5.6, Vector3(1.0, 0.2, 0.2) if along_x else Vector3(0.2, 0.2, 1.0), 0.0)
 		_light(c - off * 1.2 + Vector3(0, 4.0, 0), Color(1.0, 0.78, 0.5), 0.9)
 		_containers(c - off * 2.0, along_x, rng.randi_range(2, 5))
@@ -628,35 +685,136 @@ func _ziggurat(cell: Vector2i) -> void:
 
 func _air_traffic() -> void:
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.7, 0.35, 2.2)
+	mesh.size = Vector3(0.9, 0.4, 2.6)
 	var m := ShaderMaterial.new()
 	m.shader = w.SHADER
 	m.set_shader_parameter("albedo_tex", Tex.noise(rng, Color.WHITE, 0.0))
 	m.set_shader_parameter("emission", 1.0)
 	m.set_shader_parameter("fog_color", w.FOG)
+
+	# High lanes: craft crossing the whole sky in straight lines at fixed heights.
+	var tints: Array = []
+	for n in 9:
+		var along_x := n % 2 == 0
+		var offset := rng.randf_range(-220.0, 220.0)
+		var height := rng.randf_range(70.0, 230.0)
+		var axis := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+		var mid := centre + (Vector3(0, height, offset) if along_x else Vector3(offset, height, 0))
+		for k in 5:
+			var forward := k % 2 == 0
+			var dir := axis if forward else -axis
+			var side := Vector3(axis.z, 0, axis.x) * (4.0 if forward else -4.0)
+			craft.append([mid - dir * 700.0 + side, dir, rng.randf_range(16.0, 34.0), rng.randf_range(0.0, 1400.0), 1400.0])
+			tints.append([Color(1.0, 0.9, 0.7), Color(0.4, 0.95, 1.0)][rng.randi() % 2])
+
+	# Street lanes: slower traffic threading between the buildings, above every
+	# other street, from one coast to the other. White going one way, red the other.
+	for axis_i in 2:
+		for k in range(LO + 1, HI + 1, 2):
+			var first := 99
+			var last := -99
+			for j in range(LO, HI + 1):
+				var a := Vector2i(k, j) if axis_i == 0 else Vector2i(j, k)
+				var b := Vector2i(k - 1, j) if axis_i == 0 else Vector2i(j, k - 1)
+				if land.has(a) and land.has(b):
+					first = mini(first, j)
+					last = maxi(last, j)
+			if last - first < 5:
+				continue
+			var line: float = w.block_centre(k) - w.PITCH / 2.0
+			var from: float = w.block_centre(first) - w.PITCH / 2.0
+			var span: float = float(last - first + 1) * w.PITCH
+			var height := rng.randf_range(17.0, 30.0)
+			var axis := Vector3(0, 0, 1) if axis_i == 0 else Vector3(1, 0, 0)
+			var base := Vector3(line, height, from) if axis_i == 0 else Vector3(from, height, line)
+			for n in int(span / 34.0):
+				var forward := n % 2 == 0
+				var side := Vector3(axis.z, 0, axis.x) * (1.6 if forward else -1.6)
+				var start := base + side + (Vector3.ZERO if forward else axis * span) + Vector3(0, 0.0 if forward else 2.2, 0)
+				craft.append([start, axis if forward else -axis, rng.randf_range(9.0, 15.0), rng.randf_range(0.0, span), span])
+				tints.append(Color(1.0, 0.92, 0.75) if forward else Color(1.0, 0.2, 0.15))
+
 	traffic = MultiMesh.new()
 	traffic.transform_format = MultiMesh.TRANSFORM_3D
 	traffic.use_colors = true
 	traffic.mesh = mesh
-	traffic.instance_count = TRAFFIC
+	traffic.instance_count = craft.size()
+	for n in craft.size():
+		traffic.set_instance_color(n, tints[n])
+		traffic.set_instance_transform(n, Transform3D(Basis.IDENTITY, craft[n][0]))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = traffic
 	node.material_override = m
 	node.custom_aabb = AABB(Vector3(-1500, 0, -1500), Vector3(3000, 400, 3000))
 	add_child(node)
-	# Craft keep to a handful of straight lanes at fixed heights, like traffic.
-	var lanes: Array = []
-	for n in 9:
-		var along_x := n % 2 == 0
-		var offset := rng.randf_range(-220.0, 220.0)
-		var height := rng.randf_range(45.0, 210.0)
-		var origin := centre + (Vector3(0, height, offset) if along_x else Vector3(offset, height, 0))
-		lanes.append([origin, Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)])
-	for n in TRAFFIC:
-		var lane: Array = lanes[n % lanes.size()]
-		var forward: bool = n % 2 == 0
-		var dir: Vector3 = lane[1] * (1.0 if forward else -1.0)
-		var side: Vector3 = Vector3(lane[1].z, 0, lane[1].x) * (4.0 if forward else -4.0)
-		craft.append([lane[0] + side, dir, rng.randf_range(16.0, 34.0), rng.randf_range(0.0, 1400.0)])
-		traffic.set_instance_color(n, [Color(1.0, 0.9, 0.7), Color(1.0, 0.25, 0.2), Color(0.4, 0.95, 1.0)][rng.randi() % 3])
-		traffic.set_instance_transform(n, Transform3D(Basis.IDENTITY, lane[0]))
+
+
+# --- home and courier points ----------------------------------------------------------
+
+## Harbour Tower: the shaft under the player's penthouse, and the cladding and
+## roof around the room that home.gd builds on top (floor level 60 m).
+func _home_tower(cell: Vector2i) -> void:
+	var c := _centre_of(cell)
+	_box("facade1", c + Vector3(0, 29.0, 0), Vector3(16.0, 58.0, 16.0), 5.0, true, "roof")
+	_box("concrete", c + Vector3(0, 58.9, 0), Vector3(16.6, 1.8, 16.6), 2.0, true)
+	_box("neon2", c + Vector3(0, 57.9, 0), Vector3(16.8, 0.3, 16.8), 0.0)
+	# Brackets under the landing pad.
+	for z in [-3.5, 3.5]:
+		_box("metal", c + Vector3(11.0, 59.2, z), Vector3(6.4, 0.9, 0.5), 2.0)
+		_box("metal", c + Vector3(9.0, 56.5, z), Vector3(0.5, 5.0, 0.5), 2.0)
+	# Cladding outside the room's three solid walls, and a roof that overhangs the balcony.
+	var room := c + Vector3(-2.0, 0, 0)   # the room's centre line (it spans x -7..3 from the tower's centre)
+	_box("metal", room + Vector3(0, 61.8, -6.3), Vector3(10.6, 3.6, 0.16), 2.0)
+	_box("metal", room + Vector3(0, 61.8, 6.3), Vector3(10.6, 3.6, 0.16), 2.0)
+	_box("metal", room + Vector3(-5.3, 61.8, 0), Vector3(0.16, 3.6, 12.6), 2.0)
+	_box("roof", c + Vector3(-0.6, 63.95, 0), Vector3(13.8, 0.5, 13.6), 5.0)
+	_box("neon0", c + Vector3(-0.6, 63.9, 0), Vector3(14.0, 0.14, 13.8), 0.0)
+	_box("metal", c + Vector3(-4.0, 67.0, -3.0), Vector3(0.3, 6.0, 0.3), 2.0)
+	_box("beacon", c + Vector3(-4.0, 70.2, -3.0), Vector3(0.5, 0.5, 0.5), 0.0)
+	for k in [-1.0, 1.0]:
+		_box("neon1", c + Vector3(-8.1, 29.0, k * 8.1), Vector3(0.3, 58.0, 0.3), 0.0)
+	_light(c + Vector3(0, 3.0, 10.0), w.NEON[2], 1.2)
+
+
+## Places to deliver to, and two more courier terminals, spread over the island:
+## street corners in each kind of district, plus three you can only reach by air.
+func _courier_points() -> void:
+	var green: Color = w.NEON[4]
+	var drop_mat: ShaderMaterial = w.mat(Tex.panel(rng, Color(0.18, 0.24, 0.20), green), w.face_uv(1, 1))
+	var places: Array = []     # [name, position]
+	var spire := _centre_of(SPIRE)
+	places.append(["SPIRE DECK", spire + Vector3(13.5, 62.9, 2.0)])
+	places.append(["SPIRE HIGH", spire + Vector3(-10.5, 156.9, -2.0)])
+	places.append(["ARCOLOGY ROOF", _centre_of(ZIGGURAT) + Vector3(1.65, 84.6, -1.65)])
+	var by := {"core": [], "mid": [], "dock": []}
+	for i in range(LO, HI + 1):
+		for j in range(LO, HI + 1):
+			var cell := Vector2i(i, j)
+			if land.has(cell) and by.has(zone[cell]) and cell != SPIRE and cell != ZIGGURAT and cell != HOME:
+				by[zone[cell]].append(cell)
+	var titles := {"core": "CROWN", "mid": "BLOCK", "dock": "DOCK"}
+	var terminals: Array = []
+	for z in ["core", "mid", "dock"]:
+		var cells: Array = by[z]
+		for n in (5 if z == "mid" else 3):
+			if cells.is_empty():
+				break
+			var cell: Vector2i = cells.pop_at(rng.randi() % cells.size())
+			places.append(["%s %d" % [titles[z], n + 1], _centre_of(cell) + Vector3(9.4, 0.6, 2.0)])
+		if z != "mid" and not cells.is_empty():
+			terminals.append(_centre_of(cells.pop_at(rng.randi() % cells.size())) + Vector3(-9.4, 0.8, 2.0))
+	for place in places:
+		var pos: Vector3 = place[1]
+		var drop: Node3D = w.box(pos, Vector3(0.8, 1.2, 0.8), drop_mat, true)
+		drop.name = place[0]
+		drop.set_meta("prompt", w._drop_prompt.bind(drop))
+		drop.set_meta("action", w._drop_use.bind(drop))
+		w.drop_points.append(drop)
+		_light(pos + Vector3(-1.2, 1.0, 0.0), green, 0.6)
+	var amber: Color = w.NEON[2]
+	for pos in terminals:
+		var terminal: Node3D = w.box(pos, Vector3(1.0, 1.6, 1.0),
+			w.mat(Tex.panel(rng, Color(0.22, 0.22, 0.27), amber), w.face_uv(1, 1)), true)
+		terminal.set_meta("prompt", w.job_prompt)
+		terminal.set_meta("action", w.take_job.bind(pos))
+		_light(pos + Vector3(1.4, 0.8, 0.0), amber, 1.0)

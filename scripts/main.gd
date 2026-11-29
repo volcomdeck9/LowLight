@@ -73,6 +73,7 @@ func _ready() -> void:
 	computer = Computer.new()
 	add_child(computer)
 	world.computer_used.connect(computer.open)
+	computer.world = world
 	Game.message.connect(_show_toast)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_show_toast("Home. The door leads to the street; work is at the amber terminal.")
@@ -157,8 +158,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	# It rains everywhere outdoors; the apartment is far out along +X.
-	post_material.set_shader_parameter("rain", 0.0 if player.global_position.x > 1500.0 else 1.0)
+	# It rains everywhere outdoors; the penthouse room is dry.
+	post_material.set_shader_parameter("rain", 0.0 if world.indoors(player.global_position) else 1.0)
 	var lines := [
 		"DAY %d   %s" % [Game.day, Game.clock_text()],
 		"CR %d" % Game.credits + ("   DEBT %d" % Game.debt if Game.debt > 0 else ""),
@@ -205,6 +206,10 @@ func _apply_debug_camera() -> void:
 	var pc := OS.get_environment("LOWLIGHT_PC")
 	if pc != "":
 		computer.open.call_deferred()
+		if pc == "jobs":
+			(func() -> void:
+				computer.mode = "jobs"
+				computer.queue_redraw()).call_deferred()
 		if pc == "poker":
 			(func() -> void:
 				computer.mode = "poker"

@@ -11,21 +11,28 @@ view (third/first person on foot, outside/cockpit in the hover car).
 - `project.godot` - window is 1280x960; the 3D view renders at 320x240 (see main.gd).
 - `scenes/main.tscn` - one Control node. Everything else is built in code.
 - `scripts/main.gd` - SubViewport setup, HUD, input routing, debug hooks.
-- `scripts/game.gd` - autoload `Game`: clock, credits, hunger, energy, rent, save file.
-- `scripts/world.gd` - generates the starting district (Tallow Ward, the four by four blocks
-  around the origin), the apartment interior, props, lights, courier job. Interiors are
-  built far out past the sea (see `APT`) and reached by door teleports (`world.teleport`).
+- `scripts/game.gd` - autoload `Game`: clock, credits, hunger, energy, rent, courier rank and
+  fees, the express clock, the lease buy-out (the goal), save file.
+- `scripts/world.gd` - generates Tallow Ward (the four by four blocks around the origin), its
+  props and lights, and runs the courier work: quotes, the three offers on the computer,
+  terminals, drop points, the target marker and beam. `APT` is the penthouse floor.
+- `scripts/home.gd` - the player's penthouse on Harbour Tower (block `Island.HOME`, floor at
+  60 m): room, glass wall, balcony, landing pad for HALCYON, furniture, bed, computer, fridge,
+  courier uplink, lift (to the tower's street door) and tube (to Tallow Ward). Positions are
+  relative to `world.APT`. `world.indoors()` says where it does not rain.
 - `scripts/island.gd` - everything outside the ward, on the same 28 m street lattice
   (cells -6..11 on each axis): the land mask and coast, seawall, sea, three district types
   (`core` downtown towers, `mid` housing, `dock` waterfront), the Spire and the ziggurat
-  landmarks, street lamps, air traffic, the airspace limit. Scenery is merged per material
+  landmarks, Harbour Tower, street lamps, kerb, coast and roof lights, rooftop clutter, air
+  traffic (high lanes and street lanes), courier drop points and terminals outside the ward,
+  the airspace limit. Scenery is merged per material
   per chunk (3 x 3 blocks) with one collision body per chunk. Add districts, landmarks and
   large scenery here.
 - `scripts/facades.gd` - the 23 building face textures, each tagged with the districts it
   suits. The ward uses the `mid` ones. Add new faces here and list them in `all()`.
 - `scripts/detail.gd` - the detail pass, run after the district is built: kerbs, road
   markings, street lamps, shopfronts and awnings, facade units and pipes, blade signs,
-  rooftops, street furniture, lanterns, footbridges, alley junk, apartment extras. Uses
+  rooftops, street furniture, lanterns, footbridges, alley junk. Uses
   its own RNG (so it never changes the layout) and merges static boxes into one mesh per
   material (`_box`). Add new set dressing here.
 - `scripts/player.gd` - player controller with a third-person camera (default) and a
@@ -43,14 +50,14 @@ view (third/first person on foot, outside/cockpit in the hover car).
 - `scripts/vehicles.gd` - the fleet: thirteen recipes, eleven ground vehicles and two aircraft (shape tables, colours, wheels, handling,
   extra parts, parking spot). Add or change vehicles here, not in car.gd. All vehicles are
   original designs with invented names; do not copy real cars or use real brand names.
-- `scripts/computer.gd` - the apartment computer, a cyberdeck console (STATUS and POKER
-  modules) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
+- `scripts/computer.gd` - the home computer, a cyberdeck console (STATUS with the lease,
+  JOBS with three contracts to pick from, POKER) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
   chamfered panels, brackets and meters follow the user's "Exosuit Command Deck" artifact;
   keep new modules in that style. Fonts are in `fonts/` (Chakra Petch, IBM Plex Mono, OFL).
 - `scripts/poker.gd` - five-card draw (Jacks or Better) rules and hand scoring.
 - `scripts/npc.gd` - street characters, currently switched off (`NPCS_ENABLED` in world.gd; the
   code, model and animations are all still here). One is always present: the girl in the
-  apartment (`world._spawn_roommate`). When on: `models/character.fbx` (Mixamo rig plus the dance)
+  penthouse (`world._spawn_roommate`). When on: `models/character.fbx` (Mixamo rig plus the dance)
   with `models/character_painted.res` as the mesh. Walkers follow the street grid using a
   walk loop from `models/anims/`; a few dancers stand on the spot. Looks (outfit, hair and
   skin tints) are materials made in `world._spawn_npcs`.
@@ -64,7 +71,7 @@ view (third/first person on foot, outside/cockpit in the hover car).
   clip records its natural ground speed, which `hero.move` uses to keep the feet from sliding.
 - `tools/bake_figure.gd` - turns a textured, unrigged model into a vertex-coloured mesh
   (subdivides it, samples the texture, drops the UVs). Made `models/droid.res`, the TV-headed
-  robot standing in the apartment (`world._place_figure`); he has no skeleton, so he is a
+  robot standing in the penthouse (`world._place_figure`); he has no skeleton, so he is a
   fixed pose.
 - `tools/extract_stand.gd` - makes `models/anims/stand.res`, her standing pose.
 - `tools/extract_walks.gd` - turns Mixamo walk FBX files into small on-the-spot loops in
@@ -74,7 +81,7 @@ view (third/first person on foot, outside/cockpit in the hover car).
 - `shaders/ps1.gdshader` - vertex snap, affine UVs, vertex lighting, smog (thinner with
   height; lit pixels carry further), optional texture scroll.
 - `shaders/sky.gdshader` - the sky: haze, city glow, clouds, stars, ringed planet, moon,
-  lightning. Its `haze` is set from `World.FOG` so distant buildings fade into it.
+  lightning, and a far city on the horizon (thickest to the east, the penthouse's view). Its `haze` is set from `World.FOG` so distant buildings fade into it.
 - `shaders/post.gdshader` - rain streaks (off indoors), then 15-bit colour and dithering.
 
 ## Rules for the look (do not break these)
@@ -113,7 +120,8 @@ view (third/first person on foot, outside/cockpit in the hover car).
 
 ## Testing without a screen
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
-saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=poker` opens the poker module and
+saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
 `LOWLIGHT_DRIVE=n` starts in vehicle n (add `LOWLIGHT_ALT=30` to start the hover car in the air,
 `LOWLIGHT_VIEW=chase` for its outside view; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_TURN=degrees` turns the player's body
-(0 faces the camera) and `LOWLIGHT_CLIP="walk,0.3"` freezes it at one moment of a clip. Camera yaw + 90 is the compass heading; the Spire is at about (126, 126).
+(0 faces the camera) and `LOWLIGHT_CLIP="walk,0.3"` freezes it at one moment of a clip. Camera yaw + 90 is the compass heading; the Spire is at about (126, 126) and the penthouse floor at (209, 60, 98).
+Scripted tests that deliver parcels or pay the lease write the save file; delete it afterwards.

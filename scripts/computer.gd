@@ -38,9 +38,10 @@ const CARD_SIZE := Vector2(120, 170)
 const CARD_GAP := 20.0
 const CARD_TOP := 478.0
 const BETS := [5, 10, 25, 50]
-const MODULES := ["status", "poker"]
+const MODULES := ["status", "jobs", "poker"]
 
 var mode := "status"
+var world: Node3D          # set by main.gd; the JOBS module reads its contract offers
 var poker := Poker.new()
 var bet_index := 1
 var note := ""
@@ -80,6 +81,18 @@ func handle_input(event: InputEvent) -> void:
 		if key == KEY_E or key == KEY_ESCAPE:
 			close()
 			return
+		if key == KEY_L:
+			Game.pay_lease()
+	elif mode == "jobs":
+		if key == KEY_E or key == KEY_ESCAPE:
+			close()
+			return
+		if key >= KEY_1 and key <= KEY_3 and world != null:
+			if Game.has_parcel:
+				note = "DELIVER THE PARCEL YOU HAVE FIRST"
+			elif world.accept_offer(key - KEY_1):
+				close()
+				return
 	else:
 		_poker_key(key)
 	queue_redraw()
@@ -208,6 +221,8 @@ func _draw() -> void:
 	_brackets(MAIN, MAGENTA)
 	if mode == "status":
 		_draw_status()
+	elif mode == "jobs":
+		_draw_jobs()
 	else:
 		_draw_poker()
 	_draw_keys()
@@ -226,8 +241,8 @@ func _draw_bar() -> void:
 		c + Vector2(0, -17), c + Vector2(17, 0), c + Vector2(0, 17), c + Vector2(-17, 0)]), MAGENTA)
 	draw_colored_polygon(PackedVector2Array([
 		c + Vector2(0, -7), c + Vector2(7, 0), c + Vector2(0, 7), c + Vector2(-7, 0)]), PANEL)
-	_t(HEAD, BAR.position + Vector2(64, 38), "T A L L O W   D E C K", 24, FG)
-	_t(MONO, BAR.position + Vector2(64, 60), "WARDNET // UNIT 4-C", 12, CYAN)
+	_t(HEAD, BAR.position + Vector2(64, 38), "H A R B O U R   D E C K", 24, FG)
+	_t(MONO, BAR.position + Vector2(64, 60), "TOWERNET // PENTHOUSE", 12, CYAN)
 
 	var sx := BAR.end.x - 12.0 - 4.0 * 156.0
 	_stat(sx, "DAY", "%d  %s" % [Game.day, Game.clock_text()], CYAN)
@@ -244,7 +259,7 @@ func _draw_side() -> void:
 	_tag(p + Vector2(14, 11), "NAV", CYAN)
 	_t(HEAD, p + Vector2(66, 28), "MODULES", 16, FG)
 
-	var entries := [["status", "STATUS"], ["poker", "POKER"], ["", "JOBS"], ["", "MARKET"]]
+	var entries := [["status", "STATUS"], ["jobs", "JOBS"], ["poker", "POKER"], ["", "MARKET"]]
 	for i in entries.size():
 		var r := Rect2(p + Vector2(14, 60 + 52 * i), Vector2(SIDE.size.x - 28, 42))
 		var live: bool = entries[i][0] != ""
@@ -269,7 +284,7 @@ func _draw_side() -> void:
 		_meter(at + Vector2(0, 10), rows[i][1], rows[i][2])
 
 	_t(MONO, p + Vector2(18, SIDE.size.y - 46), "DECK OS 2.1", 12, LINE2)
-	_t(MONO, p + Vector2(18, SIDE.size.y - 26), "NODE TW-04C", 12, LINE2)
+	_t(MONO, p + Vector2(18, SIDE.size.y - 26), "NODE HT-PH1", 12, LINE2)
 
 
 func _main_header(tag: String, title: String, tag_colour: Color) -> void:
@@ -283,32 +298,67 @@ func _main_header(tag: String, title: String, tag_colour: Color) -> void:
 func _draw_status() -> void:
 	_main_header("SYS-01", "RESIDENT STATUS", CYAN)
 	var p := MAIN.position + Vector2(30, 90)
+	var next := Game.to_next_rank()
 	var rows := [
-		["RESIDENT", "Unit 4-C, Tallow Ward", FG],
+		["RESIDENT", "Penthouse, Harbour Tower", FG],
 		["BALANCE", "%d cr" % Game.credits, AMBER],
 		["DEBT", "%d cr" % Game.debt, BAD if Game.debt > 0 else FG],
-		["RENT", "%d cr, charged nightly" % Game.RENT, FG],
-		["DELIVERIES", "%d completed" % Game.deliveries, FG],
+		["RENT", "none, you own it" if Game.owns_home() else "%d cr, charged nightly" % Game.RENT, GREEN if Game.owns_home() else FG],
+		["RANK", "%s   fees x%.2f" % [Game.rank_title(), Game.pay_scale()], CYAN],
+		["DELIVERIES", "%d completed" % Game.deliveries + ("" if next == 0 else "   %d to next rank" % next), FG],
 		["BEST DRIFT", "%d pts" % Game.best_drift, FG],
 	]
 	for i in rows.size():
-		var at := p + Vector2(0, 44 * i)
+		var at := p + Vector2(0, 40 * i)
 		_t(MONO, at, rows[i][0], 15, MUTE)
 		_t(MONO, at + Vector2(200, 0), rows[i][1], 20, rows[i][2])
-		draw_line(at + Vector2(0, 14), at + Vector2(MAIN.size.x - 60, 14), LINE)
+		draw_line(at + Vector2(0, 13), at + Vector2(MAIN.size.x - 60, 13), LINE)
 
-	var n := p + Vector2(0, 310)
+	# The goal: buy the place outright.
+	var g := p + Vector2(0, 296)
+	_t(MONO, g, "L E A S E   B U Y - O U T", 13, CYAN2)
+	_t(MONO, g + Vector2(0, 30), "%d / %d cr" % [Game.lease_paid, Game.LEASE_TOTAL], 20, AMBER)
+	_meter(g + Vector2(200, 16), float(Game.lease_paid) / float(Game.LEASE_TOTAL), AMBER, 24)
+	_t(MONO, g + Vector2(0, 58), "OWNED. NO RENT." if Game.owns_home() else "[L] pay an instalment of %d cr. Paid in full, the rent stops." % Game.LEASE_STEP, 15, GREEN if Game.owns_home() else FG)
+
+	var n := p + Vector2(0, 400)
 	_t(MONO, n, "N O T I C E S", 13, CYAN2)
 	var notices := [
-		["WORK", CYAN, "Courier jobs at the amber terminal, street level."],
+		["WORK", CYAN, "Contracts on the JOBS module, or any amber terminal."],
 		["WARN", AMBER, "Debt over %d cr means eviction." % Game.EVICT_DEBT],
-		["INFO", GREEN, "Poker module online. Play responsibly."],
-		["INFO", GREEN, "Hover car HALCYON is parked outside your door."],
+		["INFO", GREEN, "Hover car HALCYON is on your landing pad."],
 	]
 	for i in notices.size():
-		var at := n + Vector2(0, 26 + 42 * i)
+		var at := n + Vector2(0, 24 + 40 * i)
 		var w := _pill(at, notices[i][0], notices[i][1])
 		_t(MONO, at + Vector2(w + 14, 19), notices[i][2], 17, FG)
+
+
+func _draw_jobs() -> void:
+	_main_header("NET-02", "COURIER CONTRACTS", AMBER)
+	var p := MAIN.position + Vector2(30, 84)
+	_t(MONO, p, "%s   FEES x%.2f   %d DELIVERED" % [Game.rank_title(), Game.pay_scale(), Game.deliveries], 15, CYAN)
+	if Game.has_parcel:
+		_t(MONO, p + Vector2(0, 30), "IN TRANSIT. Deliver the parcel you carry to unlock the board.", 15, AMBER)
+	else:
+		_t(MONO, p + Vector2(0, 30), "Pick one. The parcel is at your door; the express clock starts at once.", 15, MUTE)
+	var offers: Array = world.offers if world != null else []
+	for i in offers.size():
+		var job: Dictionary = offers[i]
+		var r := Rect2(p + Vector2(0, 60 + 150 * i), Vector2(MAIN.size.x - 60, 132))
+		_module(r, 12.0, Color(1, 1, 1, 0.03), LINE2 if Game.has_parcel else AMBER, 1.0)
+		var w := _pill(r.position + Vector2(18, 16), "%d" % (i + 1), AMBER, true, 18)
+		_t(HEAD, r.position + Vector2(34 + w, 38), str(job["drop"].name), 26, FG)
+		var high: bool = job["drop"].position.y > 20.0
+		_pill(r.position + Vector2(r.size.x - 150, 16), "AIR ONLY" if high else "STREET", MAGENTA if high else CYAN)
+		_t(MONO, r.position + Vector2(18, 78), "DISTANCE", 12, MUTE)
+		_t(MONO, r.position + Vector2(18, 104), "%d m" % int(job["dist"]), 20, FG)
+		_t(MONO, r.position + Vector2(200, 78), "FEE", 12, MUTE)
+		_t(MONO, r.position + Vector2(200, 104), "%d cr" % job["pay"], 20, AMBER)
+		_t(MONO, r.position + Vector2(380, 78), "EXPRESS BONUS", 12, MUTE)
+		_t(MONO, r.position + Vector2(380, 104), "+%d cr inside %d s" % [job["bonus"], int(job["time"])], 20, GREEN)
+	if note != "":
+		_t(MONO, p + Vector2(0, 530), note, 16, BAD)
 
 
 func _draw_poker() -> void:
@@ -402,6 +452,10 @@ func _draw_suit(c: Vector2, r: float, suit: int, colour: Color) -> void:
 func _draw_keys() -> void:
 	_module(KEYS, 10.0, PANEL, LINE2)
 	var keys := "[TAB] NEXT MODULE     [E] / [ESC] LOG OFF"
+	if mode == "status":
+		keys = "[L] PAY LEASE INSTALMENT     [TAB] NEXT MODULE     [E] / [ESC] LOG OFF"
+	elif mode == "jobs":
+		keys = "[1] [2] [3] ACCEPT CONTRACT     [TAB] NEXT MODULE     [E] / [ESC] LOG OFF"
 	if mode == "poker":
 		match poker.state:
 			"bet":

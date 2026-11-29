@@ -36,7 +36,7 @@ uniform vec3 ambient = vec3(0.24, 0.21, 0.34);
 uniform vec3 fog_color : source_color = vec3(0.11, 0.06, 0.15);
 uniform float fog_start = 8.0;
 uniform float fog_length = 175.0;
-uniform float fog_height = 110.0;
+uniform float fog_height = 85.0;
 
 uniform vec3 light_pos[MAX_LIGHTS];
 uniform vec3 light_col[MAX_LIGHTS];
@@ -102,5 +102,5 @@ void fragment() {
 	}
 	vec3 col = tex.rgb * tint.rgb * paint * mix(v_light, vec3(1.0), self_lit);
 	// Lit windows and signs carry further through the haze than walls do.
-	ALBEDO = mix(col, fog_color, v_fog * mix(1.0, 0.6, self_lit));
+	ALBEDO = mix(col, fog_color, v_fog * mix(1.0, 0.5, self_lit));
 }
