@@ -63,6 +63,10 @@ var audio := AUDIO_DEFAULTS.duplicate()
 ## aircraft take no damage), `needs` (hunger and energy stand still).
 const CHEAT_DEFAULTS := {"ammo": false, "boost": false, "armour": false, "needs": false}
 var cheats := CHEAT_DEFAULTS.duplicate()
+## Tutorial tips (tips.gd): ids the player has learned (used the control, or read the card long
+## enough), and whether new tips pop up at all. Saved; kept through an eviction restart.
+var tips := {}
+var tips_on := true
 
 
 func _ready() -> void:
@@ -156,11 +160,27 @@ func _setup_input() -> void:
 func prompt_key(action: String) -> String:
 	var binding: Dictionary = BINDINGS[action]
 	if not using_pad:
+		if not binding.has("key"):
+			return "Mouse"   # the pad-only look actions: the mouse does that at the keyboard
 		if binding.has("mouse"):
 			return "%s/%s" % [MOUSE_NAMES[binding["mouse"]], OS.get_keycode_string(binding["key"])]
 		return OS.get_keycode_string(binding["key"])
 	var input = binding["pad"][0]
 	return AXIS_NAMES[input[0]] if input is Array else BUTTON_NAMES[input]
+
+
+## Names a control for the device in use, like `prompt_key`, from either an action name or a
+## Dictionary {"key": action or KEY_*, "pad": action or JOY_BUTTON_*}, for menus whose keys are
+## not actions (the phone chooses with E at the keyboard but A on a pad).
+func prompt_for(spec) -> String:
+	if spec is String:
+		return prompt_key(spec)
+	var side = spec["pad"] if using_pad else spec["key"]
+	if side is String:
+		return prompt_key(side)
+	if using_pad:
+		return BUTTON_NAMES.get(side, "?")
+	return OS.get_keycode_string(side)
 
 
 func _process(delta: float) -> void:
@@ -415,6 +435,7 @@ func save_game() -> void:
 		"invert_y": invert_y, "flight_assist": flight_assist,
 		"best_drift": best_drift, "poker_wins": poker_wins, "drops": drops,
 		"housing": housing, "audio": audio, "cheats": cheats, "cigs": cigs,
+		"tips": tips, "tips_on": tips_on,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -457,6 +478,9 @@ func load_game() -> void:
 	if typeof(switches) == TYPE_DICTIONARY:
 		for k in CHEAT_DEFAULTS:
 			cheats[k] = bool(switches.get(k, false))
+	var learned = data.get("tips", {})
+	tips = learned if typeof(learned) == TYPE_DICTIONARY else {}
+	tips_on = bool(data.get("tips_on", true))
 	var saved = data.get("housing", {})
 	if typeof(saved) == TYPE_DICTIONARY:
 		housing = saved

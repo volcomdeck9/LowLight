@@ -324,6 +324,7 @@ func _build_props() -> void:
 	street_door_pos = Vector3(kerb, 1.2, -10.0)
 	var door := box(street_door_pos, Vector3(1.2, 2.4, 2.4),
 		mat(Tex.panel(rng, casing, cyan), face_uv(1, 1)), true)
+	door.set_meta("tip", "transit")
 	door.set_meta("prompt", func() -> String: return "E: Tube home (Harbour Tower penthouse)")
 	door.set_meta("action", func() -> void: teleport(home_arrival, -PI / 2.0))
 	add_light(Vector3(kerb - 1.5, 2.0, -10.0), cyan, 0.9)
@@ -333,6 +334,7 @@ func _build_props() -> void:
 	terminal_pos = Vector3(-kerb, 0.8, -18.0)
 	var terminal := box(terminal_pos, Vector3(1.0, 1.6, 1.0),
 		mat(Tex.panel(rng, casing, amber), face_uv(1, 1)), true)
+	terminal.set_meta("tip", "terminal")
 	terminal.set_meta("prompt", job_prompt)
 	terminal.set_meta("action", take_job.bind(terminal_pos))
 	terminal.set_meta("gesture", "interact")
@@ -343,6 +345,7 @@ func _build_props() -> void:
 	stall_pos = Vector3(kerb, 1.1, 10.0)
 	var stall := box(stall_pos, Vector3(1.2, 2.2, 3.0),
 		mat(Tex.panel(rng, Color(0.30, 0.20, 0.20), pink), face_uv(1, 1)), true)
+	stall.set_meta("tip", "food")
 	stall.set_meta("prompt", func() -> String: return "E: Eat noodles (%d cr)" % Game.FOOD_COST)
 	stall.set_meta("action", func() -> void: Game.buy_food())
 	stall.set_meta("gesture", "eat")
@@ -361,6 +364,7 @@ func _build_props() -> void:
 		var pos := Vector3(street(s[0]) + s[2] * kerb, 0.6, block_centre(s[1]))
 		var drop := box(pos, Vector3(0.8, 1.2, 0.8), drop_mat, true)
 		drop.name = "%s-%d" % [String.chr(65 + int(s[0])), int(s[1]) + 1]
+		drop.set_meta("tip", "drop")
 		drop.set_meta("prompt", _drop_prompt.bind(drop))
 		drop.set_meta("action", _drop_use.bind(drop))
 		drop.set_meta("gesture", "interact")

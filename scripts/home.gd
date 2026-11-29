@@ -147,6 +147,7 @@ func _bedroom() -> void:
 	_b(Vector3(-4.4, 0.8, -5.92), Vector3(2.8, 1.3, 0.12), m["dark"])
 	_b(Vector3(-4.4, 1.5, -5.84), Vector3(2.6, 0.05, 0.04), m["pink"])
 	w.add_light(o + Vector3(-4.4, 1.5, -5.0), w.NEON[0], 0.45)
+	bed.set_meta("tip", "bed")
 	bed.set_meta("prompt", func() -> String:
 		return "E: Sleep" if Game.owns_home() else "E: Sleep (rent %d cr)" % Game.RENT)
 	bed.set_meta("action", func() -> void: Game.sleep())
@@ -177,6 +178,7 @@ func _desk() -> void:
 	_b(Vector3(1.6, 0.795, -5.4), Vector3(0.5, 0.03, 0.18), m["dark"])
 	_b(Vector3(0.75, 0.26, -5.6), Vector3(0.24, 0.5, 0.5), w.mat(Tex.panel(rng, Color(0.2, 0.2, 0.24), green), w.face_uv(1, 1)))
 	for node in [desk, monitor]:
+		node.set_meta("tip", "computer")
 		node.set_meta("prompt", pc_prompt)
 		node.set_meta("action", use_pc)
 	w.add_light(o + Vector3(1.6, 1.2, -5.0), green, 0.35)
@@ -188,6 +190,7 @@ func _desk() -> void:
 	# Courier uplink: take work without leaving home.
 	var uplink: Node3D = _b(Vector3(3.3, 0.8, -3.2), Vector3(0.6, 1.6, 0.6),
 		w.mat(Tex.panel(rng, Color(0.22, 0.22, 0.27), w.NEON[2]), w.face_uv(1, 1)), true)
+	uplink.set_meta("tip", "terminal")
 	uplink.set_meta("prompt", w.job_prompt)
 	uplink.set_meta("action", w.take_job.bind(o + Vector3(3.3, 0.0, -3.2)))
 	uplink.set_meta("gesture", "interact")
@@ -227,6 +230,7 @@ func _kitchen() -> void:
 	_b(Vector3(-2.6, 1.08, 5.7), Vector3(0.24, 0.26, 0.2), m["dark"])           # coffee machine
 	var fridge: Node3D = _b(Vector3(-5.0, 1.0, 5.58), Vector3(0.95, 2.0, 0.78),
 		w.mat(Tex.panel(rng, Color(0.4, 0.42, 0.46), Color(0.2, 0.9, 1.0)), w.face_uv(1, 1)), true)
+	fridge.set_meta("tip", "food")
 	fridge.set_meta("prompt", func() -> String: return "E: Eat from the fridge (%d cr)" % Game.HOME_FOOD_COST)
 	fridge.set_meta("action", func() -> void: Game.eat_at_home())
 	fridge.set_meta("gesture", "fridge")
@@ -243,10 +247,12 @@ func _doors() -> void:
 	# West wall: the lift down to the street, and the tube back to Tallow Ward.
 	var lift: Node3D = _b(Vector3(-5.96, 1.1, 0.7), Vector3(0.08, 2.2, 1.1),
 		w.mat(Tex.panel(rng, Color(0.3, 0.3, 0.34), w.NEON[2]), w.face_uv(1, 1)), true)
+	lift.set_meta("tip", "transit")
 	lift.set_meta("prompt", func() -> String: return "E: Lift to the street (Harbour Tower)")
 	lift.set_meta("action", func() -> void: w.teleport(w.lobby_pos, 0.0))
 	var tube: Node3D = _b(Vector3(-5.96, 1.1, 2.2), Vector3(0.08, 2.2, 1.1),
 		w.mat(Tex.panel(rng, Color(0.3, 0.3, 0.34), w.NEON[1]), w.face_uv(1, 1)), true)
+	tube.set_meta("tip", "transit")
 	tube.set_meta("prompt", func() -> String: return "E: Tube to Tallow Ward")
 	tube.set_meta("action", func() -> void:
 		w.teleport(Vector3(w.street_door_pos.x - 1.6, 0.1, w.street_door_pos.z), PI / 2.0))
@@ -257,6 +263,7 @@ func _lobby() -> void:
 	var c := Vector3(o.x + 1.0, 0.0, o.z)   # the tower's centre line at street level
 	var door: Node3D = w.box(c + Vector3(0.0, 1.3, 8.2), Vector3(2.6, 2.6, 0.4),
 		w.mat(Tex.panel(rng, Color(0.22, 0.22, 0.27), w.NEON[2]), w.face_uv(1, 1)), true)
+	door.set_meta("tip", "transit")
 	door.set_meta("prompt", func() -> String: return "E: Lift to your penthouse")
 	door.set_meta("action", func() -> void: w.teleport(w.home_arrival, -PI / 2.0))
 	w.lobby_pos = c + Vector3(0.0, 0.1, 10.6)

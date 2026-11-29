@@ -209,9 +209,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   keep new modules in that style. Fonts are in `fonts/` (Chakra Petch, IBM Plex Mono, OFL).
 - `scripts/phone.gd` - the phone (Tab, on foot): a handset drawn with `_draw` in the computer's
   palette that slides up from the bottom-right; home screen of app tiles: GARAGE
-  (lists `world.cars`, SUMMON calls `world.summon_vehicle`), MAP, HOMES (opens the housing board) and CHEATS work;
+  (lists `world.cars`, SUMMON calls `world.summon_vehicle`), MAP, HOMES (opens the housing board), TIPS (tips.gd's log) and CHEATS work;
   MESSAGES and BANK are placeholders. Pauses the game while up; keys are
-  forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen.
+  forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen. The handset itself is
+  `_draw_shell` (shadow, side keys, brushed titanium frame, bezel, wallpaper) under the app and `_draw_glass_top`
+  over it (rounded glass corners masked, camera capsule, home bar, glare); apps draw inside `SCREEN` and keep
+  clear of its top 30 units (status bar) and bottom 42 (`_hints` and the home bar).
   The MAP app draws the island top-down (districts, expressway and ramp feet from `roads.routes`, landmarks,
   drops, vehicles, the player) and sets a waypoint (`phone.waypoint_hint`, shown on the HUD), cleared on
   arrival by `_check_arrival` (15 m on foot, 20 m in a vehicle, level distance).
@@ -220,6 +223,14 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   weapons.gd `fire`, `boost` in flight.gd `_boost`, `armour` in combat.gd `_player_hit` / `_crash`, `needs` in
   game.gd `_process`) and PRACTICE TARGETS (`combat.queue`: machines appear ahead once the player flies above
   `QUEUE_ALT`). Add a cheat: a row in `CHEATS` and a branch in `_cheat`; a switch also needs a `CHEAT_DEFAULTS` entry.
+- `scripts/tips.gd` - tutorial tips: a card that slides in (bottom-left on foot, bottom-right in a vehicle) the first
+  time the player is in a position to use something, says what it is for and shows its controls as glyphs (keycaps,
+  pad buttons, and on a pad a small controller map with the taught buttons lit). `TIPS` is the table (id, tag, title,
+  body, `rows` of [[control specs], label], `done` actions, optional `after` and `delay`); `_wanted` lists the
+  situations (focus, on foot, driving, airborne, JET, combat, parcel, hunger, phone) most pressing first. A tip is
+  learned when one of its `done` controls is used while it is up or after READ_TIME on screen (`Game.tips`, saved;
+  `Game.tips_on` switches new ones off). One card at a time, GAP seconds apart. The phone's TIPS app lists them,
+  replays a learned one (`replay`), switches tips off and resets them. Made last in main.gd's `_ready` (`main.tips`).
 - `scripts/poker.gd` - five-card draw (Jacks or Better) rules and hand scoring.
 - `scripts/housing/` - bought homes, their furniture and decorate mode (merged from a Cursor branch). One node,
   `Housing`, a child of the world, made last in main.gd's `_ready` (`housing.setup(player, hud)`); the computer's
@@ -378,8 +389,15 @@ Nothing sampled or copied from a game, film or song unless the user supplies it.
   `targets`; rounds stop on geometry. No flashes over large parts of the screen (hit flash is the frame edge only).
 
 ## Conventions
-- Interactable objects are StaticBody3D with two metas: `prompt` (Callable -> String)
-  and `action` (Callable). The player raycast finds them.
+- Interactable objects are StaticBody3D with three metas: `prompt` (Callable -> String), `action` (Callable) and
+  `tip` (the id of its tips.gd entry; "use" if nothing fits). The player raycast finds them.
+- Tutorial tips are part of every control. Adding a button, a control, or a feature that uses one means adding or
+  editing its entry in tips.gd `TIPS` in the same change: a new interactable gets a `tip` meta (and a new entry if
+  none fits), a new situation (a vehicle mode, a menu) gets an entry and a line in `_wanted`, a changed binding or a
+  renamed action is changed in the rows and `done` lists. Name controls only through the specs (`Game.prompt_for`),
+  never in the body text. Keep bodies to two lines and five rows at most. Then run `LOWLIGHT_TIPS_TEST=1`: it must
+  print "TIPS AUDIT: OK" (every interactable has a known tip, every control resolves on keys and pad, every `done`
+  action and `after` exists). A tip that teaches something new to players who learned the old one gets a new id.
 - No `class_name`; scripts reference each other with `preload`.
 - World generation uses fixed RNG seeds (world, detail, island and facades each have their
   own) so the island is identical every run and adding to one does not reshuffle another.
@@ -429,3 +447,7 @@ buys, places and saves, and wipes the save file (`_wipe_save`): never run it aga
 `LOWLIGHT_DRIFT=1` (with `LOWLIGHT_SHOT`) drives a scripted handbrake turn for a picture.
 `LOWLIGHT_SMOKE=1` starts with a lit cigarette. Gesture and smoking tests: /home/claude/atests/cigs_test.gd
 (headless, writes and reloads the save: delete it after), bed_shot.gd and machine_shot.gd (pictures, xvfb).
+Tips: `LOWLIGHT_TIP=<id>` holds that card on screen for a picture (`LOWLIGHT_TIP_DONE=1` shows it learned; with
+`LOWLIGHT_PAD=1` it shows pad glyphs and the controller map), `LOWLIGHT_PHONE=tips` opens the TIPS app,
+`LOWLIGHT_TIPS_TEST=1` runs the audit and quits. The scripted tip test is /home/claude/tests/tips_test.gd (run
+headless with `--fixed-fps 60 -s`); it deletes the save file.
