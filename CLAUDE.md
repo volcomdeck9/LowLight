@@ -49,7 +49,8 @@ view (third/first person on foot, outside/cockpit in the hover car).
   keep new modules in that style. Fonts are in `fonts/` (Chakra Petch, IBM Plex Mono, OFL).
 - `scripts/poker.gd` - five-card draw (Jacks or Better) rules and hand scoring.
 - `scripts/npc.gd` - street characters, currently switched off (`NPCS_ENABLED` in world.gd; the
-  code, model and animations are all still here). When on: `models/character.fbx` (Mixamo rig plus the dance)
+  code, model and animations are all still here). One is always present: the girl in the
+  apartment (`world._spawn_roommate`). When on: `models/character.fbx` (Mixamo rig plus the dance)
   with `models/character_painted.res` as the mesh. Walkers follow the street grid using a
   walk loop from `models/anims/`; a few dancers stand on the spot. Looks (outfit, hair and
   skin tints) are materials made in `world._spawn_npcs`.

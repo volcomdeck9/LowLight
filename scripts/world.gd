@@ -40,7 +40,7 @@ var tex_paving: ImageTexture
 
 const APT := Vector3(2000.0, 0.0, 0.0)  # the apartment interior sits far out past the sea
 var spawn_point := APT + Vector3(-0.2, 0.1, 0.5)
-var spawn_yaw := -PI / 2.0
+var spawn_yaw := 0.7   # facing the girl by the bed
 var street_door_pos := Vector3.ZERO
 var player: CharacterBody3D
 var cars: Array[CharacterBody3D] = []
@@ -72,6 +72,7 @@ func _ready() -> void:
 	island = Island.new()
 	add_child(island)
 	island.build(self)
+	_spawn_roommate()
 	if NPCS_ENABLED:
 		_spawn_npcs()
 	_push_lights()
@@ -418,6 +419,33 @@ func _build_apartment() -> void:
 		teleport(Vector3(street_door_pos.x - 1.6, 0.1, street_door_pos.z), PI / 2.0))
 
 
+## One character look: the painted model recoloured through the shader's outfit,
+## hair and skin tints.
+func _npc_look(outfit: Color, hair: Color, skin: Color) -> ShaderMaterial:
+	var body := mat(Tex.noise(rng, Color(1, 1, 1), 0.0))
+	# Characters are detailed models, so they skip the vertex wobble and get a
+	# strong base light; otherwise they shimmer and turn muddy in the dark.
+	body.set_shader_parameter("ambient", Vector3(0.95, 0.92, 1.0))
+	body.set_shader_parameter("snap_res", Vector2(4000.0, 3000.0))
+	body.set_shader_parameter("recolour", 1.0)
+	body.set_meta("light_cap", SIGN_LIGHTS)
+	body.set_shader_parameter("outfit_tint", outfit)
+	body.set_shader_parameter("hair_tint", hair)
+	body.set_shader_parameter("skin_tint", skin)
+	return body
+
+
+## The girl in the apartment: the original character in her pink outfit, dancing
+## by the bed. She is there whether or not the street characters are switched on.
+func _spawn_roommate() -> void:
+	var Npc = load("res://scripts/npc.gd")
+	var girl: Node3D = Npc.new()
+	girl.position = APT + Vector3(-0.6, 0.0, -1.1)
+	girl.rotation.y = 0.5
+	add_child(girl)
+	girl.setup(self, rng, _npc_look(Color(0.95, 0.2, 0.55), Color(0.16, 0.09, 0.06), Color(1.0, 1.0, 1.0)), -1, 1.68)
+
+
 func _spawn_npcs() -> void:
 	# Loaded here, not preloaded, so the character model costs nothing while NPCs are off.
 	var Npc = load("res://scripts/npc.gd")
@@ -434,17 +462,7 @@ func _spawn_npcs() -> void:
 	var skins := [Color(1.0, 1.0, 1.0), Color(1.15, 1.1, 1.05), Color(0.8, 0.72, 0.68), Color(0.55, 0.47, 0.43)]
 	var looks: Array[ShaderMaterial] = []
 	for i in NPC_LOOKS:
-		var body := mat(Tex.noise(rng, Color(1, 1, 1), 0.0))
-		# Characters are detailed models, so they skip the vertex wobble and get a
-		# strong base light; otherwise they shimmer and turn muddy in the dark.
-		body.set_shader_parameter("ambient", Vector3(0.95, 0.92, 1.0))
-		body.set_shader_parameter("snap_res", Vector2(4000.0, 3000.0))
-		body.set_shader_parameter("recolour", 1.0)
-		body.set_meta("light_cap", SIGN_LIGHTS)
-		body.set_shader_parameter("outfit_tint", outfits[i % outfits.size()])
-		body.set_shader_parameter("hair_tint", hairs[rng.randi() % hairs.size()])
-		body.set_shader_parameter("skin_tint", skins[rng.randi() % skins.size()])
-		looks.append(body)
+		looks.append(_npc_look(outfits[i % outfits.size()], hairs[rng.randi() % hairs.size()], skins[rng.randi() % skins.size()]))
 
 	for n in WALKER_COUNT:
 		var npc: Node3D = Npc.new()
