@@ -15,6 +15,7 @@ const Tex := preload("res://scripts/textures.gd")
 const Facades := preload("res://scripts/facades.gd")
 const Stalls := preload("res://scripts/stalls.gd")
 const Upper := preload("res://scripts/upper.gd")
+const Avenues := preload("res://scripts/avenues.gd")
 
 const LO := -6               # first and last lattice cell on each axis
 const HI := 11
@@ -46,6 +47,7 @@ var safe_spot := Transform3D()
 var soaked := 0.0                  # how long it has been in the water
 var stalls := Stalls.new()   # night markets and pavement stalls (stalls.gd)
 var upper := Upper.new()     # the Crown's raised street level (upper.gd)
+var avenues := Avenues.new() # the boulevard, roundabout, crescent and plaza cut across the grid (avenues.gd)
 var towers: Array = []       # downtown tower parts as they are built: {"kind", "box": AABB} (see _mark)
 var sink := Callable()       # while set, _batch takes its surfaces from here (upper.gd's own light patches)
 
@@ -58,6 +60,7 @@ func build(world) -> void:
 	_materials()
 	stalls.plan(self)
 	upper.plan(self)
+	avenues.plan(self)
 	_sea()
 	for i in range(LO, HI + 1):
 		for j in range(LO, HI + 1):
@@ -66,6 +69,9 @@ func build(world) -> void:
 				continue
 			_coast(cell)
 			if zone[cell] == "ward":
+				continue
+			if avenues.owns(cell):
+				avenues.build_cell(cell)
 				continue
 			_ground(cell)
 			if cell == SPIRE:
@@ -77,12 +83,10 @@ func build(world) -> void:
 			elif stalls.markets.has(cell):
 				stalls.market(cell)
 			else:
-				match zone[cell]:
-					"core": _core_block(cell)
-					"mid": _mid_block(cell)
-					"dock": _dock_block(cell)
+				_block(cell)
 	stalls.dress()
 	_courier_points()
+	avenues.finish()
 	upper.build()
 	_commit()
 	_air_traffic()
@@ -469,6 +473,12 @@ func _crane(at: Vector3, d: Vector2i) -> void:
 
 
 func _ground(cell: Vector2i) -> void:
+	_street_surface(cell)
+	_street_dressing(cell)
+
+
+## The road surface over the whole cell, and the cell's ground collision.
+func _street_surface(cell: Vector2i) -> void:
 	var c := _centre_of(cell)
 	var h: float = w.PITCH / 2.0
 	var steps := 10
@@ -485,6 +495,12 @@ func _ground(cell: Vector2i) -> void:
 				st.set_uv(Vector2(p.x / 4.0, p.z / 4.0))
 				st.add_vertex(p)
 	_solid(c + Vector3(0, -0.5, 0), Vector3(w.PITCH, 1.0, w.PITCH))
+
+
+## The block's pavement, the lane dashes down its two streets, its kerb line and lamps.
+func _street_dressing(cell: Vector2i) -> void:
+	var c := _centre_of(cell)
+	var h: float = w.PITCH / 2.0
 	_box("paving", c + Vector3(0, 0.03, 0), Vector3(w.BLOCK, 0.06, w.BLOCK), 4.0)
 	# Lane dashes down the two streets this cell owns.
 	for k in 5:
@@ -638,30 +654,41 @@ func _mark(kind: String, pos: Vector3, size: Vector3) -> void:
 	towers.append({"kind": kind, "box": AABB(pos - size / 2.0, size)})
 
 
+## The ordinary buildings of a block in its district.
+func _block(cell: Vector2i) -> void:
+	match zone[cell]:
+		"core": _core_block(cell)
+		"mid": _mid_block(cell)
+		"dock": _dock_block(cell)
+
+
 func _core_block(cell: Vector2i) -> void:
 	if upper.PLAZAS.has(cell):
-		_discard(cell)
+		_discard(_core_tower.bind(cell))
 		upper.podium(cell)
 		return
 	_core_tower(cell)
 
 
-## Builds the tower that would stand on `cell` into scratch batches and throws it
-## away. The random numbers it draws are still drawn, so every other block of the
-## city comes out exactly as it did before the block was given over to a plaza.
-func _discard(cell: Vector2i) -> void:
+## Runs `build` (a block's buildings, say) into scratch batches and throws the result
+## away. The random numbers it draws are still drawn, so every other block of the city
+## comes out exactly as it did before the block was given over to something else.
+## Returns the lights it would have added: {"pos": [Vector3], "col": [Vector3]}.
+func _discard(build: Callable) -> Dictionary:
 	var keep := [chunks, lights_pos, lights_col, towers]
 	chunks = {}
 	lights_pos = []
 	lights_col = []
 	towers = []
-	_core_tower(cell)
+	build.call()
 	for id in chunks:
 		(chunks[id]["body"] as Node).free()
+	var thrown := {"pos": lights_pos, "col": lights_col}
 	chunks = keep[0]
 	lights_pos = keep[1]
 	lights_col = keep[2]
 	towers = keep[3]
+	return thrown
 
 
 func _core_tower(cell: Vector2i) -> void:

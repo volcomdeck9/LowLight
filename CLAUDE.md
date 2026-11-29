@@ -73,6 +73,23 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   point), `barriers` ("both", "left", "right", "none"), `barrier_h`, `gaps` (no barriers round
   points), `surface` (material key), `banks` (a trapezoid channel: floor, solid banks, `rim` coping,
   `bank` material), `shoulder`. A route can also come from a function (see the Heights' entries).
+- `scripts/avenues.gd` - curves cut across the flat city at street level: the boulevard (`BOULEVARD`, centreline
+  control points smoothed and sampled every 2 m), the roundabout (`ROUNDABOUT`, round block (8, 2)), the crescent
+  and its park (`CRESCENT`, `PARK`), the plaza (`PLAZA`), each a small table at the top. One signed-distance test,
+  `open(p)` (negative on a carriageway, the roundabout's island, the park or the plaza; terms in `road`, `park`,
+  `plaza`), drives everything: `plan()` marks the cells it touches as owned (`owns`), and island.gd hands each owned
+  cell to `build_cell`, which draws the island's road surface (`island._street_surface`), fills the pavement where
+  `open` > 0 (`_fill` clips 2 m tiles along the curve), and keeps the block's own buildings unless something open
+  comes within `PAVE` of the lot; then it builds stepped buildings (strips `STEP` wide, pairs share a height and
+  facade). The block's original buildings and street dressing are still run through `island._discard`, and the
+  stalls' pavement props through it too (stalls.gd), so no other block reshuffles; it has its own RNG and borrows
+  the island's helpers (`_pick`, `_roof`, `_sign`) by lending them that RNG (`_with_own_rng`). The carriageways are
+  the island's own road (no second surface, no collision of their own); markings, kerbs, the raised median (no
+  collision; lamp posts and the island kerb are solid) are drawn in `finish()`, which also places the plaza's
+  stall-kit pieces (`_kit`), the drop points (listed in `world.drop_points` deferred, after every other) and
+  registers `roads.keep_clear` so vehicles are never summoned onto the island or into the park. To add another
+  place: a table, its term in `road`/`open`, its markings in `finish`; `owns` picks up its cells. Stay out of the
+  ward, the core, markets and ramp streets (`plan` reports a clash). The phone MAP draws `map_lines()`.
 - `scripts/terrain.gd` - a reusable heightfield landform: `setup(origin, size, cell, height_fn)`
   bakes the natural ground once; `stamp(line, half, profile, shoulder, hide, graded)` grades a
   corridor or pad into it (stamps are collected and blended in `finish()`: a stamp's flat middle
@@ -96,6 +113,7 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   MultiMesh instances (car and lorry, body plus lamp meshes), right-hand lanes, per-lane speed
   bands, queueing behind the vehicle ahead and braking for the player's vehicle. Eight invisible
   StaticBody3D boxes follow the vehicles nearest the player so the car has something to hit.
+  One held up beside the player's car for WEDGE_TIME drives on through it without its box (`_unwedge`).
   Add traffic to another route (it needs `lanes`) with `Traffic.new()` + `setup(world, "name")`
   in world.gd; tune counts, speeds and colours in the const block at the top.
 - `scripts/stalls.gd` - street life outside the ward: a kit of small structures (bodega, noodle
@@ -120,7 +138,11 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
   from cross-section tables, shared neon trim, chase camera. Ground cars keep momentum
   (`vel`) separate from heading; sideways grip drops when the tyres let go (handbrake or a
-  hard throw), which is the drift. Hover flight is in `_fly`. Its textures
+  hard throw), which is the drift. Slopes (`_grade_pull`, `_traction`, `_speed_cap`, `_holds`, `_roll`,
+  `_side_slip`): gravity pulls along the floor, the tyres drive up to the recipe's `hill` grade, uphill top
+  speed falls, downhill it may run OVERSPEED over, open ground (`off_road`, `_on_open_ground`) slows it by
+  `rough`. Jumps: `_keep_or_launch` snaps over small crests and flies (`_air`, ballistic) where the ground
+  falls away faster than LAUNCH_SPEED (ROAD_LAUNCH on roads); `_land` dips the body. Hover flight is in `_fly`. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
 - `scripts/skid.gd` - shared tyre marks and smoke (two MultiMeshes) for sliding cars.
 - `scripts/flight_hud.gd` - the flight display for the outside view (heading tape, speed and
@@ -131,7 +153,7 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   lamps). Text uses its own 3 x 5 pixel font. Keep it chunky: whole pixels only, no smooth
   lines or scalable fonts.
 - `scripts/vehicles.gd` - the fleet: thirteen recipes, eleven ground vehicles and two aircraft (shape tables, colours, wheels, handling,
-  extra parts, parking spot). Add or change vehicles here, not in car.gd. All vehicles are
+  extra parts, parking spot, `hill` climbable grade and `rough` off-road ability). Add or change vehicles here, not in car.gd. All vehicles are
   original designs with invented names; do not copy real cars or use real brand names.
 - `scripts/computer.gd` - the home computer, a cyberdeck console (STATUS with the lease,
   JOBS with three contracts to pick from, POKER) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
@@ -142,7 +164,8 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   (lists `world.cars`, SUMMON calls `world.summon_vehicle`). Pauses the game while up; keys are
   forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen.
   The MAP app draws the island top-down (districts, expressway and ramp feet from `roads.routes`, landmarks,
-  drops, vehicles, the player) and sets a waypoint (`phone.waypoint_hint`, shown on the HUD).
+  drops, vehicles, the player) and sets a waypoint (`phone.waypoint_hint`, shown on the HUD), cleared on
+  arrival by `_check_arrival` (15 m on foot, 20 m in a vehicle, level distance).
 - `scripts/poker.gd` - five-card draw (Jacks or Better) rules and hand scoring.
 - `scripts/npc.gd` - street characters, currently switched off (`NPCS_ENABLED` in world.gd; the
   code, model and animations are all still here). One is always present: the girl in the
@@ -172,6 +195,22 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
 - `shaders/sky.gdshader` - the sky: haze, city glow, clouds, stars, ringed planet, moon,
   lightning, and a far city on the horizon (thickest to the east, the penthouse's view). Its `haze` is set from `World.FOG` so distant buildings fade into it.
 - `shaders/post.gdshader` - rain streaks (off indoors), then 15-bit colour and dithering.
+  Screen touches set by vfx.gd: `fringe` (red/blue split toward the corners), `flash` (the sky's
+  lightning lights the top of the frame; its clock copies sky.gdshader's), `vignette`, `scanlines`.
+- `scripts/vfx.gd` - every visual effect, one node (`world.vfx`, made last in world.gd's `_ready`), reading the
+  finished world and never changing how it is built: wet streets (sets `wet` and the Crown's `dry_mask` on
+  road/paving/deck-tile materials, found by texture), neon life (one sign material in 8 flickers, one in 12
+  drifts in colour, tower beacons blink), steam (one pooled MultiMesh of dithered puffs from noodle counters,
+  street vents and rooftop stacks, the nearest 14 vents within 80 m; also car spray and aircraft downwash),
+  five holograms (Crown plaza figure, Spire banner, market koi, harbour emblem, ward banner; textures
+  `Tex.holo_*`), three searchlights, strobes on the air traffic and tallest towers, thruster glow, and
+  the post-pass settings. Tune in its const block; `set_enabled(name, on)` switches one effect;
+  `sheltered(p)` says where the deck keeps the rain off. Add an effect: a name in `EFFECTS`, a `_build_`
+  function called from `setup`, a branch in `set_enabled`. Add steam vents in `_plan_emitters`.
+- `shaders/vfx_*.gdshader` - the effects' shaders, all sharing `vfx_common.gdshaderinc` (ps1's vertex snap and
+  smog, a Bayer dither): `vfx_puff` (puffs moved by the shader from their birth time, screen-door dithered),
+  `vfx_glow` (camera-facing lights, blinking per instance, never under 1.6 pixels), `vfx_holo` (additive mask
+  with scanlines, sweep and glitch tear), `vfx_beam` (additive cone).
 
 ## Rules for the look (do not break these)
 - Every 3D surface uses `ps1.gdshader` through `world.mat()`. No StandardMaterial3D.
@@ -203,8 +242,13 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
 - The 3D view stays at 320x240. HUD text is drawn at window resolution on top.
 - Terrain (terrain.gd) is the one exception to "about every 2 m": it uses a 4 m grid, and its
   materials lower `affine` (0.15 to 0.2) so the larger ground triangles do not swim.
+- Ground materials (road, paving, deck tiles) carry `wet` (vfx.gd); a new ground texture should be added to
+  vfx.gd's list in `_sort_materials`. Effects added to the frame (holograms, beams, glows) stay faint: they
+  must not raise a view's mean brightness (check before/after with `LOWLIGHT_VFX=off`).
+- No flashes faster than about 3 a second over large parts of the screen; flicker stays on small signs.
 - Raised roads keep grades at 10% or less: car.gd follows the floor's slope and lowers the
-  tilted body (`_climb_rate`, `_sag`) but is only tested up to that.
+  tilted body (`_climb_rate`, `_sag`) but is only tested up to that. Slopes now pull on cars:
+  LOOP 9 (the bus) climbs 8.5% at 13.5 of its 14 m/s and stalls from a standstill at about 22 degrees.
 
 ## Conventions
 - Interactable objects are StaticBody3D with two metas: `prompt` (Callable -> String)
@@ -213,6 +257,9 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
 - World generation uses fixed RNG seeds (world, detail, island and facades each have their
   own) so the island is identical every run and adding to one does not reshuffle another.
 - Game state lives only in `Game`. Add new stats there and to save/load.
+- Roads must stay drivable by the slowest vehicle: grades at most 10% (bus keeps over 90% of its top speed),
+  changes of grade eased (a crest that drops away faster than ROAD_LAUNCH, 9 m/s at the car's speed, throws
+  cars off it), banks at most 35 degrees and only where cars ride them at speed.
 - Land and sea: ask `world.terrain_at(p)` (0 on the city's land, the Heights' ground, NAN over
   water), `world.ground_at(p)` (that or a road deck, whichever is nearer p.y), `world.on_ground_area(p)`
   and `world.safe_ground(p)` (where a vehicle may be left). Do not test `island.land` for "is this
@@ -229,10 +276,15 @@ saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LO
 Scripted tests that deliver parcels or pay the lease write the save file; delete it afterwards.
 A ground vehicle that ends up in the sea is put back on its last safe road after 1.5 s
 (`island._rescue_vehicle`). Run headless driving tests with `--fixed-fps 60` so each frame is one physics tick.
+`LOWLIGHT_VFX=off` builds no effects (vfx.gd), for before/after pictures; `LOWLIGHT_VFX="steam,holo"` leaves
+out the named ones (wet, neon, steam, holo, search, strobe, vehicle, screen).
 The Crown's deck is at y = 12 (`LOWLIGHT_CAM="112,12.1,126,0"` stands on it beside the Spire; `LOWLIGHT_ALT=12.3`
 puts a ground car on it). Its ramps: "crown north ramp" from the street at (112, -75) up x = 112 to the deck at
 (112, 77), and "crown west ramp" from (-47, 168) along z = 168 to (105, 168). Ground lifts stand at (116.6, 162.1),
 (191.4, 145.9) and (88.6, 117.9); the feature plaza is the block at (126, 154).
+The avenues (avenues.gd): the boulevard runs from (-56, -78) by (20, -100), (92, -100), (136, -82) and (157, -38)
+into the roundabout at (182, 14) (island radius 14, ring to 26); crescent round (14, 140) at radius 24 with the park
+inside; plaza octagon round (-112, 56). `LOWLIGHT_CAM="60,1.7,-99,0" LOWLIGHT_LOOK="120,-96"` looks down the boulevard.
 The Heights: summit pad (-584, 90, -184); switchback foot (first turn) (-358, 5, -315), legs at x = -380
 to -584 every 34 m between z = -315 and -200; causeway joins the ring's west side near (-258, 14, -22),
 lands at (-312, 5, -138); dam crest x = -600, z -160..-66 at 37 m; channel from (-580, 26.5, -112) to

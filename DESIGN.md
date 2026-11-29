@@ -19,15 +19,32 @@ way up from courier to owning a piece of the ward.
 - Debt of 200 cr gets you evicted and the run restarts.
 
 ## Also built
+- Atmosphere effects (vfx.gd): rain-wet streets that mirror lamps and neon as streaks (dry under the
+  Crown's deck, where the rain also stops), steam from vents, noodle bars and rooftop stacks, a few
+  failing or colour-shifting neon signs, blinking beacons and aircraft strobes, holograms (a turning
+  figure over the Crown plaza, a glyph banner on the Spire, a koi over a night market, a brand emblem
+  over the harbour), searchlights sweeping the clouds, spray behind fast cars, thruster glow and
+  downwash under the hover craft, and a faint CRT finish (scanlines, edge fringe, vignette, a soft
+  glow when lightning strikes).
 - The Heights: a hilly island across the water to the north-west, reached by a causeway off the
   expressway ring. A seven-leg switchback (seven hairpins, barriers, lamps) climbs from a small
   shore village (charging canopy, stilt houses, jetty, courier terminal) to a summit lookout with a
   landing pad and observatory; a concrete flood channel runs down the valley from a dam and
   reservoir to an apron on the shore; sea cliffs and rock stacks on the far side, a radio mast on
   the second peak. Two drop points (HEIGHTS SUMMIT, HEIGHTS DOCK) join the courier work.
+- Weight on hills: cars slow uphill and run on downhill (a little over top speed), bog down on open
+  hillsides too steep for their tyres (road cars about 22 degrees, the RIDGE off-roader and DUNE RAT
+  buggy about 35), go slower off the road, stay put where they are parked, and fly off sharp crests
+  and drops on a ballistic arc and land on their springs.
+- Curves across the grid: a four-lane boulevard with a lamp-lit median sweeps from north-west of
+  Tallow Ward round the north-east coast into a roundabout whose island carries a light column
+  (a drift spot; the four streets round its block join the ring); a crescent street wraps a small dark park with
+  trees and a pond; an octagonal plaza with a kiosk, vending machines and banners opens at a
+  crossing in the west. Buildings step back along the curves. Three drop points (ROUNDABOUT,
+  BOULEVARD, CRESCENT PARK).
 - Phone MAP app: top-down island map with the expressway ramps marked, destination list with distance and
-  bearing, and a waypoint that shows on the HUD.
-- Traffic on the expressway ring: cars and lorries in right-hand lanes that hold their pace, queue and brake for the player's vehicle; the ring's bends are banked.
+  bearing, and a waypoint that shows on the HUD and clears on arrival ("Arrived: ...").
+- Traffic on the expressway ring: cars and lorries in right-hand lanes that hold their pace, queue and brake for the player's vehicle (one held up beside it for two seconds drives on through); the ring's bends are banked.
 - Night markets: eleven blocks (two of them rough dock fish markets) are narrow lit lanes of
   bodegas, noodle bars, stalls, kiosks and carts under lanterns and banners, with sign gates on
   the street. Each has a noodle counter that sells food like the ward's stall. About two in five
