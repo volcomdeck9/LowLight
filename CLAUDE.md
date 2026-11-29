@@ -18,6 +18,9 @@ Aircraft (HALCYON, PETREL) fly in two modes; R-stick click or F switches between
 | HOVER (as before) | L-stick steer, RT/LT thrust, A or RB up, LB or L3 down | W/S thrust, A/D turn, Space up, Shift down |
 | JET | L-stick pitch (pull back = nose up) and roll, RT faster, LT slower and airbrake, LB/RB yaw, A or L3 boost, R-stick look | W/S pitch, A/D roll, Q/E yaw, Shift faster, Ctrl slower/airbrake, Space boost |
 | weapons (both modes, airborne) | B gun (hold), X missile, D-pad down flares, D-pad left/right next target | LMB or J gun, RMB or K missile, X flares, R next target |
+On foot with a gun (bought on the phone's ARMS app; outdoors only): D-pad down / Q draws and holsters, RT / LMB or J fires,
+LT / RMB or K aims, B / R reloads, D-pad left-right / F picks the next gun. While a gun is out the triggers no longer walk
+(`walk_forward` / `walk_back` read the stick and keys only); holstered, everything is as before.
 Y / C switches view in both. In the air X and (in JET) E do not ask to get out (`main._weapon_hands`).
 
 ## Layout
@@ -171,6 +174,21 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   fall and tow (fee), rearm/repair on the home pad and upper.gd's pads, `ENCOUNTERS` (contracts: title, brief,
   where, groups of [kind, count], pay, unlock), the JOBS offer, spawning near the marker, win/flee/fail,
   `instant` (the test hook), the tower grid machines steer by (`tower_at`), HUD queries (`warnings`, `lead_point`).
+- `scripts/foot.gd` - `world.foot`: guns carried on foot. `GUNS` (label, invented maker, price, mag, reload, two_hands, zoom) and
+  `SHAPES` (each gun's boxes, under 100 triangles); ballistics are under the same id in weapons.gd `WEAPONS`. One mount on
+  the player (team 0, a magazine per gun; reserve ammo is unlimited). Draw/holster, next gun, aim, trigger (its own exact
+  rate timer, `_cool`), reload, pad aim assist (`ASSIST_CONE`, `ASSIST_SHARE`), a small muzzle flash, the gun in the hand
+  (third person) or in front of the camera (first person). Input is polled; `menu_up` (set by main.gd) and `swallow()` keep
+  menu presses out. Guns do not come out indoors, in vehicles or seated. Owned and held guns are `Game.guns`.
+  hero.gd poses the arms for it (`shoulder`, `reach`, a SkeletonModifier3D after the clip); player.gd faces the camera's way,
+  pulls the camera in and narrows the fov while aiming, and scales look speed by fov.
+- `scripts/strays.gd` - `world.strays`: the street machines the guns are for, and the pest-control contract. `STRAYS` (gnat,
+  magpie, ox: hp, radius, speeds), `PARTS` (meshes), `SITES` (title, brief, where, leash, groups, pay, unlock by
+  `Game.pests_won`), `PRACTICE`. One offer at a time like combat.gd (`offer`, `make_offer`, `accept_offer`, beam, `hint`);
+  machines come out within 70 m of the site; the last one down pays (`Game.win_pest`); it lapses overnight. `practice()`
+  is the phone's PRACTICE DRONES row. Own RNG, at most 16 live. combat.gd lists `list` as team-1 targets.
+- `scripts/stray.gd` - one street machine: harmless (no guns, no body), wanders in ray-tested hops inside a leash round its
+  home, darts away when hit (`flinch`), neighbours scatter.
 - `scripts/bogey.gd` - one hostile machine: `BOGEYS` (stats, guns, difficulty numbers) and `PARTS` (its
   low-poly mesh, built once per kind by `make_mesh`), JET-like kinematics, the state machine (patrol, pursue,
   evade, extend, regroup) and `_avoid_all` (ground and sea with `min_alt`, towers, a ray along the nose, the
@@ -186,7 +204,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. All vehicles are
   original designs with invented names; do not copy real cars or use real brand names.
 - `scripts/computer.gd` - the home computer, a cyberdeck console (STATUS with the lease,
-  JOBS with three contracts to pick from, POKER, and HOMES, which hands over to the housing board) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
+  JOBS with three courier contracts, the combat contract and the pest-control contract (five rows), POKER, and HOMES, which hands over to the housing board) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
   chamfered panels, brackets and meters follow the user's "Exosuit Command Deck" artifact;
   keep new modules in that style. Fonts are in `fonts/` (Chakra Petch, IBM Plex Mono, OFL).
 - `scripts/phone.gd` - the phone (Tab, on foot): a handset drawn with `_draw` in the computer's
@@ -194,6 +212,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   (lists `world.cars`, SUMMON calls `world.summon_vehicle`), MAP, HOMES (opens the housing board) and CHEATS work;
   MESSAGES and BANK are placeholders. Pauses the game while up; keys are
   forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen.
+  The ARMS app lists foot.gd's `GUNS` (buy with `Game.buy_gun`, choose with `Game.hold_gun`) and has the PRACTICE DRONES row;
+  CHEATS has ALL GUNS.
   The MAP app draws the island top-down (districts, expressway and ramp feet from `roads.routes`, landmarks,
   drops, vehicles, the player) and sets a waypoint (`phone.waypoint_hint`, shown on the HUD), cleared on
   arrival by `_check_arrival` (15 m on foot, 20 m in a vehicle, level distance).
@@ -339,6 +359,10 @@ Nothing sampled or copied from a game, film or song unless the user supplies it.
   then `weapons.fire(mount, name, aim)`; add the node to combat.gd's `_refresh_targets` if it can be hit.
 - An enemy: an entry in bogey.gd `BOGEYS` and its `PARTS` (keep under ~150 triangles, glow parts for the neon).
 - An encounter: an entry in combat.gd `ENCOUNTERS`; `unlock` is the number of contracts won before it is offered.
+- A gun for the hand: an entry in weapons.gd `WEAPONS` (kind gun; `pellets` for a scattergun) and, under the same id, in
+  foot.gd `GUNS`, `ORDER` and `SHAPES`. A street machine: strays.gd `STRAYS` and `PARTS`. A pest site: strays.gd `SITES`
+  (check it with /home/claude/ftests/strays/sites.gd: solid ground, outdoors, open air).
+- Street machines do not shoot and the player has no health on foot. Guns on foot can also hit an air-combat machine in range.
 - Keep it opt-in and machines-only: nothing spawns without a contract or the test hook; the world is never in
   `targets`; rounds stop on geometry. No flashes over large parts of the screen (hit flash is the frame edge only).
 
@@ -371,6 +395,12 @@ A ground vehicle that ends up in the sea is put back on its last safe road after
 `LOWLIGHT_FIGHT=drones|interceptors|gunship|n` starts in JET mode in the air (HALCYON over the sea east of
 the city, or the aircraft LOWLIGHT_DRIVE picks) with that encounter, or a mixed swarm of n, ahead. Scripted
 tests and render scripts for air combat are in /home/claude/atests (pilot.gd autopilot, survive.gd, contract.gd).
+Guns on foot: `LOWLIGHT_GUN=<id>` (wren, moth, bellows, lantern, needle) gives that gun in memory and starts with it drawn
+(needs an outdoor `LOWLIGHT_CAM`), `LOWLIGHT_AIM=1` holds aim, `LOWLIGHT_FIRE=1` holds the trigger, `LOWLIGHT_SIDE=degrees`
+swings the third-person camera round the player (90 from his right, 180 from the front). `LOWLIGHT_STRAYS=practice` puts the
+practice machines in front of the player, `LOWLIGHT_STRAYS=<site index>` accepts that pest site and puts its machines out;
+`LOWLIGHT_PHONE=arms` opens the ARMS app. Tests: /home/claude/ftests/hand, /strays and /merged (loop.gd: the real gun
+against the real machines). Give each run its own `XDG_DATA_HOME` so the save file is not shared.
 `LOWLIGHT_VFX=off` builds no effects (vfx.gd), for before/after pictures; `LOWLIGHT_VFX="steam,holo"` leaves
 out the named ones (wet, neon, steam, holo, search, strobe, vehicle, screen).
 The Crown's deck is at y = 12 (`LOWLIGHT_CAM="112,12.1,126,0"` stands on it beside the Spire; `LOWLIGHT_ALT=12.3`
