@@ -1063,3 +1063,52 @@ static func ad_screen(rng: RandomNumberGenerator, a: Color, b: Color) -> ImageTe
 	img.fill_rect(Rect2i(0, 0, 2, S), bezel)
 	img.fill_rect(Rect2i(62, 0, 2, S), bezel)
 	return _finish(img)
+
+
+# --- the Crown's upper level (upper.gd) ----------------------------------------------
+
+## The road under the raised streets: the same asphalt, darker, with long puddles
+## that catch streaks of the neon and lamps above.
+static func wet_road(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var big := _blotch(rng, 4)
+	var fine := _blotch(rng, 12)
+	var water := Color(0.05, 0.06, 0.11)
+	for y in S:
+		for x in S:
+			var i := y * S + x
+			var c := _shade(_noisy(rng, Color(0.13, 0.12, 0.17), 0.03), (fine[i] - 0.5) * 0.2)
+			if big[i] > 0.5:
+				c = c.lerp(water, minf(1.0, (big[i] - 0.5) * 4.0))
+			if x == 0 or y == 0:
+				c = c.darkened(0.25)
+			img.set_pixel(x, y, c)
+	# Reflections: short streaks running one way, in the puddles only.
+	for n in 40:
+		var tone: Color = [Color(0.45, 0.32, 0.18), Color(0.12, 0.34, 0.42), Color(0.4, 0.14, 0.3), Color(0.3, 0.3, 0.34)][rng.randi() % 4]
+		var x := rng.randi() % S
+		var y := rng.randi() % S
+		if big[y * S + x] > 0.6:
+			for k in rng.randi_range(2, 6):
+				img.set_pixel(x, (y + k) % S, tone.darkened(0.1 * k))
+	for n in 4:
+		_crack(img, rng, rng.randi_range(16, 30))
+	return _finish(img)
+
+
+## Steel deck plate for landing pads: a tread pattern and a darker border.
+static func pad_plate(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var base := Color(0.25, 0.26, 0.29)
+	var b := _blotch(rng, 5)
+	for y in S:
+		for x in S:
+			var c := _shade(_noisy(rng, base, 0.025), (b[y * S + x] - 0.5) * 0.14)
+			if (x + y) % 8 < 2 and (x / 8 + y / 8) % 2 == 0:
+				c = c.lightened(0.12)          # tread
+			elif (x - y + 64) % 8 < 2 and (x / 8 + y / 8) % 2 == 1:
+				c = c.lightened(0.12)
+			if x % 32 == 0 or y % 32 == 0:
+				c = c.darkened(0.4)            # plate seams
+			img.set_pixel(x, y, c)
+	return _finish(img)

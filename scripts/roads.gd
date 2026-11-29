@@ -111,6 +111,19 @@ static func all() -> Array:
 				Vector3(-240, 14, 85),
 			],
 		},
+		{
+			# The Crown's upper level (upper.gd): up the street at x = 112 from the north,
+			# onto the deck's crossing at z = 84 (its north edge is at z = 77). 9% at most.
+			"name": "crown north ramp", "width": 7.4, "lanes": 2, "climb": true,
+			"pylons": 25.0, "lamps": 24.0, "light": "cool", "neon": 1,
+			"points": [Vector3(112, -0.08, -75), Vector3(112, 12, 77)],
+		},
+		{
+			# Up the street at z = 168 from the west, onto the deck's crossing at x = 112.
+			"name": "crown west ramp", "width": 7.4, "lanes": 2, "climb": true,
+			"pylons": 25.0, "lamps": 24.0, "light": "cool", "neon": 1,
+			"points": [Vector3(-47, -0.08, 168), Vector3(105, 12, 168)],
+		},
 	]
 
 

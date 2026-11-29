@@ -14,6 +14,7 @@ extends Node3D
 const Tex := preload("res://scripts/textures.gd")
 const Facades := preload("res://scripts/facades.gd")
 const Stalls := preload("res://scripts/stalls.gd")
+const Upper := preload("res://scripts/upper.gd")
 
 const LO := -6               # first and last lattice cell on each axis
 const HI := 11
@@ -44,6 +45,9 @@ var safe_vehicle = null           # the driven ground vehicle, and the last plac
 var safe_spot := Transform3D()
 var soaked := 0.0                  # how long it has been in the water
 var stalls := Stalls.new()   # night markets and pavement stalls (stalls.gd)
+var upper := Upper.new()     # the Crown's raised street level (upper.gd)
+var towers: Array = []       # downtown tower parts as they are built: {"kind", "box": AABB} (see _mark)
+var sink := Callable()       # while set, _batch takes its surfaces from here (upper.gd's own light patches)
 
 
 func build(world) -> void:
@@ -53,6 +57,7 @@ func build(world) -> void:
 	_plan()
 	_materials()
 	stalls.plan(self)
+	upper.plan(self)
 	_sea()
 	for i in range(LO, HI + 1):
 		for j in range(LO, HI + 1):
@@ -78,6 +83,7 @@ func build(world) -> void:
 					"dock": _dock_block(cell)
 	stalls.dress()
 	_courier_points()
+	upper.build()
 	_commit()
 	_air_traffic()
 
@@ -250,6 +256,8 @@ func _chunk(p: Vector3) -> Dictionary:
 
 
 func _batch(key: String, p: Vector3) -> SurfaceTool:
+	if sink.is_valid():
+		return sink.call(key, p)
 	var c := _chunk(p)
 	if not c["batches"].has(key):
 		var st := SurfaceTool.new()
@@ -463,7 +471,6 @@ func _crane(at: Vector3, d: Vector2i) -> void:
 
 func _ground(cell: Vector2i) -> void:
 	var c := _centre_of(cell)
-	var st := _batch("road", c)
 	var h: float = w.PITCH / 2.0
 	var steps := 10
 	for a in steps:
@@ -472,6 +479,8 @@ func _ground(cell: Vector2i) -> void:
 			var z0: float = c.z - h + b * w.PITCH / steps
 			var x1: float = x0 + w.PITCH / steps
 			var z1: float = z0 + w.PITCH / steps
+			# Under the Crown's raised streets the road is the wet floor of the under-city.
+			var st := _batch("road_wet" if upper.raised(Vector3((x0 + x1) / 2.0, 0, (z0 + z1) / 2.0)) else "road", c)
 			for p in [Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1)]:
 				st.set_normal(Vector3.UP)
 				st.set_uv(Vector2(p.x / 4.0, p.z / 4.0))
@@ -496,6 +505,11 @@ func _ground(cell: Vector2i) -> void:
 		var along := rng.randf_range(-7.0, 7.0)
 		var out := Vector3(s, 0, 0) if side % 2 == 0 else Vector3(0, 0, s)
 		var foot := c + out * 9.3 + (Vector3(0, 0, along) if side % 2 == 0 else Vector3(along, 0, 0))
+		if w.roads.blocks_street(foot + out * 1.0):
+			# A ramp passes low beside it and the lamp head would poke through its deck:
+			# leave the lamp out but keep its light, which the pavement props steer round.
+			_light(foot + out * 1.6 + Vector3(0, 4.2, 0), Color(0.6, 0.9, 1.0) if cool else Color(1.0, 0.78, 0.5), 0.75)
+			continue
 		_box("metal", foot + Vector3(0, 2.5, 0), Vector3(0.14, 5.0, 0.14), 1.0)
 		_box("metal", foot + out * 0.5 + Vector3(0, 4.95, 0), Vector3(1.0, 0.1, 0.12) if side % 2 == 0 else Vector3(0.12, 0.1, 1.0), 1.0)
 		_box("lamp_cool" if cool else "lamp", foot + out * 1.0 + Vector3(0, 4.84, 0), Vector3(0.6, 0.14, 0.6), 0.0)
@@ -611,12 +625,47 @@ func _stepped(c: Vector3, base: float, height: float, key: String, neon: int, ti
 		var th: float = height * share
 		_box(key, c + Vector3(0, y + th / 2.0, 0), Vector3(size, th, size), 5.0, true, "roof")
 		_box("neon%d" % neon, c + Vector3(0, y + th - 0.3, 0), Vector3(size + 0.3, 0.5, size + 0.3), 0.0)
+		_mark("tier", c + Vector3(0, y + th / 2.0, 0), Vector3(size, th, size))
+		_mark("fixture", c + Vector3(0, y + th - 0.3, 0), Vector3(size + 0.3, 0.5, size + 0.3))
 		y += th
 		size *= 0.72
 	_beacon(c + Vector3(0, y, 0))
 
 
+## Notes a downtown tower part, so upper.gd can fit its decks and pads round it.
+## "tier" and "slab" are the tower bodies (pads hang off their sides), "spire" the
+## megatower's, "fixture" anything else on the walls (fins, screens, bands, decks).
+func _mark(kind: String, pos: Vector3, size: Vector3) -> void:
+	towers.append({"kind": kind, "box": AABB(pos - size / 2.0, size)})
+
+
 func _core_block(cell: Vector2i) -> void:
+	if upper.PLAZAS.has(cell):
+		_discard(cell)
+		upper.podium(cell)
+		return
+	_core_tower(cell)
+
+
+## Builds the tower that would stand on `cell` into scratch batches and throws it
+## away. The random numbers it draws are still drawn, so every other block of the
+## city comes out exactly as it did before the block was given over to a plaza.
+func _discard(cell: Vector2i) -> void:
+	var keep := [chunks, lights_pos, lights_col, towers]
+	chunks = {}
+	lights_pos = []
+	lights_col = []
+	towers = []
+	_core_tower(cell)
+	for id in chunks:
+		(chunks[id]["body"] as Node).free()
+	chunks = keep[0]
+	lights_pos = keep[1]
+	lights_col = keep[2]
+	towers = keep[3]
+
+
+func _core_tower(cell: Vector2i) -> void:
 	var c := _centre_of(cell)
 	var neon: int = rng.randi() % w.NEON.size()
 	var near := 1.0 - clampf((Vector2(cell) - CORE).length() / 3.2, 0.0, 1.0)   # taller toward the middle
@@ -624,18 +673,27 @@ func _core_block(cell: Vector2i) -> void:
 		var h := rng.randf_range(70.0, 110.0) + near * 70.0
 		var base := rng.randf_range(15.0, 17.0)
 		_stepped(c, base, h, _pick("core"), neon, rng.randi_range(2, 3))
-		# A billboard of screens on one face, lighting the street below.
+		# A billboard of screens on one face, lighting the street below. Over a
+		# raised street it is lifted clear of the deck's traffic.
 		var s := -1.0 if rng.randf() < 0.5 else 1.0
 		var by := rng.randf_range(10.0, 22.0)
 		if rng.randf() < 0.5:
-			_box("screens", c + Vector3(s * (base / 2.0 + 0.15), by, 0), Vector3(0.3, 7.5, 10.0), 5.0)
-			_light(c + Vector3(s * (base / 2.0 + 2.5), by - 5.0, 0), w.NEON[neon], 1.6)
+			var at := c + Vector3(s * (base / 2.0 + 0.15), by, 0)
+			at.y = upper.above_deck(at, 3.75)
+			_box("screens", at, Vector3(0.3, 7.5, 10.0), 5.0)
+			_mark("fixture", at, Vector3(0.3, 7.5, 10.0))
+			_light(c + Vector3(s * (base / 2.0 + 2.5), at.y - 5.0, 0), w.NEON[neon], 1.6)
 		else:
-			_box("screens", c + Vector3(0, by, s * (base / 2.0 + 0.15)), Vector3(10.0, 7.5, 0.3), 5.0)
-			_light(c + Vector3(0, by - 5.0, s * (base / 2.0 + 2.5)), w.NEON[neon], 1.6)
+			var at := c + Vector3(0, by, s * (base / 2.0 + 0.15))
+			at.y = upper.above_deck(at, 3.75)
+			_box("screens", at, Vector3(10.0, 7.5, 0.3), 5.0)
+			_mark("fixture", at, Vector3(10.0, 7.5, 0.3))
+			_light(c + Vector3(0, at.y - 5.0, s * (base / 2.0 + 2.5)), w.NEON[neon], 1.6)
 		# Glowing fins up two corners.
 		for k in [-1.0, 1.0]:
-			_box("neon%d" % neon, c + Vector3(k * (base / 2.0 + 0.1), h * 0.25, k * (base / 2.0 + 0.1)), Vector3(0.3, h * 0.5, 0.3), 0.0)
+			var fin := c + Vector3(k * (base / 2.0 + 0.1), h * 0.25, k * (base / 2.0 + 0.1))
+			_box("neon%d" % neon, fin, Vector3(0.3, h * 0.5, 0.3), 0.0)
+			_mark("fixture", fin, Vector3(0.3, h * 0.5, 0.3))
 	else:
 		# A pair of slab towers joined by a bridge.
 		var h1 := rng.randf_range(55.0, 95.0) + near * 30.0
@@ -643,8 +701,12 @@ func _core_block(cell: Vector2i) -> void:
 		var key := _pick("core")
 		_box(key, c + Vector3(0, h1 / 2.0, -5.2), Vector3(17.0, h1, 6.6), 5.0, true, "roof")
 		_box(key, c + Vector3(0, h2 / 2.0, 5.2), Vector3(17.0, h2, 6.6), 5.0, true, "roof")
+		_mark("slab", c + Vector3(0, h1 / 2.0, -5.2), Vector3(17.0, h1, 6.6))
+		_mark("slab", c + Vector3(0, h2 / 2.0, 5.2), Vector3(17.0, h2, 6.6))
 		var by := minf(h1, h2) * rng.randf_range(0.5, 0.8)
-		_box("metal", c + Vector3(rng.randf_range(-5.0, 5.0), by, 0), Vector3(3.0, 2.6, 3.8), 2.0)
+		var bridge := c + Vector3(rng.randf_range(-5.0, 5.0), by, 0)
+		_box("metal", bridge, Vector3(3.0, 2.6, 3.8), 2.0)
+		_mark("fixture", bridge, Vector3(3.0, 2.6, 3.8))
 		_box("neon%d" % neon, c + Vector3(0, h1 + 0.2, -5.2), Vector3(17.3, 0.4, 6.9), 0.0)
 		_box("neon%d" % neon, c + Vector3(0, h2 + 0.2, 5.2), Vector3(17.3, 0.4, 6.9), 0.0)
 		_beacon(c + Vector3(0, h1, -5.2))
@@ -708,19 +770,24 @@ func _spire(cell: Vector2i) -> void:
 		var h: float = heights[t]
 		_box(keys[t], c + Vector3(0, y + h / 2.0, 0), Vector3(s, h, s), 5.0, true, "roof")
 		_box("neon0", c + Vector3(0, y + h - 0.4, 0), Vector3(s + 0.6, 0.8, s + 0.6), 0.0)
+		_mark("spire", c + Vector3(0, y + h / 2.0, 0), Vector3(s, h, s))
+		_mark("fixture", c + Vector3(0, y + h - 0.4, 0), Vector3(s + 0.6, 0.8, s + 0.6))
 		for a in [-1.0, 1.0]:
 			for b in [-1.0, 1.0]:
 				_box("neon1", c + Vector3(a * (s / 2.0 + 0.1), y + h / 2.0, b * (s / 2.0 + 0.1)), Vector3(0.35, h, 0.35), 0.0)
+				_mark("fixture", c + Vector3(a * (s / 2.0 + 0.1), y + h / 2.0, b * (s / 2.0 + 0.1)), Vector3(0.35, h, 0.35))
 		if t == 1 or t == 3:
 			# Landing decks jutting out on two sides.
 			for a in [-1.0, 1.0]:
 				_box("metal", c + Vector3(a * (s / 2.0 + 4.0), y + 2.0, 0), Vector3(8.0, 0.6, 7.0), 2.0, true)
+				_mark("fixture", c + Vector3(a * (s / 2.0 + 4.0), y + 2.0, 0), Vector3(8.0, 0.6, 7.0))
 				_box("neon2", c + Vector3(a * (s / 2.0 + 7.8), y + 2.5, 0), Vector3(0.3, 0.3, 7.0), 0.0)
 		y += h
 	_box("metal", c + Vector3(0, y + 14.0, 0), Vector3(0.8, 28.0, 0.8), 2.0, true)
 	_box("beacon", c + Vector3(0, y + 28.6, 0), Vector3(1.4, 1.4, 1.4), 0.0)
 	for a in [-1.0, 1.0]:
 		_box("screens", c + Vector3(a * 9.7, 24.0, 0), Vector3(0.3, 15.0, 15.0), 5.0)
+		_mark("fixture", c + Vector3(a * 9.7, 24.0, 0), Vector3(0.3, 15.0, 15.0))
 		_light(c + Vector3(a * 13.0, 8.0, 0), w.NEON[0], 1.8)
 		_light(c + Vector3(0, 8.0, a * 13.0), w.NEON[1], 1.8)
 

@@ -70,6 +70,13 @@ way up from courier to owning a piece of the ward.
   and neon-lined, with a cable-stayed bridge across the harbour mouth. Four slip roads climb
   to it from coastal streets (north, east, south, west) and merge alongside. Ground cars
   climb, pitch and drift on it; a car that goes into the sea is salvaged back to the road.
+- The Crown's upper level: downtown is layered. A second street level 12 m up threads between the
+  towers round the Spire (three loops and two spurs, thirteen raised streets), with two ramps up from
+  the street, lift booths, railings, lamps, kiosks and a feature plaza beside the Spire on a podium
+  where a tower stood. Under it the streets are a covered under-city: wet road, columns, ribs, pipes,
+  warm lamps slung low and neon on the tower bases. Eight landing pads hang off the towers between
+  28 m and 145 m; two have lifts down to the deck, four are air-only drop points, and two more drop
+  points are on the deck.
 
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.
