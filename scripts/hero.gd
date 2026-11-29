@@ -16,7 +16,9 @@ var material: ShaderMaterial
 var scale_factor := 1.0
 var to_model := Transform3D.IDENTITY   # skeleton space -> model space
 var ground := {}       # clip -> ground level in model units
+var pace := {}         # clip -> natural speed over the ground, metres per second
 var clip := ""
+var hold := false      # test hook: freeze on a chosen pose (LOWLIGHT_CLIP)
 
 
 func setup(world) -> void:
@@ -49,6 +51,8 @@ func setup(world) -> void:
 
 	for name in anim.get_animation_list():
 		ground[name] = _measure_ground(name)
+		# How fast each clip's feet cover ground at this body's size.
+		pace[name] = float(anim.get_animation(name).get_meta("speed", 0.0)) * scale_factor
 	play("idle", 1.0)
 
 
@@ -68,9 +72,28 @@ func _measure_ground(name: String) -> float:
 
 
 func play(name: String, rate: float) -> void:
+	if hold:
+		return
 	anim.speed_scale = rate
 	if name == clip:
 		return
 	clip = name
 	anim.play(name, 0.18)
 	model.position.y = -float(ground[name]) * scale_factor
+
+
+## Test hook: show one moment of a clip and stay there.
+func pose(name: String, at: float) -> void:
+	hold = true
+	clip = name
+	anim.play(name)
+	anim.seek(at, true)
+	anim.pause()
+	model.position.y = -float(ground[name]) * scale_factor
+
+
+## Plays a moving clip at the rate that matches a speed over the ground, so the
+## feet do not slide (within limits: a walk can only be hurried so far).
+func move(name: String, speed: float) -> void:
+	var natural: float = pace.get(name, 0.0)
+	play(name, clampf(speed / natural, 0.6, 1.8) if natural > 0.05 else 1.0)

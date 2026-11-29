@@ -194,6 +194,7 @@ func _process(delta: float) -> void:
 # LOWLIGHT_SHOT="/path/out.png" saves a frame after 60 frames, then quits.
 # LOWLIGHT_DRIFT=1 (with LOWLIGHT_DRIVE) performs a handbrake turn first and saves after about two seconds.
 # LOWLIGHT_LOOK="x,z" faces the player toward a point; LOWLIGHT_VIEW=first uses first person on foot.
+# LOWLIGHT_CLIP="walk,0.3" freezes the player's body at that moment of a clip.
 # LOWLIGHT_TURN=degrees turns the player's body (0 faces the third-person camera).
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
 # LOWLIGHT_DRIVE=n starts in vehicle n (1 = first in vehicles.gd); with it,
@@ -243,6 +244,9 @@ func _debug_screenshot() -> void:
 	if look != "":
 		var target := look.split_floats(",")
 		player.look_at(Vector3(target[0], player.global_position.y, target[1]), Vector3.UP)
+	var clip := OS.get_environment("LOWLIGHT_CLIP")   # "name,seconds": freeze the body on one moment of a clip
+	if clip != "" and player.hero != null and not player.hero.hold:
+		player.hero.pose(clip.get_slice(",", 0), float(clip.get_slice(",", 1)))
 	var turn := OS.get_environment("LOWLIGHT_TURN")   # degrees: turns the player's body in third person
 	if turn != "" and player.hero != null:
 		player.hero.rotation.y = deg_to_rad(float(turn))

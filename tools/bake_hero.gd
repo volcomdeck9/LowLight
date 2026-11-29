@@ -73,13 +73,19 @@ func _init() -> void:
 	print("## vertices ", uvs.size(), " triangles ", (arrays[Mesh.ARRAY_INDEX].size() if arrays[Mesh.ARRAY_INDEX] != null else uvs.size()) / 3)
 
 	var player: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
+	var skeleton: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+	var to_scene := Transform3D.IDENTITY   # skeleton space -> scene space
+	var at: Node = skeleton
+	while at != scene:
+		to_scene = (at as Node3D).transform * to_scene
+		at = at.get_parent()
 	var library := AnimationLibrary.new()
 	for name in CLIPS:
 		var an: Animation = player.get_animation(CLIPS[name]).duplicate(true)
 		if name == "idle":
 			an = _still(an)
 		else:
-			_in_place(an)
+			_in_place(an, to_scene)
 		an.loop_mode = Animation.LOOP_LINEAR
 		library.add_animation(name, an)
 		print("## clip ", name, " length ", an.length, " speed ", an.get_meta("speed", 0.0))
@@ -97,17 +103,21 @@ func _init() -> void:
 
 ## Holds the hips over the origin and records how fast the walk covered ground
 ## (metres per second at the model's own scale) as the clip's "speed" meta.
-func _in_place(an: Animation) -> void:
+## The skeleton is not upright in its own space (this rig is Z-up, in
+## centimetres), so "sideways and forward" is worked out in the scene's space;
+## the up-and-down bob of the hips is kept.
+func _in_place(an: Animation, to_scene: Transform3D) -> void:
+	var back := to_scene.affine_inverse()
 	for t in an.get_track_count():
 		if an.track_get_type(t) != Animation.TYPE_POSITION_3D or not String(an.track_get_path(t)).ends_with("Hips"):
 			continue
 		var n := an.track_get_key_count(t)
-		var first: Vector3 = an.track_get_key_value(t, 0)
-		var last: Vector3 = an.track_get_key_value(t, n - 1)
+		var first: Vector3 = to_scene * (an.track_get_key_value(t, 0) as Vector3)
+		var last: Vector3 = to_scene * (an.track_get_key_value(t, n - 1) as Vector3)
 		an.set_meta("speed", Vector2(last.x - first.x, last.z - first.z).length() / an.length)
 		for k in n:
-			var p: Vector3 = an.track_get_key_value(t, k)
-			an.track_set_key_value(t, k, Vector3(first.x, p.y, first.z))
+			var p: Vector3 = to_scene * (an.track_get_key_value(t, k) as Vector3)
+			an.track_set_key_value(t, k, back * Vector3(first.x, p.y, first.z))
 
 
 ## The first pose of a clip, held: used as the standing idle.

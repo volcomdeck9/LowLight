@@ -58,7 +58,8 @@ view (third/first person on foot, outside/cockpit in the hover car).
   Rerun it after changing the FBX or the reference images.
 - `tools/bake_hero.gd` - builds `models/hero.scn` from the rigged source GLB (not in the
   repo): projects `tools/ref/hero_front.png` onto the model as vertex colours and keeps
-  three on-the-spot clips.
+  three on-the-spot clips. The rig is Z-up, so root motion is removed in scene space; each
+  clip records its natural ground speed, which `hero.move` uses to keep the feet from sliding.
 - `tools/extract_walks.gd` - turns Mixamo walk FBX files into small on-the-spot loops in
   `models/anims/`. The source FBX files are not in the repo.
 - `scripts/textures.gd` - procedural textures (walls, road, paving, wood, plaster, fabric,
@@ -108,4 +109,4 @@ view (third/first person on foot, outside/cockpit in the hover car).
 saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=poker` opens the poker module and
 `LOWLIGHT_DRIVE=n` starts in vehicle n (add `LOWLIGHT_ALT=30` to start the hover car in the air,
 `LOWLIGHT_VIEW=chase` for its outside view; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_TURN=degrees` turns the player's body
-(0 faces the camera). Camera yaw + 90 is the compass heading; the Spire is at about (126, 126).
+(0 faces the camera) and `LOWLIGHT_CLIP="walk,0.3"` freezes it at one moment of a clip. Camera yaw + 90 is the compass heading; the Spire is at about (126, 126).

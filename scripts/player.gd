@@ -2,8 +2,8 @@ extends CharacterBody3D
 ## Player controller. Mouse look is fed in from main.gd. The view is third
 ## person by default, showing the stand-in body (hero.gd); C switches to first person.
 
-const SPEED := 4.2
-const SPRINT := 6.5
+const SPEED := 2.2          # a brisk walk; matches the walk clip without hurrying it much
+const SPRINT := 4.4
 const GRAVITY := 18.0
 const JUMP := 5.5
 const EYE_HEIGHT := 1.55
@@ -87,10 +87,7 @@ func _physics_process(delta: float) -> void:
 		if moving:
 			# The body turns to face the way it is walking.
 			hero.rotation.y = lerp_angle(hero.rotation.y, atan2(input.x, input.y), minf(1.0, 10.0 * delta))
-			if Input.is_action_pressed("sprint"):
-				hero.play("jog", sp / 3.4)
-			else:
-				hero.play("walk", sp / 2.6)
+			hero.move("jog" if Input.is_action_pressed("sprint") else "walk", sp)
 		else:
 			hero.play("idle", 1.0)
 	_place_camera()
