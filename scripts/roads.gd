@@ -160,6 +160,7 @@ var island                   # island.gd, for its materials, land map and light 
 var routes: Array = []       # one Dictionary per route, see _plan_route
 var grid := {}               # Vector2i -> Array of [route index, cross-section index]
 var segments: Array = []     # {"batches", "faces", "body", "mats", "centre"}
+var keep_clear: Array[Callable] = []   # more places (Vector3 -> bool) where nothing is parked: avenues.gd's islands and park
 
 
 # --- planning: geometry only ------------------------------------------------------
@@ -618,9 +619,12 @@ func on_deck(p: Vector3, inset := 0.0) -> bool:
 	return not is_nan(h) and absf(h - p.y) < 0.8
 
 
-## True if a road deck runs low over (or along) the street at `p`, so nothing
-## should be parked there.
+## True if a road deck runs low over (or along) the street at `p`, or it is one of the
+## `keep_clear` places, so nothing should be parked there.
 func blocks_street(p: Vector3) -> bool:
+	for test in keep_clear:
+		if test.call(p):
+			return true
 	var h := deck_height(Vector3(p.x, 0.0, p.z), 2.5)
 	return not is_nan(h) and h < 8.0
 

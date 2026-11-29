@@ -482,6 +482,16 @@ func _build_map() -> void:
 		if r["spec"].get("climb", false):
 			var dir := (_to_map(pos[3].x, pos[3].z) - _to_map(pos[0].x, pos[0].z)).normalized()
 			_feet.append([_to_map(pos[0].x, pos[0].z), dir])
+	# The boulevard, the roundabout and the crescent (avenues.gd), and the park as a dark green patch.
+	var avenues = world.island.avenues
+	var park: Vector2 = avenues.PARK["centre"]
+	var pr: float = avenues.PARK["radius"] * SCREEN.size.x / MAP_SPAN
+	_cells.append([Rect2(_to_map(park.x, park.y) - Vector2(pr, pr), Vector2(pr * 2.0, pr)), Color("1d3b2a")])
+	for pts: PackedVector2Array in avenues.map_lines():
+		var line := PackedVector2Array()
+		for p in pts:
+			line.append(_to_map(p.x, p.y))
+		_roads.append([line, false, MAGENTA])
 	if world.heights != null:
 		# The Heights, shaded by height: lighter higher up.
 		var step := 12.0
