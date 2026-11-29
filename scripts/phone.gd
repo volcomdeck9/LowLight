@@ -2,8 +2,9 @@ extends Control
 ## The player's phone: a slim handset that slides up from the bottom-right corner
 ## (Tab, on foot). A home screen of app tiles (`APPS`): GARAGE
 ## lists every vehicle and has it brought to the nearest street
-## (`world.summon_vehicle`); HOMES opens the housing board; CHEATS is the test kit; MESSAGES and BANK are
-## placeholders; and MAP, a top-down chart of the island with the expressway
+## (`world.summon_vehicle`); HOMES opens the housing board; ARMS sells the guns carried on foot
+## (foot.gd's `GUNS`), chooses the one in hand and puts out practice drones (strays.gd);
+## CHEATS is the test kit; MESSAGES and BANK are placeholders; and MAP, a top-down chart of the island with the expressway
 ## ramps, from which a waypoint can be set (shown on the HUD, see `waypoint_hint`). Game time is paused while it is up; the mouse stays
 ## captured. main.gd forwards key presses here.
 ##
@@ -12,6 +13,7 @@ extends Control
 
 const HEAD := preload("res://fonts/ChakraPetch-SemiBold.ttf")
 const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
+const Foot := preload("res://scripts/foot.gd")
 
 const BG := Color("04050b")
 const PANEL := Color("0b1020")
@@ -46,25 +48,28 @@ const ARRIVE_VEHICLE := 20.0                # ... and this close in a vehicle
 const ZONE_TINT := {"ward": Color("1d5f6b"), "core": Color("5a2a66"), "mid": Color("26354f"), "dock": Color("5a4a22")}
 const COMPASS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ## Home screen tiles: [app, label, live].
-const APPS := [["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOMES", true], ["mail", "MESSAGES", false], ["bank", "BANK", false],
-	["cheats", "CHEATS", true]]
+const APPS := [["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOMES", true], ["arms", "ARMS", true],
+	["mail", "MESSAGES", false], ["bank", "BANK", false], ["cheats", "CHEATS", true]]
 ## The CHEATS app, for testing: [id, label, kind]. "do" rows act once, "switch" rows flip a
 ## `Game.cheats` entry of the same id, "targets" steps through TARGETS (combat.gd's `queue`).
 const CHEATS := [
 	["cr1", "+1,000 CR", "do"], ["cr10", "+10,000 CR", "do"], ["debt", "CLEAR DEBT", "do"],
 	["vitals", "FILL FOOD + ENERGY", "do"], ["rank", "+5 DELIVERIES", "do"],
-	["jobs", "UNLOCK COMBAT JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"],
+	["jobs", "UNLOCK COMBAT JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"], ["guns", "ALL GUNS", "do"],
 	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
 	["targets", "PRACTICE TARGETS", "targets"]]
 const TARGETS := ["", "drones", "interceptors", "gunship"]
-const CHEAT_H := 34.0                       # cheat row height
+const CHEAT_H := 32.0                       # cheat row height
+const ARM_H := 59.0                         # ARMS: a gun's row height...
+const ARM_LAST_H := 44.0                    # ...and the practice row's
 
 var world: Node3D          # set by main.gd
 var player: Node3D         # set by main.gd
 var is_open := false
 var slide := 0.0           # 0 = away below the screen, 1 = fully up
-var app := "home"          # "home", "garage", "map" or "cheats"
+var app := "home"          # "home", "garage", "map", "arms" or "cheats"
+var arm := 0               # selected row in ARMS: a gun of Foot.ORDER, then the practice row
 var cheat := 0             # selected row in CHEATS
 var tile := 0              # selected tile on the home screen
 var pick := 0              # selected vehicle in the garage
@@ -77,6 +82,7 @@ var waypoint_name := ""
 var _cells: Array = []     # map cache: [Rect2, Color] per land cell, in map pixels
 var _roads: Array = []     # map cache: [PackedVector2Array, closed, Color]
 var _feet: Array = []      # map cache: [ramp foot in map pixels, direction, name, world position]
+var _hooked := false       # the LOWLIGHT_PHONE=arms hook has had its one go
 
 
 func _ready() -> void:
@@ -89,6 +95,9 @@ func open(start := "home") -> void:
 	if is_open:
 		return
 	app = start
+	if start == "home" and not _hooked and OS.get_environment("LOWLIGHT_PHONE") == "arms":
+		app = "arms"     # debug hook for pictures (main.gd passes only garage / map / cheats through)
+	_hooked = true
 	note = ""
 	tile = 0
 	focus = 0
@@ -126,8 +135,15 @@ func handle_input(event: InputEvent) -> void:
 	if app == "home":
 		if back:
 			close()
-		elif up or down:
-			tile = (tile + 2) % APPS.size()      # two tiles to a row
+		elif down:
+			tile = tile + 2 if tile + 2 < APPS.size() else tile % 2      # two tiles to a row
+			note = ""
+		elif up:
+			tile -= 2
+			while tile < 0:
+				tile += 2 * ((APPS.size() + 1) / 2)
+			if tile >= APPS.size():     # the last row is one tile short
+				tile -= 2
 			note = ""
 		elif key == KEY_A or key == KEY_LEFT or key == KEY_D or key == KEY_RIGHT:
 			var other := tile ^ 1
@@ -164,6 +180,19 @@ func handle_input(event: InputEvent) -> void:
 				has_waypoint = true
 				waypoint = d["pos"]
 				waypoint_name = d["name"]
+	elif app == "arms":
+		var rows := Foot.ORDER.size() + 1
+		if back:
+			app = "home"
+			note = ""
+		elif up:
+			arm = (arm + rows - 1) % rows
+			note = ""
+		elif down:
+			arm = (arm + 1) % rows
+			note = ""
+		elif use:
+			_arm_use()
 	elif app == "cheats":
 		if back:
 			app = "home"
@@ -199,6 +228,32 @@ func handle_input(event: InputEvent) -> void:
 	queue_redraw()
 
 
+# --- arms -----------------------------------------------------------------------
+
+## Choose on an ARMS row: buy the gun (it goes straight into the hand), take an owned one in
+## hand, or, on the last row, put the practice drones out (or clear them).
+func _arm_use() -> void:
+	if arm >= Foot.ORDER.size():
+		var strays = world.strays if world != null else null
+		if strays == null:
+			return
+		match str(strays.practice()):
+			"out": close()
+			"cleared": note = "PRACTICE DRONES CLEARED"
+			"indoors": note = "GO OUTSIDE FIRST"
+			_: note = "NO OPEN AIR IN SIGHT HERE"
+		return
+	var id: String = Foot.ORDER[arm]
+	var gun: Dictionary = Foot.GUNS[id]
+	if Game.owns_gun(id):
+		Game.hold_gun(id)
+		note = "%s IN HAND" % str(gun["label"])
+	elif Game.buy_gun(id, int(gun["price"])):
+		note = "%s IN HAND" % str(gun["label"])
+	else:
+		note = "NOT ENOUGH CREDITS"
+
+
 # --- cheats ---------------------------------------------------------------------
 
 func _cheat(id: String, kind: String) -> void:
@@ -227,6 +282,13 @@ func _cheat(id: String, kind: String) -> void:
 						Game.sorties_won = maxi(Game.sorties_won, int(e["unlock"]))
 					if Game.sortie < 0:
 						combat.make_offer()
+			"guns":
+				var owned: Array = Game.guns["owned"]
+				for gun: String in Foot.ORDER:
+					if not owned.has(gun):
+						owned.append(gun)
+				if Game.guns["held"] == "":
+					Game.guns["held"] = Foot.ORDER[0]
 			"warp":
 				if not has_waypoint:
 					note = "SET A WAYPOINT IN MAP FIRST"
@@ -332,6 +394,15 @@ func _cheat_glyph(c: Vector2, colour: Color) -> void:
 		c + Vector2(-4, 14), c + Vector2(8, -2), c + Vector2(0, -2), c + Vector2(4, -14)]), colour, 2.0)
 
 
+## A sidearm in side view: slide, grip and trigger guard.
+func _arms_glyph(c: Vector2, colour: Color) -> void:
+	draw_polyline(PackedVector2Array([c + Vector2(-15, -10), c + Vector2(15, -10), c + Vector2(15, -3), c + Vector2(-15, -3),
+		c + Vector2(-15, -10)]), colour, 2.0)
+	draw_polyline(PackedVector2Array([c + Vector2(-13, -3), c + Vector2(-16, 12), c + Vector2(-8, 12), c + Vector2(-5, -3)]), colour, 2.0)
+	draw_polyline(PackedVector2Array([c + Vector2(-5, 4), c + Vector2(2, 4), c + Vector2(2, -3)]), colour, 2.0)
+	draw_rect(Rect2(c + Vector2(9, -13), Vector2(3, 3)), colour)
+
+
 func _bank_glyph(c: Vector2, colour: Color) -> void:
 	draw_polyline(PackedVector2Array([c + Vector2(0, -13), c + Vector2(12, 0), c + Vector2(0, 13), c + Vector2(-12, 0), c + Vector2(0, -13)]), colour, 2.0)
 	draw_line(c + Vector2(-5, 0), c + Vector2(5, 0), colour, 2.0)
@@ -387,6 +458,8 @@ func _draw() -> void:
 		_draw_garage()
 	elif app == "map":
 		_draw_map()
+	elif app == "arms":
+		_draw_arms()
 	elif app == "cheats":
 		_draw_cheats()
 	else:
@@ -440,7 +513,7 @@ func _draw_home() -> void:
 
 	_t(MONO, p + Vector2(18, 152), "A P P S", 10, CYAN2)
 	var rows := (APPS.size() + 1) / 2
-	var tile_h := 112.0 if rows <= 2 else 78.0
+	var tile_h := 112.0 if rows <= 2 else (78.0 if rows == 3 else 62.0)   # four rows still clear the footer
 	var row_gap := 12.0 if rows <= 2 else 6.0
 	var tw := (w - 36.0 - 12.0) / 2.0
 	for i in APPS.size():
@@ -454,15 +527,16 @@ func _draw_home() -> void:
 			fill = CYAN_BG if live else Color(PANEL2, 0.9)
 		_module(r, 12.0, fill, edge, 2.0 if chosen else 1.0)
 		var ink := (CYAN if live else LINE2)
-		var c := r.position + Vector2(r.size.x / 2.0, 28.0 if tile_h < 90.0 else 42.0)
+		var c := r.position + Vector2(r.size.x / 2.0, 42.0 if tile_h > 90.0 else (28.0 if tile_h > 70.0 else 21.0))
 		match str(APPS[i][0]):
 			"garage": _car_glyph(c + Vector2(-27, 14), 54.0, ink, CYAN_BG if chosen else BG)
 			"map": _map_glyph(c, ink)
 			"mail": _mail_glyph(c, ink)
 			"homes": _home_glyph(c, ink)
+			"arms": _arms_glyph(c, ink)
 			"cheats": _cheat_glyph(c, ink)
 			_: _bank_glyph(c, ink)
-		var label_y := 86.0 if tile_h > 90.0 else tile_h - 22.0
+		var label_y := 86.0 if tile_h > 90.0 else (tile_h - 22.0 if tile_h > 70.0 else tile_h - 8.0)
 		_t(HEAD, r.position + Vector2(0, label_y), str(APPS[i][1]), 15, FG if live else MUTE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		if tile_h > 90.0:
 			if live:
@@ -538,6 +612,67 @@ func _draw_garage() -> void:
 	_hints("[D-PAD] SELECT  [A] SUMMON  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] SUMMON  [ESC] BACK")
 
 
+## ARMS: the guns carried on foot. One row a gun (name, maker, what it is, magazine) with its
+## price, OWNED or IN HAND; then the practice drones.
+func _draw_arms() -> void:
+	var p := SCREEN.position + Vector2(0, 28)
+	var w := SCREEN.size.x
+	var owned: Array = Game.guns["owned"]
+	_arms_glyph(p + Vector2(33, 27), CYAN)
+	_t(HEAD, p + Vector2(60, 34), "ARMS", 22, FG)
+	_t(MONO, p + Vector2(0, 32), "%d / %d OWNED" % [owned.size(), Foot.ORDER.size()], 11, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, w - 18.0)
+	draw_line(p + Vector2(1, 48), p + Vector2(w - 1, 48), LINE2)
+	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), MAGENTA)
+
+	var list := p + Vector2(12, 56)
+	for i in Foot.ORDER.size():
+		var id: String = Foot.ORDER[i]
+		var gun: Dictionary = Foot.GUNS[id]
+		var chosen := i == arm
+		var r := Rect2(list + Vector2(0, ARM_H * float(i)), Vector2(w - 24.0, ARM_H - 5.0))
+		if chosen:
+			_module(r, 9.0, CYAN_BG, CYAN, 1.5)
+			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 9.0)), CYAN)
+		else:
+			draw_line(Vector2(r.position.x + 6, r.end.y + 2.5), Vector2(r.end.x, r.end.y + 2.5), LINE)
+		_t(HEAD, r.position + Vector2(13, 19), str(gun["label"]), 17, FG if chosen else Color(FG, 0.8))
+		_t(MONO, r.position + Vector2(13, 33), "%s  //  MAG %d" % [str(gun["maker"]), int(gun["mag"])], 9, CYAN if chosen else MUTE)
+		_t(MONO, r.position + Vector2(13, 47), str(gun["blurb"]), 9, Color(FG, 0.75) if chosen else Color(MUTE, 0.8))
+		var price := int(gun["price"])
+		var tag := "FREE" if price == 0 else "%d CR" % price
+		var ink := GREEN if price == 0 else (AMBER if Game.credits >= price else MUTE)
+		var solid := false
+		if Game.guns["held"] == id:
+			tag = "IN HAND"
+			ink = GREEN
+			solid = true
+		elif owned.has(id):
+			tag = "OWNED"
+			ink = CYAN
+		var tw := MONO.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0
+		_pill(Vector2(r.end.x - tw - 12.0, r.position.y + 6.0), tag, ink, solid, 10)
+
+	# The practice row.
+	var out: int = world.strays.count("practice") if world != null and world.strays != null else 0
+	var last := arm >= Foot.ORDER.size()
+	var pr := Rect2(list + Vector2(0, ARM_H * float(Foot.ORDER.size()) + 3.0), Vector2(w - 24.0, ARM_LAST_H - 5.0))
+	_module(pr, 9.0, CYAN_BG if last else Color(1, 1, 1, 0.025), CYAN if last else LINE2, 1.5 if last else 1.0)
+	if last:
+		draw_rect(Rect2(pr.position, Vector2(3, pr.size.y - 9.0)), CYAN)
+	_t(HEAD, pr.position + Vector2(13, 18), "PRACTICE DRONES", 15, FG if last else Color(FG, 0.8))
+	_t(MONO, pr.position + Vector2(13, 32), "Harmless machines to shoot at. No pay.", 9, CYAN if last else MUTE)
+	_t(MONO, pr.position + Vector2(0, 19), "%d OUT" % out if out > 0 else "NONE", 11, GREEN if out > 0 else MUTE, HORIZONTAL_ALIGNMENT_RIGHT, pr.size.x - 12.0)
+
+	if note != "":
+		_t(MONO, Vector2(SCREEN.position.x, pr.end.y + 22.0), note, 11, MAGENTA if note.begins_with("NO") or note.begins_with("GO") else AMBER,
+			HORIZONTAL_ALIGNMENT_CENTER, w)
+	# How the gun is used once the phone is away: the game's own controls, named for the device in use.
+	_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 40.0), ("ON FOOT:  %s draw   %s aim   %s fire" % [Game.prompt_key("gun_draw"),
+		Game.prompt_key("gun_aim"), Game.prompt_key("gun_fire")]).to_upper(), 9, MUTE, HORIZONTAL_ALIGNMENT_CENTER, w)
+	var verb := "USE" if last else ("HOLD" if arm < Foot.ORDER.size() and owned.has(Foot.ORDER[arm]) else "BUY")
+	_hints("[D-PAD] SELECT  [A] %s  [B] BACK" % verb if Game.using_pad else "[W/S] SELECT  [E] %s  [ESC] BACK" % verb)
+
+
 func _draw_cheats() -> void:
 	var p := SCREEN.position + Vector2(0, 28)
 	var w := SCREEN.size.x
@@ -556,7 +691,7 @@ func _draw_cheats() -> void:
 			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 8.0)), CYAN)
 		else:
 			draw_line(Vector2(r.position.x + 6, r.end.y + 2.0), Vector2(r.end.x, r.end.y + 2.0), LINE)
-		_t(HEAD, r.position + Vector2(13, 21), str(CHEATS[i][1]), 15, FG if chosen else Color(FG, 0.8))
+		_t(HEAD, r.position + Vector2(13, 20), str(CHEATS[i][1]), 15, FG if chosen else Color(FG, 0.8))
 		var state := ""
 		var lit := false
 		match str(CHEATS[i][2]):
@@ -567,7 +702,7 @@ func _draw_cheats() -> void:
 				lit = queued != ""
 				state = queued.to_upper() if lit else "NONE"
 		if state != "":
-			_t(MONO, r.position + Vector2(0, 20), state, 12, GREEN if lit else MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+			_t(MONO, r.position + Vector2(0, 19), state, 12, GREEN if lit else MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
 	if note != "":
 		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 40.0), note, 10, AMBER, HORIZONTAL_ALIGNMENT_CENTER, w)
 	_hints("[D-PAD] SELECT  [A] USE  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] USE  [ESC] BACK")
