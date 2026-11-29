@@ -671,3 +671,395 @@ static func roof(rng: RandomNumberGenerator) -> ImageTexture:
 		var tone: Color = [Color(1.0, 0.8, 0.5), Color(0.5, 0.9, 1.0), Color(1.0, 0.25, 0.2)][rng.randi() % 3]
 		img.set_pixel(rng.randi() % 64, rng.randi() % 64, Color(tone.r, tone.g, tone.b, 0.0))
 	return _finish_far(img)
+
+
+# --- night markets and street stalls (stalls.gd) ----------------------------------
+
+## One blocky pseudo-character, mirrored left to right so it reads as designed
+## rather than random: `cols` x `rows` cells of `cw` x `ch` pixels from (x, y).
+## One full row is always set, so no glyph comes out as scattered dots.
+static func _glyph(img: Image, rng: RandomNumberGenerator, x: int, y: int, cols: int, rows: int, cw: int, ch: int, c: Color, fill := 0.5) -> void:
+	var bar := rng.randi() % rows
+	for row in rows:
+		for col in (cols + 1) / 2:
+			if row == bar or rng.randf() < fill:
+				img.fill_rect(Rect2i(x + col * cw, y + row * ch, cw, ch), c)
+				img.fill_rect(Rect2i(x + (cols - 1 - col) * cw, y + row * ch, cw, ch), c)
+
+
+## A column of four glyphs for tall, narrow faces (blade signs, banners). The
+## face is about three times taller than wide, so each glyph is drawn squat in
+## pixels and comes out square in the world.
+static func _glyph_column(img: Image, rng: RandomNumberGenerator, top: int, c: Color) -> void:
+	for g in 4:
+		_glyph(img, rng, 10, top + g * 14, 5, 4, 9, 3, c, 0.45)
+
+
+## A lit shop window full of shelves. `goods`: "bottles", "tech", "produce" or "snacks".
+static func shop_shelves(rng: RandomNumberGenerator, glass: Color, goods: String) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var frame := Color(0.07, 0.07, 0.09)
+	img.fill(frame)
+	for y in range(2, 57):
+		for x in range(2, 62):
+			var c := _noisy(rng, glass.darkened(0.38 + 0.3 * float(y) / 57.0), 0.02)
+			c.a = 0.0
+			img.set_pixel(x, y, c)
+	for shelf in range(13, 57, 11):
+		var x := 3
+		while x < 59:
+			var hue := rng.randf()
+			var item: Color = Color.from_hsv(hue, rng.randf_range(0.45, 0.85), rng.randf_range(0.5, 0.8))
+			var iw := 3
+			match goods:
+				"bottles":
+					var ih := rng.randi_range(5, 8)
+					img.fill_rect(Rect2i(x, shelf - ih, 2, ih), item)
+					img.set_pixel(x, shelf - ih - 1, item.lightened(0.4))
+				"tech":
+					iw = rng.randi_range(6, 9)
+					var ih := rng.randi_range(4, 8)
+					img.fill_rect(Rect2i(x, shelf - ih, iw - 1, ih), Color(0.12, 0.12, 0.15).lerp(item, 0.15))
+					img.fill_rect(Rect2i(x + 1, shelf - ih + 1, 2, 2), Color.from_hsv(hue, 0.6, 1.0))
+				"produce":
+					iw = 9
+					img.fill_rect(Rect2i(x, shelf - 4, 8, 4), Color(0.36, 0.22, 0.12))
+					for k in 3:
+						img.fill_rect(Rect2i(x + k * 3, shelf - 6, 2, 2), item.lightened(0.15))
+						img.fill_rect(Rect2i(x + 1 + k * 3, shelf - 7, 1, 1), item.lightened(0.35))
+				_:
+					iw = 5
+					var ih := rng.randi_range(5, 7)
+					img.fill_rect(Rect2i(x, shelf - ih, 4, ih), item)
+					img.fill_rect(Rect2i(x, shelf - ih + 2, 4, 1), Color(0.9, 0.9, 0.85))
+			x += iw
+		img.fill_rect(Rect2i(2, shelf, 60, 1), glass.lightened(0.2))     # lit shelf lip
+		img.fill_rect(Rect2i(2, shelf + 1, 60, 1), glass.darkened(0.7))
+	for y in range(2, 57):                                            # goods glow with the shop
+		for x in range(2, 62):
+			var c := img.get_pixel(x, y)
+			c.a = 0.0
+			img.set_pixel(x, y, c)
+	img.fill_rect(Rect2i(31, 0, 2, 57), frame)                          # mullion
+	img.fill_rect(Rect2i(0, 57, S, 7), Color(0.14, 0.14, 0.17))         # kick panel
+	img.fill_rect(Rect2i(0, 57, S, 1), Color(0.3, 0.3, 0.34))
+	for n in rng.randi_range(1, 2):                                     # a sticker on the glass
+		var sx := rng.randi_range(4, 48)
+		var sticker := Color.from_hsv(rng.randf(), 0.8, 0.9)
+		img.fill_rect(Rect2i(sx, 44, 11, 10), sticker)
+		_glyph(img, rng, sx + 1, 45, 3, 4, 3, 2, Color(0.08, 0.08, 0.1))
+	return _finish(img)
+
+
+## Corrugated roller shutter, optionally tagged with graffiti.
+static func shutter(rng: RandomNumberGenerator, base: Color, tagged: bool) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var b := _blotch(rng, 5)
+	for y in S:
+		for x in S:
+			var c := _shade(_noisy(rng, base, 0.02), (b[y * S + x] - 0.5) * 0.3)
+			match y % 4:
+				0: c = c.lightened(0.16)
+				3: c = c.darkened(0.4)
+			img.set_pixel(x, y, c)
+	img.fill_rect(Rect2i(0, 0, S, 3), base.darkened(0.55))      # housing lip
+	img.fill_rect(Rect2i(0, 58, S, 6), base.darkened(0.3))      # bottom bar
+	img.fill_rect(Rect2i(28, 59, 8, 2), Color(0.55, 0.55, 0.58))
+	if tagged:
+		for tag in rng.randi_range(2, 3):
+			var ink := Color.from_hsv(rng.randf(), 0.85, 0.7)
+			var p := Vector2i(rng.randi_range(6, 50), rng.randi_range(14, 44))
+			var dir := Vector2i(1, 0)
+			for step in rng.randi_range(18, 34):
+				img.fill_rect(Rect2i(p, Vector2i(2, 2)), ink)
+				if rng.randf() < 0.3:
+					dir = [Vector2i(1, 0), Vector2i(1, 1), Vector2i(1, -1), Vector2i(0, 1), Vector2i(0, -1)][rng.randi() % 5]
+				p = Vector2i(clampi(p.x + dir.x, 2, 60), clampi(p.y + dir.y, 6, 54))
+	for n in 5:                                                  # rust runs
+		var x := rng.randi() % S
+		for i in rng.randi_range(4, 14):
+			_dim(img, x, 3 + i, -0.25)
+	return _finish(img)
+
+
+## Noren: split cloth curtain panels with a round emblem across them.
+static func noren(rng: RandomNumberGenerator, cloth: Color, ink: Color) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var b := _blotch(rng, 4)
+	for y in S:
+		for x in S:
+			var c := _noisy(rng, cloth, 0.02)
+			c = _shade(c, 0.04 if (x + y) % 2 == 0 else -0.04)
+			c = _shade(c, (b[y * S + x] - 0.5) * 0.2 + 0.06 * sin(float(x) * 0.8))   # folds
+			if y < 7:
+				c = c.darkened(0.3)                                   # header sleeve
+			img.set_pixel(x, y, c)
+	var centre := Vector2(31.5, 32.0)
+	for y in range(18, 47):
+		for x in range(17, 47):
+			var d := Vector2(x, y).distance_to(centre)
+			if d < 13.0 and d > 10.0:
+				img.set_pixel(x, y, ink)
+	_glyph(img, rng, 24, 25, 5, 5, 3, 3, ink, 0.4)
+	var panels := 3 if rng.randf() < 0.5 else 4
+	for k in range(1, panels):
+		var sx := k * S / panels
+		img.fill_rect(Rect2i(sx - 1, 9, 2, S - 9), Color(0.03, 0.03, 0.04))
+	img.fill_rect(Rect2i(0, 62, S, 2), cloth.darkened(0.4))         # hem
+	return _finish(img)
+
+
+## Back-lit menu board: a title, then three dishes with names and prices.
+static func menu_board(rng: RandomNumberGenerator, glow: Color) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.07, 0.05, 0.05, 0.0))
+	var edge := glow.darkened(0.3)
+	edge.a = 0.0
+	img.fill_rect(Rect2i(0, 0, S, 2), edge)
+	img.fill_rect(Rect2i(0, 62, S, 2), edge)
+	for g in 4:
+		_glyph(img, rng, 6 + g * 14, 3, 3, 3, 3, 2, Color(glow.r, glow.g, glow.b, 0.0))
+	for row in 3:
+		var y := 13 + row * 16
+		var dish := Color.from_hsv(rng.randf_range(0.02, 0.12), 0.7, 0.75)
+		img.fill_rect(Rect2i(4, y, 15, 12), Color(0.16, 0.10, 0.08, 0.0))   # photo
+		img.fill_rect(Rect2i(6, y + 6, 11, 4), Color(0.85, 0.82, 0.75, 0.0)) # bowl
+		img.fill_rect(Rect2i(7, y + 3, 9, 3), Color(dish.r, dish.g, dish.b, 0.0))
+		img.fill_rect(Rect2i(9, y + 2, 2, 1), Color(0.3, 0.7, 0.2, 0.0))
+		var x := 23
+		while x < 46:
+			var word := rng.randi_range(3, 7)
+			img.fill_rect(Rect2i(x, y + 2, mini(word, 46 - x), 2), Color(0.85, 0.82, 0.75, 0.0))
+			x += word + 2
+		img.fill_rect(Rect2i(23, y + 7, rng.randi_range(8, 18), 2), Color(0.5, 0.48, 0.44, 0.0))
+		img.fill_rect(Rect2i(50, y + 4, 10, 4), Color(glow.r, glow.g, glow.b, 0.0))  # price
+	return _finish(img)
+
+
+## Tarpaulin, striped or plain, with folds and water stains.
+static func tarp(rng: RandomNumberGenerator, a: Color, b: Color, striped: bool) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var folds := _blotch(rng, 4)
+	for y in S:
+		for x in S:
+			var c := a if not striped or (x / 8) % 2 == 0 else b
+			c = _shade(_noisy(rng, c, 0.02), (folds[y * S + x] - 0.5) * 0.28)
+			if y > 60:
+				c = c.darkened(0.35)                                  # hem
+			elif y % 21 == 0:
+				c = c.darkened(0.15)                                  # seam
+			img.set_pixel(x, y, c)
+	for n in 4:                                                     # stains
+		var x := rng.randi() % S
+		var y := rng.randi() % S
+		for i in rng.randi_range(5, 12):
+			_dim(img, x + i % 3, y + i, -0.2)
+	return _finish(img)
+
+
+## Crate side: "wood" slats, "plastic" (tinted, with hand holes) or white "foam".
+static func crate(rng: RandomNumberGenerator, kind: String, base: Color) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	for y in S:
+		for x in S:
+			var c := _noisy(rng, base, 0.03)
+			match kind:
+				"wood":
+					if y % 21 == 0 or y % 21 == 20:
+						c = c.darkened(0.6)                         # gaps between slats
+					elif x < 6 or x > 57:
+						c = c.darkened(0.2)                         # corner posts
+					if rng.randf() < 0.05:
+						c = c.darkened(0.15)
+				"plastic":
+					if y < 4 or y > 59 or x < 3 or x > 60:
+						c = c.lightened(0.15)                       # rim
+					elif y % 10 > 6 and x % 9 > 2:
+						c = c.darkened(0.7)                         # holes
+				_:
+					if y < 8:
+						c = c.lightened(0.1)                        # lid
+					elif y == 8:
+						c = c.darkened(0.3)
+			img.set_pixel(x, y, c)
+	if kind == "plastic":
+		img.fill_rect(Rect2i(22, 5, 20, 4), Color(0.03, 0.03, 0.04))  # handle slot
+	else:
+		var ink: Color = Color(0.1, 0.1, 0.12) if kind == "wood" else [Color(0.15, 0.3, 0.65), Color(0.7, 0.15, 0.15)][rng.randi() % 2]
+		_glyph(img, rng, 20, 26, 3, 4, 3, 3, ink, 0.5)
+		_glyph(img, rng, 33, 26, 3, 4, 3, 3, ink, 0.5)
+	return _finish(img)
+
+
+## Nobori: a tall cloth banner with a header strip and a column of glyphs.
+static func vbanner(rng: RandomNumberGenerator, cloth: Color, ink: Color) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	for y in S:
+		for x in S:
+			var c := _noisy(rng, cloth, 0.02)
+			if x < 5 or x > 58:
+				c = ink                                             # side edging
+			img.set_pixel(x, y, c)
+	img.fill_rect(Rect2i(0, 0, S, 5), ink)
+	_glyph_column(img, rng, 7, ink)
+	return _finish(img)
+
+
+## Vertical blade sign: white glyph column and border on black, for a tinted,
+## self-lit material.
+static func vsign(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.06, 0.06, 0.08))
+	var white := Color(1, 1, 1)
+	img.fill_rect(Rect2i(0, 0, S, 2), white)
+	img.fill_rect(Rect2i(0, 62, S, 2), white)
+	img.fill_rect(Rect2i(2, 0, 3, S), white)
+	img.fill_rect(Rect2i(59, 0, 3, S), white)
+	_glyph_column(img, rng, 5, white)
+	return _finish(img)
+
+
+## Paper lantern: lit paper with ribs and an ink mark, between lacquered caps.
+static func lantern(rng: RandomNumberGenerator, paper: Color) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	for y in S:
+		for x in S:
+			var bulge := 1.0 - absf(float(x) - 31.5) / 32.0           # brighter in the middle
+			var c := _noisy(rng, paper.darkened(0.45 - 0.35 * bulge), 0.02)
+			if y % 7 == 0:
+				c = c.darkened(0.3)                                   # ribs
+			c.a = 0.0
+			if y < 7 or y > 56:
+				c = Color(0.08, 0.05, 0.05)                           # caps
+			img.set_pixel(x, y, c)
+	_glyph(img, rng, 22, 20, 5, 6, 4, 4, Color(0.12, 0.04, 0.04, 0.0), 0.4)
+	return _finish(img)
+
+
+## Kiosk rack: rows of magazines and snacks on wire shelves.
+static func rack(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.1, 0.1, 0.12))
+	for row in 4:
+		var y := 2 + row * 16
+		var x := 2
+		while x < 58:
+			var cover := Color.from_hsv(rng.randf(), rng.randf_range(0.4, 0.8), rng.randf_range(0.55, 0.85))
+			var cw := rng.randi_range(6, 9)
+			img.fill_rect(Rect2i(x, y, cw - 1, 13), cover)
+			img.fill_rect(Rect2i(x, y + 1, cw - 1, 2), Color(0.92, 0.92, 0.88) if rng.randf() < 0.5 else cover.darkened(0.5))
+			img.fill_rect(Rect2i(x + 1, y + 5, cw - 3, rng.randi_range(3, 6)), cover.lerp(Color.from_hsv(rng.randf(), 0.6, 0.8), 0.6))
+			x += cw
+		img.fill_rect(Rect2i(0, y + 13, S, 2), Color(0.45, 0.45, 0.5))   # wire rail
+	return _finish(img)
+
+
+## The top of a pile of goods: "produce", "fish" (on ice), "tech" or "bottles".
+static func goods(rng: RandomNumberGenerator, kind: String) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var bg: Color = {"produce": Color(0.22, 0.14, 0.08), "fish": Color(0.62, 0.70, 0.76),
+		"tech": Color(0.08, 0.08, 0.1), "bottles": Color(0.12, 0.1, 0.08)}[kind]
+	for y in S:
+		for x in S:
+			img.set_pixel(x, y, _noisy(rng, bg, 0.04))
+	match kind:
+		"produce":
+			var fruit: Array = [Color(0.95, 0.5, 0.1), Color(0.8, 0.12, 0.1), Color(0.4, 0.7, 0.15), Color(0.95, 0.85, 0.2), Color(0.55, 0.15, 0.45)]
+			var a: Color = fruit[rng.randi() % fruit.size()]
+			var b: Color = fruit[rng.randi() % fruit.size()]
+			for y in range(1, S - 4, 5):
+				for x in range((y / 5) % 2 * 2 + 1, S - 4, 5):
+					var c: Color = _noisy(rng, a if x < 32 else b, 0.06)
+					img.fill_rect(Rect2i(x, y, 4, 4), c)
+					img.set_pixel(x + 1, y + 1, c.lightened(0.35))
+					img.set_pixel(x + 3, y + 3, c.darkened(0.4))
+		"fish":
+			for n in 16:
+				var x := rng.randi_range(0, 50)
+				var y := rng.randi_range(2, 58)
+				var body := Color(0.55, 0.58, 0.62) if rng.randf() < 0.8 else Color(0.7, 0.2, 0.2)
+				img.fill_rect(Rect2i(x, y, 11, 3), body)
+				img.fill_rect(Rect2i(x, y, 11, 1), body.darkened(0.45))
+				img.fill_rect(Rect2i(x + 11, y - 1, 2, 5), body.darkened(0.2))   # tail
+				img.set_pixel(x + 1, y + 1, Color(0.05, 0.05, 0.05))             # eye
+		"tech":
+			for y in range(2, 58, 10):
+				for x in range(2, 58, 12):
+					img.fill_rect(Rect2i(x, y, 10, 8), Color(0.2, 0.2, 0.24) if rng.randf() < 0.5 else Color(0.03, 0.03, 0.04))
+					img.fill_rect(Rect2i(x + 1, y + 1, 5, 4), Color(0.1, 0.3, 0.35))
+					var led := Color.from_hsv(rng.randf(), 0.7, 1.0)
+					led.a = 0.0
+					img.set_pixel(x + 8, y + 6, led)
+		_:
+			for y in range(2, S - 4, 6):
+				for x in range(2, S - 4, 6):
+					var cap := Color.from_hsv(rng.randf(), 0.7, 0.7)
+					img.fill_rect(Rect2i(x, y, 4, 4), cap.darkened(0.5))
+					img.fill_rect(Rect2i(x + 1, y + 1, 2, 2), cap)
+	return _finish(img)
+
+
+## Market floor: small dark tiles, wet, picking up streaks of neon.
+static func market_floor(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var wet := _blotch(rng, 4)
+	var tones: Array[float] = []
+	for i in 64:
+		tones.append(rng.randf_range(-0.08, 0.08))
+	for y in S:
+		for x in S:
+			var c := _shade(_noisy(rng, Color(0.19, 0.17, 0.2), 0.025), tones[(y / 8) * 8 + x / 8])
+			if x % 8 == 0 or y % 8 == 0:
+				c = c.darkened(0.45)                                  # grout
+			var wv := wet[y * S + x]
+			if wv > 0.6:
+				c = c.lerp(Color(0.07, 0.07, 0.12), minf(1.0, (wv - 0.6) * 5.0))
+			img.set_pixel(x, y, c)
+	for n in 30:                                                    # reflections
+		var tone: Color = [Color(0.42, 0.16, 0.34), Color(0.14, 0.34, 0.4), Color(0.44, 0.3, 0.14)][rng.randi() % 3]
+		var x := rng.randi() % S
+		var y := rng.randi() % S
+		if wet[y * S + x] > 0.55:
+			for i in rng.randi_range(1, 3):
+				img.set_pixel(x, (y + i) % S, tone)
+	return _finish(img)
+
+
+## Rubber or cardboard mat laid in front of a stall.
+static func floor_mat(rng: RandomNumberGenerator, base: Color) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	for y in S:
+		for x in S:
+			var c := _noisy(rng, base, 0.03)
+			if y % 4 == 0:
+				c = c.darkened(0.35)
+			if x < 2 or x > 61 or y < 2 or y > 61:
+				c = c.lightened(0.1)
+			img.set_pixel(x, y, c)
+	return _finish(img)
+
+
+## Back-lit advertising panel: a gradient, a big round motif and a few lines of glyphs.
+static func ad_screen(rng: RandomNumberGenerator, a: Color, b: Color) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var centre := Vector2(rng.randf_range(20.0, 44.0), rng.randf_range(18.0, 30.0))
+	var radius := rng.randf_range(9.0, 14.0)
+	for y in S:
+		for x in S:
+			var c := a.lerp(b, float(y) / 63.0).darkened(0.45)
+			var d := Vector2(x, y).distance_to(centre)
+			if d < radius:
+				c = b.lerp(Color.WHITE, 0.25).darkened(0.1 if (y / 3) % 2 == 0 else 0.35)
+			elif d < radius + 2.0:
+				c = a.lightened(0.2)
+			c.a = 0.0
+			img.set_pixel(x, y, c)
+	for g in 4:
+		_glyph(img, rng, 6 + g * 13, 44, 3, 3, 3, 2, Color(1, 1, 1, 0.0))
+	img.fill_rect(Rect2i(6, 54, 30, 2), Color(0.9, 0.9, 0.9, 0.0))
+	var bezel := Color(0.06, 0.06, 0.08)
+	img.fill_rect(Rect2i(0, 0, S, 2), bezel)
+	img.fill_rect(Rect2i(0, 62, S, 2), bezel)
+	img.fill_rect(Rect2i(0, 0, 2, S), bezel)
+	img.fill_rect(Rect2i(62, 0, 2, S), bezel)
+	return _finish(img)

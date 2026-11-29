@@ -19,6 +19,10 @@ way up from courier to owning a piece of the ward.
 - Debt of 200 cr gets you evicted and the run restarts.
 
 ## Also built
+- Night markets: eleven blocks (two of them rough dock fish markets) are narrow lit lanes of
+  bodegas, noodle bars, stalls, kiosks and carts under lanterns and banners, with sign gates on
+  the street. Each has a noodle counter that sells food like the ward's stall. About two in five
+  ordinary blocks have kiosks, vending machines, carts or signs on the pavement.
 - Gamepad support alongside keyboard and mouse: analog stick and trigger driving, right-stick look,
   menus and poker playable with the pad alone, and prompts that show pad button names while a pad is in use.
 - Computer poker: five-card draw (Jacks or Better) for credits, bets of 5 to 50.

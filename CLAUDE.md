@@ -37,6 +37,14 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   the airspace limit. Scenery is merged per material
   per chunk (3 x 3 blocks) with one collision body per chunk. Add districts, landmarks and
   large scenery here.
+- `scripts/stalls.gd` - street life outside the ward: a kit of small structures (bodega, noodle
+  bar, market stall, kiosk, vending row, booth or info pillar, food cart, crate heap, sign tower,
+  sign gate, nobori banner, lantern string), built in a local frame (`_face`, `_b`) into the
+  island's batches. `plan()` picks the night-market blocks (`markets`, `flavour`, `layout`,
+  `lanes`); `market(cell)` fills one with lanes from `LAYOUTS` lined with pieces chosen by the
+  weights in `PIECES` (add a piece there and in `_piece`); one noodle bar per market is a
+  usable food counter (`counters`). `dress()` puts props on the pavement of some ordinary
+  blocks (`dressed`). Own RNG; materials are keyed `stall_...`.
 - `scripts/facades.gd` - the 23 building face textures, each tagged with the districts it
   suits. The ward uses the `mid` ones. Add new faces here and list them in `all()`.
 - `scripts/detail.gd` - the detail pass, run after the district is built: kerbs, road
