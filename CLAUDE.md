@@ -30,6 +30,15 @@ view (third/first person on foot, outside/cockpit in the hover car). Tab pulls u
   the airspace limit. Scenery is merged per material
   per chunk (3 x 3 blocks) with one collision body per chunk. Add districts, landmarks and
   large scenery here.
+- `scripts/roads.gd` - raised and sloped roads from a route table (`all()`): the expressway
+  ring offshore at 14 m with its harbour bridge, and four slip roads up from coastal streets.
+  A route is control points (Vector3) plus width, lanes, pylon and lamp spacing and options:
+  `climb` spreads the height into one eased grade, `merge` runs the end alongside an earlier
+  route and tapers it away (barriers between decks at the same level are left out
+  automatically), `towers` adds cable-stayed towers. Add a road by adding an entry.
+  `plan()` (before the island, which opens its seawall where a road climbs over it) does the
+  geometry; `build()` makes one mesh per material and one trimesh body per 24 sections.
+  Queries: `deck_height`, `on_deck`, `blocks_street` (used by `summon_vehicle`).
 - `scripts/facades.gd` - the 23 building face textures, each tagged with the districts it
   suits. The ward uses the `mid` ones. Add new faces here and list them in `all()`.
 - `scripts/detail.gd` - the detail pass, run after the district is built: kerbs, road
@@ -123,6 +132,8 @@ view (third/first person on foot, outside/cockpit in the hover car). Tab pulls u
   brighter base light (set in `world._spawn_npcs`). Coarse LODs and stepped animation
   were tried and looked broken.
 - The 3D view stays at 320x240. HUD text is drawn at window resolution on top.
+- Raised roads keep grades at 10% or less: car.gd follows the floor's slope and lowers the
+  tilted body (`_climb_rate`, `_sag`) but is only tested up to that.
 
 ## Conventions
 - Interactable objects are StaticBody3D with two metas: `prompt` (Callable -> String)
@@ -140,3 +151,5 @@ saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LO
 `LOWLIGHT_VIEW=chase` for its outside view, `LOWLIGHT_JOB=1` to start with a contract; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_TURN=degrees` turns the player's body
 (0 faces the camera) and `LOWLIGHT_CLIP="walk,0.3"` freezes it at one moment of a clip. Camera yaw + 90 is the compass heading; the Spire is at about (126, 126) and the penthouse floor at (209, 60, 98).
 Scripted tests that deliver parcels or pay the lease write the save file; delete it afterwards.
+A ground vehicle that ends up in the sea is put back on its last safe road after 1.5 s
+(`island._rescue_vehicle`). Run headless driving tests with `--fixed-fps 60` so each frame is one physics tick.

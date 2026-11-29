@@ -57,6 +57,10 @@ way up from courier to owning a piece of the ward.
 - A phone (Tab, on foot): a slim handset that slides up over the game. Its GARAGE app lists
   all thirteen vehicles with their distance and has any of them delivered to the nearest
   street, free for now. MAP, MESSAGES and BANK are placeholders.
+- An elevated expressway: a 1.7 km ring on pylons just offshore, 14 m up, four lanes, lit
+  and neon-lined, with a cable-stayed bridge across the harbour mouth. Four slip roads climb
+  to it from coastal streets (north, east, south, west) and merge alongside. Ground cars
+  climb, pitch and drift on it; a car that goes into the sea is salvaged back to the road.
 
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.

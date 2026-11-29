@@ -8,7 +8,7 @@ const Tex := preload("res://scripts/textures.gd")
 const MARKS := 500
 const PUFFS := 90
 const PUFF_LIFE := 0.7
-const EVERYWHERE := AABB(Vector3(-80, -5, -80), Vector3(160, 100, 160))
+const EVERYWHERE := AABB(Vector3(-320, -5, -320), Vector3(640, 100, 640))   # the island and the expressway ring
 
 var marks: MultiMesh
 var puffs: MultiMesh
@@ -42,14 +42,14 @@ func _pool(size: Vector3, count: int, material: ShaderMaterial) -> MultiMesh:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = material
-	node.custom_aabb = EVERYWHERE  # instances are spread over the whole ward
+	node.custom_aabb = EVERYWHERE  # instances are spread over the whole island
 	add_child(node)
 	return mm
 
 
-## Lays one tyre mark on the road, pointing along `yaw`.
+## Lays one tyre mark on the road under `pos` (a tyre's contact point), pointing along `yaw`.
 func mark(pos: Vector3, yaw: float) -> void:
-	marks.set_instance_transform(next_mark, Transform3D(Basis(Vector3.UP, yaw), Vector3(pos.x, 0.024, pos.z)))
+	marks.set_instance_transform(next_mark, Transform3D(Basis(Vector3.UP, yaw), pos + Vector3(0, 0.024, 0)))
 	next_mark = (next_mark + 1) % MARKS
 
 
