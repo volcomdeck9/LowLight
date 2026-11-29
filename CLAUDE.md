@@ -45,11 +45,13 @@ view (third/first person on foot, outside/cockpit in the hover car).
   hard throw), which is the drift. Hover flight is in `_fly`. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
 - `scripts/skid.gd` - shared tyre marks and smoke (two MultiMeshes) for sliding cars.
-- `scripts/flight_hud.gd` - the flight display. Outside view: heading tape, speed and altitude
-  boxes. Cockpit view: canopy frame, head-up display (pitch ladder, bank scale, speed and
-  altitude tapes, target bracket) and an instrument panel (speed and altitude dials, radar
-  scope with home, the Spire and the delivery target, thrust/pods/ceiling meters, climb
-  gauge, ground clearance, warning lamps). All 2D, drawn over the 3D view.
+- `scripts/flight_hud.gd` - the flight display for the outside view (heading tape, speed and
+  altitude boxes, status line), and the host for the cockpit layer.
+- `scripts/cockpit.gd` - the cockpit view as pixel art at 320 x 240, in its own low-resolution
+  viewport: canopy arch and dashboard painted once into a texture, then the moving parts each
+  frame (green head-up display, radar CRT, status CRT, attitude ball, four gauges, warning
+  lamps). Text uses its own 3 x 5 pixel font. Keep it chunky: whole pixels only, no smooth
+  lines or scalable fonts.
 - `scripts/vehicles.gd` - the fleet: thirteen recipes, eleven ground vehicles and two aircraft (shape tables, colours, wheels, handling,
   extra parts, parking spot). Add or change vehicles here, not in car.gd. All vehicles are
   original designs with invented names; do not copy real cars or use real brand names.
