@@ -86,11 +86,11 @@ func _readout(pos: Vector2, label: String, value: String, unit: String, colour: 
 
 func _status() -> Array:
 	if craft.can_exit():
-		return ["LANDED   [E] GET OUT", GREEN]
+		return ["LANDED   [%s] GET OUT" % Game.prompt_key("interact").to_upper(), GREEN]
 	if craft.global_position.y >= craft.CEILING - 1.0:
 		return ["CEILING", MAGENTA]
 	if craft.is_on_floor():
-		return ["WHEELS DOWN   [SPACE] LIFT OFF", CYAN]
+		return ["WHEELS DOWN   [%s] LIFT OFF" % Game.prompt_key("jump").to_upper(), CYAN]
 	if absf(craft.speed) < 3.0:
 		return ["HOVER", AMBER]
 	return ["FLIGHT", CYAN]

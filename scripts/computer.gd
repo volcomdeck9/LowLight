@@ -45,6 +45,8 @@ var world: Node3D          # set by main.gd; the JOBS module reads its contract 
 var poker := Poker.new()
 var bet_index := 1
 var note := ""
+var pick := 0       # highlighted contract on JOBS (shown when a pad is in use)
+var cursor := 0     # highlighted card while holding (shown when a pad is in use)
 
 
 func _ready() -> void:
@@ -67,6 +69,12 @@ func close() -> void:
 	closed.emit()
 
 
+## The key that means "choose" for a pad's A button on the screen showing now.
+## Mid-hand the poker screen keeps Enter for drawing, so A toggles the highlighted card with E.
+func confirm_key() -> int:
+	return KEY_E if mode == "poker" and poker.state == "hold" else KEY_ENTER
+
+
 func handle_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
@@ -87,10 +95,15 @@ func handle_input(event: InputEvent) -> void:
 		if key == KEY_E or key == KEY_ESCAPE:
 			close()
 			return
-		if key >= KEY_1 and key <= KEY_3 and world != null:
+		if key == KEY_W or key == KEY_UP:
+			pick = maxi(0, pick - 1)
+		elif key == KEY_S or key == KEY_DOWN:
+			pick = mini(2, pick + 1)
+		var chosen := key - KEY_1 if key >= KEY_1 and key <= KEY_3 else (pick if key == KEY_ENTER or key == KEY_KP_ENTER else -1)
+		if chosen >= 0 and world != null:
 			if Game.has_parcel:
 				note = "DELIVER THE PARCEL YOU HAVE FIRST"
-			elif world.accept_offer(key - KEY_1):
+			elif world.accept_offer(chosen):
 				close()
 				return
 	else:
@@ -118,11 +131,18 @@ func _poker_key(key: int) -> void:
 				else:
 					Game.credits -= bet
 					note = ""
+					cursor = 0
 					poker.deal()
 		"hold":
 			if key >= KEY_1 and key <= KEY_5:
 				poker.toggle_hold(key - KEY_1)
 				note = ""
+			elif key == KEY_E:
+				poker.toggle_hold(cursor)
+			elif key == KEY_A or key == KEY_LEFT:
+				cursor = maxi(0, cursor - 1)
+			elif key == KEY_D or key == KEY_RIGHT:
+				cursor = mini(4, cursor + 1)
 			elif deal_key:
 				poker.draw()
 				var win: int = BETS[bet_index] * poker.multiplier()
@@ -319,7 +339,7 @@ func _draw_status() -> void:
 	_t(MONO, g, "L E A S E   B U Y - O U T", 13, CYAN2)
 	_t(MONO, g + Vector2(0, 30), "%d / %d cr" % [Game.lease_paid, Game.LEASE_TOTAL], 20, AMBER)
 	_meter(g + Vector2(200, 16), float(Game.lease_paid) / float(Game.LEASE_TOTAL), AMBER, 24)
-	_t(MONO, g + Vector2(0, 58), "OWNED. NO RENT." if Game.owns_home() else "[L] pay an instalment of %d cr. Paid in full, the rent stops." % Game.LEASE_STEP, 15, GREEN if Game.owns_home() else FG)
+	_t(MONO, g + Vector2(0, 58), "OWNED. NO RENT." if Game.owns_home() else "[%s] pay an instalment of %d cr. Paid in full, the rent stops." % ["X" if Game.using_pad else "L", Game.LEASE_STEP], 15, GREEN if Game.owns_home() else FG)
 
 	var n := p + Vector2(0, 400)
 	_t(MONO, n, "N O T I C E S", 13, CYAN2)
@@ -347,6 +367,8 @@ func _draw_jobs() -> void:
 		var job: Dictionary = offers[i]
 		var r := Rect2(p + Vector2(0, 60 + 150 * i), Vector2(MAIN.size.x - 60, 132))
 		_module(r, 12.0, Color(1, 1, 1, 0.03), LINE2 if Game.has_parcel else AMBER, 1.0)
+		if Game.using_pad and i == pick:
+			_module(r, 12.0, Color(AMBER, 0.12), MAGENTA, 3.0)
 		var w := _pill(r.position + Vector2(18, 16), "%d" % (i + 1), AMBER, true, 18)
 		_t(HEAD, r.position + Vector2(34 + w, 38), str(job["drop"].name), 26, FG)
 		var high: bool = job["drop"].position.y > 20.0
@@ -394,7 +416,11 @@ func _draw_poker() -> void:
 		else:
 			_draw_card(rect, poker.hand[i], poker.held[i])
 			if poker.state == "hold":
-				var label := "[%d] HELD" % (i + 1) if poker.held[i] else "[%d] HOLD" % (i + 1)
+				if Game.using_pad and i == cursor:
+					draw_polyline(_chamfer(rect.grow(7.0), 12.0) + PackedVector2Array([rect.grow(7.0).position]), MAGENTA, 3.0)
+				var label := "HELD" if poker.held[i] else "HOLD"
+				if not Game.using_pad:
+					label = "[%d] %s" % [i + 1, label]
 				var w := MONO.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 18.0
 				_pill(Vector2(rect.position.x + (rect.size.x - w) / 2.0, rect.end.y + 12.0), label,
 					AMBER if poker.held[i] else LINE2, poker.held[i], 13)
@@ -464,4 +490,18 @@ func _draw_keys() -> void:
 				keys = "[1]-[5] HOLD / RELEASE     [SPACE] DRAW     [ESC] QUIT HAND"
 			"result":
 				keys = "[SPACE] NEXT HAND     [TAB] NEXT MODULE     [ESC] BACK"
+	if Game.using_pad:
+		keys = "[LB] / [RB] NEXT MODULE     [B] LOG OFF"
+		if mode == "status":
+			keys = "[X] PAY LEASE INSTALMENT     " + keys
+		elif mode == "jobs":
+			keys = "[D-PAD] SELECT     [A] ACCEPT CONTRACT     " + keys
+		elif mode == "poker":
+			match poker.state:
+				"bet":
+					keys = "[D-PAD] BET     [A] / [START] DEAL     [LB] / [RB] NEXT MODULE     [B] BACK"
+				"hold":
+					keys = "[D-PAD] MOVE     [A] HOLD / RELEASE     [START] DRAW     [B] QUIT HAND"
+				"result":
+					keys = "[A] / [START] NEXT HAND     [LB] / [RB] NEXT MODULE     [B] BACK"
 	_t(MONO, KEYS.position + Vector2(0, 31), keys, 16, CYAN, HORIZONTAL_ALIGNMENT_CENTER, KEYS.size.x)

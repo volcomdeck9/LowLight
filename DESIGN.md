@@ -19,6 +19,8 @@ way up from courier to owning a piece of the ward.
 - Debt of 200 cr gets you evicted and the run restarts.
 
 ## Also built
+- Gamepad support alongside keyboard and mouse: analog stick and trigger driving, right-stick look,
+  menus and poker playable with the pad alone, and prompts that show pad button names while a pad is in use.
 - Computer poker: five-card draw (Jacks or Better) for credits, bets of 5 to 50.
 - Ten drivable vehicles parked around the ward (supercar, saloon, city pod, pickup,
   courier van, off-roader, muscle coupe, shuttle bus, buggy, motorcycle). They are free

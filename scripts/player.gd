@@ -19,6 +19,7 @@ var vehicle = null  # the car being driven, if any
 var body_shape: CollisionShape3D
 var hero: Node3D
 var third := true
+var jump_pressed := false   # set by main.gd when the jump control goes down in the game (not in a menu)
 
 
 func _ready() -> void:
@@ -62,18 +63,21 @@ func look(rel: Vector2) -> void:
 func _physics_process(delta: float) -> void:
 	if Game.paused:
 		return
+	var jump_now := jump_pressed
+	jump_pressed = false
 	if vehicle != null:
 		# Ride along so position-based things (delivery hints) follow the car.
 		global_position = vehicle.global_position
 		rotation.y = vehicle.rotation.y + PI
 		return
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var dir := (transform.basis * Vector3(input.x, 0.0, input.y)).normalized()
-	var sp := (SPRINT if Input.is_action_pressed("sprint") else SPEED) * Game.speed_factor()
-	velocity.x = dir.x * sp
-	velocity.z = dir.z * sp
+	var dir := (transform.basis * Vector3(input.x, 0.0, input.y)).limit_length(1.0)   # a half-pushed stick walks slower
+	var top := (SPRINT if Input.is_action_pressed("sprint") else SPEED) * Game.speed_factor()
+	var sp := top * dir.length()
+	velocity.x = dir.x * top
+	velocity.z = dir.z * top
 	if is_on_floor():
-		if Input.is_action_just_pressed("jump"):
+		if jump_now:
 			velocity.y = JUMP
 			if hero != null:
 				hero.jump()

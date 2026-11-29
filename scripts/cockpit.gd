@@ -501,13 +501,13 @@ func _plate() -> void:
 	var status := "FLIGHT"
 	var tone := CYAN
 	if craft.can_exit():
-		status = "LANDED - E OUT"
+		status = "LANDED - %s OUT" % Game.prompt_key("interact").to_upper()
 		tone = GREEN
 	elif craft.global_position.y >= craft.CEILING - 1.0:
 		status = "CEILING"
 		tone = MAGENTA
 	elif craft.is_on_floor():
-		status = "SPACE - LIFT OFF"
+		status = "%s - LIFT OFF" % Game.prompt_key("jump").to_upper()
 	elif absf(craft.speed) < 3.0:
 		status = "HOVER"
 		tone = AMBER
