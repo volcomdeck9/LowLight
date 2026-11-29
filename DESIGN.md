@@ -25,9 +25,13 @@ way up from courier to owning a piece of the ward.
   landing pad and observatory; a concrete flood channel runs down the valley from a dam and
   reservoir to an apron on the shore; sea cliffs and rock stacks on the far side, a radio mast on
   the second peak. Two drop points (HEIGHTS SUMMIT, HEIGHTS DOCK) join the courier work.
+- Weight on hills: cars slow uphill and run on downhill (a little over top speed), bog down on open
+  hillsides too steep for their tyres (road cars about 22 degrees, the RIDGE off-roader and DUNE RAT
+  buggy about 35), go slower off the road, stay put where they are parked, and fly off sharp crests
+  and drops on a ballistic arc and land on their springs.
 - Phone MAP app: top-down island map with the expressway ramps marked, destination list with distance and
-  bearing, and a waypoint that shows on the HUD.
-- Traffic on the expressway ring: cars and lorries in right-hand lanes that hold their pace, queue and brake for the player's vehicle; the ring's bends are banked.
+  bearing, and a waypoint that shows on the HUD and clears on arrival ("Arrived: ...").
+- Traffic on the expressway ring: cars and lorries in right-hand lanes that hold their pace, queue and brake for the player's vehicle (one held up beside it for two seconds drives on through); the ring's bends are banked.
 - Night markets: eleven blocks (two of them rough dock fish markets) are narrow lit lanes of
   bodegas, noodle bars, stalls, kiosks and carts under lanterns and banners, with sign gates on
   the street. Each has a noodle counter that sells food like the ward's stall. About two in five

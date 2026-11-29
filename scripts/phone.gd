@@ -40,6 +40,8 @@ const MAP_Z0 := -530.0
 const MAP_SPAN := 1010.0
 const MAP_H := 288.0                        # height of the map on the glass
 const MAP_ROW := 18.0                       # destination list row height
+const ARRIVE_FOOT := 15.0                   # m (level): the waypoint clears this close on foot
+const ARRIVE_VEHICLE := 20.0                # ... and this close in a vehicle
 const ZONE_TINT := {"ward": Color("1d5f6b"), "core": Color("5a2a66"), "mid": Color("26354f"), "dock": Color("5a4a22")}
 const COMPASS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ## Home screen tiles: [app, label, live].
@@ -90,6 +92,7 @@ func close() -> void:
 
 
 func _process(delta: float) -> void:
+	_check_arrival()
 	if not visible:
 		return
 	slide = move_toward(slide, 1.0 if is_open else 0.0, delta / SLIDE_TIME)
@@ -509,6 +512,19 @@ func _arrow(to: Vector3) -> String:
 	if ang <= -PI / 4.0 and ang > -PI * 0.75:
 		return ">"
 	return "v"
+
+
+## Clears the waypoint once the player, or the vehicle they are in, has reached it
+## (level distance, so a raised or rooftop target counts from the street under it).
+func _check_arrival() -> void:
+	if not has_waypoint or player == null or Game.paused:
+		return
+	var vehicle = player.vehicle
+	var at: Vector3 = player.global_position if vehicle == null else vehicle.global_position
+	var reach := ARRIVE_FOOT if vehicle == null else ARRIVE_VEHICLE
+	if Vector2(waypoint.x - at.x, waypoint.z - at.z).length() <= reach:
+		has_waypoint = false
+		Game.message.emit("Arrived: %s." % waypoint_name)
 
 
 ## The HUD line for the waypoint set on the map ("" when there is none).
