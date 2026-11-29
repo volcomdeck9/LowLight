@@ -6,7 +6,8 @@ Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the gam
 ## Run
 Open the folder in Godot and press F5. The title screen (CONTINUE, SETTINGS, QUIT) comes up over the city first;
 in play all settings are on the phone's SETTINGS app. M (pad: hold Back) turns the music off or on anywhere. Controls: WASD, Shift, Space, E, Esc, G smoke (pad D-pad down, on foot); C switches
-view (third/first person on foot, outside/cockpit in the hover car). Tab pulls up the phone
+view (third/first person on foot, outside/cockpit in the hover car). Hold Alt (pad: hold R-stick click) on foot for free
+look: the camera moves, he keeps his heading and walking direction; let go and it eases back behind him (off with a gun out). Tab pulls up the phone
 (on foot): W/S select, E or Enter choose, Esc back, Tab puts it away.
 Gamepad (any standard pad, used alongside keyboard and mouse): left stick move/steer, right stick
 look (on foot), RT/LT gas/brake (also forward/back), A or RB jump/handbrake/climb, LB or stick click
@@ -149,7 +150,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   its own RNG (so it never changes the layout) and merges static boxes into one mesh per
   material (`_box`). Add new set dressing here.
 - `scripts/player.gd` - player controller with a third-person camera (default) and a
-  first-person one, interaction raycast, getting in and out of vehicles.
+  first-person one, interaction raycast, getting in and out of vehicles. Free look (`free_look` held): `look()` turns
+  `free_yaw` instead of the body (full circle in third person, FREE_NECK in first), `_free_tick` eases it back.
 - `scripts/hero.gd` - the player's stand-in body (`models/hero.scn`): idle, walk, run and
   jump clips, turned to face the way he moves, plus the gesture clips below (`has`, `once`). Feet on the floor
   (`_plant`, a SkeletonModifier3D run before the arm posing): each clip's height (`ground`) eases over the pose
@@ -485,7 +487,7 @@ view's size and `LOWLIGHT_TEX=64` brings back the old 64x64 textures (and remove
 `LOWLIGHT_PAD=1` shows pad prompts and help line from the start,
 `LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` / `map` / `arms` / `tips` / `cheats` opens that app),
 `LOWLIGHT_DRIVE=n` starts in vehicle n (add `LOWLIGHT_ALT=30` to start the hover car in the air,
-`LOWLIGHT_VIEW=chase` for its outside view, `LOWLIGHT_JOB=1` to start with a contract; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_TURN=degrees` turns the player's body
+`LOWLIGHT_VIEW=chase` for its outside view, `LOWLIGHT_JOB=1` to start with a contract; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_FREE=degrees` holds free look turned that far. `LOWLIGHT_TURN=degrees` turns the player's body
 (0 faces the camera) and `LOWLIGHT_CLIP="walk,0.3"` freezes it at one moment of a clip. Camera yaw + 90 is the compass heading; the Spire is at about (126, 126) and the penthouse floor at (209, 60, 98).
 Scripted tests that deliver parcels or pay the lease write the save file; delete it afterwards.
 A ground vehicle that ends up in the sea is put back on its last safe road after 1.5 s

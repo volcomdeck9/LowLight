@@ -65,6 +65,10 @@ const TIPS := [
 		"body": "Running costs nothing but time. Switch between over the shoulder and first person.",
 		"rows": [[["sprint"], "run"], [["jump"], "jump"], [["camera"], "view"]],
 		"done": ["sprint", "jump", "camera"], "after": "move", "delay": 3.0},
+	{"id": "free_look", "tag": "ON FOOT", "title": "Free look",
+		"body": "Hold to look around without turning. He keeps walking the way he was going.",
+		"rows": [[["free_look"], "hold: free look"], [["look_left", "look_right", "look_up", "look_down"], "look"]],
+		"done": ["free_look"], "after": "run_jump", "delay": 8.0},
 	{"id": "phone", "tag": "PHONE", "title": "Your phone",
 		"body": "Summon any vehicle to the nearest street, set a waypoint on the map, browse homes.",
 		"rows": [[["phone"], "pull up the phone"]],
@@ -228,7 +232,7 @@ func _wanted() -> Array:
 		if Game.has_parcel:
 			want.append("parcel")
 		if not bool(player.get_meta("seated", false)):
-			want.append_array(["move", "run_jump", "phone"])
+			want.append_array(["move", "run_jump", "free_look", "phone"])
 		return want
 	if car.flyer:
 		if car.is_on_floor():

@@ -102,6 +102,7 @@ const BINDINGS := {
 	# On foot only; in the air D-pad down is flares (main.gd decides which).
 	"smoke": {"key": KEY_G, "pad": [JOY_BUTTON_DPAD_DOWN]},
 	"camera": {"key": KEY_C, "pad": [JOY_BUTTON_Y]},
+	"free_look": {"key": KEY_ALT, "pad": [JOY_BUTTON_RIGHT_STICK]},   # held, on foot: the camera moves, he does not
 	"phone": {"key": KEY_TAB, "pad": [JOY_BUTTON_DPAD_UP, JOY_BUTTON_BACK]},
 	"ui_cancel": {"key": KEY_ESCAPE, "pad": [JOY_BUTTON_START]},
 	# Anywhere in play. On a pad it is a held Back (main.gd times it; a short press is still the phone).

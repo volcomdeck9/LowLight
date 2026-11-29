@@ -565,6 +565,11 @@ func _debug_screenshot() -> void:
 	var turn := OS.get_environment("LOWLIGHT_TURN")   # degrees: turns the player's body in third person
 	if turn != "" and player.hero != null:
 		player.hero.rotation.y = deg_to_rad(float(turn))
+	var free := OS.get_environment("LOWLIGHT_FREE")   # degrees: holds free look turned that far (pictures)
+	if free != "" and player.vehicle == null:
+		Input.action_press("free_look")
+		player.free_yaw = deg_to_rad(float(free))
+		player.look(Vector2.ZERO)
 	var side := OS.get_environment("LOWLIGHT_SIDE")   # degrees: looks at the player from another side (pictures of the pose)
 	if side != "" and player.third and player.vehicle == null:
 		var round_him := Basis(Vector3.UP, deg_to_rad(float(side)))

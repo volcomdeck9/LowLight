@@ -18,9 +18,12 @@ const SHOULDER := 0.45     # how far right of him the camera sits
 const AIM_SHOULDER := 0.75 # further out while aiming, so the gun shows past his shoulder
 const AIM_WALK := 0.6      # share of SPEED while aiming
 const FOV := 70.0
+const FREE_BACK := 9.0     # how fast the camera swings back behind him when free look is let go
+const FREE_NECK := 2.0     # first person: how far round (rad) the head turns in free look
 
 var cam: Camera3D
 var pitch := 0.0
+var free_yaw := 0.0         # free look (hold the "free_look" control): the camera's turn away from his heading
 var bob := 0.0
 var focus: Object = null
 var vehicle = null  # the car being driven, if any
@@ -96,9 +99,32 @@ func toggle_view() -> void:
 
 func look(rel: Vector2) -> void:
 	rel *= cam.fov / FOV   # a zoomed view turns slower in proportion, so a far target stays easy to hold (mouse and stick)
-	rotate_y(-rel.x * 0.0025)
+	if free_looking():
+		# The camera swings round on its own; his heading (and the way he walks) stays put.
+		free_yaw -= rel.x * 0.0025
+		free_yaw = wrapf(free_yaw, -PI, PI) if third else clampf(free_yaw, -FREE_NECK, FREE_NECK)
+	else:
+		rotate_y(-rel.x * 0.0025)
 	pitch = clampf(pitch - rel.y * 0.0025, -1.4, 1.4)
-	cam.rotation.x = pitch
+	cam.rotation = Vector3(pitch, free_yaw, 0.0)
+
+
+## Free look: held, mouse and right stick move the camera only. Not with a gun out (he and the
+## gun face where the camera looks) and not in a vehicle.
+func free_looking() -> bool:
+	if vehicle != null or not Input.is_action_pressed("free_look"):
+		return false
+	return not (foot != null and foot.drawn)
+
+
+## Let go of free look: the camera eases back behind him (a heading kept, so he walks on the same way).
+func _free_tick(delta: float) -> void:
+	if free_yaw == 0.0 or free_looking():
+		return
+	free_yaw = lerp_angle(free_yaw, 0.0, 1.0 - exp(-FREE_BACK * delta))
+	if absf(free_yaw) < 0.002:
+		free_yaw = 0.0
+	cam.rotation = Vector3(pitch, free_yaw, 0.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -112,6 +138,7 @@ func _physics_process(delta: float) -> void:
 		rotation.y = vehicle.rotation.y + PI
 		return
 	_smoke_tick(delta)
+	_free_tick(delta)
 	if hero != null:
 		hero.grounded = false   # set again below once he is known to be standing on the floor
 	if bool(get_meta("seated", false)):
@@ -347,7 +374,7 @@ func _place_camera() -> void:
 		return
 	# Over the right shoulder, pulled in if a wall is in the way.
 	var pivot := Vector3(0.0, 1.5, 0.0)
-	var arm := Basis(Vector3.RIGHT, pitch) * (Vector3(SHOULDER, 0.2, BOOM) if aim <= 0.0
+	var arm := Basis(Vector3.UP, free_yaw) * Basis(Vector3.RIGHT, pitch) * (Vector3(SHOULDER, 0.2, BOOM) if aim <= 0.0
 		else Vector3(lerpf(SHOULDER, AIM_SHOULDER, aim), 0.2, lerpf(BOOM, AIM_BOOM, aim)))
 	var from := global_position + pivot
 	var to := from + global_transform.basis * arm
@@ -387,7 +414,8 @@ func exit_vehicle() -> void:
 	global_position = car.exit_point()
 	rotation.y = car.rotation.y + PI  # face the way the car is pointing
 	pitch = 0.0
-	cam.rotation.x = 0.0
+	free_yaw = 0.0
+	cam.rotation = Vector3.ZERO
 	velocity = Vector3.ZERO
 	body_shape.disabled = false
 	car.leave()
