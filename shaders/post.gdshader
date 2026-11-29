@@ -1,11 +1,22 @@
 // Full-screen pass on the low-res 3D view: rain streaks, then 15-bit colour
-// with ordered dithering.
+// with ordered dithering. Screen touches from vfx.gd (colour fringe, lightning
+// glow, vignette, scanlines) each have a strength uniform; 0 switches one off,
+// and all are off unless vfx.gd sets them.
 shader_type canvas_item;
 
 uniform float levels = 31.0;
 uniform float dither_strength = 1.0;
 // 0 = dry (indoors), 1 = steady rain.
 uniform float rain = 0.0;
+// Red and blue drift apart toward the screen edges, by this many 3D pixels at the corners
+// (growing with the square of the distance from the middle, so the middle stays sharp).
+uniform float fringe = 0.0;
+// How much the sky's lightning lights the upper half of the frame.
+uniform float flash = 0.0;
+// Darkening of the corners.
+uniform float vignette = 0.0;
+// Darkening of the last window row of every 3D pixel row: a CRT's gaps between lines.
+uniform float scanlines = 0.0;
 
 const mat4 BAYER = mat4(
 	vec4(0.0, 8.0, 2.0, 10.0),
@@ -17,9 +28,25 @@ float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+// The sky's lightning clock (sky.gdshader: same hash, slot length and odds; keep them in
+// step). Returns a single soft pulse at the start of a slot with a strike, so the frame
+// brightens once, gently, while the cloud flickers.
+float lightning(float time) {
+	float slot = floor(time / 7.0);
+	float t = fract(time / 7.0) * 7.0;
+	float strike = step(0.55, fract(sin(dot(vec2(slot, 4.0), vec2(127.1, 311.7))) * 43758.5453));
+	return strike * exp(-t * 9.0);
+}
+
 void fragment() {
 	vec2 px = floor(UV / TEXTURE_PIXEL_SIZE);
 	vec4 c = texture(TEXTURE, UV);
+	vec2 centred = UV - 0.5;
+	if (fringe > 0.0) {
+		vec2 shift = centred * dot(centred, centred) * 4.0 * fringe * TEXTURE_PIXEL_SIZE;
+		c.r = texture(TEXTURE, UV + shift).r;
+		c.b = texture(TEXTURE, UV - shift).b;
+	}
 
 	// Rain: each column of pixels carries drops falling at its own speed, slanted a little.
 	if (rain > 0.0) {
@@ -32,9 +59,18 @@ void fragment() {
 		c.rgb += vec3(0.20, 0.24, 0.32) * on * (0.5 + 0.5 * along * 6.0);
 	}
 
+	if (flash > 0.0) {
+		// Indoors the flash comes in through the glass, weaker.
+		c.rgb += vec3(0.55, 0.6, 0.85) * flash * lightning(TIME) * smoothstep(0.6, 0.0, UV.y) * (0.4 + 0.6 * rain);
+	}
+	c.rgb *= 1.0 - vignette * dot(centred, centred) * 2.0;
+
 	int x = int(mod(px.x, 4.0));
 	int y4 = int(mod(px.y, 4.0));
 	float d = (BAYER[x][y4] / 16.0 - 0.5) * dither_strength;
 	c.rgb = floor(c.rgb * levels + d + 0.5) / levels;
+	// Applied after the colour depth, at window resolution: one dark row per 3D pixel row.
+	float row = fract(UV.y / TEXTURE_PIXEL_SIZE.y);
+	c.rgb *= 1.0 - scanlines * step(0.75, row);
 	COLOR = c;
 }

@@ -1222,3 +1222,93 @@ static func channel_floor(rng: RandomNumberGenerator) -> ImageTexture:
 	for n in 6:
 		_crack(img, rng, rng.randi_range(8, 18), -0.3)
 	return _finish(img)
+
+
+# --- effects (vfx.gd) ------------------------------------------------------------
+
+## A clear 64x64 image for a hologram mask: vfx_holo.gdshader reads only the alpha.
+static func _holo_blank() -> Image:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1, 1, 1, 0))
+	return img
+
+
+## A hologram banner: a column of four invented glyphs between two rails.
+static func holo_glyphs(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := _holo_blank()
+	for g in 4:
+		_glyph(img, rng, 17, 3 + g * 15, 5, 4, 6, 3, Color.WHITE, 0.45)
+	for y in S:
+		img.set_pixel(11, y, Color(1, 1, 1, 0.8))
+		img.set_pixel(52, y, Color(1, 1, 1, 0.8))
+		if y % 8 == 0:
+			img.fill_rect(Rect2i(8, y, 3, 1), Color.WHITE)
+	return _finish(img)
+
+
+## A hologram koi, side on, nose to the left: body, tail, fins, patches and an eye.
+static func holo_koi(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := _holo_blank()
+	var spots := _blotch(rng, 4)
+	for y in S:
+		for x in S:
+			var bx := (x - 26.0) / 20.0
+			var by := (y - 32.0) / (8.5 * (1.0 - 0.35 * clampf(bx, 0.0, 1.0)))
+			var a := 0.0
+			if bx * bx + by * by < 1.0:
+				a = 0.55 if spots[y * S + x] > 0.55 else 0.9
+				if bx * bx + by * by > 0.72:
+					a = 1.0   # outline
+			var tail := x - 44
+			if tail >= 0 and tail < 18 and absi(y - 32) <= tail * 0.75 and absi(y - 32) >= tail * 0.3 - 1:
+				a = maxf(a, 0.75)
+			for fin in [[22, 21, -1], [22, 43, 1]]:
+				var dx: int = x - int(fin[0])
+				var dy: int = (y - int(fin[1])) * int(fin[2])
+				if dx >= 0 and dx < 8 and dy >= 0 and dy < 6 - dx / 2:
+					a = maxf(a, 0.7)
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	img.fill_rect(Rect2i(12, 29, 3, 3), Color(1, 1, 1, 0))
+	return _finish(img)
+
+
+## A hologram emblem for an invented brand: a broken ring round a triangle, two glyphs below.
+static func holo_emblem(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := _holo_blank()
+	for y in S:
+		for x in S:
+			var d := Vector2(x - 31.5, y - 24.5)
+			var r := d.length()
+			var seg := int(floor((d.angle() + PI) / TAU * 12.0))
+			if r > 18.0 and r < 22.0 and seg % 3 != 0:
+				img.set_pixel(x, y, Color.WHITE)
+			# A triangle pointing up, outlined, with a faint fill.
+			var ty := y - 12
+			if ty >= 0 and ty < 22 and absf(x - 31.5) <= ty * 0.55:
+				var inner: bool = ty < 19 and absf(x - 31.5) <= ty * 0.55 - 2.5
+				img.set_pixel(x, y, Color(1, 1, 1, 0.3 if inner else 1.0))
+	_glyph(img, rng, 14, 50, 5, 4, 3, 3, Color.WHITE, 0.5)
+	_glyph(img, rng, 35, 50, 5, 4, 3, 3, Color.WHITE, 0.5)
+	return _finish(img)
+
+
+## A wireframe-like grid for solid hologram shapes: bright lines, faint panes.
+static func holo_grid() -> ImageTexture:
+	var img := _holo_blank()
+	for y in S:
+		for x in S:
+			var line := x % 16 < 2 or y % 16 < 2
+			img.set_pixel(x, y, Color(1, 1, 1, 1.0 if line else 0.12))
+	return _finish(img)
+
+
+## A puff of steam: a soft lumpy blob, density in red (vfx_puff.gdshader dithers it).
+static func puff(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(SMALL, SMALL, false, Image.FORMAT_RGBA8)
+	for y in SMALL:
+		for x in SMALL:
+			var r := Vector2(x - 15.5, y - 15.5).length() / 15.5
+			var v := clampf(1.0 - r, 0.0, 1.0)
+			v = pow(v, 0.8) * rng.randf_range(0.75, 1.0)
+			img.set_pixel(x, y, Color(v, v, v, 1.0))
+	return _finish(img)

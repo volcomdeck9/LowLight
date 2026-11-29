@@ -172,6 +172,22 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
 - `shaders/sky.gdshader` - the sky: haze, city glow, clouds, stars, ringed planet, moon,
   lightning, and a far city on the horizon (thickest to the east, the penthouse's view). Its `haze` is set from `World.FOG` so distant buildings fade into it.
 - `shaders/post.gdshader` - rain streaks (off indoors), then 15-bit colour and dithering.
+  Screen touches set by vfx.gd: `fringe` (red/blue split toward the corners), `flash` (the sky's
+  lightning lights the top of the frame; its clock copies sky.gdshader's), `vignette`, `scanlines`.
+- `scripts/vfx.gd` - every visual effect, one node (`world.vfx`, made last in world.gd's `_ready`), reading the
+  finished world and never changing how it is built: wet streets (sets `wet` and the Crown's `dry_mask` on
+  road/paving/deck-tile materials, found by texture), neon life (one sign material in 8 flickers, one in 12
+  drifts in colour, tower beacons blink), steam (one pooled MultiMesh of dithered puffs from noodle counters,
+  street vents and rooftop stacks, the nearest 14 vents within 80 m; also car spray and aircraft downwash),
+  five holograms (Crown plaza figure, Spire banner, market koi, harbour emblem, ward banner; textures
+  `Tex.holo_*`), three searchlights, strobes on the air traffic and tallest towers, thruster glow, and
+  the post-pass settings. Tune in its const block; `set_enabled(name, on)` switches one effect;
+  `sheltered(p)` says where the deck keeps the rain off. Add an effect: a name in `EFFECTS`, a `_build_`
+  function called from `setup`, a branch in `set_enabled`. Add steam vents in `_plan_emitters`.
+- `shaders/vfx_*.gdshader` - the effects' shaders, all sharing `vfx_common.gdshaderinc` (ps1's vertex snap and
+  smog, a Bayer dither): `vfx_puff` (puffs moved by the shader from their birth time, screen-door dithered),
+  `vfx_glow` (camera-facing lights, blinking per instance, never under 1.6 pixels), `vfx_holo` (additive mask
+  with scanlines, sweep and glitch tear), `vfx_beam` (additive cone).
 
 ## Rules for the look (do not break these)
 - Every 3D surface uses `ps1.gdshader` through `world.mat()`. No StandardMaterial3D.
@@ -203,6 +219,10 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
 - The 3D view stays at 320x240. HUD text is drawn at window resolution on top.
 - Terrain (terrain.gd) is the one exception to "about every 2 m": it uses a 4 m grid, and its
   materials lower `affine` (0.15 to 0.2) so the larger ground triangles do not swim.
+- Ground materials (road, paving, deck tiles) carry `wet` (vfx.gd); a new ground texture should be added to
+  vfx.gd's list in `_sort_materials`. Effects added to the frame (holograms, beams, glows) stay faint: they
+  must not raise a view's mean brightness (check before/after with `LOWLIGHT_VFX=off`).
+- No flashes faster than about 3 a second over large parts of the screen; flicker stays on small signs.
 - Raised roads keep grades at 10% or less: car.gd follows the floor's slope and lowers the
   tilted body (`_climb_rate`, `_sag`) but is only tested up to that.
 
@@ -229,6 +249,8 @@ saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LO
 Scripted tests that deliver parcels or pay the lease write the save file; delete it afterwards.
 A ground vehicle that ends up in the sea is put back on its last safe road after 1.5 s
 (`island._rescue_vehicle`). Run headless driving tests with `--fixed-fps 60` so each frame is one physics tick.
+`LOWLIGHT_VFX=off` builds no effects (vfx.gd), for before/after pictures; `LOWLIGHT_VFX="steam,holo"` leaves
+out the named ones (wet, neon, steam, holo, search, strobe, vehicle, screen).
 The Crown's deck is at y = 12 (`LOWLIGHT_CAM="112,12.1,126,0"` stands on it beside the Spire; `LOWLIGHT_ALT=12.3`
 puts a ground car on it). Its ramps: "crown north ramp" from the street at (112, -75) up x = 112 to the deck at
 (112, 77), and "crown west ramp" from (-47, 168) along z = 168 to (105, 168). Ground lifts stand at (116.6, 162.1),
