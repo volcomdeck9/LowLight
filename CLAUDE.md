@@ -92,7 +92,10 @@ view (third/first person on foot, outside/cockpit in the hover car).
 ## Rules for the look (do not break these)
 - Every 3D surface uses `ps1.gdshader` through `world.mat()`. No StandardMaterial3D.
 - Environment textures are 64x64; character and plain-colour textures are 32x32.
-  Nothing larger than 64x64. Nearest filtering, no mipmaps.
+  Nothing larger than 64x64. Nearest filtering. No mipmaps, except building faces and roofs
+  (`Tex._finish_far`): without them a skyline of lit windows sparkles and glares.
+- Go easy on self-lit pixels. Lit windows are about one in five, the shader shows them at
+  `glow` (0.85) and eases that down with distance. A city that is all light reads as noise.
 - Texture alpha 0 means "self-lit pixel". Use it for windows, screens, stripes.
 - No Godot light nodes. In the ward, lights are entries in `world.add_light()` (max 96, and
   the shader's `MAX_LIGHTS` must match), applied per vertex. Props and neon signs use the

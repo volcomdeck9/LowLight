@@ -190,7 +190,7 @@ func _materials() -> void:
 	for i in 4:
 		_def("box%d" % i, Tex.panel(rng, [Color(0.5, 0.16, 0.12), Color(0.12, 0.3, 0.42), Color(0.5, 0.4, 0.1), Color(0.2, 0.36, 0.22)][i], Color(0.1, 0.1, 0.12)))
 	for i in w.NEON.size():
-		_def("neon%d" % i, Tex.noise(rng, w.NEON[i], 0.0), 1.0)
+		_def("neon%d" % i, Tex.noise(rng, (w.NEON[i] as Color).darkened(0.25), 0.0), 1.0)
 		_def("sign%d" % i, w.sign_tex[i % w.sign_tex.size()], 1.0, w.NEON[i])
 
 
@@ -371,7 +371,7 @@ func _coast(cell: Vector2i) -> void:
 		var size := Vector3(0.8, 2.4, w.PITCH) if d.x != 0 else Vector3(w.PITCH, 2.4, 0.8)
 		_box("concrete", mid + Vector3(0, -0.3, 0), size, 2.0)
 		# A line of light along the top, so the coast shows from the air.
-		_box("neon1", mid + Vector3(0, 0.94, 0), Vector3(0.5, 0.08, w.PITCH) if d.x != 0 else Vector3(w.PITCH, 0.08, 0.5), 0.0)
+		_box("neon1", mid + Vector3(0, 0.94, 0), Vector3(0.3, 0.08, w.PITCH) if d.x != 0 else Vector3(w.PITCH, 0.08, 0.3), 0.0)
 		# Taller than it looks, so nothing on the ground goes over the edge.
 		_solid(mid + Vector3(0, 2.0, 0), Vector3(size.x, 6.0, size.z))
 		for s in [-9.0, 0.0, 9.0]:
@@ -425,8 +425,8 @@ func _ground(cell: Vector2i) -> void:
 	# the air the lines draw the street grid.
 	var kerb: String = {"core": "neon1", "mid": "neon2", "dock": "neon4"}[zone[cell]]
 	for s in [-1.0, 1.0]:
-		_box(kerb, c + Vector3(s * 10.2, 0.05, 0), Vector3(0.4, 0.08, 20.8), 0.0)
-		_box(kerb, c + Vector3(0, 0.05, s * 10.2), Vector3(20.0, 0.08, 0.4), 0.0)
+		_box(kerb, c + Vector3(s * 10.1, 0.05, 0), Vector3(0.2, 0.08, 20.4), 0.0)
+		_box(kerb, c + Vector3(0, 0.05, s * 10.1), Vector3(20.0, 0.08, 0.2), 0.0)
 	# A street lamp on each side of the block, so the streets read as lit from above.
 	var cool: bool = zone[cell] == "core"
 	for side in 4:
@@ -512,7 +512,7 @@ func _roof(top: Vector3, wd: float, dp: float) -> void:
 	for s in [-1.0, 1.0]:
 		_box("concrete", top + Vector3(s * (wd / 2.0 - 0.12), 0.25, 0), Vector3(0.24, 0.5, dp), 2.0)
 		_box("concrete", top + Vector3(0, 0.25, s * (dp / 2.0 - 0.12)), Vector3(wd - 0.48, 0.5, 0.24), 2.0)
-	if rng.randf() < 0.3:                                  # a neon line round the roof edge
+	if rng.randf() < 0.14:                                 # a neon line round the roof edge
 		var tube := "neon%d" % (rng.randi() % w.NEON.size())
 		for s in [-1.0, 1.0]:
 			_box(tube, top + Vector3(s * (wd / 2.0 - 0.12), 0.56, 0), Vector3(0.3, 0.12, dp), 0.0)

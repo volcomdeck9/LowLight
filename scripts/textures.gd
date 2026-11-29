@@ -11,6 +11,14 @@ static func _finish(img: Image) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## As _finish, with mipmaps: for surfaces seen from far away (building faces,
+## roofs). Up close it is the same hard-edged texture; in the distance its
+## pixels blend, lit ones included, which stops a whole skyline from shimmering.
+static func _finish_far(img: Image) -> ImageTexture:
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 static func _noisy(rng: RandomNumberGenerator, base: Color, amount: float) -> Color:
 	var n := rng.randf_range(-amount, amount)
 	return Color(clampf(base.r + n, 0.0, 1.0), clampf(base.g + n, 0.0, 1.0), clampf(base.b + n, 0.0, 1.0), 1.0)
@@ -662,4 +670,4 @@ static func roof(rng: RandomNumberGenerator) -> ImageTexture:
 	for n in 3:                                           # roof lights
 		var tone: Color = [Color(1.0, 0.8, 0.5), Color(0.5, 0.9, 1.0), Color(1.0, 0.25, 0.2)][rng.randi() % 3]
 		img.set_pixel(rng.randi() % 64, rng.randi() % 64, Color(tone.r, tone.g, tone.b, 0.0))
-	return _finish(img)
+	return _finish_far(img)

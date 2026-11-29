@@ -10,10 +10,12 @@ render_mode unshaded, cull_back;
 
 const int MAX_LIGHTS = 96;
 
-uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable;
+// Nearest filtering; textures that carry mipmaps (building faces, roofs) step down to them with distance.
+uniform sampler2D albedo_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform float emission = 0.0;
+uniform float glow = 0.85;   // brightness of self-lit pixels
 // Texture drift in tiles per second (the sea uses it).
 uniform vec2 uv_scroll = vec2(0.0);
 
@@ -46,6 +48,7 @@ uniform float light_radius = 20.0;
 varying vec3 v_uvw;
 varying vec3 v_light;
 varying float v_fog;
+varying float v_far;   // 0 near, 1 far: dims self-lit pixels with distance
 varying vec2 v_mask;
 
 void vertex() {
@@ -84,6 +87,7 @@ void vertex() {
 	// The smog lies low: sight lines that run high above the streets pass through less of it.
 	float mean_height = max((world_pos.y + CAMERA_POSITION_WORLD.y) * 0.5, 0.0);
 	float thickness = exp(-mean_height / fog_height);
+	v_far = smoothstep(25.0, 240.0, length(view_pos.xyz));
 	v_fog = 1.0 - exp(-max(length(view_pos.xyz) - fog_start, 0.0) * thickness / fog_length);
 }
 
@@ -100,7 +104,13 @@ void fragment() {
 		vec3 outfit = lum * 3.0 * outfit_tint;
 		paint = mix(mix(skin, hair, v_mask.y), outfit, v_mask.x);
 	}
-	vec3 col = tex.rgb * tint.rgb * paint * mix(v_light, vec3(1.0), self_lit);
+	// Self-lit pixels glow at `glow` strength up close and fall away with distance,
+	// so a city of windows reads as lights in haze and not as glare.
+	// Where a distant texel is a blend of lit and unlit pixels, the lit share keeps its
+	// full glow (the texel's colour is already dimmed by the blend), so far towers show the
+	// true average of their windows.
+	vec3 lighting = v_light * (1.0 - self_lit) + vec3(glow * mix(1.0, 0.8, v_far)) * min(self_lit * 8.0, 1.0);
+	vec3 col = tex.rgb * tint.rgb * paint * lighting;
 	// Lit windows and signs carry further through the haze than walls do.
-	ALBEDO = mix(col, fog_color, v_fog * mix(1.0, 0.5, self_lit));
+	ALBEDO = mix(col, fog_color, v_fog * mix(1.0, 0.62, self_lit));
 }
