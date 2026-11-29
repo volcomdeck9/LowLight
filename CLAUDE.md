@@ -248,6 +248,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   an idle pose, walk and run loops and a jump (run and jump are converted from separate
   Mixamo FBX files). The rig is Z-up, so root motion is removed in scene space; each
   clip records its natural ground speed, which `hero.move` uses to keep the feet from sliding.
+- `tools/import_anims.gd` - adds Mixamo FBX clips to `models/hero.scn` without the source GLB: drop the
+  files in `anim_src/` (git-ignored), `godot --headless --path . --import`, then run it with `-s`. File name
+  becomes clip name; bones matched by name (any Mixamo prefix), rotations only (the hero keeps his own
+  bone lengths), hips scaled by hip height; loops detected by first/last pose and played in place with a
+  `speed` meta, one-shot clips keep their `travel`. Never touches idle/walk/run/jump; `-- --replace`,
+  `-- --remove a,b`. Clips downloaded on another Mixamo character come out with arms ~10-15 degrees off
+  (different rest pose); download them with the hero loaded in Mixamo.
 - `tools/bake_figure.gd` - turns a textured, unrigged model into a vertex-coloured mesh
   (subdivides it, samples the texture, drops the UVs), to be stood in the world with
   `world._place_figure`. Nothing uses it at present (the test robot it made was removed); such a
