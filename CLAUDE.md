@@ -48,7 +48,7 @@ view (third/first person on foot, outside/cockpit in the hover car).
 - `scripts/flight_hud.gd` - the flight display for the outside view (heading tape, speed and
   altitude boxes, status line), and the host for the cockpit layer.
 - `scripts/cockpit.gd` - the cockpit view as pixel art at 320 x 240, in its own low-resolution
-  viewport: canopy arch and dashboard painted once into a texture, then the moving parts each
+  viewport: geodesic canopy frame and dashboard painted once into a texture, then the moving parts each
   frame (green head-up display, radar CRT, status CRT, attitude ball, four gauges, warning
   lamps). Text uses its own 3 x 5 pixel font. Keep it chunky: whole pixels only, no smooth
   lines or scalable fonts.

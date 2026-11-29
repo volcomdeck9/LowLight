@@ -1,6 +1,6 @@
 extends Control
 ## The pilot's view, drawn as chunky pixel art at the game's own 320 x 240:
-## a canopy arch, a physical dashboard with two green CRTs (radar on the left,
+## an all-glass canopy in a slim geodesic frame, a physical dashboard with two green CRTs (radar on the left,
 ## craft status on the right), an attitude ball, four round gauges, warning
 ## lamps, buttons and levers, and a green head-up display on the glass.
 ## flight_hud.gd hosts this inside a low-resolution viewport so every line and
@@ -73,43 +73,32 @@ func _paint() -> ImageTexture:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 808
 
-	# Canopy arch: a band between two ellipses, with the hull filling the corners.
-	for y in 172:
-		for x in W:
-			var dx := (float(x) - 159.5) / 170.0
-			var dy := (float(y) - 178.0) / 172.0
-			var e := dx * dx + dy * dy
-			if e < 0.855:
-				continue                                   # glass
-			var c := HULL
-			if e < 1.0:
-				var angle := rad_to_deg(atan2(-(float(y) - 178.0), float(x) - 159.5))   # 0 right, 90 top
-				var seg := int(floor(angle / 15.0))
-				c = PANEL
-				if seg == 2 or seg == 9 or seg == 4 or seg == 7:
-					c = AMBER                                  # accent sections
-				if e < 0.872:
-					c = c.lightened(0.25)                      # inner lip catches the light
-				elif e > 0.975:
-					c = c.darkened(0.45)
-				if absf(fposmod(angle, 15.0)) < 0.9:
-					c = PANEL_LO                               # joints between sections
-				elif absf(fposmod(angle, 15.0) - 7.5) < 0.7 and e > 0.90 and e < 0.95:
-					c = PANEL_HI                               # a bolt on each
-			elif (x + y * 3) % 23 == 0:
-				c = HULL.lightened(0.08)
-			img.set_pixel(x, y, c)
-	# Brow bracket at the top of the arch with a lamp in it.
-	_rect(img, 142, 0, 36, 13, PANEL)
-	_rect(img, 142, 12, 36, 1, PANEL_LO)
-	_rect(img, 144, 2, 32, 1, PANEL_HI)
-	_rect(img, 150, 5, 20, 4, AMBER)
-	_rect(img, 150, 8, 20, 1, AMBER.darkened(0.4))
-	# Marker lamps where the arch meets the dash.
-	for x in [12, 300]:
-		_rect(img, x, 128, 7, 12, PANEL_LO)
-		_rect(img, x + 1, 129, 5, 10, AMBER)
-		_rect(img, x + 1, 129, 5, 2, AMBER.lightened(0.3))
+	# Canopy: all glass, held in a slim geodesic frame. Two rings of nodes, an
+	# outer one mostly at the edge of view and an inner one, joined in triangles.
+	var mid := Vector2(159.5, 178.0)
+	var outer: Array[Vector2] = []
+	var inner: Array[Vector2] = []
+	for i in 6:
+		var a := deg_to_rad(36.0 * float(i))
+		outer.append(mid + Vector2(cos(a), -sin(a)) * 172.0)
+	for i in 5:
+		var a := deg_to_rad(18.0 + 36.0 * float(i))
+		inner.append(mid + Vector2(cos(a), -sin(a)) * 118.0)
+	for i in 5:
+		_strut(img, outer[i], outer[i + 1])
+		_strut(img, outer[i], inner[i])
+		_strut(img, outer[i + 1], inner[i])
+		if i < 4:
+			_strut(img, inner[i], inner[i + 1])
+	# The inner ring's feet come down to the cowl.
+	_strut(img, inner[0], Vector2(292, 170))
+	_strut(img, inner[4], Vector2(27, 170))
+	for node in inner + outer:
+		_node(img, int(node.x), int(node.y))
+	# A lamp on the top bar.
+	_rect(img, 151, 11, 18, 6, PANEL_LO)
+	_rect(img, 153, 12, 14, 4, AMBER)
+	_rect(img, 153, 12, 14, 1, AMBER.lightened(0.35))
 
 	# Dashboard: a cowl that rises in the middle.
 	for x in W:
@@ -186,6 +175,33 @@ func _paint() -> ImageTexture:
 		if absf(float(x) - 160.0) > 82.0:
 			img.set_pixel(x, 173, PANEL_HI)
 	return ImageTexture.create_from_image(img)
+
+
+## A thin frame member: two pixels wide, lit along one edge.
+func _strut(img: Image, a: Vector2, b: Vector2) -> void:
+	var n := int(maxf(absf(b.x - a.x), absf(b.y - a.y)))
+	var steep := absf(b.y - a.y) > absf(b.x - a.x)
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / float(maxi(n, 1)))
+		var x := int(round(p.x))
+		var y := int(round(p.y))
+		for k in 2:
+			var px := x + (k if steep else 0)
+			var py := y + (0 if steep else k)
+			if px >= 0 and px < W and py >= 0 and py < 172:
+				img.set_pixel(px, py, PANEL_HI if k == 0 else PANEL_LO)
+
+
+## A joint where frame members meet.
+func _node(img: Image, x: int, y: int) -> void:
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			if absi(dx) + absi(dy) > 3:
+				continue
+			var px := x + dx
+			var py := y + dy
+			if px >= 0 and px < W and py >= 0 and py < 172:
+				img.set_pixel(px, py, AMBER if absi(dx) + absi(dy) <= 1 else PANEL)
 
 
 func _rect(img: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
@@ -338,11 +354,11 @@ func _ladder(x: float, value: float, left: bool) -> void:
 		if mark >= 0 and y >= 90.0 and y <= 150.0:
 			_line(Vector2(x, y), Vector2(x + s * (4.0 if mark % 50 == 0 else 2.0), y), GREEN)
 		mark += 10
-	# Pointer and the number above the ladder.
+	# Pointer, and the number.
 	_line(Vector2(x - s * 2.0, 120), Vector2(x - s * 6.0, 117), GREEN)
 	_line(Vector2(x - s * 2.0, 120), Vector2(x - s * 6.0, 123), GREEN)
 	_line(Vector2(x - s * 6.0, 117), Vector2(x - s * 6.0, 123), GREEN)
-	_text(x + s * 2.0 + (-12.0 if left else 0.0), 82, "%d" % int(value), GREEN)
+	_text(x + s * 2.0 + (-12.0 if left else 0.0), 153, "%d" % int(value), GREEN)   # under the ladder, clear of the frame
 
 
 func _lamps() -> void:
