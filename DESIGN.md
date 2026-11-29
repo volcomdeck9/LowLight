@@ -86,13 +86,13 @@ way up from courier to owning a piece of the ward.
   goes to the street below and a tube to Tallow Ward.
 - The loop: take a contract (three on the computer's JOBS screen, or a random one from any amber
   terminal), carry it across the island, beat the express clock for +50%, get paid. 22 drop
-  points, three of them reachable only by air. Deliveries raise your rank (five ranks, +15% fees
+  points at the time (33 now), three of them reachable only by air. Deliveries raise your rank (five ranks, +15% fees
   each). Money goes on rent, food and instalments on the lease; paying off 4,000 cr ends the rent.
 - Atmosphere pass: glowing kerb lines per district, a lit coastline, rooftop clutter and neon,
   twice the street lamps, hover traffic threading the streets, a far city across the water.
 - A phone (Tab, on foot): a slim handset that slides up over the game. Its GARAGE app lists
   all thirteen vehicles with their distance and has any of them delivered to the nearest
-  street, free for now. MAP, MESSAGES and BANK are placeholders.
+  street, free for now. MESSAGES and BANK are placeholders (MAP, HOMES and CHEATS came later).
 - An elevated expressway: a 1.7 km ring on pylons just offshore, 14 m up, four lanes, lit
   and neon-lined, with a cable-stayed bridge across the harbour mouth. Four slip roads climb
   to it from coastal streets (north, east, south, west) and merge alongside. Ground cars

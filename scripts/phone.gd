@@ -1,8 +1,9 @@
 extends Control
 ## The player's phone: a slim handset that slides up from the bottom-right corner
-## (Tab, on foot). A home screen of app tiles; the one that works is GARAGE, which
+## (Tab, on foot). A home screen of app tiles (`APPS`): GARAGE
 ## lists every vehicle and has it brought to the nearest street
-## (`world.summon_vehicle`); and MAP, a top-down chart of the island with the expressway
+## (`world.summon_vehicle`); HOMES opens the housing board; CHEATS is the test kit; MESSAGES and BANK are
+## placeholders; and MAP, a top-down chart of the island with the expressway
 ## ramps, from which a waypoint can be set (shown on the HUD, see `waypoint_hint`). Game time is paused while it is up; the mouse stays
 ## captured. main.gd forwards key presses here.
 ##

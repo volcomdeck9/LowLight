@@ -186,12 +186,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. All vehicles are
   original designs with invented names; do not copy real cars or use real brand names.
 - `scripts/computer.gd` - the home computer, a cyberdeck console (STATUS with the lease,
-  JOBS with three contracts to pick from, POKER) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
+  JOBS with three contracts to pick from, POKER, and HOMES, which hands over to the housing board) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
   chamfered panels, brackets and meters follow the user's "Exosuit Command Deck" artifact;
   keep new modules in that style. Fonts are in `fonts/` (Chakra Petch, IBM Plex Mono, OFL).
 - `scripts/phone.gd` - the phone (Tab, on foot): a handset drawn with `_draw` in the computer's
-  palette that slides up from the bottom-right; home screen of app tiles, of which GARAGE works
-  (lists `world.cars`, SUMMON calls `world.summon_vehicle`). Pauses the game while up; keys are
+  palette that slides up from the bottom-right; home screen of app tiles: GARAGE
+  (lists `world.cars`, SUMMON calls `world.summon_vehicle`), MAP, HOMES (opens the housing board) and CHEATS work;
+  MESSAGES and BANK are placeholders. Pauses the game while up; keys are
   forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen.
   The MAP app draws the island top-down (districts, expressway and ramp feet from `roads.routes`, landmarks,
   drops, vehicles, the player) and sets a waypoint (`phone.waypoint_hint`, shown on the HUD), cleared on
@@ -202,6 +203,37 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   game.gd `_process`) and PRACTICE TARGETS (`combat.queue`: machines appear ahead once the player flies above
   `QUEUE_ALT`). Add a cheat: a row in `CHEATS` and a branch in `_cheat`; a switch also needs a `CHEAT_DEFAULTS` entry.
 - `scripts/poker.gd` - five-card draw (Jacks or Better) rules and hand scoring.
+- `scripts/housing/` - bought homes, their furniture and decorate mode (merged from a Cursor branch). One node,
+  `Housing`, a child of the world, made last in main.gd's `_ready` (`housing.setup(player, hud)`); the computer's
+  HOMES module and the phone's HOMES app find it by that name and call `open_board()`. While one of its screens is
+  up (`blocking()`), main.gd sends it all input (`input`) and shows its `help_line()`. State is `Game.housing`
+  (`owned`, `home`, `layouts`, plus what `_write` adds: shop tokens, stock, moods, finishes) and is saved with the game;
+  housing is its only writer. `Game.sleep` asks it for the night's bill (`lodging_due`; -1 means the penthouse rules apply).
+  - `homes.gd` - the engine (2,700 lines): buying (`buy`, `ask_price`), choosing which one you wake in (`make_home`), street doors
+    (`_place_door`: a listing's door names a zone and an index, and the spot is found at run time on a clear pavement,
+    the Crown deck or the Heights shore, so city changes do not strand doors), `enter` / `leave` (a teleport: the
+    interiors stand in a row at `ORIGIN`, far outside the island), decorate mode (`ui` is one of listings, catalogue,
+    place, finish, shop, read; the ghost, quarter-metre grid `STEP`, wall snap, stacking on `surface` tops, `fits`
+    and the reason shown when a piece does not), comfort (`comfort_score` against `tier_need`, applied to
+    `Game.comfort_hunger` and `Game.comfort_pay` on sleeping), light moods (`MOODS`, `MOOD_FOR`), blinds and the
+    stacked window views, pets, fish, sitting, readable props, the two furniture stalls (`_place_shops`,
+    `SHOP_COMMON`), and live lights pushed into a room (`LIGHT_CAP` 12 per interior). Its pad buttons are turned into
+    the keys each screen expects in `_joy`. `_self_test` (the last 400 lines) is the housing test suite.
+  - `listings.gd` - the 18 homes: rooms (axis-aligned boxes; shared edges become doorways), windows, lights,
+    built-ins, price, the nightly service `fee` table, and the door's zone. Add a home here and give it a `MOOD_FOR`.
+  - `build.gd` - builds a home's shell and each prop from its recipe. A home's materials are its own (own light
+    list), so interiors do not spend the ward's 96 lights. Usable things are on collision layer 2: the player's
+    ray finds them and the body walks through.
+  - `catalogue.gd` (+ `smallprops.gd`, `moreprops.gd`, `extras.gd`) - the furniture, about 290 pieces in 13
+    categories (`homes.CATS`). A piece is a dictionary: id, name, cat, price, size, `place` (floor, wall, surface)
+    and `parts` (boxes with a material key). Add one by appending to the category's function. A new colour is a
+    tint (`TINTS`), not a new piece.
+  - `dressing.gd` - the hand-placed show dressing and readable notes per home (no scattering: a spot that does
+    not fit is skipped). `finishes.gd` - 19 floor, wall and ceiling finishes. `trophies.gd` - 22 free pieces and
+    the `Game` stat that unlocks each. `board.gd` - draws the listings board, catalogue and placement bar in the
+    computer's palette; it only paints what homes.gd holds.
+  Known gaps: its help lines name controls in their own text (they follow `Game.using_pad` but do not go through
+  `Game.prompt_key`), and the test suite lives in the game script rather than beside it.
 - `scripts/npc.gd` - street characters, currently switched off (`NPCS_ENABLED` in world.gd; the
   code, model and animations are all still here). One is always present: the girl in the
   penthouse (`world._spawn_roommate`). When on: `models/character.fbx` (Mixamo rig plus the dance)
@@ -239,7 +271,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   street vents and rooftop stacks, the nearest 14 vents within 80 m; also car spray and aircraft downwash),
   five holograms (Crown plaza figure, Spire banner, market koi, harbour emblem, ward banner; textures
   `Tex.holo_*`), three searchlights, strobes on the air traffic and tallest towers, thruster glow, and
-  the post-pass settings. Tune in its const block; `set_enabled(name, on)` switches one effect;
+  the post-pass settings. The puffs themselves (steam, spray, downwash: one MultiMesh ring buffer, vents from its
+  own RNG) are `scripts/vfx_steam.gd`, which weapons.gd also uses for smoke. Tune in its const block; `set_enabled(name, on)` switches one effect;
   `sheltered(p)` says where the deck keeps the rain off. Add an effect: a name in `EFFECTS`, a `_build_`
   function called from `setup`, a branch in `set_enabled`. Add steam vents in `_plan_emitters`.
 - `shaders/vfx_*.gdshader` - the effects' shaders, all sharing `vfx_common.gdshaderinc` (ps1's vertex snap and
@@ -344,3 +377,9 @@ The Heights: summit pad (-584, 90, -184); switchback foot (first turn) (-358, 5,
 to -584 every 34 m between z = -315 and -200; causeway joins the ring's west side near (-258, 14, -22),
 lands at (-312, 5, -138); dam crest x = -600, z -160..-66 at 37 m; channel from (-580, 26.5, -112) to
 the apron (-313, 1.5, -103); village and terminal round (-318, 5, -240); radio mast (-462, 58, -62).
+Housing: `LOWLIGHT_HOME=<listing id>` starts inside that home (ids in listings.gd: capsule, unit4c, studio, onebed,
+family, loft, dock, corp, duplex, highrise, skyhold, den, vat, squat, hostel, houseboat, villa, mansion; add
+`LOWLIGHT_DECOR=1` to buy it and place a few pieces), `LOWLIGHT_BOARD=1` opens the listings board, `LOWLIGHT_CAT=1`
+buys the fifth listing and opens decorate mode, `LOWLIGHT_HOUSING_TEST=1` runs `homes._self_test`. The self-test
+buys, places and saves, and wipes the save file (`_wipe_save`): never run it against a save worth keeping.
+`LOWLIGHT_DRIFT=1` (with `LOWLIGHT_SHOT`) drives a scripted handbrake turn for a picture.

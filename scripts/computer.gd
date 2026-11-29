@@ -1,6 +1,7 @@
 extends Control
 ## The apartment computer: a cyberdeck console drawn over the game.
-## Modules: STATUS (account and vitals) and POKER (five-card draw for credits).
+## Modules: STATUS (account, vitals, the lease), JOBS (three courier offers and the combat contract),
+## POKER (five-card draw for credits) and HOMES (hands over to the housing board, scripts/housing).
 ## Game time is paused while it is open. main.gd forwards key presses here.
 ##
 ## Look: dark visor glass, cyan readouts, amber for values, magenta accents,
