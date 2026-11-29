@@ -2,7 +2,8 @@ extends Control
 ## The player's phone: a slim handset that slides up from the bottom-right corner
 ## (Tab, on foot). A home screen of app tiles; the one that works is GARAGE, which
 ## lists every vehicle and has it brought to the nearest street
-## (`world.summon_vehicle`). Game time is paused while it is up; the mouse stays
+## (`world.summon_vehicle`); and MAP, a top-down chart of the island with the expressway
+## ramps, from which a waypoint can be set (shown on the HUD, see `waypoint_hint`). Game time is paused while it is up; the mouse stays
 ## captured. main.gd forwards key presses here.
 ##
 ## Look: the same palette and fonts as the home computer (computer.gd). Drawn in
@@ -33,18 +34,33 @@ const MARGIN := Vector2(40, 64)             # gap to the window's right and bott
 const SLIDE_TIME := 0.2
 const ROWS := 7                             # garage rows on screen at once
 const ROW_H := 48.0
+## The map's world window (metres): the whole island and the expressway ring, 560 wide.
+const MAP_X0 := -262.0
+const MAP_Z0 := -244.0
+const MAP_SPAN := 560.0
+const MAP_H := 288.0                        # height of the map on the glass
+const MAP_ROW := 18.0                       # destination list row height
+const ZONE_TINT := {"ward": Color("1d5f6b"), "core": Color("5a2a66"), "mid": Color("26354f"), "dock": Color("5a4a22")}
+const COMPASS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ## Home screen tiles: [app, label, live].
-const APPS := [["garage", "GARAGE", true], ["map", "MAP", false], ["mail", "MESSAGES", false], ["bank", "BANK", false]]
+const APPS := [["garage", "GARAGE", true], ["map", "MAP", true], ["mail", "MESSAGES", false], ["bank", "BANK", false]]
 
 var world: Node3D          # set by main.gd
 var player: Node3D         # set by main.gd
 var is_open := false
 var slide := 0.0           # 0 = away below the screen, 1 = fully up
-var app := "home"          # "home" or "garage"
+var app := "home"          # "home", "garage" or "map"
 var tile := 0              # selected tile on the home screen
 var pick := 0              # selected vehicle in the garage
 var top := 0               # first garage row shown
 var note := ""
+var focus := 0             # selected destination on the map
+var has_waypoint := false  # set from the map; main.gd shows `waypoint_hint` on the HUD
+var waypoint := Vector3.ZERO
+var waypoint_name := ""
+var _cells: Array = []     # map cache: [Rect2, Color] per land cell, in map pixels
+var _roads: Array = []     # map cache: [PackedVector2Array, closed, Color]
+var _feet: Array = []      # map cache: [ramp foot in map pixels, direction, name, world position]
 
 
 func _ready() -> void:
@@ -59,6 +75,7 @@ func open(start := "home") -> void:
 	app = start
 	note = ""
 	tile = 0
+	focus = 0
 	is_open = true
 	visible = true
 	Game.paused = true
@@ -104,6 +121,23 @@ func handle_input(event: InputEvent) -> void:
 				note = ""
 			else:
 				note = "%s IS OFFLINE" % str(APPS[tile][1])
+	elif app == "map":
+		var dests := _destinations()
+		focus = clampi(focus, 0, dests.size() - 1)
+		if back:
+			app = "home"
+		elif up:
+			focus = (focus + dests.size() - 1) % dests.size()
+		elif down:
+			focus = (focus + 1) % dests.size()
+		elif use:
+			var d: Dictionary = dests[focus]
+			if has_waypoint and waypoint_name == d["name"]:
+				has_waypoint = false
+			else:
+				has_waypoint = true
+				waypoint = d["pos"]
+				waypoint_name = d["name"]
 	else:
 		var count: int = world.cars.size() if world != null else 0
 		if back:
@@ -242,6 +276,8 @@ func _draw() -> void:
 	_draw_status()
 	if app == "garage":
 		_draw_garage()
+	elif app == "map":
+		_draw_map()
 	else:
 		_draw_home()
 
@@ -381,3 +417,201 @@ func _draw_garage() -> void:
 	if note != "":
 		_t(MONO, Vector2(SCREEN.position.x, btn.position.y - 8.0), note, 11, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
 	_hints("[D-PAD] SELECT  [A] SUMMON  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] SUMMON  [ESC] BACK")
+
+
+# --- the map --------------------------------------------------------------------
+
+## Where a world position falls on the glass, relative to the map's top-left corner.
+func _to_map(x: float, z: float) -> Vector2:
+	var k := SCREEN.size.x / MAP_SPAN
+	return Vector2((x - MAP_X0) * k, (z - MAP_Z0) * k)
+
+
+func _markets() -> Array:
+	var stalls = world.island.get("stalls") if world != null else null
+	var cells = stalls.get("markets") if stalls != null else null
+	return cells if cells != null else []
+
+
+## The places the map can send you: [{"name", "pos"}], rebuilt on demand (a dozen entries).
+func _destinations() -> Array:
+	var out: Array = []
+	if world == null:
+		return [{"name": "HOME", "pos": Vector3.ZERO}]
+	out.append({"name": "HOME", "pos": world.APT})
+	for r in world.roads.routes:
+		if r["spec"].get("climb", false):
+			var foot: Vector3 = r["pos"][0]
+			out.append({"name": str(r["name"]).to_upper(), "pos": Vector3(foot.x, 0.0, foot.z)})
+	if Game.has_parcel and world.target_drop != null:
+		out.append({"name": "DROP " + str(world.target_drop.name).to_upper(), "pos": world.target_drop.global_position})
+	var spire: Vector2i = world.island.SPIRE
+	out.append({"name": "SPIRE", "pos": Vector3(world.block_centre(spire.x), 0.0, world.block_centre(spire.y))})
+	var from: Vector3 = player.global_position if player != null else Vector3.ZERO
+	var best := INF
+	var market := Vector3.ZERO
+	for c: Vector2i in _markets():
+		var at := Vector3(world.block_centre(c.x), 0.0, world.block_centre(c.y))
+		if at.distance_to(from) < best:
+			best = at.distance_to(from)
+			market = at
+	if best < INF:
+		out.append({"name": "NEAREST MARKET", "pos": market})
+	return out
+
+
+## Cells and road lines turned into map pixels once; the island does not change.
+func _build_map() -> void:
+	var half: float = world.PITCH / 2.0 * SCREEN.size.x / MAP_SPAN
+	for cell: Vector2i in world.island.land:
+		var at := _to_map(world.block_centre(cell.x), world.block_centre(cell.y))
+		var kind: String = world.island.zone.get(cell, "ward")
+		_cells.append([Rect2(at - Vector2(half, half) + Vector2(0.7, 0.7), Vector2(half, half) * 2.0 - Vector2(1.4, 1.4)),
+			ZONE_TINT[kind]])
+	for r in world.roads.routes:
+		var line := PackedVector2Array()
+		var pos: PackedVector3Array = r["pos"]
+		for k in range(0, pos.size(), 2):
+			line.append(_to_map(pos[k].x, pos[k].z))
+		var closed: bool = r["closed"]
+		if closed:
+			line.append(line[0])
+		_roads.append([line, closed, CYAN if closed else AMBER])
+		if r["spec"].get("climb", false):
+			var dir := (_to_map(pos[3].x, pos[3].z) - _to_map(pos[0].x, pos[0].z)).normalized()
+			_feet.append([_to_map(pos[0].x, pos[0].z), dir])
+
+
+## 8-point compass word for the bearing from the player to `to`.
+func _bearing(to: Vector3) -> String:
+	var from: Vector3 = player.global_position
+	var a := atan2(to.x - from.x, -(to.z - from.z))
+	return COMPASS[posmod(roundi(a / (PI / 4.0)), 8)]
+
+
+func _arrow(to: Vector3) -> String:
+	var flat := to - player.global_position
+	flat.y = 0.0
+	var ang := (-player.global_transform.basis.z).signed_angle_to(flat, Vector3.UP)
+	if absf(ang) < PI / 4.0:
+		return "^"
+	if ang >= PI / 4.0 and ang < PI * 0.75:
+		return "<"
+	if ang <= -PI / 4.0 and ang > -PI * 0.75:
+		return ">"
+	return "v"
+
+
+## The HUD line for the waypoint set on the map ("" when there is none).
+func waypoint_hint(who: Node3D) -> String:
+	if not has_waypoint or who == null:
+		return ""
+	var to := waypoint - who.global_position
+	to.y = 0.0
+	return "WAYPOINT > %s  %dm  %s" % [waypoint_name, int(to.length()), _arrow(waypoint)]
+
+
+func _draw_map() -> void:
+	if world == null or player == null:
+		return
+	if _cells.is_empty():
+		_build_map()
+	var o := SCREEN.position + Vector2(0, 34)
+	var w := SCREEN.size.x
+	var dests := _destinations()
+	focus = clampi(focus, 0, dests.size() - 1)
+	var pulse := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) / 180.0)
+
+
+	# Land, then the roads.
+	draw_rect(Rect2(o, Vector2(w, MAP_H)), Color("03060e"))
+	for c in _cells:
+		draw_rect(Rect2((c[0] as Rect2).position + o, (c[0] as Rect2).size), c[1])
+	for r in _roads:
+		var line: PackedVector2Array = r[0]
+		var shifted := PackedVector2Array()
+		for v in line:
+			shifted.append(v + o)
+		draw_polyline(shifted, Color(INK, 0.9), 5.0)
+		draw_polyline(shifted, r[2], 2.5 if r[1] else 2.0)
+	for f in _feet:
+		var at: Vector2 = f[0] + o
+		var d: Vector2 = f[1]
+		draw_colored_polygon(PackedVector2Array([at + d * 6.0, at - d * 3.0 + d.orthogonal() * 4.5,
+			at - d * 3.0 - d.orthogonal() * 4.5]), AMBER)
+
+	# Landmarks.
+	var home := _to_map(world.APT.x, world.APT.z) + o
+	draw_rect(Rect2(home - Vector2(3, 3), Vector2(6, 6)), GREEN)
+	_t(MONO, home + Vector2(-60, 3), "HOME", 9, GREEN, HORIZONTAL_ALIGNMENT_RIGHT, 52)
+	var spire := _to_map(world.block_centre(world.island.SPIRE.x), world.block_centre(world.island.SPIRE.y)) + o
+	draw_circle(spire, 4.0, MAGENTA)
+	_t(MONO, spire + Vector2(-60, 14), "SPIRE", 9, MAGENTA, HORIZONTAL_ALIGNMENT_RIGHT, 52)
+	var zig := _to_map(world.block_centre(world.island.ZIGGURAT.x), world.block_centre(world.island.ZIGGURAT.y)) + o
+	draw_rect(Rect2(zig - Vector2(4, 4), Vector2(8, 8)), FG, false, 1.5)
+	draw_rect(Rect2(zig - Vector2(1.5, 1.5), Vector2(3, 3)), FG)
+	_t(MONO, zig + Vector2(-30, 17), "ARCOLOGY", 9, FG, HORIZONTAL_ALIGNMENT_CENTER, 60)
+	_t(MONO, _to_map(-42.0 + 28.0 * 1.5, -42.0 - 14.0) + o + Vector2(-30, -2), "TALLOW WARD", 9, CYAN, HORIZONTAL_ALIGNMENT_CENTER, 60)
+	for c: Vector2i in _markets():
+		var m := _to_map(world.block_centre(c.x), world.block_centre(c.y)) + o
+		draw_colored_polygon(PackedVector2Array([m + Vector2(-4, 3), m + Vector2(0, -4), m + Vector2(4, 3)]), AMBER)
+		draw_line(m + Vector2(-4, 3), m + Vector2(4, 3), AMBER, 2.0)
+
+	# Drops, the parcel target, vehicles.
+	for d: Node3D in world.drop_points:
+		draw_circle(_to_map(d.global_position.x, d.global_position.z) + o, 1.8, MUTE)
+	if Game.has_parcel and world.target_drop != null:
+		var t := _to_map(world.target_drop.global_position.x, world.target_drop.global_position.z) + o
+		var rr := 5.0 + 2.0 * pulse
+		draw_colored_polygon(PackedVector2Array([t + Vector2(0, -rr), t + Vector2(rr, 0), t + Vector2(0, rr), t + Vector2(-rr, 0)]), AMBER)
+	for car in world.cars:
+		var v := _to_map(car.global_position.x, car.global_position.z) + o
+		draw_rect(Rect2(v - Vector2(1.5, 1.5), Vector2(3, 3)), MAGENTA if car.flyer else FG)
+
+	# Waypoint and focus rings.
+	if has_waypoint:
+		var wp := _to_map(waypoint.x, waypoint.z) + o
+		draw_arc(wp, 7.0, 0.0, TAU, 20, MAGENTA, 2.0)
+		draw_line(wp - Vector2(0, 11), wp + Vector2(0, 11), MAGENTA, 1.0)
+	var fd: Dictionary = dests[focus]
+	var fp: Vector3 = fd["pos"]
+	var fm := _to_map(fp.x, fp.z) + o
+	draw_arc(fm, 9.0 + 2.0 * pulse, 0.0, TAU, 24, CYAN, 2.0)
+
+	# The player, an arrow facing the way he faces.
+	var pm := _to_map(player.global_position.x, player.global_position.z) + o
+	var fwd := -player.global_transform.basis.z
+	var f2 := Vector2(fwd.x, fwd.z).normalized()
+	draw_colored_polygon(PackedVector2Array([pm + f2 * 8.0, pm - f2 * 5.0 + f2.orthogonal() * 5.0, pm - f2 * 2.0,
+		pm - f2 * 5.0 - f2.orthogonal() * 5.0]), Color("ffffff"))
+
+	# Frame, compass and scale bar.
+	draw_rect(Rect2(o, Vector2(w, MAP_H)), LINE2, false, 1.0)
+	var n := o + Vector2(w - 16, 16)
+	draw_line(n + Vector2(0, 12), n + Vector2(0, -2), FG, 1.5)
+	_t(MONO, n + Vector2(-8, -4), "N", 10, FG, HORIZONTAL_ALIGNMENT_CENTER, 16)
+	var bar := 100.0 * w / MAP_SPAN
+	var by := o.y + MAP_H - 10.0
+	draw_line(Vector2(o.x + 8, by), Vector2(o.x + 8 + bar, by), FG, 2.0)
+	_t(MONO, Vector2(o.x + 14 + bar, by + 3), "100 m", 9, FG)
+
+	# The focused place, then the list.
+	var y := o.y + MAP_H + 4.0
+	var to := fp - player.global_position
+	to.y = 0.0
+	_t(HEAD, Vector2(o.x + 14, y + 17), str(fd["name"]), 15, CYAN)
+	_t(MONO, Vector2(o.x, y + 16), "%d m  %s" % [int(to.length()), _bearing(fp)], 12, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, w - 14.0)
+	y += 26.0
+	for i in dests.size():
+		var r := Rect2(o.x + 12, y + MAP_ROW * float(i), w - 24.0, MAP_ROW - 2.0)
+		var chosen := i == focus
+		if chosen:
+			draw_rect(r, CYAN_BG)
+			draw_rect(Rect2(r.position, Vector2(3, r.size.y)), CYAN)
+		var dn: String = dests[i]["name"]
+		_t(MONO, r.position + Vector2(10, 12), dn, 10, FG if chosen else MUTE)
+		if has_waypoint and waypoint_name == dn:
+			_pill(Vector2(r.end.x - 52, r.position.y), "WAYPOINT", MAGENTA, false, 8)
+	if note != "":
+		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 38), note, 11, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
+	_hints("[D-PAD] SELECT  [A] WAYPOINT  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] WAYPOINT  [ESC] BACK")
