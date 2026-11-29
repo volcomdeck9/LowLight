@@ -17,7 +17,7 @@ Back (O) JET assist.
 Aircraft (HALCYON, PETREL) fly in two modes; R-stick click or F switches between them in the air.
 | | pad | keys |
 |---|---|---|
-| HOVER (as before) | L-stick steer, RT/LT thrust, A or RB up, LB or L3 down | W/S thrust, A/D turn, Space up, Shift down |
+| HOVER (as before) | L-stick steer, RT/LT thrust, A or RB up, LB down, hold L3 drift | W/S thrust, A/D turn, Space up, Shift down, hold Ctrl drift |
 | JET | L-stick pitch (pull back = nose up) and roll, RT faster, LT slower and airbrake, LB/RB yaw, A or L3 boost, R-stick look | W/S pitch, A/D roll, Q/E yaw, Shift faster, Ctrl slower/airbrake, Space boost |
 | weapons (both modes, airborne) | B gun (hold), X missile, D-pad down flares, D-pad left/right next target | LMB or J gun, RMB or K missile, X flares, R next target |
 On foot with a gun (bought on the phone's ARMS app; outdoors only): D-pad left / Q draws and holsters, RT / LMB or J fires,
@@ -199,7 +199,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `_side_slip`): gravity pulls along the floor, the tyres drive up to the recipe's `hill` grade, uphill top
   speed falls, downhill it may run OVERSPEED over, open ground (`off_road`, `_on_open_ground`) slows it by
   `rough`. Jumps: `_keep_or_launch` snaps over small crests and flies (`_air`, ballistic) where the ground
-  falls away faster than LAUNCH_SPEED (ROAD_LAUNCH on roads); `_land` dips the body. Hover flight is in `_fly`. Its textures
+  falls away faster than LAUNCH_SPEED (ROAD_LAUNCH on roads); `_land` dips the body. Hover flight is in `_fly`. Hover drift (`hover_drift`
+  held over HOVER_DRIFT_MIN, ground or air): `_hover_drift` swings the nose harder while the car moves along `travel`,
+  which follows the nose at HOVER_DRIFT_GRIP (HOVER_GRIP_BACK once let go), at most HOVER_DRIFT_MAX off it; sliding
+  costs speed; scored like the cars (`_hover_score`), rear-pod marks on the ground (`_hover_marks`). Not drifting,
+  the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
 - `scripts/skid.gd` - shared tyre marks and smoke (two MultiMeshes) for sliding cars.
 - `scripts/flight.gd` - JET mode for the aircraft (`car.jet`): car.gd's `_fly` calls `step` first, which returns
@@ -535,7 +539,9 @@ family, loft, dock, corp, duplex, highrise, skyhold, den, vat, squat, hostel, ho
 `LOWLIGHT_DECOR=1` to buy it and place a few pieces), `LOWLIGHT_BOARD=1` opens the listings board, `LOWLIGHT_CAT=1`
 buys the fifth listing and opens decorate mode, `LOWLIGHT_HOUSING_TEST=1` runs `homes._self_test`. The self-test
 buys, places and saves, and wipes the save file (`_wipe_save`): never run it against a save worth keeping.
-`LOWLIGHT_DRIFT=1` (with `LOWLIGHT_SHOT`) drives a scripted handbrake turn for a picture.
+`LOWLIGHT_DRIFT=1` (with `LOWLIGHT_SHOT`) drives a scripted handbrake turn for a picture (in the hover car it holds
+the hover drift; `LOWLIGHT_DRIFT=2.7` takes the picture at 2.7 s instead of 2.1). Hover drift trace test:
+/home/claude/fltests/hover.gd (`HOVER_DRIFT=1`, `ACC=frames` of throttle first).
 `LOWLIGHT_SMOKE=1` starts with a lit cigarette. Gesture and smoking tests: /home/claude/atests/cigs_test.gd
 (headless, writes and reloads the save: delete it after), bed_shot.gd and machine_shot.gd (pictures, xvfb).
 Tips: `LOWLIGHT_TIP=<id>` holds that card on screen for a picture (`LOWLIGHT_TIP_DONE=1` shows it learned; with

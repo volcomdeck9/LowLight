@@ -11,6 +11,12 @@ const Flight := preload("res://scripts/flight.gd")
 const REVERSE_SPEED := 7.0
 const BRAKE := 22.0
 const COAST := 3.0
+const HOVER_DRIFT_MIN := 8.0     # m/s: slower than this, holding drift just steers
+const HOVER_DRIFT_YAW := 0.35    # extra nose swing while drifting, as a share of the turn rate
+const HOVER_DRIFT_GRIP := 2.0    # how fast the line of travel follows the nose while drifting (per s)
+const HOVER_DRIFT_MAX := deg_to_rad(70.0)   # the nose never gets further than this off the line
+const HOVER_GRIP_BACK := 5.0     # and once let go, until it lines up again
+const HOVER_DRIFT_DRAG := 14.0   # m/s per s of speed lost when sliding fully sideways
 const HANDBRAKE := 5.0     # how hard the handbrake slows a car that can drift
 const SLIP_START := 4.5    # sideways speed (m/s) at which gripping tyres break loose
 const SLIP_END := 1.2      # sideways speed below which sliding tyres hook up again
@@ -72,6 +78,8 @@ var speed := 0.0           # along the nose, signed
 var vel := Vector3.ZERO    # momentum on the ground plane; differs from the nose when sliding
 var sliding := false
 var slip := 0.0            # drift angle in degrees
+var hover_slide := false   # HOVER mode drift: moving along `travel` while the nose points elsewhere
+var travel := 0.0          # its line of travel (a heading, like rotation.y)
 var drift_points := 0.0
 var grip := 30.0           # sideways grip in m/s^2 while the tyres hold
 var slide_grip := 14.0     # sideways grip once they have let go (at 36 km/h); lower = wider slides
@@ -893,6 +901,7 @@ func _sag(n: Vector3, forward: Vector3) -> float:
 ## W/S thrust, A/D turn, Space climb, Shift descend.
 func _fly(delta: float) -> void:
 	if jet.step(delta):   # JET mode and the disabled fall are flown by flight.gd
+		hover_slide = false
 		return
 	var throttle := 0.0
 	var steer := 0.0
@@ -900,7 +909,7 @@ func _fly(delta: float) -> void:
 	if driver != null:
 		throttle = Input.get_axis("move_back", "move_forward")
 		steer = Input.get_axis("move_right", "move_left")
-		lift = Input.get_axis("sprint", "jump")
+		lift = Input.get_axis("hover_down", "jump")
 	var grounded := is_on_floor()
 
 	if throttle > 0.0:
@@ -915,6 +924,7 @@ func _fly(delta: float) -> void:
 		rotate_y(steer * turn * clampf(absf(speed) / 6.0, 0.0, 1.0) * signf(speed) * delta)
 	else:
 		rotate_y(steer * turn * delta)
+	var drift := _hover_drift(steer, delta)
 
 	# With no pilot it settles to the ground instead of hanging in the air.
 	var want := lift * climb if driver != null else -4.0
@@ -929,17 +939,18 @@ func _fly(delta: float) -> void:
 	vy = move_toward(vy, want, 22.0 * delta)
 	var rolling := grounded and want <= 0.0
 	var forward := global_transform.basis.z
+	var along := drift if hover_slide else forward   # the way it moves: the nose, or the drift's line
 	if rolling:
-		vy = _climb_rate(forward * speed) - 0.5  # follow the slope and keep contact with the ground
+		vy = _climb_rate(along * speed) - 0.5  # follow the slope and keep contact with the ground
 		var n := get_floor_normal()
 		if not _holds(throttle, false, speed, Vector2(n.x, n.z).length() / maxf(n.y, 0.01)):
 			speed += _grade_pull(n).dot(forward) * delta   # it rolls with the slope like a car (but can always lift off)
 
-	velocity = Vector3(forward.x * speed, vy, forward.z * speed)
+	velocity = Vector3(along.x * speed, vy, along.z * speed)
 	move_and_slide()
 	if rolling and not is_on_floor():
 		apply_floor_snap()
-	var actual := Vector3(velocity.x, 0.0, velocity.z).dot(forward)
+	var actual := Vector3(velocity.x, 0.0, velocity.z).dot(along)
 	if absf(actual) < absf(speed):
 		speed = lerpf(speed, actual, 0.5)  # clipping a tower costs speed
 	if is_on_ceiling() and vy > 0.0:
@@ -949,6 +960,8 @@ func _fly(delta: float) -> void:
 	clock += delta
 	var airborne := not is_on_floor()
 	var roll := -steer * 0.5 * clampf(absf(speed) / 14.0, 0.25, 1.0) if airborne else 0.0
+	if hover_slide:
+		roll += clampf(-wrapf(rotation.y - travel, -PI, PI) * 0.45, -0.35, 0.35) * (1.0 if airborne else 0.3)   # leans into the slide
 	var tilt := clampf(-vy * 0.02 + speed * 0.003, -0.25, 0.25) if airborne else asin(clampf(get_floor_normal().dot(forward), -1.0, 1.0))
 	var ease := minf(1.0, 5.0 * delta)
 	shell.rotation.z = lerpf(shell.rotation.z, roll, ease)
@@ -965,8 +978,69 @@ func _fly(delta: float) -> void:
 		else:
 			spin.rotate_y(16.0 * delta)                                                                     # turbine
 
+	_hover_marks(delta)
 	if driver != null and not in_cockpit:
 		_follow_camera(delta)
+
+
+## HOVER mode drift (the "hover_drift" control held): the nose swings round harder while the car
+## keeps moving along its old line (`travel`), which follows the nose only slowly, and sideways
+## sliding costs speed. Let go and the line catches up with the nose. Returns the line as a
+## direction. Not drifting, `travel` is the heading and nothing here changes the flight.
+func _hover_drift(steer: float, delta: float) -> Vector3:
+	var held := driver != null and Input.is_action_pressed("hover_drift") and speed > HOVER_DRIFT_MIN
+	if held and not hover_slide:
+		hover_slide = true
+		travel = rotation.y
+	if not hover_slide:
+		travel = rotation.y
+		slip = 0.0
+		_hover_score(false, delta)
+		return global_transform.basis.z
+	if held:
+		rotate_y(steer * turn * HOVER_DRIFT_YAW * delta)
+	travel = lerp_angle(travel, rotation.y, 1.0 - exp(-(HOVER_DRIFT_GRIP if held else HOVER_GRIP_BACK) * delta))
+	var off := wrapf(rotation.y - travel, -PI, PI)
+	if absf(off) > HOVER_DRIFT_MAX:   # past the limit the line is dragged round with the nose
+		off = signf(off) * HOVER_DRIFT_MAX
+		travel = rotation.y - off
+	speed = move_toward(speed, 0.0, HOVER_DRIFT_DRAG * absf(sin(off)) * delta)
+	slip = rad_to_deg(absf(off))
+	_hover_score(slip > 10.0 and absf(speed) > 6.0, delta)
+	if not held and absf(off) < 0.01:
+		hover_slide = false
+		travel = rotation.y
+		return global_transform.basis.z
+	return Vector3(sin(travel), 0.0, cos(travel))
+
+
+## Drift score for the hover car, as the ground cars count it.
+func _hover_score(drifting: bool, delta: float) -> void:
+	if drifting and driver != null:
+		drift_points += slip * absf(speed) * delta * 2.0
+	elif drift_points > 0.0:
+		if drift_points >= 150.0:
+			Game.best_drift = maxi(Game.best_drift, int(drift_points))
+			Game.message.emit("DRIFT  +%d" % int(drift_points))
+		drift_points = 0.0
+
+
+## Drifting on its wheels: marks and smoke from the rear pods, like tyres.
+func _hover_marks(delta: float) -> void:
+	fx_clock += delta
+	if not hover_slide or slip < 6.0 or absf(speed) < 4.0 or not is_on_floor() or fold < 0.5:
+		return
+	if fx_clock < 0.045 or world == null or world.skid == null:
+		return
+	fx_clock = 0.0
+	var moving := Vector3(velocity.x, 0.0, velocity.z)
+	for pivot in pods:
+		if pivot.position.z < 0.0:   # the back pair
+			var at: Vector3 = pivot.global_position
+			at.y = global_position.y
+			world.skid.mark(at, travel)
+			if randf() < 0.5:
+				world.skid.puff(at, moving)
 
 
 ## Sets every pod's angle. `thrust` tips the flat pods forward (radians).
@@ -983,6 +1057,8 @@ func _follow_camera(delta: float) -> void:
 	var facing := rotation.y
 	if not flyer and speed > 2.0 and vel.length() > 4.0:
 		facing = lerp_angle(facing, atan2(vel.x, vel.z), 0.5)
+	elif flyer and hover_slide:
+		facing = lerp_angle(facing, travel, 0.5)
 	view_yaw = lerp_angle(view_yaw, facing, minf(1.0, 10.0 * delta))
 	var frame := Transform3D(Basis(Vector3.UP, view_yaw), global_position)
 	var focus := global_position + Vector3(0.0, 1.0, 0.0)

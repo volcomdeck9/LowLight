@@ -123,9 +123,13 @@ const TIPS := [
 		"rows": [[["interact"], "board"]], "done": ["interact"]},
 	{"id": "hover", "tag": "HOVER", "title": "Lifting off",
 		"body": "Hover flight: climb, thrust and turn like a car in the air. Land and stop to get out.",
-		"rows": [[["jump"], "up"], [["sprint"], "down"], [["move_forward", "move_back"], "thrust"],
+		"rows": [[["jump"], "up"], [["hover_down"], "down"], [["move_forward", "move_back"], "thrust"],
 			[["move_left", "move_right"], "turn"], [["camera"], "cockpit"]],
 		"done": ["jump"], "delay": 0.5},
+	{"id": "hover_drift", "tag": "HOVER", "title": "Hover drift",
+		"body": "Hold at speed: the nose swings round while the car slides on. Long slides score.",
+		"rows": [[["hover_drift"], "hold: drift"], [["move_left", "move_right"], "swing the nose"]],
+		"done": ["hover_drift"], "after": "hover", "delay": 1.0},
 	{"id": "airborne", "tag": "HOVER", "title": "Jet mode",
 		"body": "In the air, switch to JET for fast flight: bank and pull like a fighter.",
 		"rows": [[["fly_mode"], "jet / hover"]], "done": ["fly_mode"], "after": "hover", "delay": 2.0},
@@ -235,6 +239,8 @@ func _wanted() -> Array:
 			want.append_array(["move", "run_jump", "free_look", "phone"])
 		return want
 	if car.flyer:
+		if car.jet.mode == "hover" and car.kmh() > 35:
+			want.append("hover_drift")
 		if car.is_on_floor():
 			want.append("hover")
 		else:

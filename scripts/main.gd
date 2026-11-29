@@ -360,6 +360,8 @@ func _process(delta: float) -> void:
 		lines.append("%d KM/H" % player.vehicle.kmh())
 		if player.vehicle.drift_points > 0.0:
 			lines.append("DRIFT %d   %d°" % [int(player.vehicle.drift_points), int(player.vehicle.slip)])
+	elif flying and player.vehicle.drift_points > 0.0:   # the hover car's drift
+		lines.append("DRIFT %d   %d°" % [int(player.vehicle.drift_points), int(player.vehicle.slip)])
 	flight_hud.show_for(player.vehicle if flying else null)
 	stats.text = "\n".join(lines)
 	var asked: String = player.prompt()
@@ -394,8 +396,8 @@ func _help_line(driving: bool, flying: bool) -> String:
 		if flying:
 			if player.vehicle.in_cockpit:
 				return "%s outside view" % k.call("camera")
-			return "L-stick steer   RT/LT thrust   %s up   %s down   %s view   %s get out (stopped on the ground)" % [
-				k.call("jump"), k.call("sprint"), k.call("camera"), k.call("interact")]
+			return "L-stick steer   RT/LT thrust   %s up   %s down   L3 drift   %s view   %s get out (stopped on the ground)" % [
+				k.call("jump"), k.call("hover_down"), k.call("camera"), k.call("interact")]
 		if driving:
 			return "L-stick steer   RT gas   LT brake   %s handbrake (drift)   %s view   %s get out" % [
 				k.call("jump"), k.call("camera"), k.call("interact")]
@@ -415,7 +417,7 @@ func _help_line(driving: bool, flying: bool) -> String:
 	if flying:
 		if player.vehicle.in_cockpit:
 			return "C outside view"
-		return "W/S thrust   A/D turn   Space up   Shift down   C view   E get out (stopped on the ground)"
+		return "W/S thrust   A/D turn   Space up   Shift down   Ctrl drift   C view   E get out (stopped on the ground)"
 	if driving:
 		return "WASD drive   S brake   Space handbrake (drift)   E get out"
 	if world.foot.drawn:
@@ -453,8 +455,8 @@ func _air_help(car) -> String:
 			return "L-stick pitch/roll  RT/LT speed  LB/RB yaw  A boost  %s  R-stick look, click hover" % arms
 		return "W/S pitch   A/D roll   Q/E yaw   Shift/Ctrl speed   %s boost   %s   %s hover" % [k.call("fly_boost"), arms, k.call("fly_mode")]
 	if Game.using_pad:
-		return "L-stick steer  RT/LT thrust  A up  LB down  %s  R-stick click jet" % arms
-	return "W/S thrust   A/D turn   Space up   Shift down   %s   %s jet" % [arms, k.call("fly_mode")]
+		return "L-stick steer  RT/LT thrust  A up  LB down  L3 drift  %s  R-stick click jet" % arms
+	return "W/S thrust   A/D turn   Space up   Shift down   Ctrl drift   %s   %s jet" % [arms, k.call("fly_mode")]
 
 
 # --- development aids -----------------------------------------------------
@@ -588,11 +590,12 @@ func _debug_screenshot() -> void:
 		Input.action_press("move_forward")
 		if drift_clock > 1.5:
 			Input.action_press("move_left")
-		if drift_clock > 1.5 and drift_clock < 1.75:
-			Input.action_press("jump")
+		var brake := "hover_drift" if player.vehicle != null and player.vehicle.flyer else "jump"
+		if drift_clock > 1.5 and (drift_clock < 1.75 or brake == "hover_drift"):
+			Input.action_press(brake)
 		else:
-			Input.action_release("jump")
-		done = drift_clock > 2.1
+			Input.action_release(brake)
+		done = drift_clock > (float(OS.get_environment("LOWLIGHT_DRIFT")) if OS.get_environment("LOWLIGHT_DRIFT").is_valid_float() and float(OS.get_environment("LOWLIGHT_DRIFT")) > 1.5 else 2.1)
 	if done:
 		get_viewport().get_texture().get_image().save_png(path)
 		get_tree().quit()

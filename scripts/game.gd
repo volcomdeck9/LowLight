@@ -108,6 +108,8 @@ const BINDINGS := {
 	# Anywhere in play. On a pad it is a held Back (main.gd times it; a short press is still the phone).
 	"music_toggle": {"key": KEY_M, "pad": [], "pad_name": "Hold Back"},
 	# Aircraft only. JET mode flies on these (flight.gd); HOVER keeps the driving actions above.
+	"hover_down": {"key": KEY_SHIFT, "pad": [JOY_BUTTON_LEFT_SHOULDER]},   # HOVER mode; L3 is the drift there
+	"hover_drift": {"key": KEY_CTRL, "pad": [JOY_BUTTON_LEFT_STICK]},
 	"fly_pitch_down": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0]]},
 	"fly_pitch_up": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},
 	"fly_roll_left": {"key": KEY_A, "pad": [[JOY_AXIS_LEFT_X, -1.0]]},
