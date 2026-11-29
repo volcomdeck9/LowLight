@@ -55,6 +55,8 @@ var front_pivots: Array[Node3D] = []
 
 var _nose_z := 0.0
 var _length := 1.0
+var _box_front := 1.0      # how far the collision box reaches ahead of and behind the origin
+var _box_back := 1.0
 var _top_ratio := 0.8
 
 
@@ -269,12 +271,15 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			else:
 				rear_tyres.append(Vector3(float(wh[1]) * s, 0.0, wh[0]))
 
+	floor_snap_length = 0.5   # holds the wheels to the road over the crest of a ramp
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(half_width * 2.0, minf(height, 1.2), _length * 0.96)
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	cs.position = Vector3(0.0, shape.size.y / 2.0, _nose_z - _length / 2.0)
 	add_child(cs)
+	_box_front = cs.position.z + shape.size.z / 2.0
+	_box_back = shape.size.z / 2.0 - cs.position.z
 
 	cam = Camera3D.new()
 	cam.top_level = true
@@ -602,11 +607,14 @@ func _physics_process(delta: float) -> void:
 	planar = forward * along + left * side
 	velocity.x = planar.x
 	velocity.z = planar.z
-	if is_on_floor():
-		velocity.y = 0.0
+	var grounded := is_on_floor()
+	if grounded:
+		velocity.y = _climb_rate(planar)
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+	if grounded and not is_on_floor():
+		apply_floor_snap()  # over a crest at speed: stay on the road instead of hopping
 	vel = Vector3(velocity.x, 0.0, velocity.z)
 	if vel.length() < planar.length() - 0.05:
 		vel *= 0.9  # scraping or hitting a wall costs speed
@@ -637,16 +645,45 @@ func _physics_process(delta: float) -> void:
 		spin.rotate_x(speed * delta / float(spin.get_meta("radius")))
 	for pivot in front_pivots:
 		pivot.rotation.y = lerpf(pivot.rotation.y, steer * 0.45, minf(1.0, 10.0 * delta))
+	var camber := _settle(forward, left, delta)
 	if lean > 0.0:
 		# Roll into the turn; negative z rotation tips the top toward +X (the left).
 		var target := -steer * lean * clampf(absf(speed) / 12.0, 0.0, 1.0) * signf(speed)
-		shell.rotation.z = lerpf(shell.rotation.z, target, minf(1.0, 6.0 * delta))
+		shell.rotation.z = lerpf(shell.rotation.z, target + camber, minf(1.0, 6.0 * delta))
 	else:
 		# Cars lean away from the way they are sliding.
-		shell.rotation.z = lerpf(shell.rotation.z, clampf(vel.dot(left) * 0.012, -0.09, 0.09), minf(1.0, 6.0 * delta))
+		shell.rotation.z = lerpf(shell.rotation.z, clampf(vel.dot(left) * 0.012, -0.09, 0.09) + camber, minf(1.0, 6.0 * delta))
 
 	if driver != null:
 		_follow_camera(delta)
+
+
+## Vertical speed that keeps a ground velocity on the floor's slope, so a ramp
+## is climbed at the same ground speed as the flat (zero on level ground).
+func _climb_rate(planar: Vector3) -> float:
+	var n := get_floor_normal()
+	return -(n.x * planar.x + n.z * planar.z) / maxf(n.y, 0.5)
+
+
+## Pitches the body to the slope it is on and returns the roll the surface asks
+## for (a banked deck). In the air the body keeps the pitch it left the road with.
+func _settle(forward: Vector3, left: Vector3, delta: float) -> float:
+	if not is_on_floor():
+		return 0.0
+	var n := get_floor_normal()
+	var ease := minf(1.0, 10.0 * delta)
+	# Negative x rotation lifts the nose; climbing, the normal tips back against it.
+	shell.rotation.x = lerpf(shell.rotation.x, asin(clampf(n.dot(forward), -1.0, 1.0)), ease)
+	shell.position.y = lerpf(shell.position.y, -_sag(n, forward), ease)
+	return -asin(clampf(n.dot(left), -1.0, 1.0))
+
+
+## How far the road under the origin is below it on a slope. The collision box
+## stays level, so it rests on its uphill end; the tilted body is lowered by this
+## much to sit on the road.
+func _sag(n: Vector3, forward: Vector3) -> float:
+	var grade := n.dot(forward) / maxf(n.y, 0.5)    # negative while climbing
+	return (_box_front if grade < 0.0 else _box_back) * absf(grade)
 
 
 ## Hover vehicles. On the ground they roll on their pods and steer like a
@@ -687,12 +724,15 @@ func _fly(delta: float) -> void:
 		if not get_world_3d().direct_space_state.intersect_ray(below).is_empty():
 			want = -2.0
 	vy = move_toward(vy, want, 22.0 * delta)
-	if grounded and want <= 0.0:
-		vy = -0.5  # keep contact with the ground
-
+	var rolling := grounded and want <= 0.0
 	var forward := global_transform.basis.z
+	if rolling:
+		vy = _climb_rate(forward * speed) - 0.5  # follow the slope and keep contact with the ground
+
 	velocity = Vector3(forward.x * speed, vy, forward.z * speed)
 	move_and_slide()
+	if rolling and not is_on_floor():
+		apply_floor_snap()
 	var actual := Vector3(velocity.x, 0.0, velocity.z).dot(forward)
 	if absf(actual) < absf(speed):
 		speed = lerpf(speed, actual, 0.5)  # clipping a tower costs speed
@@ -703,11 +743,11 @@ func _fly(delta: float) -> void:
 	clock += delta
 	var airborne := not is_on_floor()
 	var roll := -steer * 0.5 * clampf(absf(speed) / 14.0, 0.25, 1.0) if airborne else 0.0
-	var tilt := clampf(-vy * 0.02 + speed * 0.003, -0.25, 0.25) if airborne else 0.0
+	var tilt := clampf(-vy * 0.02 + speed * 0.003, -0.25, 0.25) if airborne else asin(clampf(get_floor_normal().dot(forward), -1.0, 1.0))
 	var ease := minf(1.0, 5.0 * delta)
 	shell.rotation.z = lerpf(shell.rotation.z, roll, ease)
 	shell.rotation.x = lerpf(shell.rotation.x, tilt, ease)
-	shell.position.y = lerpf(shell.position.y, sin(clock * 2.0) * 0.05 if airborne else 0.0, ease)
+	shell.position.y = lerpf(shell.position.y, sin(clock * 2.0) * 0.05 if airborne else -_sag(get_floor_normal(), forward), ease)
 
 	# Pods: wheels on the ground, flat thrusters in the air, tilted for thrust.
 	fold = move_toward(fold, 0.0 if (airborne or lift > 0.0) else 1.0, 3.5 * delta)

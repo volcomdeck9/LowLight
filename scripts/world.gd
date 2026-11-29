@@ -10,6 +10,7 @@ const Skid := preload("res://scripts/skid.gd")
 const Island := preload("res://scripts/island.gd")
 const Facades := preload("res://scripts/facades.gd")
 const Home := preload("res://scripts/home.gd")
+const Roads := preload("res://scripts/roads.gd")
 
 const MAX_LIGHTS := 96       # must match MAX_LIGHTS in ps1.gdshader
 const SIGN_LIGHTS := 64      # props and neon signs use the first 64; street lamps the rest
@@ -54,6 +55,7 @@ var cars: Array[CharacterBody3D] = []
 var skid: Node3D            # shared tyre marks and smoke
 var towers: Array = []      # one Dictionary per building, used by detail.gd
 var island: Node3D          # everything outside the ward (island.gd)
+var roads: Node3D           # the raised expressway and its slip roads (roads.gd)
 var stall_pos := Vector3.ZERO
 
 signal computer_used
@@ -81,7 +83,11 @@ func _ready() -> void:
 	Detail.new().build(self)
 	island = Island.new()
 	add_child(island)
+	roads = Roads.new()
+	add_child(roads)
+	roads.plan(self)    # before the island, which opens its seawall where a road climbs over it
 	island.build(self)
+	roads.build()
 	_spawn_roommate()
 	_place_figure(load("res://models/droid.res"), APT + Vector3(-5.2, 0.0, 4.1), PI / 2.0, 1.85)
 	make_offers()
@@ -570,6 +576,11 @@ func _on_land(p: Vector3) -> bool:
 	return island != null and island.land.has(cell_at(p))
 
 
+## A street spot a vehicle can be set down on: on land and not under a slip road.
+func _parkable(p: Vector3) -> bool:
+	return _on_land(p) and (roads == null or not roads.blocks_street(p))
+
+
 ## Brings a parked vehicle to the nearest street to the player (the phone's
 ## GARAGE app). It is set down in a lane a few metres ahead of them, facing
 ## along the street; from a rooftop or the penthouse it goes to the nearest
@@ -602,7 +613,7 @@ func summon_vehicle(car) -> bool:
 				var mid := Vector3(line, 0.0, along) if axis == 0 else Vector3(along, 0.0, line)
 				for side in [1.0, -1.0]:
 					var spot: Vector3 = mid + right * (2.0 * side)
-					if not _on_land(spot):
+					if not _parkable(spot):
 						continue
 					var score: float = Vector2(spot.x - at.x, spot.z - at.z).length()
 					if side < 0.0:
@@ -621,7 +632,7 @@ func summon_vehicle(car) -> bool:
 	var placed := false
 	for step in [0, 1, 2, 3, 4, 5, -1, -2, -3, -4, -5]:
 		var spot: Vector3 = best + best_dir * (6.0 * float(step))
-		if not _on_land(spot):
+		if not _parkable(spot):
 			continue
 		var clear := true
 		if at.y < 6.0 and Vector2(spot.x - at.x, spot.z - at.z).length() < 3.0:

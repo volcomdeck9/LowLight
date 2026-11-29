@@ -39,6 +39,9 @@ var craft: Array = []        # air traffic: [start, direction, speed, phase, spa
 var clock := 0.0
 var relight := 0.0
 var warned := 0.0
+var safe_vehicle = null           # the driven ground vehicle, and the last place it was safely on a road
+var safe_spot := Transform3D()
+var soaked := 0.0                  # how long it has been in the water
 
 
 func build(world) -> void:
@@ -98,6 +101,7 @@ func _process(delta: float) -> void:
 		if relight <= 0.0 and vehicle.has_meta("mats"):
 			relight = 0.25
 			_light_materials(vehicle.get_meta("mats"), vehicle.global_position, 26.0, 48)
+		_rescue_vehicle(vehicle, delta)
 		return
 	relight -= delta
 	if relight <= 0.0 and player.has_meta("mats"):
@@ -113,6 +117,38 @@ func _process(delta: float) -> void:
 				return
 		w.teleport(w.home_arrival, -PI / 2.0)
 		Game.message.emit("Somebody fished you out of the harbour and sent you home.")
+
+
+## A ground vehicle that ends up in the sea (over a barrier, say) is put back
+## where it was last safely on a street or a road deck, after a moment.
+## Aircraft are left alone: they can lift off the water.
+func _rescue_vehicle(vehicle, delta: float) -> void:
+	if vehicle.flyer:
+		return
+	var p: Vector3 = vehicle.global_position
+	var on_land: bool = land.has(w.cell_at(p))
+	if vehicle != safe_vehicle:
+		safe_vehicle = vehicle
+		safe_spot = vehicle.global_transform
+		soaked = 0.0
+	if vehicle.is_on_floor() and ((on_land and p.y < 1.0) or (w.roads != null and w.roads.on_deck(p, 1.6))):
+		safe_spot = vehicle.global_transform
+	if on_land or p.y >= 0.5:
+		soaked = 0.0
+		return
+	soaked += delta
+	if soaked < 1.5:
+		return
+	soaked = 0.0
+	vehicle.global_transform = Transform3D(Basis(Vector3.UP, safe_spot.basis.get_euler().y), safe_spot.origin + Vector3(0, 0.2, 0))
+	vehicle.speed = 0.0
+	vehicle.vel = Vector3.ZERO
+	vehicle.velocity = Vector3.ZERO
+	vehicle.sliding = false
+	vehicle.slip = 0.0
+	vehicle.drift_points = 0.0
+	vehicle.reset_physics_interpolation()
+	Game.message.emit("A salvage drone hauled the %s out of the sea." % vehicle.title)
 
 
 # --- layout ---------------------------------------------------------------------
@@ -372,8 +408,7 @@ func _coast(cell: Vector2i) -> void:
 		_box("concrete", mid + Vector3(0, -0.3, 0), size, 2.0)
 		# A line of light along the top, so the coast shows from the air.
 		_box("neon1", mid + Vector3(0, 0.94, 0), Vector3(0.3, 0.08, w.PITCH) if d.x != 0 else Vector3(w.PITCH, 0.08, 0.3), 0.0)
-		# Taller than it looks, so nothing on the ground goes over the edge.
-		_solid(mid + Vector3(0, 2.0, 0), Vector3(size.x, 6.0, size.z))
+		_wall_solid(mid, size)
 		for s in [-9.0, 0.0, 9.0]:
 			var p := mid + (Vector3(0, 1.05, s) if d.x != 0 else Vector3(s, 1.05, 0))
 			_box("neon2", p, Vector3(0.3, 0.3, 0.3), 0.0)
@@ -384,6 +419,27 @@ func _coast(cell: Vector2i) -> void:
 			_box("neon4", out + Vector3(d.x, 0, d.y) * 10.5 + Vector3(0, 0.8, 0), Vector3(0.3, 0.8, 0.3), 0.0)
 			if rng.randf() < 0.6:
 				_crane(c + Vector3(d.x, 0, d.y) * (h - 5.0), d)
+
+
+## The seawall's collision: taller than it looks, so nothing on the ground goes
+## over the edge, except where a slip road (roads.gd) climbs out over it. There
+## the wall is solid only as high as it is drawn, under the road deck.
+func _wall_solid(mid: Vector3, size: Vector3) -> void:
+	var gap := Vector2.ZERO
+	if w.roads != null:
+		gap = w.roads.wall_gap(mid, size, 6.5)
+	if gap.y <= gap.x:
+		_solid(mid + Vector3(0, 2.0, 0), Vector3(size.x, 6.0, size.z))
+		return
+	var along := Vector3(1, 0, 0) if size.x > size.z else Vector3(0, 0, 1)
+	var length := maxf(size.x, size.z)
+	var thick := minf(size.x, size.z)
+	for piece in [Vector2(-length / 2.0, gap.x), Vector2(gap.y, length / 2.0)]:
+		if piece.y - piece.x > 0.05:
+			var span: float = piece.y - piece.x
+			var centre: Vector3 = mid + along * (piece.x + piece.y) / 2.0 + Vector3(0, 2.0, 0)
+			_solid(centre, along * span + Vector3(thick, 6.0, thick) - along * thick)
+	_solid(mid + along * (gap.x + gap.y) / 2.0 + Vector3(0, -0.3, 0), along * (gap.y - gap.x) + Vector3(thick, 2.4, thick) - along * thick)
 
 
 func _crane(at: Vector3, d: Vector2i) -> void:
