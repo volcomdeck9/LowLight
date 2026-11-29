@@ -10,8 +10,8 @@ view (third/first person on foot, outside/cockpit in the hover car). Tab pulls u
 Gamepad (any standard pad, used alongside keyboard and mouse): left stick move/steer, right stick
 look (on foot), RT/LT gas/brake (also forward/back), A or RB jump/handbrake/climb, LB or stick click
 run/descend, X use, Y view, D-pad up or Back phone, Start free mouse. In menus: D-pad (or left-stick
-flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw; on STATUS, Y (I) invert-Y
-and Back (O) JET assist.
+flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw; on STATUS, Y (I) invert-Y,
+Back (O) JET assist, L-stick click (V) sound volume and R-stick click (M) music volume.
 Aircraft (HALCYON, PETREL) fly in two modes; R-stick click or F switches between them in the air.
 | | pad | keys |
 |---|---|---|
@@ -241,6 +241,47 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   smog, a Bayer dither): `vfx_puff` (puffs moved by the shader from their birth time, screen-door dithered),
   `vfx_glow` (camera-facing lights, blinking per instance, never under 1.6 pixels), `vfx_holo` (additive mask
   with scanlines, sweep and glitch tear), `vfx_beam` (additive cone).
+- `scripts/audio.gd` - every sound, one node (`world.audio`, made last in world.gd's `_ready`, after vfx; null with
+  `LOWLIGHT_AUDIO=off`). Synthesises all sounds on a worker thread at startup (about 2.5 s on two cores; nothing is
+  heard until they are made, then the mix fades in over 1.5 s) and keeps the AudioStreamWAVs. The `SOUNDS` table:
+  name -> bus, `db`, `vary` (random pitch/level per play), `max` instances, `cool`down, `loop`, `unit` (m at full level
+  for a 3D sound; 0 = flat) and `far`. API: `play(name, at, db, pitch)` (pooled one-shots: 14 in 3D, 10 flat),
+  `play_later(delay, ...)`, `set_loop(key, name, level, pitch, at)` (a channel per key, made once, eased every frame;
+  level 0 fades it out and stops it; a positional channel told to jump more than 12 m fades across), `muffle_world`,
+  `duck_world`, `engine_load`. Voice cap `VOICES` (24: one-shots, loops and music together; loops at most 14; at
+  the cap the quietest one-shot gives way). Buses made in code: Master <- `world` (low-pass and duck) <- `ambience`,
+  `sfx` <- `vehicle` (low-pass that opens with the throttle); Master <- `foley` (the player's own steps and hands,
+  never muffled), `ui`, `music`; Master ends in a hard limiter at -1.5 dB. Levels per bus are in
+  `Game.audio` (saved; STATUS on the computer steps master and music with V and M). `attach_ui(main)` (main.gd)
+  lets it hear the phone, computer and housing board. Test hook: `start_recording()` / `save_recording(path)`.
+  To add a sound: a recipe and a SOUNDS entry; a loop: the same with `"loop": true`, then `set_loop` from a reader.
+- `scripts/synth.gd`, `synth_machines.gd`, `synth_world.gd` - the synthesiser, a chain of three files (audio.gd makes
+  the last). synth.gd: building blocks at 22,050 Hz (`osc`, `noise`, `lp`/`hp`/`bp` with `circular` for loops,
+  `env`, `fade`, `mix`, `times`, `drive`, `crush`, `wander`, `loopify`) and shared generators (`engine`: a periodic
+  firing-pulse engine, `harmonics`, `noise_loop`, `blip`, `melody`, `thump`, `tap`, `_drops`). `make(name, loop)`
+  calls the recipe of that name, rolls off the top (12 dB/octave from 4.8 kHz) and under 25 Hz, normalises to
+  -1 dBFS. synth_machines.gd: engines, tyres, aircraft, weapons and combat. synth_world.gd: the city, on foot,
+  the interface, and the music's instruments (`mus_*`). Loops are built periodic (whole cycles, filters run round
+  the loop) or crossfaded (`loopify`).
+- `scripts/soundscape.gd` - what the city and the player sound like, read every frame (zones every 0.2 s): rain
+  (muffled indoors, gone under the deck, dripping there), thunder after the sky's lightning (the shaders' 7 s slot
+  hash, redone in 32-bit floats), wind with height, the city drone by district (`CITY`), the sea (water share
+  round the player), and positional loops at the nearest neon light, steam vent, night market, noodle counter,
+  hologram and the dam; footsteps on the hero's heel strikes (`STEPS`, wet, floor or metal), jump, landing, the
+  lift and tube (a jump in position), using things; the phone, computer, poker and housing board by watching
+  their state; `Game.message` -> `MESSAGES` (else a toast blip). The world filter: indoors, under the deck, in a
+  cockpit, paused. To add an ambience zone: a loop in SOUNDS and its level in `_zones` (`levels`, `places`).
+- `scripts/machines.gd` - vehicles and combat, read every frame: engines from archetypes (`ENGINES`, picked by
+  recipe `kind` in `KINDS`) pitched by a fake rev counter through `gears`, tyre roll, wet spray, squeal while
+  sliding, wind, rain on the roof, landing thuds, knocks, doors and canopies; aircraft HOVER turbine, JET roar,
+  boost, airbrake, stall buffet, mode clunk; pass-by hums on the nearest four traffic vehicles (doppler from
+  their closing speed) and one distant air-traffic whine; combat by watching weapons.gd's mounts (rounds,
+  missiles, hits, flares, jams), the player's airframe (hull, shield), combat.gd's lock, target and splash, the
+  machines and missiles in flight; explosions by weapons.gd's `exploded` signal (far ones late and low).
+- `scripts/music.gd` - a generative, original score from the synth's `mus_*` instruments on six players of its
+  own: A minor pads walking the `CHORDS` table by `NEXT`, sparse arpeggio, sub bass, bells, and for driving,
+  flight and combat a pulse and drums. `STATES` (calm, drive, flight, combat, home, menu) set tempo and layer
+  levels, which crossfade; add a state there and in `_state`.
 
 ## Rules for the look (do not break these)
 - Every 3D surface uses `ps1.gdshader` through `world.mat()`. No StandardMaterial3D.
@@ -279,6 +320,21 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - Raised roads keep grades at 10% or less: car.gd follows the floor's slope and lowers the
   tilted body (`_climb_rate`, `_sag`) but is only tested up to that. Slopes now pull on cars:
   LOOP 9 (the bus) climbs 8.5% at 13.5 of its 14 m/s and stalls from a standstill at about 22 degrees.
+
+## Rules for the sound (do not break these)
+- Everything is synthesised in code (synth*.gd): no audio files in the repo, nothing sampled or copied from a game,
+  film or song; the music is generated from its own tables and must not imitate any existing tune.
+- Lo-fi: 22,050 Hz mono sources, simple synthesis, every sound rolled off above about 5 kHz. Nothing shrill: no
+  sustained pure high tones; alarms pulse (under 3 a second).
+- Mix targets, measured on the master before its fader: ambience bed about -30 to -24 dBFS RMS, the player's engine
+  at cruise -20 to -16, music -28 to -22 (well under the effects), interface blips -22 to -16 peak and short, weapons
+  and explosions the loudest (-12 to -8 short-term RMS); peaks under -1 dBFS (the limiter only catches extremes).
+- At most 24 voices (`audio.VOICES`); players are pooled and made once; no per-frame allocation in the readers.
+- Nothing sudden: loops ease in and out, the mix fades in at start and after a pause, menus duck the world.
+- Loops close without a click (check the seam with /home/claude/stests/analyse.py).
+- Read the world, do not change it. Hooks in other files are kept to: world.gd (makes the node), main.gd
+  (`attach_ui`, pad keys for the volume rows), weapons.gd (`exploded` signal), computer.gd (SOUND row), game.gd
+  (`audio` levels).
 
 ## Air combat (how to extend)
 - A weapon: an entry in weapons.gd `WEAPONS` of kind gun, missile or decoy; give it to a craft in its recipe's
@@ -332,3 +388,10 @@ The Heights: summit pad (-584, 90, -184); switchback foot (first turn) (-358, 5,
 to -584 every 34 m between z = -315 and -200; causeway joins the ring's west side near (-258, 14, -22),
 lands at (-312, 5, -138); dam crest x = -600, z -160..-66 at 37 m; channel from (-580, 26.5, -112) to
 the apron (-313, 1.5, -103); village and terminal round (-318, 5, -240); radio mast (-462, 58, -62).
+`LOWLIGHT_AUDIO=off` makes no audio node and no players. Sound tests are in /home/claude/stests: export.gd writes every
+sound to stests/sounds/ and analyse.py reports level, centroid, top-end share, DC and loop seams with a spectrogram
+sheet; scene.gd runs scripted scenes in real time (SCENE=street|market|penthouse|supercar|bus|takeoff|dogfight|ui,
+SOLO=bus,... to hear some buses only) and records the master with `audio.start_recording()`; mix.py measures the
+captures; tests.gd (MODE=foot|drive|fly|fight|soak|off|save, `--fixed-fps 60`) checks errors, the voice cap,
+pooled players, script time and the saved levels. Headless, the dummy audio driver mixes in real time, so a
+recording only fills when the game runs without `--fixed-fps`.

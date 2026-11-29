@@ -51,6 +51,9 @@ var kills := 0
 # Flight settings (flight.gd), saved with the game.
 var invert_y := false        # pushing the stick forward lifts the nose
 var flight_assist := true    # JET mode rolls back to wings-level when the stick is let go
+# Sound levels per bus, 0..1 (audio.gd), saved with the game.
+const AUDIO_DEFAULTS := {"master": 0.8, "music": 0.5, "sfx": 1.0, "ambience": 1.0, "ui": 1.0}
+var audio := AUDIO_DEFAULTS.duplicate()
 
 
 func _ready() -> void:
@@ -380,7 +383,7 @@ func save_game() -> void:
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
 		"best_drift": best_drift, "poker_wins": poker_wins, "drops": drops,
-		"housing": housing,
+		"housing": housing, "audio": audio,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -414,6 +417,10 @@ func load_game() -> void:
 	poker_wins = int(data.get("poker_wins", poker_wins))
 	var raw_drops = data.get("drops", {})
 	drops = raw_drops if typeof(raw_drops) == TYPE_DICTIONARY else {}
+	var levels = data.get("audio", {})
+	if typeof(levels) == TYPE_DICTIONARY:
+		for k in AUDIO_DEFAULTS:
+			audio[k] = clampf(float(levels.get(k, AUDIO_DEFAULTS[k])), 0.0, 1.0)
 	var saved = data.get("housing", {})
 	if typeof(saved) == TYPE_DICTIONARY:
 		housing = saved
