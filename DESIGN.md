@@ -19,6 +19,13 @@ way up from courier to owning a piece of the ward.
 - Debt of 200 cr gets you evicted and the run restarts.
 
 ## Also built
+- Atmosphere effects (vfx.gd): rain-wet streets that mirror lamps and neon as streaks (dry under the
+  Crown's deck, where the rain also stops), steam from vents, noodle bars and rooftop stacks, a few
+  failing or colour-shifting neon signs, blinking beacons and aircraft strobes, holograms (a turning
+  figure over the Crown plaza, a glyph banner on the Spire, a koi over a night market, a brand emblem
+  over the harbour), searchlights sweeping the clouds, spray behind fast cars, thruster glow and
+  downwash under the hover craft, and a faint CRT finish (scanlines, edge fringe, vignette, a soft
+  glow when lightning strikes).
 - The Heights: a hilly island across the water to the north-west, reached by a causeway off the
   expressway ring. A seven-leg switchback (seven hairpins, barriers, lamps) climbs from a small
   shore village (charging canopy, stilt houses, jetty, courier terminal) to a summit lookout with a

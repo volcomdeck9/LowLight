@@ -76,6 +76,8 @@ func _ready() -> void:
 
 	world = World.new()
 	view.add_child(world)
+	if world.vfx != null:
+		world.vfx.attach_post(post)
 	player = Player.new()
 	player.position = world.spawn_point
 	player.rotation.y = world.spawn_yaw
@@ -234,8 +236,10 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	# It rains everywhere outdoors; the penthouse room is dry.
-	post_material.set_shader_parameter("rain", 0.0 if world.indoors(player.global_position) else 1.0)
+	# It rains everywhere outdoors; the penthouse room and the street under the Crown's deck are dry.
+	var p := player.global_position
+	var dry: bool = world.indoors(p) or (world.vfx != null and world.vfx.sheltered(p))
+	post_material.set_shader_parameter("rain", 0.0 if dry else 1.0)
 	var lines := [
 		"DAY %d   %s" % [Game.day, Game.clock_text()],
 		"CR %d" % Game.credits + ("   DEBT %d" % Game.debt if Game.debt > 0 else ""),

@@ -13,6 +13,7 @@ const Home := preload("res://scripts/home.gd")
 const Roads := preload("res://scripts/roads.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Heights := preload("res://scripts/heights.gd")
+const Vfx := preload("res://scripts/vfx.gd")
 
 const MAX_LIGHTS := 96       # must match MAX_LIGHTS in ps1.gdshader
 const SIGN_LIGHTS := 64      # props and neon signs use the first 64; street lamps the rest
@@ -59,6 +60,7 @@ var towers: Array = []      # one Dictionary per building, used by detail.gd
 var island: Node3D          # everything outside the ward (island.gd)
 var roads: Node3D           # the raised expressway and its slip roads (roads.gd)
 var heights: Node3D         # the hilly island to the north-west (heights.gd)
+var vfx: Node3D             # visual effects (vfx.gd); null with LOWLIGHT_VFX=off
 var stall_pos := Vector3.ZERO
 
 signal computer_used
@@ -105,6 +107,10 @@ func _ready() -> void:
 	if NPCS_ENABLED:
 		_spawn_npcs()
 	_push_lights()
+	if OS.get_environment("LOWLIGHT_VFX") != "off":   # last: it reads the finished world
+		vfx = Vfx.new()
+		add_child(vfx)
+		vfx.setup(self)
 
 
 func _process(delta: float) -> void:
