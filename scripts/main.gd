@@ -25,7 +25,6 @@ const PAD_COMPUTER_KEYS := {
 	JOY_BUTTON_LEFT_SHOULDER: KEY_TAB, JOY_BUTTON_RIGHT_SHOULDER: KEY_TAB,
 	JOY_BUTTON_X: KEY_L, JOY_BUTTON_START: KEY_SPACE,
 	JOY_BUTTON_Y: KEY_I, JOY_BUTTON_BACK: KEY_O,   # STATUS: invert Y, JET assist
-	JOY_BUTTON_LEFT_STICK: KEY_V, JOY_BUTTON_RIGHT_STICK: KEY_M,   # STATUS: sound volume, music volume
 }
 
 var world: Node3D
@@ -110,8 +109,6 @@ func _ready() -> void:
 	housing.name = "Housing"
 	world.add_child(housing)
 	housing.setup(player, self)
-	if world.audio != null:
-		world.audio.attach_ui(self)
 
 
 func _label(size: int, colour: Color) -> Label:

@@ -107,10 +107,6 @@ func handle_input(event: InputEvent) -> void:
 		elif key == KEY_O:
 			Game.flight_assist = not Game.flight_assist
 			Game.save_game()
-		elif key == KEY_V or key == KEY_M:   # sound levels step by a fifth, round from full to silent
-			var bus := "master" if key == KEY_V else "music"
-			Game.audio[bus] = fposmod(snappedf(float(Game.audio[bus]) + 0.2, 0.2), 1.2)
-			Game.save_game()
 	elif mode == "jobs":
 		if key == KEY_E or key == KEY_ESCAPE:
 			close()
@@ -358,8 +354,6 @@ func _draw_status() -> void:
 		["AIR COMBAT", "%d contracts won   %d machines downed" % [Game.sorties_won, Game.kills], FG],
 		["FLIGHT", "[%s] invert Y: %s     [%s] JET assist: %s" % ["Y" if Game.using_pad else "I", "ON" if Game.invert_y else "OFF",
 			"BACK" if Game.using_pad else "O", "ON" if Game.flight_assist else "OFF"], CYAN],
-		["SOUND", "[%s] volume: %d%%     [%s] music: %d%%" % ["L-STICK" if Game.using_pad else "V", roundi(float(Game.audio["master"]) * 100.0),
-			"R-STICK" if Game.using_pad else "M", roundi(float(Game.audio["music"]) * 100.0)], CYAN],
 	]
 	for i in rows.size():
 		var at := p + Vector2(0, 31 * i)

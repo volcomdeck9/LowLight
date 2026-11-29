@@ -19,7 +19,7 @@ extends Node3D
 ## "hit": Callable(damage, at, kind, mount)}. Rounds stop with a spark on anything solid in the
 ## world and damage nothing there: the city, its traffic and its people are never targets.
 
-signal exploded(at: Vector3, scale: float)   # audio.gd listens: every blast, wherever it is
+signal exploded(at: Vector3, scale: float)   # every blast, wherever it is (a hook for sound)
 
 const Tex := preload("res://scripts/textures.gd")
 const Steam := preload("res://scripts/vfx_steam.gd")
