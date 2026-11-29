@@ -81,6 +81,8 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   palette that slides up from the bottom-right; home screen of app tiles, of which GARAGE works
   (lists `world.cars`, SUMMON calls `world.summon_vehicle`). Pauses the game while up; keys are
   forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen.
+  The MAP app draws the island top-down (districts, expressway and ramp feet from `roads.routes`, landmarks,
+  drops, vehicles, the player) and sets a waypoint (`phone.waypoint_hint`, shown on the HUD).
 - `scripts/poker.gd` - five-card draw (Jacks or Better) rules and hand scoring.
 - `scripts/npc.gd` - street characters, currently switched off (`NPCS_ENABLED` in world.gd; the
   code, model and animations are all still here). One is always present: the girl in the
@@ -154,7 +156,7 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
 `LOWLIGHT_PAD=1` shows pad prompts and help line from the start,
-`LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` for its GARAGE app),
+`LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` / `map` for its GARAGE / MAP app),
 `LOWLIGHT_DRIVE=n` starts in vehicle n (add `LOWLIGHT_ALT=30` to start the hover car in the air,
 `LOWLIGHT_VIEW=chase` for its outside view, `LOWLIGHT_JOB=1` to start with a contract; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_TURN=degrees` turns the player's body
 (0 faces the camera) and `LOWLIGHT_CLIP="walk,0.3"` freezes it at one moment of a clip. Camera yaw + 90 is the compass heading; the Spire is at about (126, 126) and the penthouse floor at (209, 60, 98).

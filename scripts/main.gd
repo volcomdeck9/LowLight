@@ -244,6 +244,9 @@ func _process(delta: float) -> void:
 	var hint: String = world.delivery_hint(player)
 	if hint != "":
 		lines.append(hint)
+	var way: String = phone.waypoint_hint(player)
+	if way != "":
+		lines.append(way)
 	var driving: bool = player.vehicle != null
 	var flying: bool = driving and player.vehicle.flyer
 	if driving and not flying:
@@ -303,7 +306,7 @@ func _help_line(driving: bool, flying: bool) -> String:
 # LOWLIGHT_PAD=1 starts with pad prompts and help line showing, as if a pad had just been used.
 # LOWLIGHT_JOB=1 starts with the first contract on the board accepted.
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
-# LOWLIGHT_PHONE=1 pulls the phone up on its home screen at start; LOWLIGHT_PHONE=garage opens its GARAGE app.
+# LOWLIGHT_PHONE=1 pulls the phone up on its home screen at start; LOWLIGHT_PHONE=garage / map open its GARAGE / MAP app.
 # LOWLIGHT_DRIVE=n starts in vehicle n (1 = first in vehicles.gd); with it,
 # LOWLIGHT_ALT=metres starts an aircraft in the air and LOWLIGHT_VIEW=chase
 # starts it in the chase view.
@@ -327,7 +330,7 @@ func _apply_debug_camera() -> void:
 	var ph := OS.get_environment("LOWLIGHT_PHONE")
 	if ph != "":
 		(func() -> void:
-			phone.open("garage" if ph == "garage" else "home")
+			phone.open(ph if ph == "garage" or ph == "map" else "home")
 			phone.slide = 1.0).call_deferred()   # already up, for a picture
 	if OS.get_environment("LOWLIGHT_JOB") != "":   # start with a contract accepted
 		world.accept_offer.call_deferred(0)
