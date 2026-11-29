@@ -1,21 +1,58 @@
 extends RefCounted
-## The 256x256 textures (the look since the 960x720 view: old-school shapes, richer
-## surfaces). textures.gd and facades.gd hand over to these painters; the ones not
-## repainted yet are still 64x64 there.
-## - Each painter has its own RNG, seeded from its name, so it draws nothing from the
-##   world's random numbers (the old painter still runs first, to keep those in order).
-## - Sizes are in "u": one pixel of the old 64x64 texture (k = 4 texture pixels), so a
-##   layout matches the texture it replaces and its tile covers the same ground.
+## The 512x512 textures (the look since 29 Nov: late-PS1 / early-PS2 surfaces on old-school shapes; they were
+## 256x256 before that). textures.gd and facades.gd hand over to these painters; the ones not repainted yet are
+## still 64x64 there.
+## - Each painter has its own RNG, seeded from its name, so it draws nothing from the world's random numbers
+##   (the old painter still runs first, to keep those in order).
+## - Sizes are in "u": one pixel of the old 64x64 texture (k = t / 64 = 8 texture pixels), so a layout matches
+##   the texture it replaces and its tile covers the same ground. Use k for structure and single pixels for the
+##   fine grain (a 1 px line, a speck): that grain is what the larger size is for.
 ## - Every texture carries mipmaps: at this detail a far surface sparkles without them.
-## - Alpha 0 still marks a self-lit pixel. Keep the lit share where it was (about one
-##   window in five).
-## LOWLIGHT_TEX=64 switches these off, for before/after pictures.
+## - Alpha 0 still marks a self-lit pixel. Keep the lit share where it was (about one window in five).
+## - Call painters through `cached(name, args)`: painting 512 px in GDScript is slow, so the result is kept in
+##   user://texcache/ and reused until this script or T changes.
+## LOWLIGHT_TEX=64 switches these off, for before/after pictures; LOWLIGHT_TEX=256 paints them at the old size.
 
-const T := 256
+const T := 512
+const CACHE := "user://texcache/"
+
+static var _stamp := ""
 
 
 static func size() -> int:
-	return 0 if OS.get_environment("LOWLIGHT_TEX") == "64" else T
+	match OS.get_environment("LOWLIGHT_TEX"):
+		"64": return 0
+		"256": return 256
+	return T
+
+
+## A painter's texture from the cache, painting (and storing) it on a miss. The key is the painter, its arguments,
+## the size and a hash of this script, so any change to the painting repaints it; stale files are removed once a run.
+static func cached(painter: String, args := []) -> ImageTexture:
+	if _stamp == "":
+		var src := FileAccess.get_file_as_string("res://scripts/textures_hd.gd")
+		_stamp = "%x" % (src.hash() if src != "" else 1)
+		_prune()
+	var key := "%s_%d_%x_%s" % [painter, size(), str(args).hash(), _stamp]
+	var path := CACHE + key + ".res"
+	if FileAccess.file_exists(path):
+		var hit = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		if hit is ImageTexture:
+			return hit
+	var script: GDScript = load("res://scripts/textures_hd.gd")
+	var tex: ImageTexture = script.callv(painter, args)
+	DirAccess.make_dir_recursive_absolute(CACHE)
+	ResourceSaver.save(tex, path)
+	return tex
+
+
+static func _prune() -> void:
+	var dir := DirAccess.open(CACHE)
+	if dir == null:
+		return
+	for f in dir.get_files():
+		if not f.ends_with("_" + _stamp + ".res"):
+			dir.remove(f)
 
 
 static func _rng(name: String) -> RandomNumberGenerator:
@@ -248,7 +285,7 @@ static func road() -> ImageTexture:
 
 ## A gully grate, 0.9 m square: frame, bars with a lit top edge, black slots.
 static func grate() -> ImageTexture:
-	var k := T / 64
+	var k := size() / 64
 	var n := 14 * k
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	_slab(img, 0, 0, n, n, Color(0.16, 0.16, 0.2), k / 2)
@@ -266,7 +303,7 @@ static func grate() -> ImageTexture:
 
 ## A manhole cover in its concrete collar, 1.25 m square: rim, tread blocks, two lifting holes.
 static func manhole() -> ImageTexture:
-	var k := T / 64
+	var k := size() / 64
 	var n := 20 * k
 	var rng := _rng("manhole")
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)

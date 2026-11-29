@@ -230,8 +230,8 @@ func _materials() -> void:
 	_def("road", w.tex_road)
 	_def("paving", w.tex_paving)
 	if Tex.Hd.size() > 0:
-		_def("road_grate", Tex.Hd.grate())
-		_def("road_manhole", Tex.Hd.manhole())
+		_def("road_grate", Tex.Hd.cached("grate"))
+		_def("road_manhole", Tex.Hd.cached("manhole"))
 	_def("roof", Tex.roof(rng))
 	_def("concrete", Tex.noise(rng, Color(0.36, 0.36, 0.40), 0.05))
 	_def("metal", Tex.noise(rng, Color(0.10, 0.10, 0.12)))

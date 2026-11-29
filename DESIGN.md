@@ -60,6 +60,8 @@ then work your way up from courier to owning homes and a piece of the city.
   bodegas, noodle bars, stalls, kiosks and carts under lanterns and banners, with sign gates on
   the street. Each has a noodle counter that sells food like the ward's stall. About two in five
   ordinary blocks have kiosks, vending machines, carts or signs on the pavement.
+- Vending machines everywhere in the city are the user's three models (two drinks machines and a hot-food
+  machine) in nine colourways, repainted with invented drinks, dishes and posters (no real brands).
 - Gamepad support alongside keyboard and mouse: analog stick and trigger driving, right-stick look,
   menus and poker playable with the pad alone, and prompts that show pad button names while a pad is in use.
 - Computer poker: five-card draw (Jacks or Better) for credits, bets of 5 to 50.

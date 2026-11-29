@@ -5,7 +5,7 @@ extends RefCounted
 ## Alpha 0 marks self-lit pixels (see ps1.gdshader).
 
 const S := 64
-const Hd := preload("res://scripts/textures_hd.gd")   # the 256x256 painters; see its header
+const Hd := preload("res://scripts/textures_hd.gd")   # the 512x512 painters; see its header
 const SMALL := 32
 
 
@@ -209,7 +209,7 @@ static func road(rng: RandomNumberGenerator) -> ImageTexture:
 					c = Color(0.24, 0.23, 0.27)
 				img.set_pixel(x, y, c)
 	if Hd.size() > 0:   # the old painting above still runs: it keeps the world's random numbers in order
-		return Hd.road()
+		return Hd.cached("road")
 	return _finish(img)
 
 
@@ -239,7 +239,7 @@ static func paving(rng: RandomNumberGenerator) -> ImageTexture:
 	for n in 3:
 		_crack(img, rng, rng.randi_range(8, 16), -0.35)
 	if Hd.size() > 0:   # the old painting above still runs: it keeps the world's random numbers in order
-		return Hd.paving()
+		return Hd.cached("paving")
 	return _finish(img)
 
 

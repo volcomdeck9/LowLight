@@ -160,8 +160,8 @@ static func neon_frames(rng: RandomNumberGenerator, wall: Color, neon: Color, li
 		for y in [0, 32]:
 			img.set_pixel(x, y, wall.darkened(0.5))
 			img.set_pixel(x, y + 1, wall.lightened(0.1))
-	if Tex.Hd.size() > 0:   # repainted at 256x256; the painting above keeps the random numbers in order
-		return Tex.Hd.neon_frames(wall, neon, lit)
+	if Tex.Hd.size() > 0:   # repainted (textures_hd.gd); the painting above keeps the random numbers in order
+		return Tex.Hd.cached("neon_frames", [wall, neon, lit])
 	return Tex._finish_far(img)
 
 
@@ -277,8 +277,8 @@ static func tenement(rng: RandomNumberGenerator, wall: Color) -> ImageTexture:
 		img.set_pixel(1, y, wall.darkened(0.5))                          # drainpipe
 		img.set_pixel(2, y, wall.lightened(0.1))
 	_streaks(img, rng, 22, -0.22)
-	if Tex.Hd.size() > 0:   # repainted at 256x256; the painting above keeps the random numbers in order
-		return Tex.Hd.tenement(wall)
+	if Tex.Hd.size() > 0:   # repainted (textures_hd.gd); the painting above keeps the random numbers in order
+		return Tex.Hd.cached("tenement", [wall])
 	return Tex._finish_far(img)
 
 
@@ -305,8 +305,8 @@ static func brick(rng: RandomNumberGenerator, clay: Color, lit: Color) -> ImageT
 			for x in 6:
 				img.set_pixel(ox + x, oy + 8, clay.darkened(0.6))                 # sash bar
 	_streaks(img, rng, 10)
-	if Tex.Hd.size() > 0:   # repainted at 256x256; the painting above keeps the random numbers in order
-		return Tex.Hd.brick(clay, lit)
+	if Tex.Hd.size() > 0:   # repainted (textures_hd.gd); the painting above keeps the random numbers in order
+		return Tex.Hd.cached("brick", [clay, lit])
 	return Tex._finish_far(img)
 
 
