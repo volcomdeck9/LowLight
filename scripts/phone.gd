@@ -1,0 +1,383 @@
+extends Control
+## The player's phone: a slim handset that slides up from the bottom-right corner
+## (Tab, on foot). A home screen of app tiles; the one that works is GARAGE, which
+## lists every vehicle and has it brought to the nearest street
+## (`world.summon_vehicle`). Game time is paused while it is up; the mouse stays
+## captured. main.gd forwards key presses here.
+##
+## Look: the same palette and fonts as the home computer (computer.gd). Drawn in
+## _draw in handset units (330 x 640), scaled by the window height / 960.
+
+const HEAD := preload("res://fonts/ChakraPetch-SemiBold.ttf")
+const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
+
+const BG := Color("04050b")
+const PANEL := Color("0b1020")
+const PANEL2 := Color("111a30")
+const LINE := Color("1a2742")
+const LINE2 := Color("2c4268")
+const FG := Color("d6e5ef")
+const MUTE := Color("8097aa")
+const CYAN := Color("4fd6e8")
+const CYAN2 := Color("27a3b4")
+const CYAN_BG := Color("0e2f38")
+const AMBER := Color("f2b441")
+const AMBER_BG := Color("2f240c")
+const MAGENTA := Color("ff3d9a")
+const GREEN := Color("4dffb0")
+const INK := Color("04050b")
+
+const BODY := Vector2(330, 640)             # the handset, in its own units
+const SCREEN := Rect2(13, 40, 304, 566)     # the glass, inside the bezel
+const MARGIN := Vector2(40, 64)             # gap to the window's right and bottom edges
+const SLIDE_TIME := 0.2
+const ROWS := 7                             # garage rows on screen at once
+const ROW_H := 48.0
+## Home screen tiles: [app, label, live].
+const APPS := [["garage", "GARAGE", true], ["map", "MAP", false], ["mail", "MESSAGES", false], ["bank", "BANK", false]]
+
+var world: Node3D          # set by main.gd
+var player: Node3D         # set by main.gd
+var is_open := false
+var slide := 0.0           # 0 = away below the screen, 1 = fully up
+var app := "home"          # "home" or "garage"
+var tile := 0              # selected tile on the home screen
+var pick := 0              # selected vehicle in the garage
+var top := 0               # first garage row shown
+var note := ""
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
+
+
+func open(start := "home") -> void:
+	if is_open:
+		return
+	app = start
+	note = ""
+	tile = 0
+	is_open = true
+	visible = true
+	Game.paused = true
+	queue_redraw()
+
+
+func close() -> void:
+	if not is_open:
+		return
+	is_open = false
+	Game.paused = false
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	slide = move_toward(slide, 1.0 if is_open else 0.0, delta / SLIDE_TIME)
+	if not is_open and slide <= 0.0:
+		visible = false
+	queue_redraw()   # the clock and the slide both move
+
+
+func handle_input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var key: int = event.physical_keycode
+	var up := key == KEY_W or key == KEY_UP
+	var down := key == KEY_S or key == KEY_DOWN
+	var use := key == KEY_E or key == KEY_ENTER or key == KEY_KP_ENTER
+	var back := key == KEY_ESCAPE or key == KEY_TAB
+	if app == "home":
+		if back:
+			close()
+		elif up or down:
+			tile = (tile + 2) % APPS.size()      # two tiles to a row
+			note = ""
+		elif key == KEY_A or key == KEY_LEFT or key == KEY_D or key == KEY_RIGHT:
+			tile = tile ^ 1
+			note = ""
+		elif use:
+			if APPS[tile][2]:
+				app = str(APPS[tile][0])
+				note = ""
+			else:
+				note = "%s IS OFFLINE" % str(APPS[tile][1])
+	else:
+		var count: int = world.cars.size() if world != null else 0
+		if back:
+			app = "home"
+			note = ""
+		elif count == 0:
+			pass
+		elif up:
+			pick = (pick + count - 1) % count
+			note = ""
+		elif down:
+			pick = (pick + 1) % count
+			note = ""
+		elif use:
+			if world.summon_vehicle(world.cars[pick]):
+				close()
+			else:
+				note = "CANNOT DELIVER HERE"
+		top = clampi(top, pick - ROWS + 1, pick)
+		top = clampi(top, 0, maxi(0, count - ROWS))
+	queue_redraw()
+
+
+# --- drawing helpers -----------------------------------------------------------
+
+func _t(font: Font, pos: Vector2, text: String, font_size: int, colour: Color,
+		align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	draw_string(font, pos, text, align, width, font_size, colour)
+
+
+## Rectangle with the top-right and bottom-left corners cut off.
+func _chamfer(r: Rect2, cut: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		r.position, Vector2(r.end.x - cut, r.position.y), Vector2(r.end.x, r.position.y + cut),
+		r.end, Vector2(r.position.x + cut, r.end.y), Vector2(r.position.x, r.end.y - cut),
+	])
+
+
+func _module(r: Rect2, cut: float, fill: Color, border: Color, width := 1.5) -> void:
+	var pts := _chamfer(r, cut)
+	draw_colored_polygon(pts, fill)
+	pts.append(pts[0])
+	draw_polyline(pts, border, width)
+
+
+## Outlined pill; filled when `solid`.
+func _pill(pos: Vector2, text: String, colour: Color, solid := false, font_size := 10) -> float:
+	var w := MONO.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 10.0
+	var r := Rect2(pos, Vector2(w, font_size + 6.0))
+	if solid:
+		draw_rect(r, colour)
+	else:
+		draw_rect(r, colour, false, 1.0)
+	_t(MONO, pos + Vector2(5, font_size + 1.0), text, font_size, INK if solid else colour)
+	return w
+
+
+## A little car in side view, `w` wide, standing on `at` (its bottom-left corner).
+func _car_glyph(at: Vector2, w: float, colour: Color, hole: Color) -> void:
+	var k := w / 40.0
+	draw_colored_polygon(PackedVector2Array([
+		at + Vector2(0, -5) * k, at + Vector2(1, -11) * k, at + Vector2(9, -13) * k, at + Vector2(15, -20) * k,
+		at + Vector2(27, -20) * k, at + Vector2(33, -13) * k, at + Vector2(39, -11) * k, at + Vector2(40, -5) * k]), colour)
+	draw_colored_polygon(PackedVector2Array([
+		at + Vector2(13, -13.5) * k, at + Vector2(16.5, -18) * k, at + Vector2(20, -18) * k, at + Vector2(20, -13.5) * k]), hole)
+	draw_colored_polygon(PackedVector2Array([
+		at + Vector2(22, -13.5) * k, at + Vector2(22, -18) * k, at + Vector2(26, -18) * k, at + Vector2(30, -13.5) * k]), hole)
+	for x in [10.0, 30.0]:
+		var c: Vector2 = at + Vector2(x, -5.0) * k
+		draw_circle(c, 5.2 * k, hole)
+		draw_circle(c, 3.6 * k, colour)
+		draw_circle(c, 1.3 * k, hole)
+
+
+func _map_glyph(c: Vector2, colour: Color) -> void:
+	draw_polyline(PackedVector2Array([c + Vector2(0, 12), c + Vector2(-9, -3), c + Vector2(-6, -11),
+		c + Vector2(0, -14), c + Vector2(6, -11), c + Vector2(9, -3), c + Vector2(0, 12)]), colour, 2.0)
+	draw_rect(Rect2(c + Vector2(-3, -8), Vector2(6, 6)), colour, false, 2.0)
+
+
+func _mail_glyph(c: Vector2, colour: Color) -> void:
+	draw_rect(Rect2(c + Vector2(-15, -10), Vector2(30, 20)), colour, false, 2.0)
+	draw_polyline(PackedVector2Array([c + Vector2(-15, -10), c + Vector2(0, 2), c + Vector2(15, -10)]), colour, 2.0)
+
+
+func _bank_glyph(c: Vector2, colour: Color) -> void:
+	draw_polyline(PackedVector2Array([c + Vector2(0, -13), c + Vector2(12, 0), c + Vector2(0, 13), c + Vector2(-12, 0), c + Vector2(0, -13)]), colour, 2.0)
+	draw_line(c + Vector2(-5, 0), c + Vector2(5, 0), colour, 2.0)
+
+
+# --- the handset ---------------------------------------------------------------
+
+func _draw() -> void:
+	var s := size.y / 960.0
+	var eased := 1.0 - pow(1.0 - slide, 3.0)
+	var home := Vector2(size.x - (BODY.x + MARGIN.x) * s, size.y - (BODY.y + MARGIN.y) * s)
+	var away := Vector2(home.x, size.y + 12.0 * s)
+	draw_set_transform(away.lerp(home, eased).round(), 0.0, Vector2(s, s))
+
+	# Soft shadow, side keys, then the shell.
+	draw_colored_polygon(_chamfer(Rect2(Vector2(-7, 9), BODY + Vector2(14, 6)), 30.0), Color(0, 0, 0, 0.35))
+	draw_rect(Rect2(BODY.x - 1, 150, 5, 58), LINE2)       # power key
+	draw_rect(Rect2(BODY.x + 1, 154, 2, 50), MAGENTA)
+	draw_rect(Rect2(-4, 130, 5, 34), LINE2)               # volume keys
+	draw_rect(Rect2(-4, 172, 5, 34), LINE2)
+	var shell := Rect2(Vector2.ZERO, BODY)
+	_module(shell, 26.0, PANEL, LINE2, 2.0)
+	_module(shell.grow(-4.0), 23.0, Color("070a14"), LINE, 1.0)
+	# A cyan edge light down the left side and along the cut corner.
+	draw_line(Vector2(1.5, 60), Vector2(1.5, 380), Color(CYAN, 0.55), 1.5)
+	draw_line(Vector2(BODY.x - 25, 1.5), Vector2(BODY.x - 1.5, 25), Color(CYAN, 0.8), 1.5)
+	draw_line(Vector2(1.5, BODY.y - 25), Vector2(25, BODY.y - 1.5), Color(MAGENTA, 0.8), 1.5)
+
+	# Top bezel: speaker slot, lens, maker's mark.
+	draw_rect(Rect2(BODY.x / 2.0 - 26, 19, 52, 4), LINE2)
+	draw_rect(Rect2(BODY.x / 2.0 - 26, 19, 14, 4), CYAN2)
+	draw_circle(Vector2(BODY.x / 2.0 + 44, 21), 4.5, LINE2)
+	draw_circle(Vector2(BODY.x / 2.0 + 44, 21), 2.0, Color(MAGENTA, 0.9))
+	_t(MONO, Vector2(22, 26), "SLIVER", 10, MUTE)
+	# Chin: three touch marks.
+	for i in 3:
+		draw_rect(Rect2(BODY.x / 2.0 - 27 + 22 * i, BODY.y - 21, 10, 3), CYAN2 if i == 1 else LINE2)
+	_t(MONO, Vector2(BODY.x - 100, BODY.y - 14), "MK-II", 9, LINE2, HORIZONTAL_ALIGNMENT_RIGHT, 70)
+
+	# The glass.
+	_module(SCREEN, 14.0, BG, LINE2, 1.0)
+	var g := SCREEN.position.x + 16.0
+	while g < SCREEN.end.x:
+		draw_line(Vector2(g, SCREEN.position.y + 1), Vector2(g, SCREEN.end.y - 1), Color(CYAN, 0.035))
+		g += 16.0
+	g = SCREEN.position.y + 16.0
+	while g < SCREEN.end.y:
+		draw_line(Vector2(SCREEN.position.x + 1, g), Vector2(SCREEN.end.x - 1, g), Color(CYAN, 0.035))
+		g += 16.0
+
+	_draw_status()
+	if app == "garage":
+		_draw_garage()
+	else:
+		_draw_home()
+
+	# Scanlines and a diagonal sheen across the glass.
+	g = SCREEN.position.y + 2.0
+	while g < SCREEN.end.y:
+		draw_line(Vector2(SCREEN.position.x + 1, g), Vector2(SCREEN.end.x - 1, g), Color(0, 0, 0, 0.2))
+		g += 3.0
+	draw_colored_polygon(PackedVector2Array([
+		SCREEN.position + Vector2(150, 1), SCREEN.position + Vector2(SCREEN.size.x - 14, 1),
+		SCREEN.position + Vector2(SCREEN.size.x - 1, 14), SCREEN.position + Vector2(SCREEN.size.x - 1, 150)]),
+		Color(1, 1, 1, 0.025))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The strip along the top of the glass: clock, credits, signal and battery.
+func _draw_status() -> void:
+	var p := SCREEN.position
+	draw_rect(Rect2(p + Vector2(1, 1), Vector2(SCREEN.size.x - 15, 26)), Color(CYAN, 0.07))
+	draw_line(p + Vector2(1, 27), p + Vector2(SCREEN.size.x - 1, 27), LINE2)
+	_t(MONO, p + Vector2(12, 19), Game.clock_text(), 13, FG)
+	_t(MONO, p + Vector2(62, 19), "%d CR" % Game.credits, 13, AMBER)
+	# Signal: four bars, three lit.
+	var sx := p.x + SCREEN.size.x - 88.0
+	for i in 4:
+		var h := 4.0 + 3.0 * float(i)
+		draw_rect(Rect2(sx + 5.0 * float(i), p.y + 20.0 - h, 3, h), CYAN if i < 3 else LINE2)
+	# Battery: a shell, a nub and the charge (it follows the player's energy).
+	var b := Rect2(sx + 30.0, p.y + 9.0, 24, 11)
+	draw_rect(b, MUTE, false, 1.0)
+	draw_rect(Rect2(b.end.x + 1, b.position.y + 3, 2, 5), MUTE)
+	var charge := clampf(Game.energy / 100.0, 0.0, 1.0)
+	draw_rect(Rect2(b.position + Vector2(2, 2), Vector2(20.0 * charge, 7)), GREEN if charge > 0.25 else MAGENTA)
+
+
+func _hints(text: String) -> void:
+	var y := SCREEN.end.y - 30.0
+	draw_line(Vector2(SCREEN.position.x + 14, y), Vector2(SCREEN.end.x - 1, y), LINE)
+	_t(MONO, Vector2(SCREEN.position.x, y + 19), text, 10, CYAN2, HORIZONTAL_ALIGNMENT_CENTER, SCREEN.size.x)
+
+
+func _draw_home() -> void:
+	var p := SCREEN.position + Vector2(0, 28)
+	var w := SCREEN.size.x
+	_t(HEAD, p + Vector2(0, 76), Game.clock_text(), 58, FG, HORIZONTAL_ALIGNMENT_CENTER, w)
+	_t(MONO, p + Vector2(0, 100), "DAY %d  //  %s" % [Game.day, Game.rank_title()], 12, CYAN, HORIZONTAL_ALIGNMENT_CENTER, w)
+	draw_line(p + Vector2(60, 118), p + Vector2(w - 60, 118), LINE2)
+	draw_rect(Rect2(p + Vector2(w / 2.0 - 14, 116.5), Vector2(28, 3)), MAGENTA)
+
+	_t(MONO, p + Vector2(18, 152), "A P P S", 10, CYAN2)
+	var tw := (w - 36.0 - 12.0) / 2.0
+	for i in APPS.size():
+		var live: bool = APPS[i][2]
+		var chosen := i == tile
+		var r := Rect2(p + Vector2(18.0 + (tw + 12.0) * float(i % 2), 164.0 + 124.0 * float(i / 2)), Vector2(tw, 112))
+		var edge := LINE
+		var fill := Color(1, 1, 1, 0.025)
+		if chosen:
+			edge = CYAN if live else MUTE
+			fill = CYAN_BG if live else Color(PANEL2, 0.9)
+		_module(r, 12.0, fill, edge, 2.0 if chosen else 1.0)
+		var ink := (CYAN if live else LINE2)
+		var c := r.position + Vector2(r.size.x / 2.0, 42)
+		match str(APPS[i][0]):
+			"garage": _car_glyph(c + Vector2(-27, 14), 54.0, ink, CYAN_BG if chosen else BG)
+			"map": _map_glyph(c, ink)
+			"mail": _mail_glyph(c, ink)
+			_: _bank_glyph(c, ink)
+		_t(HEAD, r.position + Vector2(0, 86), str(APPS[i][1]), 15, FG if live else MUTE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		if live:
+			var count: int = world.cars.size() if world != null else 0
+			_t(MONO, r.position + Vector2(0, 102), "%d VEHICLES" % count, 9, GREEN, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		else:
+			_t(MONO, r.position + Vector2(0, 102), "OFFLINE", 9, Color(MUTE, 0.7), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		if chosen:
+			draw_rect(Rect2(r.position + Vector2(0, 0), Vector2(3, 22)), edge)
+
+	if note != "":
+		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 86), note, 12, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
+	_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 60), "TOWERNET  //  3 BARS", 10, LINE2, HORIZONTAL_ALIGNMENT_CENTER, w)
+	_hints("[WASD] SELECT  [E] OPEN  [TAB] CLOSE")
+
+
+func _draw_garage() -> void:
+	var p := SCREEN.position + Vector2(0, 28)
+	var w := SCREEN.size.x
+	var cars: Array = world.cars if world != null else []
+	# Header.
+	_car_glyph(p + Vector2(16, 36), 34.0, CYAN, BG)
+	_t(HEAD, p + Vector2(60, 34), "GARAGE", 22, FG)
+	_t(MONO, p + Vector2(0, 32), "%02d / %02d" % [mini(pick + 1, cars.size()), cars.size()], 11, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, w - 18.0)
+	draw_line(p + Vector2(1, 48), p + Vector2(w - 1, 48), LINE2)
+	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), MAGENTA)
+
+	# The list.
+	var list := p + Vector2(12, 58)
+	var from: Vector3 = player.global_position if player != null else Vector3.ZERO
+	for n in ROWS:
+		var i := top + n
+		if i >= cars.size():
+			break
+		var car = cars[i]
+		var chosen := i == pick
+		var r := Rect2(list + Vector2(0, ROW_H * float(n)), Vector2(w - 34.0, ROW_H - 5.0))
+		if chosen:
+			_module(r, 9.0, CYAN_BG, CYAN, 1.5)
+			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 9.0)), CYAN)
+		else:
+			draw_line(Vector2(r.position.x + 6, r.end.y + 2.5), Vector2(r.end.x, r.end.y + 2.5), LINE)
+		var title: String = car.title
+		_t(HEAD, r.position + Vector2(13, 19), title, 17, FG if chosen else Color(FG, 0.8))
+		_t(MONO, r.position + Vector2(13, 35), str(car.spec["kind"]).to_upper(), 10, CYAN if chosen else MUTE)
+		if car.flyer:
+			var tx := r.position.x + 21.0 + HEAD.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			_pill(Vector2(tx, r.position.y + 5.0), "AIR", MAGENTA, chosen, 9)
+		var dist: float = car.global_position.distance_to(from)
+		_t(MONO, r.position + Vector2(0, 20), "%d m" % int(dist), 14, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+		_t(MONO, r.position + Vector2(0, 35), "NEAR" if dist < 15.0 else "PARKED", 9, GREEN if dist < 15.0 else Color(MUTE, 0.7),
+			HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+
+	# Scroll track.
+	var track := Rect2(p.x + w - 15.0, list.y, 3, ROW_H * ROWS - 5.0)
+	draw_rect(track, LINE)
+	if cars.size() > ROWS:
+		var span := track.size.y * float(ROWS) / float(cars.size())
+		var at := (track.size.y - span) * float(top) / float(cars.size() - ROWS)
+		draw_rect(Rect2(track.position + Vector2(0, at), Vector2(3, span)), CYAN)
+
+	# The button.
+	var btn := Rect2(SCREEN.position.x + 14.0, SCREEN.end.y - 100.0, w - 28.0, 46)
+	_module(btn, 12.0, AMBER, AMBER, 1.0)
+	_pill(btn.position + Vector2(12, 14), "E", INK, false, 12)
+	_t(HEAD, btn.position + Vector2(40, 30), "SUMMON", 20, INK)
+	if pick < cars.size():
+		var chosen_title: String = cars[pick].title
+		_t(MONO, btn.position + Vector2(0, 29), chosen_title, 12, INK, HORIZONTAL_ALIGNMENT_RIGHT, btn.size.x - 16.0)
+	if note != "":
+		_t(MONO, Vector2(SCREEN.position.x, btn.position.y - 8.0), note, 11, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
+	_hints("[W/S] SELECT  [E] SUMMON  [ESC] BACK")

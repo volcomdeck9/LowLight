@@ -54,6 +54,9 @@ way up from courier to owning a piece of the ward.
   each). Money goes on rent, food and instalments on the lease; paying off 4,000 cr ends the rent.
 - Atmosphere pass: glowing kerb lines per district, a lit coastline, rooftop clutter and neon,
   twice the street lamps, hover traffic threading the streets, a far city across the water.
+- A phone (Tab, on foot): a slim handset that slides up over the game. Its GARAGE app lists
+  all thirteen vehicles with their distance and has any of them delivered to the nearest
+  street, free for now. MAP, MESSAGES and BANK are placeholders.
 
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.

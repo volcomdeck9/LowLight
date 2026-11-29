@@ -5,7 +5,8 @@ Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the gam
 
 ## Run
 Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc; C switches
-view (third/first person on foot, outside/cockpit in the hover car).
+view (third/first person on foot, outside/cockpit in the hover car). Tab pulls up the phone
+(on foot): W/S select, E or Enter choose, Esc back, Tab puts it away.
 
 ## Layout
 - `project.godot` - window is 1280x960; the 3D view renders at 320x240 (see main.gd).
@@ -16,6 +17,7 @@ view (third/first person on foot, outside/cockpit in the hover car).
 - `scripts/world.gd` - generates Tallow Ward (the four by four blocks around the origin), its
   props and lights, and runs the courier work: quotes, the three offers on the computer,
   terminals, drop points, the target marker and beam. `APT` is the penthouse floor.
+  `summon_vehicle(car)` puts a parked vehicle in a lane of the land street nearest the player.
 - `scripts/home.gd` - the player's penthouse on Harbour Tower (block `Island.HOME`, floor at
   60 m): room, glass wall, balcony, landing pad for HALCYON, furniture, bed, computer, fridge,
   courier uplink, lift (to the tower's street door) and tube (to Tallow Ward). Positions are
@@ -59,6 +61,10 @@ view (third/first person on foot, outside/cockpit in the hover car).
   JOBS with three contracts to pick from, POKER) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
   chamfered panels, brackets and meters follow the user's "Exosuit Command Deck" artifact;
   keep new modules in that style. Fonts are in `fonts/` (Chakra Petch, IBM Plex Mono, OFL).
+- `scripts/phone.gd` - the phone (Tab, on foot): a handset drawn with `_draw` in the computer's
+  palette that slides up from the bottom-right; home screen of app tiles, of which GARAGE works
+  (lists `world.cars`, SUMMON calls `world.summon_vehicle`). Pauses the game while up; keys are
+  forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen.
 - `scripts/poker.gd` - five-card draw (Jacks or Better) rules and hand scoring.
 - `scripts/npc.gd` - street characters, currently switched off (`NPCS_ENABLED` in world.gd; the
   code, model and animations are all still here). One is always present: the girl in the
@@ -129,6 +135,7 @@ view (third/first person on foot, outside/cockpit in the hover car).
 ## Testing without a screen
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
+`LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` for its GARAGE app),
 `LOWLIGHT_DRIVE=n` starts in vehicle n (add `LOWLIGHT_ALT=30` to start the hover car in the air,
 `LOWLIGHT_VIEW=chase` for its outside view, `LOWLIGHT_JOB=1` to start with a contract; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_TURN=degrees` turns the player's body
 (0 faces the camera) and `LOWLIGHT_CLIP="walk,0.3"` freezes it at one moment of a clip. Camera yaw + 90 is the compass heading; the Spire is at about (126, 126) and the penthouse floor at (209, 60, 98).

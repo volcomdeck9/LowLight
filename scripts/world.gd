@@ -557,3 +557,100 @@ func delivery_hint(player: Node3D) -> String:
 	if Game.parcel_clock > 0.0:
 		clock = "   EXPRESS %d:%02d  +%d" % [int(Game.parcel_clock) / 60, int(Game.parcel_clock) % 60, Game.parcel_bonus]
 	return "PARCEL > %s  %dm  %s%s" % [target_drop.name, int(to.length()), arrow, clock]
+
+
+# --- the phone's garage ---------------------------------------------------
+
+## The lattice cell (island.land's key) that holds a point.
+func cell_at(p: Vector3) -> Vector2i:
+	return Vector2i(floori((p.x - block_centre(0)) / PITCH + 0.5), floori((p.z - block_centre(0)) / PITCH + 0.5))
+
+
+func _on_land(p: Vector3) -> bool:
+	return island != null and island.land.has(cell_at(p))
+
+
+## Brings a parked vehicle to the nearest street to the player (the phone's
+## GARAGE app). It is set down in a lane a few metres ahead of them, facing
+## along the street; from a rooftop or the penthouse it goes to the nearest
+## street at ground level. False (with a toast) if it cannot be done.
+func summon_vehicle(car) -> bool:
+	if car == null or player == null:
+		return false
+	if car.driver != null:
+		Game.message.emit("%s is being driven." % car.title)
+		return false
+	var at: Vector3 = player.global_position
+	var facing: Vector3 = -player.global_transform.basis.z
+	var best := Vector3.ZERO
+	var best_dir := Vector3.FORWARD
+	var best_score := INF
+	# Streets run along the lattice lines on both axes. Try the point on every
+	# line that is nearest the player, and the middle of every block along it.
+	for axis in 2:
+		var dir := Vector3(0, 0, 1) if axis == 0 else Vector3(1, 0, 0)   # the way the street runs
+		if facing.dot(dir) < 0.0:
+			dir = -dir
+		var right := dir.cross(Vector3.UP)
+		var here: float = (at.z if axis == 0 else at.x) + 5.0 * (dir.z if axis == 0 else dir.x)
+		var alongs: Array[float] = [here]
+		for j in range(Island.LO, Island.HI + 1):
+			alongs.append(block_centre(j))
+		for i in range(Island.LO, Island.HI + 2):
+			var line: float = block_centre(i) - PITCH / 2.0
+			for along in alongs:
+				var mid := Vector3(line, 0.0, along) if axis == 0 else Vector3(along, 0.0, line)
+				for side in [1.0, -1.0]:
+					var spot: Vector3 = mid + right * (2.0 * side)
+					if not _on_land(spot):
+						continue
+					var score: float = Vector2(spot.x - at.x, spot.z - at.z).length()
+					if side < 0.0:
+						score += 0.5    # prefer the lane that suits the way it faces
+					if not _on_land(mid - right * (2.0 * side)):
+						score += 6.0    # a coast road with the seawall beside it: only if nothing else is close
+					if score < best_score:
+						best_score = score
+						best = spot
+						best_dir = dir
+	if best_score == INF:
+		Game.message.emit("No street in range.")
+		return false
+
+	# Keep clear of other vehicles (and of the player): slide along the street.
+	var placed := false
+	for step in [0, 1, 2, 3, 4, 5, -1, -2, -3, -4, -5]:
+		var spot: Vector3 = best + best_dir * (6.0 * float(step))
+		if not _on_land(spot):
+			continue
+		var clear := true
+		if at.y < 6.0 and Vector2(spot.x - at.x, spot.z - at.z).length() < 3.0:
+			clear = false
+		for other in cars:
+			if other != car and other.global_position.distance_to(spot) < 4.0:
+				clear = false
+		if clear:
+			best = spot
+			placed = true
+			break
+	if not placed:
+		Game.message.emit("No room at the kerb here.")
+		return false
+
+	car.global_position = Vector3(best.x, 0.3, best.z)
+	car.rotation = Vector3(0.0, atan2(best_dir.x, best_dir.z), 0.0)
+	car.speed = 0.0
+	car.vel = Vector3.ZERO
+	car.velocity = Vector3.ZERO
+	car.vy = 0.0
+	car.sliding = false
+	car.slip = 0.0
+	car.drift_points = 0.0
+	if car.flyer:
+		car.fold = 1.0          # pods down as wheels: parked, not hovering
+		car._pose_pods(0.0)
+	car.reset_physics_interpolation()
+	if island != null and car.has_meta("mats"):
+		island._light_materials(car.get_meta("mats"), car.global_position, 26.0, 48)
+	Game.message.emit("%s delivered to %s." % [car.title, "the street below" if at.y > 6.0 else "the kerb"])
+	return true
