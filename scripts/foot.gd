@@ -119,6 +119,7 @@ const FLASH_TICKS := 2                 # physics ticks it shows
 const KICK := deg_to_rad(5.0)          # the gun jumps this far on a shot
 const KICK_FADE := 14.0                # and settles at this rate, 1/s
 const CHEST := Vector3(0.0, 1.35, 0.0) # in the player's frame: rounds are checked for a wall from here to the muzzle
+const VIEW_TURN := deg_to_rad(9.0)   # first person: the gun's barrel turned in toward the crosshair
 const HAND := 0.08                     # m from the wrist bone to the middle of the palm
 const ACTIONS := ["gun_draw", "gun_next", "gun_fire", "gun_aim", "gun_reload"]
 
@@ -173,10 +174,13 @@ func setup(world) -> void:
 			for s in model.get_surface_count():
 				model.surface_set_material(s, kit)
 			_meshes[id] = model
-			# First person: a stock reaching back past the grip would fill the view, so the gun hangs further off.
+			# First person: held within reach of his arms (they are drawn holding it); a long stock is let run
+			# past the camera's right cheek, low, rather than pushing the gun out of reach.
 			var back := maxf(0.0, model.get_aabb().end.z - 0.1)
-			_spots[id] = {"muzzle": model.get_meta("muzzle"), "fore": model.get_meta("fore"),
-				"view": (SHAPES[id]["view"] as Vector3) - Vector3(0, 0, back)}
+			var view := Vector3(0.16, -0.21, -0.36)
+			if GUNS[id]["two_hands"]:
+				view = Vector3(0.23, -0.31, -0.40 - back * 0.3)
+			_spots[id] = {"muzzle": model.get_meta("muzzle"), "fore": model.get_meta("fore"), "view": view}
 		else:
 			_lift(body)
 			materials.append(glow)
@@ -496,7 +500,10 @@ func _gun_pitch() -> float:
 func _pose(hero) -> void:
 	var p = w.player
 	var id := held()
-	if not drawn or id == "" or not p.third or not hero.arms.has("Right"):
+	if not drawn or id == "" or not hero.arms.has("Right"):
+		return
+	if not p.third:
+		_pose_first(hero, id)
 		return
 	if shift > 0.0:
 		_gun.visible = false   # the hand is on its way: the arms are the clip's
@@ -522,6 +529,24 @@ func _pose(hero) -> void:
 		hero.reach("Left", fore, -frame.y * 0.8 - frame.x * 0.6)
 
 
+## First person (hero.gd `headless`: the body is drawn without its head): the gun stays where
+## `_view_transform` hangs it in front of the camera, and his hands are brought to it, the right to the grip
+## and the left to the fore-end of a two-handed gun (a pistol's left hand steadies the right one). An arm
+## too short to get there points at it.
+func _pose_first(hero, id: String) -> void:
+	var at := _view_transform(id)
+	_show(id, at)
+	var frame: Basis = w.player.global_transform.basis
+	var along := -at.basis.z
+	hero.reach("Right", at.origin - along * HAND, -frame.y * 0.8 + frame.x * 0.6)
+	if reloading > 0.0 or not hero.arms.has("Left"):
+		return   # reloading, the left hand is the clip's
+	var fore: Vector3 = at * (_spots[id]["fore"] as Vector3)
+	if not GUNS[id]["two_hands"]:
+		fore = at * Vector3(-0.045, -0.03, 0.02)   # cupping the right hand from the left
+	hero.reach("Left", fore - along * HAND * 0.5, -frame.y * 0.8 - frame.x * 0.6)
+
+
 ## First person: where the gun hangs in front of the camera, lower right, coming up and in as it is raised.
 ## `as_drawn` false gives it without the push away for zoom: that is where its rounds leave.
 func _view_transform(id: String, as_drawn := true) -> Transform3D:
@@ -529,7 +554,10 @@ func _view_transform(id: String, as_drawn := true) -> Transform3D:
 	if as_drawn:
 		at.z *= lerpf(1.0, tan(deg_to_rad(35.0)) / tan(deg_to_rad(zoom() * 0.5)), aim)
 	var tilt := (raise - 1.0) * LOW_READY * 0.6 + _kick * KICK
-	return w.player.cam.global_transform * Transform3D(Basis(Vector3.RIGHT, tilt), at + Vector3(0, 0, _kick * 0.02))
+	# Turned a little in toward the middle of the view (less as it comes up to aim), so its right side shows.
+	var turn := VIEW_TURN * (1.0 - 0.6 * aim)
+	return w.player.cam.global_transform * Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, tilt),
+		at + Vector3(0, 0, _kick * 0.02))
 
 
 func _show(id: String, at: Transform3D) -> void:

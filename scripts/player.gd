@@ -177,7 +177,9 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor() and moving:
 		bob += delta * sp * 1.8
 	if hero != null:
-		hero.visible = third
+		# First person with a gun out: his arms hold it in view (the head is shrunk away, hero.gd `headless`).
+		hero.headless = not third and armed
+		hero.visible = third or hero.headless
 		if armed:
 			# Gun out: he faces where the camera looks and steps sideways and backwards.
 			hero.rotation.y = lerp_angle(hero.rotation.y, PI, minf(1.0, 14.0 * delta))

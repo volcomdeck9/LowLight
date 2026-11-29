@@ -29,6 +29,11 @@ var arms := {}         # "Right" / "Left" -> [upper arm, forearm, hand] bone num
 var grounded := false  # set by player.gd each tick: standing on the floor (not seated, lying or in the air)
 var floor_gap := INF   # set by player.gd while falling: metres from his feet down to the floor (INF: none near)
 var feet: Array[int] = []   # foot and toe bones, for keeping the soles out of the floor
+## First person with a gun out (player.gd sets it): the body is drawn so his arms hold the gun in view, with
+## the neck and head shrunk to nothing so the camera, at eye height, is not inside them.
+var headless := false
+var neck := -1
+const SHRUNK := 0.001
 # Height of the model under the body. Each clip has its own (`ground`); on a clip change it
 # eases from the old one to the new over the same time as the pose blend, so the body does not
 # pop (the imported clips sit about 0.8 m lower in the rig than idle, walk and run). On the floor
@@ -56,6 +61,8 @@ class ArmPose extends SkeletonModifier3D:
 	var body
 
 	func _process_modification() -> void:
+		if body.headless and body.neck >= 0:
+			body._shrink(body.neck)
 		if body.poser.is_valid():
 			body.poser.call(body)
 
@@ -123,6 +130,8 @@ func _find_arms() -> void:
 			arms[side] = chain
 	for b in skeleton.get_bone_count():
 		var bone := skeleton.get_bone_name(b)
+		if bone.ends_with("Neck"):
+			neck = b
 		if bone.ends_with("Foot") or bone.ends_with("ToeBase") or bone.ends_with("Toe_End"):
 			feet.append(b)
 	var plant := FeetPlant.new()
@@ -131,6 +140,13 @@ func _find_arms() -> void:
 	var pose := ArmPose.new()
 	pose.body = self
 	skeleton.add_child(pose)
+
+
+## Shrinks a bone (and everything hung on it) to a point at its joint, for this frame only.
+func _shrink(bone: int) -> void:
+	var pose := skeleton.get_bone_global_pose(bone)
+	pose.basis = pose.basis * Basis.from_scale(Vector3.ONE * SHRUNK)
+	skeleton.set_bone_global_pose(bone, pose)
 
 
 ## Where a shoulder joint is now, in the world. `side` is "Right" or "Left".

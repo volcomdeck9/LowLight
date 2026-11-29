@@ -221,7 +221,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   the gun's reload time; the left arm is the clip's then), and draw/holster: `SHIFTS` picks the stretch of a clip
   where the hand travels and squeezes it into SHIFT_TIME (holstering a pistol plays the draw backwards); the arms
   are the clip's and the gun is hidden for that time. Test: /home/claude/atests/gun_body.gd.
-  hero.gd poses the arms for it (`shoulder`, `reach`, a SkeletonModifier3D after the clip); player.gd faces the camera's way,
+  hero.gd poses the arms for it (`shoulder`, `reach`, a SkeletonModifier3D after the clip). First person with a gun out the
+  body is drawn too (player.gd sets `hero.headless`: the Neck bone is shrunk to a point each frame, `_shrink`) and
+  `_pose_first` brings his hands to the gun hung by `_view_transform` (models' `view`: pistols close, two-handed guns low
+  and right with the stock off the edge; `VIEW_TURN` turns the barrel in so its side shows). Unarmed first person still
+  draws no body; player.gd faces the camera's way,
   pulls the camera in and narrows the fov while aiming, and scales look speed by fov.
 - `scripts/strays.gd` - `world.strays`: the street machines the guns are for, and the pest-control contract. `STRAYS` (gnat,
   magpie, ox: hp, radius, speeds), `PARTS` (meshes), `SITES` (title, brief, where, leash, groups, pay, unlock by
