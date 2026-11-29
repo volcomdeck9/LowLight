@@ -32,6 +32,16 @@ const BANK_SMOOTH := 3       # sections either side, averaged twice: the bank ea
 const BANK_TAPER := 30.0     # metres over which the bank fades to nothing beside a flat stretch
 const TOWER_FLAT := 45.0     # no bank this close to a cable-stayed tower
 const MERGE_FLAT := 6        # sections kept flat before and after where a slip road runs alongside
+const FILL := 3.0            # a "ground" road rests on embankment up to this high; higher, it is a bridge
+const SINK := 0.08           # graded ground lies this far under a road surface it carries
+const MARGIN := 4.5          # graded ground stays at road level this far beyond the edge
+const SHOULDER := 14.0       # then eases back to the natural ground over this
+const BURY := 1.0            # sides of a graded road run this far into the ground
+const EXTEND := 3            # sections of raised deck graded flush beyond each end of a graded run
+const TAPER := 3             # sections over which the sink eases to nothing beside raised deck
+const MIN_RUN := 4           # graded runs shorter than this are left raised
+const RIM := 1.5             # width of the coping along the top of a banked channel
+const Heights := preload("res://scripts/heights.gd")
 
 
 ## The route table.
@@ -55,6 +65,21 @@ const MERGE_FLAT := 6        # sections kept flat before and after where a slip 
 ## bank:    degrees of tilt into the bends at most (0 or absent: the deck stays level). The
 ##          tilt follows the centreline's curvature, is smoothed, and is forced flat near
 ##          towers and wherever another route merges in, so slip roads still meet it cleanly.
+## widths:  per control point widths, overriding `width` (wider decks in hairpins).
+## ground:  the road lies on a terrain (terrain.gd): grade() cuts and fills the ground to it
+##          wherever that is land, and the road no more than `fill` (default FILL) above it, and
+##          there the graded ground carries the cars (the surface is drawn but not solid),
+##          the sides run into the ground and there are no pylons. Elsewhere it stays a
+##          raised deck. Call grade() after plan() and before the terrain is built.
+## shoulder: metres over which graded ground eases back to natural (default SHOULDER).
+## barriers: "both" (default), "left", "right" or "none".
+## barrier_h: barrier height (default BARRIER_H).
+## gaps:    [Vector2 (x, z), radius] pairs: no barriers within radius of each point.
+## surface: material key of the road surface (default "road").
+## banks:   Vector2(rise, run): a trapezoid channel instead of a road. The width is the
+##          flat floor; banks rise `rise` over `run` metres each side, topped by a RIM
+##          coping in material `rim` (default "concrete"), banks in `bank` (default the
+##          surface). Banks are solid; no barriers or markings. Lamps stand on the coping.
 static func all() -> Array:
 	return [
 		{
@@ -124,6 +149,9 @@ static func all() -> Array:
 			"pylons": 25.0, "lamps": 24.0, "light": "cool", "neon": 1,
 			"points": [Vector3(-47, -0.08, 168), Vector3(105, 12, 168)],
 		},
+		Heights.road(),       # the causeway off the ring and the switchback up the Heights
+		Heights.channel(),    # the flood channel down the Heights' valley
+		Heights.dam_road(),   # across the top of the Heights' dam
 	]
 
 
@@ -146,6 +174,8 @@ func plan(world) -> void:
 		_index(i)
 	for i in routes.size():
 		_find_openings(i)
+	for r in routes:
+		_bare(r)
 
 
 func route(route_name: String) -> Dictionary:
@@ -170,6 +200,9 @@ func _plan_route(spec: Dictionary) -> Dictionary:
 	var widths: Array[float] = []
 	for p in pts:
 		widths.append(spec["width"])
+	if spec.has("widths"):
+		for i in pts.size():
+			widths[i] = spec["widths"][i]
 	var top := pts.size() - 1           # control point where a climb levels out
 	if spec.has("merge"):
 		top = _add_merge(spec, pts, widths)
@@ -206,7 +239,7 @@ func _plan_route(spec: Dictionary) -> Dictionary:
 	var step := dist[1] - dist[0]       # the sections are evenly spaced along the line
 	return {"name": spec["name"], "spec": spec, "closed": closed, "pos": pos, "right": right,
 		"half": half, "s": dist, "open": PackedByteArray(), "flat": flat, "tilt": tilt,
-		"step": step, "length": step * (n if closed else n - 1)}
+		"step": step, "length": step * (n if closed else n - 1), "graded": PackedByteArray(flat), "bare": PackedByteArray(flat)}
 
 
 ## Replaces the last control point with a run of points alongside the route
@@ -409,6 +442,93 @@ func _find_openings(i: int) -> void:
 	r["open"] = open
 
 
+## Sides with no barrier by choice (`barriers`, `gaps`), same bits as `open`. Unlike an
+## open side, a bare one keeps its edge line, and its lamps stand on the ground.
+func _bare(r: Dictionary) -> void:
+	var spec: Dictionary = r["spec"]
+	var pos: PackedVector3Array = r["pos"]
+	var bare: PackedByteArray = r["bare"]
+	var bits: int = {"both": 0, "left": 1, "right": 2, "none": 3}[spec.get("barriers", "both")]
+	if spec.has("banks"):
+		bits = 3
+	for k in pos.size():
+		bare[k] = bits
+		for gap in spec.get("gaps", []):
+			var at: Vector2 = gap[0]
+			if Vector2(pos[k].x - at.x, pos[k].z - at.y).length() < float(gap[1]):
+				bare[k] = 3
+	r["bare"] = bare
+
+
+## Grades every "ground" route into `terrain` (terrain.gd) and marks the sections the
+## ground now carries (`graded`). Runs after plan() and before the terrain is finished.
+func grade(terrain) -> void:
+	for r in routes:
+		if r["spec"].get("ground", false):
+			_grade_route(r, terrain)
+
+
+func _grade_route(r: Dictionary, terrain) -> void:
+	var spec: Dictionary = r["spec"]
+	var pos: PackedVector3Array = r["pos"]
+	var n := pos.size()
+	var fill: float = spec.get("fill", FILL)
+	var graded: PackedByteArray = r["graded"]
+	for k in n:
+		var natural: float = terrain.natural_at(pos[k]) if terrain.covers(pos[k]) else -INF
+		graded[k] = 1 if natural > w.island.SEA_Y and pos[k].y - natural <= fill else 0   # on land, not on the sea bed
+	# Short runs either way would flicker between deck and ground: fold them into their neighbours.
+	for value in [1, 0]:
+		var k := 0
+		while k < n:
+			var a := k
+			while k < n and graded[k] == graded[a]:
+				k += 1
+			if graded[a] == value and k - a < MIN_RUN and a > 0 and k < n:
+				for m in range(a, k):
+					graded[m] = 1 - value
+	r["graded"] = graded
+	var k := 0
+	while k < n:
+		if graded[k] == 0:
+			k += 1
+			continue
+		var a := k
+		while k < n and graded[k] == 1:
+			k += 1
+		_stamp_run(r, terrain, a, k - 1)
+
+
+## Stamps graded sections a..b, and a few raised ones beyond, into the terrain. The ground
+## lies SINK under the surface, rising to meet it where the run borders raised deck, so a
+## car crosses between ground and deck without meeting a lip.
+func _stamp_run(r: Dictionary, terrain, a: int, b: int) -> void:
+	var spec: Dictionary = r["spec"]
+	var pos: PackedVector3Array = r["pos"]
+	var half: PackedFloat32Array = r["half"]
+	var n := pos.size()
+	var line := PackedVector3Array()
+	var widths := PackedFloat32Array()
+	for k in range(maxi(0, a - EXTEND), mini(n - 1, b + EXTEND) + 1):
+		var edge := INF
+		if a > 0:
+			edge = float(k - a)
+		if b < n - 1:
+			edge = minf(edge, float(b - k))
+		var sink := SINK * clampf(edge / float(TAPER), 0.0, 1.0)
+		line.append(pos[k] - Vector3(0.0, sink, 0.0))
+		widths.append(half[k])
+	var profile := PackedVector2Array([Vector2(0.0, 0.0), Vector2(BARRIER_W + MARGIN, 0.0)])
+	var hide := -0.5
+	if spec.has("banks"):
+		var bank: Vector2 = spec["banks"]
+		# Flat under the foot of the bank, then up under it, then level with the coping.
+		profile = PackedVector2Array([Vector2(0.0, 0.0), Vector2(4.0, 0.0), Vector2(bank.y, bank.x - 0.4),
+			Vector2(bank.y + 0.1, bank.x), Vector2(bank.y + RIM + 2.0, bank.x)])
+		hide = bank.y + RIM - 0.5
+	terrain.stamp(line, widths, profile, spec.get("shoulder", SHOULDER), hide)
+
+
 # --- queries ------------------------------------------------------------------------
 
 ## Height of the deck surface over or under `p` that is nearest p.y, or NAN if
@@ -542,8 +662,12 @@ func build() -> void:
 	for r in routes:
 		var n: int = (r["pos"] as PackedVector3Array).size()
 		var ground := PackedFloat32Array()
+		var graded: PackedByteArray = r["graded"]
 		for p in r["pos"]:
-			ground.append(0.0 if island.land.has(w.cell_at(p)) else island.SEA_Y)
+			var under: float = w.terrain_at(p)
+			ground.append(island.SEA_Y if is_nan(under) else under)
+			if graded[ground.size() - 1] == 1:
+				ground[ground.size() - 1] = minf(ground[ground.size() - 1], p.y) - BURY
 		r["ground"] = ground
 		for from in range(0, n, SEGMENT):
 			_build_segment(r, from, mini(from + SEGMENT, n))
@@ -633,6 +757,13 @@ func _deck(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
 	var s0: float = (r["s"] as PackedFloat32Array)[k]
 	var s1 := s0 + pos[k].distance_to(pos[nk])
 	var v := [s0 / 4.0, s1 / 4.0]
+	if spec.has("banks"):
+		_channel(seg, r, k, nk, v)
+		return
+	var graded: PackedByteArray = r["graded"]
+	var carried := graded[k] == 1 and graded[nk] == 1     # the graded ground is the driving surface
+	var bare: PackedByteArray = r["bare"]
+	var bh: float = spec.get("barrier_h", BARRIER_H)
 
 	# Road surface, cut into strips across so vertex lighting has points to work with.
 	var across := maxi(1, ceili(maxf(half[k], half[nk]) * 2.0 / 3.0))
@@ -641,29 +772,30 @@ func _deck(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
 		var u1 := -1.0 + 2.0 * float(j + 1) / float(across)
 		var q: Array[Vector3] = [_at(r, k, u0 * half[k]), _at(r, k, u1 * half[k]), _at(r, nk, u1 * half[nk]), _at(r, nk, u0 * half[nk])]
 		var uv: Array[Vector2] = [Vector2(u0 * half[k] / 4.0, v[0]), Vector2(u1 * half[k] / 4.0, v[0]), Vector2(u1 * half[nk] / 4.0, v[1]), Vector2(u0 * half[nk] / 4.0, v[1])]
-		_quad(seg, "road", q, uv, Vector3.UP, true)
+		_quad(seg, spec.get("surface", "road"), q, uv, Vector3.UP, not carried)
 
 	var neon := "neon%d" % int(spec.get("neon", 1))
 	var outer := [0.0, 0.0]          # how far out each side's outer face is, per end (filled below)
 	for b in 2:
 		var s := 1.0 if b == 0 else -1.0
 		var is_open := (open[k] & (1 << b)) != 0 or (open[nk] & (1 << b)) != 0
+		var is_bare := (bare[k] & (1 << b)) != 0 or (bare[nk] & (1 << b)) != 0
 		var raised := pos[k].y > ground[k] + 0.15 and pos[nk].y > ground[nk] + 0.15
-		var barrier := not is_open and raised
+		var barrier := not is_open and not is_bare and raised
 		var tops: Array[float] = []
 		var offs: Array[float] = []
 		for e in ends:
 			offs.append(s * (half[e] + (BARRIER_W if barrier else 0.0)))
-			tops.append(pos[e].y + (BARRIER_H if barrier else 0.0))
+			tops.append(pos[e].y + (bh if barrier else 0.0))
 		if barrier:
-			var q_in: Array[Vector3] = [_at(r, k, s * half[k]), _at(r, nk, s * half[nk]), _at(r, nk, s * half[nk], BARRIER_H), _at(r, k, s * half[k], BARRIER_H)]
-			_quad(seg, "concrete", q_in, _wall_uv(v, 0.0, BARRIER_H), -right[k] * s, true)
-			var q_top: Array[Vector3] = [_at(r, k, s * half[k], BARRIER_H), _at(r, nk, s * half[nk], BARRIER_H), _at(r, nk, offs[1], BARRIER_H), _at(r, k, offs[0], BARRIER_H)]
+			var q_in: Array[Vector3] = [_at(r, k, s * half[k]), _at(r, nk, s * half[nk]), _at(r, nk, s * half[nk], bh), _at(r, k, s * half[k], bh)]
+			_quad(seg, "concrete", q_in, _wall_uv(v, 0.0, bh), -right[k] * s, true)
+			var q_top: Array[Vector3] = [_at(r, k, s * half[k], bh), _at(r, nk, s * half[nk], bh), _at(r, nk, offs[1], bh), _at(r, k, offs[0], bh)]
 			_quad(seg, "concrete", q_top, _wall_uv(v, 0.0, BARRIER_W), Vector3.UP, true)
 			# The neon line along the top, raised a touch so it never fights the concrete.
 			var mid0 := s * (half[k] + BARRIER_W / 2.0)
 			var mid1 := s * (half[nk] + BARRIER_W / 2.0)
-			var q_neon: Array[Vector3] = [_at(r, k, mid0 - 0.23, BARRIER_H + 0.03), _at(r, nk, mid1 - 0.23, BARRIER_H + 0.03), _at(r, nk, mid1 + 0.23, BARRIER_H + 0.03), _at(r, k, mid0 + 0.23, BARRIER_H + 0.03)]
+			var q_neon: Array[Vector3] = [_at(r, k, mid0 - 0.23, bh + 0.03), _at(r, nk, mid1 - 0.23, bh + 0.03), _at(r, nk, mid1 + 0.23, bh + 0.03), _at(r, k, mid0 + 0.23, bh + 0.03)]
 			_quad(seg, neon, q_neon, _wall_uv(v, 0.0, 1.0), Vector3.UP)
 			# A second line low on the outside face, so the edge reads from beside and below too.
 			var q_edge: Array[Vector3] = [_at(r, k, offs[0] + 0.02 * s, 0.35), _at(r, nk, offs[1] + 0.02 * s, 0.35), _at(r, nk, offs[1] + 0.02 * s, 0.6), _at(r, k, offs[0] + 0.02 * s, 0.6)]
@@ -683,7 +815,8 @@ func _deck(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
 				var e: int = ends[idx]
 				q_out.append(_at(r, e, offs[idx], y - pos[e].y))
 			var uv_out: Array[Vector2] = [Vector2(v[0], q_out[0].y / 2.0), Vector2(v[1], q_out[1].y / 2.0), Vector2(v[1], q_out[2].y / 2.0), Vector2(v[0], q_out[3].y / 2.0)]
-			_quad(seg, "concrete", q_out, uv_out, right[k] * s, true)
+			# A bare edge the ground carries must not be solid, or it is a lip that stops a car.
+			_quad(seg, "concrete", q_out, uv_out, right[k] * s, barrier or not carried)
 		outer[b] = offs
 
 	# Underside, where the deck stands clear of the ground.
@@ -719,6 +852,64 @@ func _markings(seg: Dictionary, r: Dictionary, k: int, nk: int, v: Array) -> voi
 		var o1 := f * half[nk] - inset
 		var q: Array[Vector3] = [_at(r, k, o0 - 0.08, 0.02), _at(r, nk, o1 - 0.08, 0.02), _at(r, nk, o1 + 0.08, 0.02), _at(r, k, o0 + 0.08, 0.02)]
 		_quad(seg, "marking", q, _wall_uv(v, 0.0, 0.16), Vector3.UP)
+
+
+## One stretch of a banked channel ("banks"): a flat floor, solid banks rising each side
+## and a coping along their tops, with the ends of the banks closed off. The bank starts
+## a little under the floor, so a car rolling across the floor (carried by the graded
+## ground) meets its slope and not an edge.
+func _channel(seg: Dictionary, r: Dictionary, k: int, nk: int, v: Array) -> void:
+	var spec: Dictionary = r["spec"]
+	var half: PackedFloat32Array = r["half"]
+	var right: PackedVector3Array = r["right"]
+	var graded: PackedByteArray = r["graded"]
+	var carried := graded[k] == 1 and graded[nk] == 1
+	var bank: Vector2 = spec["banks"]
+	var floor_key: String = spec.get("surface", "concrete")
+	var across := maxi(1, ceili(maxf(half[k], half[nk]) * 2.0 / 3.0))
+	for j in across:
+		var u0 := -1.0 + 2.0 * float(j) / float(across)
+		var u1 := -1.0 + 2.0 * float(j + 1) / float(across)
+		var q: Array[Vector3] = [_at(r, k, u0 * half[k]), _at(r, k, u1 * half[k]), _at(r, nk, u1 * half[nk]), _at(r, nk, u0 * half[nk])]
+		var uv: Array[Vector2] = [Vector2(u0 * half[k] / 4.0, v[0]), Vector2(u1 * half[k] / 4.0, v[0]), Vector2(u1 * half[nk] / 4.0, v[1]), Vector2(u0 * half[nk] / 4.0, v[1])]
+		_quad(seg, floor_key, q, uv, Vector3.UP, not carried)
+	# Each side, as (out from the floor's edge, up) pairs: under the floor, up the bank in two
+	# strips, along the coping, then down its outer face into the ground.
+	var profile := [Vector2(-0.3, -0.15), Vector2(bank.y * 0.5, bank.x * 0.5), Vector2(bank.y, bank.x),
+		Vector2(bank.y + RIM, bank.x), Vector2(bank.y + RIM, bank.x - BURY)]
+	var bank_key: String = spec.get("bank", floor_key)
+	var keys := [bank_key, bank_key, spec.get("rim", "concrete"), "concrete"]
+	var solid := [true, true, not carried, false]
+	for b in 2:
+		var s := 1.0 if b == 0 else -1.0
+		for m in 4:
+			var a: Vector2 = profile[m]
+			var c: Vector2 = profile[m + 1]
+			var q: Array[Vector3] = [_at(r, k, s * (half[k] + a.x), a.y), _at(r, nk, s * (half[nk] + a.x), a.y),
+				_at(r, nk, s * (half[nk] + c.x), c.y), _at(r, k, s * (half[k] + c.x), c.y)]
+			var w0: float = (a - profile[0]).length() if m < 2 else a.x
+			var w1: float = (c - profile[0]).length() if m < 2 else c.x
+			var uv: Array[Vector2] = [Vector2(v[0], w0 / 4.0), Vector2(v[1], w0 / 4.0), Vector2(v[1], w1 / 4.0), Vector2(v[0], w1 / 4.0)]
+			var facing := Vector3.UP if m < 3 else right[k] * s
+			if m < 2:
+				facing = (Vector3.UP * bank.y - right[k] * s * bank.x).normalized()
+			_quad(seg, keys[m], q, uv, facing, solid[m])
+		# The open ends of the bank, so nothing can be seen (or driven) under it.
+		for e in [[k, -1], [nk, 1]]:
+			var at: int = e[0]
+			var is_end := (at == 0) if e[1] < 0 else (_next(r, at) < 0)
+			if not is_end:
+				continue
+			var along := Vector3(right[at].z, 0.0, -right[at].x) * float(e[1])
+			var root := _at(r, at, s * (half[at] + 0.3), -0.6)
+			for m in 4:
+				var a: Vector2 = profile[m]
+				var c: Vector2 = profile[m + 1]
+				var q: Array[Vector3] = [root, _at(r, at, s * (half[at] + a.x), a.y), _at(r, at, s * (half[at] + c.x), c.y), root]
+				var uv: Array[Vector2] = [Vector2(0.3, -0.3), Vector2(a.x / 2.0, a.y / 2.0), Vector2(c.x / 2.0, c.y / 2.0), Vector2(0.3, -0.3)]
+				var st := _batch(seg, "concrete")
+				_tri(st, q[0], q[1], q[2], uv[0], uv[1], uv[2], along)
+				seg["faces"].append_array(PackedVector3Array([q[0], q[1], q[2]]))
 
 
 ## A point on cross-section k: `off` metres to the right of centre (level distance), `up`
@@ -819,7 +1010,15 @@ func _lamp(seg: Dictionary, r: Dictionary, k: int, s: float) -> void:
 		return
 	var axes := _deck_frame(r, k)       # the pole stands square to the tilted deck
 	var right: Vector3 = axes.x * s
-	var foot := _at(r, k, s * (half + BARRIER_W / 2.0), BARRIER_H)
+	var foot := _at(r, k, s * (half + BARRIER_W / 2.0), r["spec"].get("barrier_h", BARRIER_H))
+	var bare := ((r["bare"] as PackedByteArray)[k] & (1 << (0 if s > 0.0 else 1))) != 0
+	if r["spec"].has("banks"):
+		var bank: Vector2 = r["spec"]["banks"]
+		foot = _at(r, k, s * (half + bank.y + RIM / 2.0), bank.x)    # on the coping
+	elif bare:
+		if (r["graded"] as PackedByteArray)[k] == 0:
+			return                          # nothing to stand on beside a bare raised deck
+		foot = _at(r, k, s * (half + 1.2))  # on the ground beside the road
 	var cool: bool = r["spec"].get("light", "warm") == "cool"
 	var top := foot + axes.y * (LAMP_UP - 0.05)
 	_obox(seg, "metal", foot + axes.y * LAMP_UP / 2.0, axes, Vector3(0.18, LAMP_UP, 0.18))

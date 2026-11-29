@@ -19,6 +19,12 @@ way up from courier to owning a piece of the ward.
 - Debt of 200 cr gets you evicted and the run restarts.
 
 ## Also built
+- The Heights: a hilly island across the water to the north-west, reached by a causeway off the
+  expressway ring. A seven-leg switchback (seven hairpins, barriers, lamps) climbs from a small
+  shore village (charging canopy, stilt houses, jetty, courier terminal) to a summit lookout with a
+  landing pad and observatory; a concrete flood channel runs down the valley from a dam and
+  reservoir to an apron on the shore; sea cliffs and rock stacks on the far side, a radio mast on
+  the second peak. Two drop points (HEIGHTS SUMMIT, HEIGHTS DOCK) join the courier work.
 - Phone MAP app: top-down island map with the expressway ramps marked, destination list with distance and
   bearing, and a waypoint that shows on the HUD.
 - Traffic on the expressway ring: cars and lorries in right-hand lanes that hold their pace, queue and brake for the player's vehicle; the ring's bends are banked.

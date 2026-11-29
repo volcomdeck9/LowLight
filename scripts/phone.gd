@@ -34,10 +34,10 @@ const MARGIN := Vector2(40, 64)             # gap to the window's right and bott
 const SLIDE_TIME := 0.2
 const ROWS := 7                             # garage rows on screen at once
 const ROW_H := 48.0
-## The map's world window (metres): the whole island and the expressway ring, 560 wide.
-const MAP_X0 := -262.0
-const MAP_Z0 := -244.0
-const MAP_SPAN := 560.0
+## The map's world window (metres): the island, the expressway ring and the Heights to the north-west.
+const MAP_X0 := -705.0
+const MAP_Z0 := -530.0
+const MAP_SPAN := 1010.0
 const MAP_H := 288.0                        # height of the map on the glass
 const MAP_ROW := 18.0                       # destination list row height
 const ZONE_TINT := {"ward": Color("1d5f6b"), "core": Color("5a2a66"), "mid": Color("26354f"), "dock": Color("5a4a22")}
@@ -447,6 +447,8 @@ func _destinations() -> Array:
 		out.append({"name": "DROP " + str(world.target_drop.name).to_upper(), "pos": world.target_drop.global_position})
 	var spire: Vector2i = world.island.SPIRE
 	out.append({"name": "SPIRE", "pos": Vector3(world.block_centre(spire.x), 0.0, world.block_centre(spire.y))})
+	if world.heights != null:
+		out.append({"name": "HEIGHTS SUMMIT", "pos": world.heights.SUMMIT})
 	var from: Vector3 = player.global_position if player != null else Vector3.ZERO
 	var best := INF
 	var market := Vector3.ZERO
@@ -480,6 +482,13 @@ func _build_map() -> void:
 		if r["spec"].get("climb", false):
 			var dir := (_to_map(pos[3].x, pos[3].z) - _to_map(pos[0].x, pos[0].z)).normalized()
 			_feet.append([_to_map(pos[0].x, pos[0].z), dir])
+	if world.heights != null:
+		# The Heights, shaded by height: lighter higher up.
+		var step := 12.0
+		var px := step * SCREEN.size.x / MAP_SPAN / 2.0
+		for c: Vector3 in world.heights.map_samples(step):
+			var at := _to_map(c.x, c.z)
+			_cells.append([Rect2(at - Vector2(px, px), Vector2(px, px) * 2.0), Color("1f2b33").lerp(Color("6d6a78"), clampf(c.y / 95.0, 0.0, 1.0))])
 
 
 ## 8-point compass word for the bearing from the player to `to`.
@@ -552,6 +561,10 @@ func _draw_map() -> void:
 	draw_rect(Rect2(zig - Vector2(1.5, 1.5), Vector2(3, 3)), FG)
 	_t(MONO, zig + Vector2(-30, 17), "ARCOLOGY", 9, FG, HORIZONTAL_ALIGNMENT_CENTER, 60)
 	_t(MONO, _to_map(-42.0 + 28.0 * 1.5, -42.0 - 14.0) + o + Vector2(-30, -2), "TALLOW WARD", 9, CYAN, HORIZONTAL_ALIGNMENT_CENTER, 60)
+	if world.heights != null:
+		var top := _to_map(world.heights.SUMMIT.x, world.heights.SUMMIT.z) + o
+		draw_colored_polygon(PackedVector2Array([top + Vector2(-4, 3), top + Vector2(0, -4), top + Vector2(4, 3)]), FG)
+		_t(MONO, top + Vector2(-30, -8), "THE HEIGHTS", 9, FG, HORIZONTAL_ALIGNMENT_CENTER, 60)
 	for c: Vector2i in _markets():
 		var m := _to_map(world.block_centre(c.x), world.block_centre(c.y)) + o
 		draw_colored_polygon(PackedVector2Array([m + Vector2(-4, 3), m + Vector2(0, -4), m + Vector2(4, 3)]), AMBER)
