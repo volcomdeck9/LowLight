@@ -25,8 +25,17 @@ const SRC := "res://anim_src/"
 const HERO := "res://models/hero.scn"
 const PROTECTED := ["idle", "walk", "run", "jump"]   # hero.gd relies on these; never replaced
 const LOOP_GAP := 0.004   # mean per-bone pose difference (1 - |dot|) under which a clip loops
-## Per-clip overrides: clip name -> {"loop": bool, "in_place": bool}
-const OPTIONS := {}
+## Per-clip overrides: clip name -> {"loop": bool, "in_place": bool, "no_yaw": bool, "speed": float}
+## speed sets the clip's ground speed (model units, like bake_hero.gd's) for walks downloaded already in place.
+## no_yaw takes the hips' turn about the vertical out (turn-in-place clips: the game turns the body).
+const OPTIONS := {
+	"turn_left": {"loop": false, "in_place": true, "no_yaw": true},
+	"turn_right": {"loop": false, "in_place": true, "no_yaw": true},
+	"hard_landing": {"loop": false},
+	"lie_down": {"loop": false},
+	"interact": {"loop": false},
+	"walk_rain": {"speed": 1.35},   # a little slower than the standard walk (1.70)
+}
 
 
 func _init() -> void:
@@ -208,6 +217,28 @@ func _convert(file: String, hero_skel: Skeleton3D, skel_path: String, hero_to_sc
 		var i := out.add_track(Animation.TYPE_POSITION_3D)
 		out.track_set_path(i, skel_path + ":" + bones[key])
 		out.position_track_insert_key(i, 0.0, hero_skel.get_bone_rest(b).origin)
+	# Every hero bone the file does not turn gets a fixed rotation: the file's own rest for a bone it
+	# has but leaves still (some exporters write no keys for those), else the hero's rest. Without one,
+	# the bone would keep whatever the previous clip left it at.
+	var src_rest := {}
+	for b in src_skel.get_bone_count():
+		src_rest[_key(src_skel.get_bone_name(b))] = src_skel.get_bone_rest(b).basis.get_rotation_quaternion()
+	var turned := {}
+	for t in out.get_track_count():
+		if out.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+			turned[String(out.track_get_path(t)).get_slice(":", 1)] = true
+	for key in bones:
+		var bone: String = bones[key]
+		if turned.has(bone) or key == "Hips":
+			continue
+		var b := hero_skel.find_bone(bone)
+		var i := out.add_track(Animation.TYPE_ROTATION_3D)
+		out.track_set_path(i, skel_path + ":" + bone)
+		out.rotation_track_insert_key(i, 0.0, src_rest.get(key, hero_skel.get_bone_rest(b).basis.get_rotation_quaternion()))
+		if not used.has(key):
+			var j := out.add_track(Animation.TYPE_POSITION_3D)
+			out.track_set_path(j, skel_path + ":" + bone)
+			out.position_track_insert_key(j, 0.0, hero_skel.get_bone_rest(b).origin)
 	out.set_meta("bones", used.size())
 	out.set_meta("dropped", dropped.size())
 	scene.free()
@@ -218,7 +249,30 @@ func _convert(file: String, hero_skel: Skeleton3D, skel_path: String, hero_to_sc
 	out.loop_mode = Animation.LOOP_LINEAR if loops else Animation.LOOP_NONE
 	if hip_track >= 0:
 		_travel(out, hip_track, hero_to_scene, opts.get("in_place", loops))
+	if opts.has("speed"):
+		out.set_meta("speed", float(opts["speed"]))
+	if opts.get("no_yaw", false):
+		_no_yaw(out, skel_path + ":" + bones["Hips"], r_h)
 	return out
+
+
+## Holds the hips' heading at its first value: the turn about the vertical (in scene space) is taken
+## out of every key, leaving the lean and sway.
+func _no_yaw(an: Animation, hips_path: String, r_h: Quaternion) -> void:
+	for t in an.get_track_count():
+		if an.track_get_type(t) != Animation.TYPE_ROTATION_3D or String(an.track_get_path(t)) != hips_path:
+			continue
+		var first := _twist(r_h * (an.track_get_key_value(t, 0) as Quaternion))
+		for k in an.track_get_key_count(t):
+			var q: Quaternion = r_h * (an.track_get_key_value(t, k) as Quaternion)
+			q = first * _twist(q).inverse() * q
+			an.track_set_key_value(t, k, (r_h.inverse() * q).normalized())
+
+
+## The part of a rotation that turns about the vertical (swing-twist split).
+func _twist(q: Quaternion) -> Quaternion:
+	var t := Quaternion(0.0, q.y, 0.0, q.w)
+	return t.normalized() if t.length() > 0.0001 else Quaternion.IDENTITY
 
 
 ## Hips are a root bone, so their track is already in skeleton space; kept as a function so

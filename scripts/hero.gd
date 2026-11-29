@@ -19,6 +19,14 @@ var ground := {}       # clip -> ground level in model units
 var pace := {}         # clip -> natural speed over the ground, metres per second
 var clip := ""
 var hold := false      # test hook: freeze on a chosen pose (LOWLIGHT_CLIP)
+## The cigarette (smoking, player.gd): a filter, a paper stick and an ember, carried in the
+## right hand. It is not parented to the skeleton (that sits under scaled, turned nodes); it is
+## moved to the hand bone each frame while shown.
+var cig: Node3D
+var ember: MeshInstance3D
+var hand := -1
+var mats: Array = []   # every material on the body, for re-lighting (player.gd "mats" meta)
+const CIG_GRIP := Vector3(0.0, 0.085, 0.025)   # from the hand bone, metres in the bone's frame
 
 
 func setup(world) -> void:
@@ -54,7 +62,70 @@ func setup(world) -> void:
 		# How fast each clip's feet cover ground at this body's size.
 		pace[name] = float(anim.get_animation(name).get_meta("speed", 0.0)) * scale_factor
 	ground["jump"] = ground["run"]   # feet are off the floor for most of it; stand where the run stands
+	_make_cig(world)
 	play("idle", 1.0)
+
+
+## True if the body has a clip of that name (clips come from tools/import_anims.gd).
+func has(name: String) -> bool:
+	return anim.has_animation(name)
+
+
+func length(name: String) -> float:
+	return anim.get_animation(name).length if anim.has_animation(name) else 0.0
+
+
+func _make_cig(world) -> void:
+	for b in skeleton.get_bone_count():
+		if skeleton.get_bone_name(b).ends_with("RightHand"):
+			hand = b
+	cig = Node3D.new()
+	cig.visible = false
+	add_child(cig)
+	var paper: ShaderMaterial = world.mat(Tex.noise(RandomNumberGenerator.new(), Color(0.92, 0.9, 0.86), 0.02))
+	var filter: ShaderMaterial = world.mat(Tex.noise(RandomNumberGenerator.new(), Color(0.78, 0.52, 0.28), 0.05))
+	# Oversized on purpose (about twice a real one): at 320 x 240 a true-to-life stick is under a pixel.
+	for part in [[paper, 0.07, 0.0], [filter, 0.028, -0.049]]:
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.018, 0.018, part[1])
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = part[0]
+		mi.position.z = part[2]
+		cig.add_child(mi)
+	# The ember: an all-self-lit texel (alpha 0), so it glows in the dark.
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1.0, 0.42, 0.12, 0.0))
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.02, 0.02, 0.014)
+	ember = MeshInstance3D.new()
+	ember.mesh = mesh
+	ember.material_override = world.mat(ImageTexture.create_from_image(img))
+	ember.position.z = 0.041
+	cig.add_child(ember)
+	for m in [paper, filter]:
+		m.set_shader_parameter("ambient", Vector3(0.95, 0.92, 1.0))   # lit like the body, or it is a dark speck
+		m.set_shader_parameter("snap_res", Vector2(4000.0, 3000.0))
+		m.set_meta("light_cap", world.SIGN_LIGHTS)
+	mats = [material, paper, filter, ember.material_override]
+
+
+func show_cig(on: bool) -> void:
+	cig.visible = on and hand >= 0
+
+
+## Where the lit end is, for the smoke (player.gd).
+func ember_pos() -> Vector3:
+	return ember.global_position
+
+
+func _process(_delta: float) -> void:
+	if cig == null or not cig.visible:
+		return
+	var bone := skeleton.global_transform * skeleton.get_bone_global_pose(hand)
+	var basis := bone.basis.orthonormalized()
+	# Held between the fingers, pointing out across the palm.
+	cig.global_transform = Transform3D(basis * Basis(Vector3.RIGHT, PI / 2.0), bone.origin + basis * CIG_GRIP)
 
 
 ## Lowest point the feet reach in a clip, so the soles sit on the ground.
@@ -98,6 +169,17 @@ func pose(name: String, at: float) -> void:
 func move(name: String, speed: float) -> void:
 	var natural: float = pace.get(name, 0.0)
 	play(name, clampf(speed / natural, 0.6, 1.8) if natural > 0.05 else 1.0)
+
+
+## Plays a clip from its first frame, even if it is already playing (gestures, player.gd).
+func once(name: String, from := 0.0) -> void:
+	if hold or not has(name):
+		return
+	clip = name
+	anim.speed_scale = 1.0
+	anim.play(name, 0.2)
+	anim.seek(from)
+	model.position.y = -float(ground[name]) * scale_factor
 
 
 ## Starts the jump clip from its first frame. It does not loop; the player

@@ -14,6 +14,7 @@ const Roads := preload("res://scripts/roads.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Heights := preload("res://scripts/heights.gd")
 const Vfx := preload("res://scripts/vfx.gd")
+const CigMachines := preload("res://scripts/cig_machines.gd")
 const Combat := preload("res://scripts/combat.gd")
 
 const MAX_LIGHTS := 96       # must match MAX_LIGHTS in ps1.gdshader
@@ -61,6 +62,7 @@ var towers: Array = []      # one Dictionary per building, used by detail.gd
 var island: Node3D          # everything outside the ward (island.gd)
 var roads: Node3D           # the raised expressway and its slip roads (roads.gd)
 var heights: Node3D         # the hilly island to the north-west (heights.gd)
+var cig_machines := CigMachines.new()   # where cigarettes are bought (cig_machines.gd)
 var vfx: Node3D             # visual effects (vfx.gd); null with LOWLIGHT_VFX=off
 var combat: Node3D          # air combat: weapons, hostile machines, the combat contract (combat.gd)
 var stall_pos := Vector3.ZERO
@@ -110,6 +112,7 @@ func _ready() -> void:
 	combat.setup(self)
 	if NPCS_ENABLED:
 		_spawn_npcs()
+	cig_machines.place.call_deferred(self)   # once the city's collision is in the physics space
 	_push_lights()
 	if OS.get_environment("LOWLIGHT_VFX") != "off":   # last: it reads the finished world
 		vfx = Vfx.new()
@@ -332,6 +335,7 @@ func _build_props() -> void:
 		mat(Tex.panel(rng, casing, amber), face_uv(1, 1)), true)
 	terminal.set_meta("prompt", job_prompt)
 	terminal.set_meta("action", take_job.bind(terminal_pos))
+	terminal.set_meta("gesture", "interact")
 	add_light(Vector3(-kerb + 1.5, 1.6, -18.0), amber, 0.9)
 
 	# Noodle stall (food).
@@ -341,6 +345,8 @@ func _build_props() -> void:
 		mat(Tex.panel(rng, Color(0.30, 0.20, 0.20), pink), face_uv(1, 1)), true)
 	stall.set_meta("prompt", func() -> String: return "E: Eat noodles (%d cr)" % Game.FOOD_COST)
 	stall.set_meta("action", func() -> void: Game.buy_food())
+	stall.set_meta("gesture", "eat")
+	stall.set_meta("gesture_time", 4.0)   # a few mouthfuls
 	add_light(Vector3(kerb - 1.5, 1.8, 10.0), pink, 0.9)
 
 	# Drop boxes for deliveries: (street index, block index, side of street).
@@ -357,6 +363,7 @@ func _build_props() -> void:
 		drop.name = "%s-%d" % [String.chr(65 + int(s[0])), int(s[1]) + 1]
 		drop.set_meta("prompt", _drop_prompt.bind(drop))
 		drop.set_meta("action", _drop_use.bind(drop))
+		drop.set_meta("gesture", "interact")
 		drop_points.append(drop)
 		add_light(pos + Vector3(-s[2] * 1.2, 1.0, 0.0), green, 0.5)
 

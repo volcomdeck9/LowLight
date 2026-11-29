@@ -238,6 +238,8 @@ func _input(event: InputEvent) -> void:
 		player.jump_pressed = true   # only a press the menus did not take
 	elif event.is_action_pressed("interact") and not _weapon_hands(event):
 		player.interact()
+	elif event.is_action_pressed("smoke") and player.vehicle == null:
+		player.smoke()   # on foot only: in the air the same pad button drops flares
 	elif event.is_action_pressed("camera"):
 		if player.vehicle != null:
 			player.vehicle.toggle_camera()
@@ -255,6 +257,7 @@ func _weapon_hands(event: InputEvent) -> bool:
 
 
 func _process(delta: float) -> void:
+	player.hold_pose("phone" if phone.is_open else "typing" if computer.visible else "")
 	# It rains everywhere outdoors; the penthouse room and the street under the Crown's deck are dry.
 	var p := player.global_position
 	var dry: bool = world.indoors(p) or (world.vfx != null and world.vfx.sheltered(p))
@@ -313,8 +316,8 @@ func _help_line(driving: bool, flying: bool) -> String:
 		if driving:
 			return "L-stick steer   RT gas   LT brake   %s handbrake (drift)   %s view   %s get out" % [
 				k.call("jump"), k.call("camera"), k.call("interact")]
-		return "L-stick move   R-stick look   %s run   %s jump   %s use   %s view   %s phone   Start free mouse" % [
-			k.call("sprint"), k.call("jump"), k.call("interact"), k.call("camera"), k.call("phone")]
+		return "L-stick move   R-stick look   %s run   %s jump   %s use   %s view   %s phone%s   Start free mouse" % [
+			k.call("sprint"), k.call("jump"), k.call("interact"), k.call("camera"), k.call("phone"), _smoke_help()]
 	if phone.is_open:
 		return "W/S select   E choose   Esc back   Tab put the phone away"
 	if flying and not player.vehicle.is_on_floor():
@@ -325,7 +328,16 @@ func _help_line(driving: bool, flying: bool) -> String:
 		return "W/S thrust   A/D turn   Space up   Shift down   C view   E get out (stopped on the ground)"
 	if driving:
 		return "WASD drive   S brake   Space handbrake (drift)   E get out"
-	return "WASD move   Shift run   Space jump   E use   C view   Tab phone   Esc free mouse"
+	return "WASD move   Shift run   Space jump   E use   C view   Tab phone%s   Esc free mouse" % _smoke_help()
+
+
+## "   G smoke (7)" while there are cigarettes in the pack or one in hand, else nothing.
+func _smoke_help() -> String:
+	if player.smoking > 0.0:
+		return "   %s put it out" % Game.prompt_key("smoke")
+	if Game.cigs > 0:
+		return "   %s smoke (%d)" % [Game.prompt_key("smoke"), Game.cigs]
+	return ""
 
 
 ## The controls in the air, for HOVER or JET mode and the device in use.
@@ -351,6 +363,7 @@ func _air_help(car) -> String:
 # LOWLIGHT_LOOK="x,z" faces the player toward a point; LOWLIGHT_VIEW=first uses first person on foot.
 # LOWLIGHT_CLIP="walk,0.3" freezes the player's body at that moment of a clip.
 # LOWLIGHT_TURN=degrees turns the player's body (0 faces the third-person camera).
+# LOWLIGHT_SMOKE=1 starts with a lit cigarette in hand (and a pack).
 # LOWLIGHT_PAD=1 starts with pad prompts and help line showing, as if a pad had just been used.
 # LOWLIGHT_JOB=1 starts with the first contract on the board accepted.
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
@@ -429,6 +442,9 @@ func _debug_screenshot() -> void:
 	var clip := OS.get_environment("LOWLIGHT_CLIP")   # "name,seconds": freeze the body on one moment of a clip
 	if clip != "" and player.hero != null and not player.hero.hold:
 		player.hero.pose(clip.get_slice(",", 0), float(clip.get_slice(",", 1)))
+	if OS.get_environment("LOWLIGHT_SMOKE") != "" and player.smoking <= 0.0:
+		Game.cigs = maxi(Game.cigs, 1)
+		player.smoke()
 	var turn := OS.get_environment("LOWLIGHT_TURN")   # degrees: turns the player's body in third person
 	if turn != "" and player.hero != null:
 		player.hero.rotation.y = deg_to_rad(float(turn))

@@ -8,6 +8,8 @@ const SAVE_PATH := "user://save.json"
 const RENT := 40
 const FOOD_COST := 12
 const HOME_FOOD_COST := 6      # eating from your own fridge is cheaper than the stall
+const CIG_PACK_COST := 14      # a pack from a cigarette machine
+const CIG_PACK := 10           # cigarettes in a pack
 const LEASE_TOTAL := 4000      # buy the penthouse outright and the nightly rent stops
 const LEASE_STEP := 250
 ## Courier ranks: [deliveries needed, title]. Each rank adds 15% to every fee.
@@ -27,6 +29,7 @@ var deliveries := 0
 var best_drift := 0
 var poker_wins := 0
 var drops := {}
+var cigs := 0                  # cigarettes carried; the smoke control lights one (player.gd)
 ## Housing writes these after a night in a furnished home. 1 is ordinary hunger.
 var comfort_hunger := 1.0
 var comfort_pay := 0.0
@@ -82,6 +85,8 @@ const BINDINGS := {
 	"sprint": {"key": KEY_SHIFT, "pad": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_LEFT_STICK]},
 	"jump": {"key": KEY_SPACE, "pad": [JOY_BUTTON_A, JOY_BUTTON_RIGHT_SHOULDER]},
 	"interact": {"key": KEY_E, "pad": [JOY_BUTTON_X]},
+	# On foot only; in the air D-pad down is flares (main.gd decides which).
+	"smoke": {"key": KEY_G, "pad": [JOY_BUTTON_DPAD_DOWN]},
 	"camera": {"key": KEY_C, "pad": [JOY_BUTTON_Y]},
 	"phone": {"key": KEY_TAB, "pad": [JOY_BUTTON_DPAD_UP, JOY_BUTTON_BACK]},
 	"ui_cancel": {"key": KEY_ESCAPE, "pad": [JOY_BUTTON_START]},
@@ -280,6 +285,25 @@ func buy_food() -> void:
 	message.emit("Hot noodles. -%d cr" % FOOD_COST)
 
 
+func buy_cigs() -> void:
+	if credits < CIG_PACK_COST:
+		message.emit("Not enough credits.")
+		return
+	credits -= CIG_PACK_COST
+	cigs += CIG_PACK
+	message.emit("A pack of %d. -%d cr" % [CIG_PACK, CIG_PACK_COST])
+	save_game()
+
+
+## Takes one cigarette from the pack; false (and a message) when there are none.
+func take_cig() -> bool:
+	if cigs <= 0:
+		message.emit("No cigarettes. Machines stand by the noodle counters.")
+		return false
+	cigs -= 1
+	return true
+
+
 func sleep(passed_out := false) -> void:
 	day += 1
 	minutes = WAKE_MINUTE + (180.0 if passed_out else 0.0)
@@ -390,7 +414,7 @@ func save_game() -> void:
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
 		"best_drift": best_drift, "poker_wins": poker_wins, "drops": drops,
-		"housing": housing, "audio": audio, "cheats": cheats,
+		"housing": housing, "audio": audio, "cheats": cheats, "cigs": cigs,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -422,6 +446,7 @@ func load_game() -> void:
 	flight_assist = bool(data.get("flight_assist", flight_assist))
 	best_drift = int(data.get("best_drift", best_drift))
 	poker_wins = int(data.get("poker_wins", poker_wins))
+	cigs = maxi(0, int(data.get("cigs", cigs)))
 	var raw_drops = data.get("drops", {})
 	drops = raw_drops if typeof(raw_drops) == TYPE_DICTIONARY else {}
 	var levels = data.get("audio", {})

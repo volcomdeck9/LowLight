@@ -964,6 +964,7 @@ func _courier_points() -> void:
 		drop.name = place[0]
 		drop.set_meta("prompt", w._drop_prompt.bind(drop))
 		drop.set_meta("action", w._drop_use.bind(drop))
+		drop.set_meta("gesture", "interact")
 		w.drop_points.append(drop)
 		_light(pos + Vector3(-1.2, 1.0, 0.0), green, 0.6)
 	var amber: Color = w.NEON[2]
@@ -972,4 +973,5 @@ func _courier_points() -> void:
 			w.mat(Tex.panel(rng, Color(0.22, 0.22, 0.27), amber), w.face_uv(1, 1)), true)
 		terminal.set_meta("prompt", w.job_prompt)
 		terminal.set_meta("action", w.take_job.bind(pos))
+		terminal.set_meta("gesture", "interact")
 		_light(pos + Vector3(1.4, 0.8, 0.0), amber, 1.0)

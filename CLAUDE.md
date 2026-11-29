@@ -4,7 +4,7 @@ Single-player life sim in a neon sci-fi dystopia, rendered in a PS1 style.
 Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the game design.
 
 ## Run
-Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc; C switches
+Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc, G smoke (pad D-pad down, on foot); C switches
 view (third/first person on foot, outside/cockpit in the hover car). Tab pulls up the phone
 (on foot): W/S select, E or Enter choose, Esc back, Tab puts it away.
 Gamepad (any standard pad, used alongside keyboard and mouse): left stick move/steer, right stick
@@ -142,7 +142,25 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/player.gd` - player controller with a third-person camera (default) and a
   first-person one, interaction raycast, getting in and out of vehicles.
 - `scripts/hero.gd` - the player's stand-in body (`models/hero.scn`): idle, walk, run and
-  jump clips, turned to face the way he moves. Drawn like the street characters.
+  jump clips, turned to face the way he moves, plus the gesture clips below (`has`, `once`). Drawn like the
+  street characters. Carries the cigarette (`show_cig`, moved to the RightHand bone each frame; drawn about
+  twice life size so it reads at 320x240).
+- Gestures (player.gd): `perform(clip, then, lock, spot, from, time)` plays one; with no such clip in hero.scn
+  the action just happens, so a missing clip never breaks anything. An interactable opts in with metas:
+  `gesture` (clip), `gesture_time`, `gesture_first` (play, then run the action: the bed), `gesture_spot`
+  (Vector4 feet + heading: lie on the bed) and `gesture_from` (negative = from the end). Wired: sit_idle
+  (seated), typing / phone (held while the computer / phone is up, `hold_pose` from main.gd), lie_down (bed),
+  fridge, eat (counters), interact (terminals, drops, cigarette machines), rail_lean (standing still at
+  something waist-high, `_at_rail`), idle_look / idle_stretch / idle_chill (now and then when still), hard_landing
+  (landing faster than HARD_FALL), walk_rain (walking outdoors), smoke, turn_left / turn_right (setting off
+  more than TURN_FROM behind). sit_ledge is imported but used by nothing yet. Clips come from
+  tools/import_anims.gd; sources: ActionForge (CC0) and Mixamo, on the Y Bot.
+- Smoking: `Game.cigs` (saved), `Game.buy_cigs` / `take_cig`, the "smoke" action (G, pad D-pad down; on foot
+  only, the same button is flares in the air). `player.smoke()` lights one for SMOKE_TIME (or puts it out);
+  smoke puffs go through `world.vfx.steam.puff`. No effect on stats.
+- `scripts/cig_machines.gd` - the cigarette machines (13): ward noodle stall, Harbour Tower lobby, one by each
+  usable market counter. Placed after the world is built at the first clear spot from a fixed list (physics
+  overlap test, no RNG draws), so nothing else moves.
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
   from cross-section tables, shared neon trim, chase camera. Ground cars keep momentum
   (`vel`) separate from heading; sideways grip drops when the tyres let go (handbrake or a
@@ -390,3 +408,5 @@ family, loft, dock, corp, duplex, highrise, skyhold, den, vat, squat, hostel, ho
 buys the fifth listing and opens decorate mode, `LOWLIGHT_HOUSING_TEST=1` runs `homes._self_test`. The self-test
 buys, places and saves, and wipes the save file (`_wipe_save`): never run it against a save worth keeping.
 `LOWLIGHT_DRIFT=1` (with `LOWLIGHT_SHOT`) drives a scripted handbrake turn for a picture.
+`LOWLIGHT_SMOKE=1` starts with a lit cigarette. Gesture and smoking tests: /home/claude/atests/cigs_test.gd
+(headless, writes and reloads the save: delete it after), bed_shot.gd and machine_shot.gd (pictures, xvfb).
