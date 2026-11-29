@@ -30,8 +30,8 @@ view (third/first person on foot, outside/cockpit in the hover car).
   material (`_box`). Add new set dressing here.
 - `scripts/player.gd` - player controller with a third-person camera (default) and a
   first-person one, interaction raycast, getting in and out of vehicles.
-- `scripts/hero.gd` - the player's stand-in body (`models/hero.scn`): idle, walk and jog
-  clips, turned to face the way he moves. Drawn like the street characters.
+- `scripts/hero.gd` - the player's stand-in body (`models/hero.scn`): idle, walk, run and
+  jump clips, turned to face the way he moves. Drawn like the street characters.
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
   from cross-section tables, shared neon trim, chase camera. Ground cars keep momentum
   (`vel`) separate from heading; sideways grip drops when the tyres let go (handbrake or a
@@ -59,7 +59,8 @@ view (third/first person on foot, outside/cockpit in the hover car).
   Rerun it after changing the FBX or the reference images.
 - `tools/bake_hero.gd` - builds `models/hero.scn` from the rigged source GLB (not in the
   repo): projects `tools/ref/hero_front.png` onto the model as vertex colours and keeps
-  three on-the-spot clips. The rig is Z-up, so root motion is removed in scene space; each
+  an idle pose, walk and run loops and a jump (run and jump are converted from separate
+  Mixamo FBX files). The rig is Z-up, so root motion is removed in scene space; each
   clip records its natural ground speed, which `hero.move` uses to keep the feet from sliding.
 - `tools/bake_figure.gd` - turns a textured, unrigged model into a vertex-coloured mesh
   (subdivides it, samples the texture, drops the UVs). Made `models/droid.res`, the TV-headed

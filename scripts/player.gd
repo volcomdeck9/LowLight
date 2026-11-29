@@ -75,6 +75,8 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		if Input.is_action_just_pressed("jump"):
 			velocity.y = JUMP
+			if hero != null:
+				hero.jump()
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
@@ -85,9 +87,12 @@ func _physics_process(delta: float) -> void:
 	if hero != null:
 		hero.visible = third
 		if moving:
-			# The body turns to face the way it is walking.
+			# The body turns to face the way it is going.
 			hero.rotation.y = lerp_angle(hero.rotation.y, atan2(input.x, input.y), minf(1.0, 10.0 * delta))
-			hero.move("jog" if Input.is_action_pressed("sprint") else "walk", sp)
+		if hero.clip == "jump" and not is_on_floor():
+			pass   # in the air: let the jump play out
+		elif moving:
+			hero.move("run" if Input.is_action_pressed("sprint") else "walk", sp)
 		else:
 			hero.play("idle", 1.0)
 	_place_camera()

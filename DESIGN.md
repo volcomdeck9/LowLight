@@ -40,7 +40,8 @@ way up from courier to owning a piece of the ward.
   and rain; air traffic in fixed lanes; haze that thins as you climb.
 - The hover car can fly anywhere over the island and sea (ceiling 320 m, airspace limit
   640 m from the centre) and set down on the water.
-- A stand-in player body with a third-person camera (C switches to first person).
+- A stand-in player body with a third-person camera (C switches to first person): idle, walk, run (Shift)
+  and a running jump (Space).
 - Two more vehicles south of the apartment: PETREL, a tilt-wing flyer, and LANCE, an
   open-wheel track car.
 

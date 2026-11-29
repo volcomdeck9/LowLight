@@ -1,6 +1,6 @@
 extends Node3D
-## The player's stand-in body, seen in the third-person view. Built from
-## models/hero.scn (tools/bake_hero.gd): a full-detail model with colours baked
+## The player's stand-in body, seen in the third-person view (idle, walk, run,
+## jump). Built from models/hero.scn (tools/bake_hero.gd): a full-detail model with colours baked
 ## into its vertices, drawn like the street characters: no vertex wobble,
 ## smooth animation and a strong base light.
 
@@ -53,6 +53,7 @@ func setup(world) -> void:
 		ground[name] = _measure_ground(name)
 		# How fast each clip's feet cover ground at this body's size.
 		pace[name] = float(anim.get_animation(name).get_meta("speed", 0.0)) * scale_factor
+	ground["jump"] = ground["run"]   # feet are off the floor for most of it; stand where the run stands
 	play("idle", 1.0)
 
 
@@ -97,3 +98,15 @@ func pose(name: String, at: float) -> void:
 func move(name: String, speed: float) -> void:
 	var natural: float = pace.get(name, 0.0)
 	play(name, clampf(speed / natural, 0.6, 1.8) if natural > 0.05 else 1.0)
+
+
+## Starts the jump clip from its first frame. It does not loop; the player
+## script goes back to idle, walk or run once he lands.
+func jump() -> void:
+	if hold:
+		return
+	clip = "jump"
+	anim.speed_scale = 1.0
+	anim.play("jump", 0.08)
+	anim.seek(0.0)
+	model.position.y = -float(ground["jump"]) * scale_factor

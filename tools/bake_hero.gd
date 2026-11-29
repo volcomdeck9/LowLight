@@ -3,7 +3,7 @@ extends SceneTree
 ## (Mixamo skeleton, five clips). It paints the model by projecting the front
 ## reference drawing onto it and storing the result as vertex colours, the same
 ## treatment the street characters got, drops the texture and UVs, and keeps
-## three on-the-spot loops: idle, walk and jog.
+## an idle pose, on-the-spot walk and run loops, and a jump.
 ##
 ## The source GLB (15 MB) is not in this repo. To rerun: put it in a scratch
 ## Godot project as textured.glb, copy this script there, let Godot import it
@@ -17,7 +17,10 @@ const FLIP := false   # true if the model faces -Z
 const HEAD := 0.13    # share of the height above the chin
 const HEM := 0.49     # share of the height above the shirt hem
 ## Output clip -> [source clip, loops in place]
-const CLIPS := {"walk": "StandardWalk", "jog": "Walking", "idle": "StartWalking"}
+const CLIPS := {"walk": "StandardWalk", "idle": "StartWalking"}
+## Clips that came later as separate Mixamo FBX files for the same rig (also not
+## in the repo): output clip -> file in the scratch project.
+const EXTRA := {"run": "res://running.fbx", "jump": "res://running_jump.fbx"}
 
 
 func _init() -> void:
@@ -89,6 +92,12 @@ func _init() -> void:
 		an.loop_mode = Animation.LOOP_LINEAR
 		library.add_animation(name, an)
 		print("## clip ", name, " length ", an.length, " speed ", an.get_meta("speed", 0.0))
+	for name in EXTRA:
+		var an := _from_fbx(EXTRA[name], String(scene.get_path_to(skeleton)))
+		_in_place(an, to_scene, name == "jump")
+		an.loop_mode = Animation.LOOP_NONE if name == "jump" else Animation.LOOP_LINEAR
+		library.add_animation(name, an)
+		print("## clip ", name, " length ", an.length, " speed ", an.get_meta("speed", 0.0), " takeoff ", an.get_meta("takeoff", -1.0), " landing ", an.get_meta("landing", -1.0))
 	for lib in player.get_animation_library_list():
 		player.remove_animation_library(lib)
 	player.add_animation_library("", library)
@@ -101,12 +110,47 @@ func _init() -> void:
 	quit()
 
 
-## Holds the hips over the origin and records how fast the walk covered ground
-## (metres per second at the model's own scale) as the clip's "speed" meta.
+## Reads the one clip in a Mixamo FBX and rewrites it for this model's skeleton.
+## The FBX import is upright and in metres; this skeleton is Z-up and in
+## centimetres. Only the hips are affected (every other bone turns relative to
+## its parent): their position is re-axised and scaled, and their rotation gets
+## the same quarter turn about X in front of it.
+func _from_fbx(file: String, skeleton_path: String) -> Animation:
+	var scene: Node = load(file).instantiate()
+	var player: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
+	var src: Animation = player.get_animation(player.get_animation_list()[0])
+	var turn := Quaternion(Vector3.RIGHT, -PI / 2.0)
+	var out := Animation.new()
+	out.length = src.length
+	for t in src.get_track_count():
+		var kind := src.track_get_type(t)
+		if kind != Animation.TYPE_POSITION_3D and kind != Animation.TYPE_ROTATION_3D:
+			continue
+		var bone := String(src.track_get_path(t)).get_slice(":", 1)
+		var hips := bone.ends_with("Hips")
+		var i := out.add_track(kind)
+		out.track_set_path(i, skeleton_path + ":" + bone)
+		for k in src.track_get_key_count(t):
+			var at := src.track_get_key_time(t, k)
+			if kind == Animation.TYPE_POSITION_3D:
+				var p: Vector3 = src.track_get_key_value(t, k)
+				out.position_track_insert_key(i, at, Vector3(p.x, p.z, -p.y) * 100.0 if hips else p * 100.0)
+			else:
+				var q: Quaternion = src.track_get_key_value(t, k)
+				out.rotation_track_insert_key(i, at, turn * q if hips else q)
+	scene.free()
+	return out
+
+
+## Holds the hips over the origin and records how fast the clip covered ground
+## (metres per second at the model's own scale) as its "speed" meta.
 ## The skeleton is not upright in its own space (this rig is Z-up, in
 ## centimetres), so "sideways and forward" is worked out in the scene's space;
 ## the up-and-down bob of the hips is kept.
-func _in_place(an: Animation, to_scene: Transform3D) -> void:
+## For a jump (`level` true) the rise is taken out as well, because the game
+## lifts the body itself; the moments the feet leave and return are recorded
+## as "takeoff" and "landing".
+func _in_place(an: Animation, to_scene: Transform3D, level := false) -> void:
 	var back := to_scene.affine_inverse()
 	for t in an.get_track_count():
 		if an.track_get_type(t) != Animation.TYPE_POSITION_3D or not String(an.track_get_path(t)).ends_with("Hips"):
@@ -115,9 +159,19 @@ func _in_place(an: Animation, to_scene: Transform3D) -> void:
 		var first: Vector3 = to_scene * (an.track_get_key_value(t, 0) as Vector3)
 		var last: Vector3 = to_scene * (an.track_get_key_value(t, n - 1) as Vector3)
 		an.set_meta("speed", Vector2(last.x - first.x, last.z - first.z).length() / an.length)
+		var takeoff := -1.0
+		var landing := -1.0
 		for k in n:
 			var p: Vector3 = to_scene * (an.track_get_key_value(t, k) as Vector3)
-			an.track_set_key_value(t, k, back * Vector3(first.x, p.y, first.z))
+			if level and p.y > first.y + 0.08:
+				if takeoff < 0.0:
+					takeoff = an.track_get_key_time(t, k)
+				landing = an.track_get_key_time(t, k)
+			an.track_set_key_value(t, k, back * Vector3(first.x, minf(p.y, first.y) if level else p.y, first.z))
+		if level:
+			an.set_meta("takeoff", takeoff)
+			an.set_meta("landing", landing)
+			print("##   jump rise ", takeoff, " to ", landing)
 
 
 ## The first pose of a clip, held: used as the standing idle.
