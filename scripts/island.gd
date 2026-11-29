@@ -16,6 +16,7 @@ const Facades := preload("res://scripts/facades.gd")
 const Stalls := preload("res://scripts/stalls.gd")
 const Upper := preload("res://scripts/upper.gd")
 const Avenues := preload("res://scripts/avenues.gd")
+const GroundFloor := preload("res://scripts/groundfloor.gd")
 
 const LO := -6               # first and last lattice cell on each axis
 const HI := 11
@@ -50,11 +51,13 @@ var upper := Upper.new()     # the Crown's raised street level (upper.gd)
 var avenues := Avenues.new() # the boulevard, roundabout, crescent and plaza cut across the grid (avenues.gd)
 var towers: Array = []       # downtown tower parts as they are built: {"kind", "box": AABB} (see _mark)
 var sink := Callable()       # while set, _batch takes its surfaces from here (upper.gd's own light patches)
+var gf := GroundFloor.new()  # ground floors: buildings are noted as they go up, dressed at the end (groundfloor.gd)
 
 
 func build(world) -> void:
 	w = world
 	rng.seed = 60606
+	gf.setup(self)
 	centre = Vector3(w.block_centre(0) + 2.5 * w.PITCH, 0.0, w.block_centre(0) + 2.5 * w.PITCH)
 	_plan()
 	_materials()
@@ -88,6 +91,7 @@ func build(world) -> void:
 	_courier_points()
 	avenues.finish()
 	upper.build()
+	gf.dress()
 	_commit()
 	_air_traffic()
 
@@ -570,10 +574,12 @@ func _sign(x: float, z: float, wd: float, dp: float, a: float, b: float) -> void
 	if rng.randf() < 0.5:
 		p = Vector3(x + a * (wd / 2.0 + 0.12), y, z)
 		_box("sign%d" % i, p, Vector3(0.2, sh, sw), 0.0)
+		gf.avoid(p, Vector3(0.2, sh, sw))
 		p.x += a * 1.5
 	else:
 		p = Vector3(x, y, z + b * (dp / 2.0 + 0.12))
 		_box("sign%d" % i, p, Vector3(sw, sh, 0.2), 0.0)
+		gf.avoid(p, Vector3(sw, sh, 0.2))
 		p.z += b * 1.5
 	if rng.randf() < 0.45:
 		_light(p, w.NEON[i], 1.3)
@@ -595,6 +601,7 @@ func _mid_block(cell: Vector2i) -> void:
 			var key := _pick("mid")
 			var pos := Vector3(c.x, h / 2.0, c.z + s * (lot - 3.9))
 			_box(key, pos, Vector3(lot * 2.0, h, 7.8), 5.0, true, "roof")
+			gf.note(pos, Vector3(lot * 2.0, h, 7.8), "mid")
 			_roof(Vector3(pos.x, h, pos.z), lot * 2.0, 7.8)
 			_sign(pos.x, pos.z, lot * 2.0, 7.8, s, s)
 			if h > 40.0:
@@ -612,6 +619,7 @@ func _mid_block(cell: Vector2i) -> void:
 			var x: float = c.x + a * (lot - wd / 2.0)
 			var z: float = c.z + b * (lot - dp / 2.0)
 			_box(_pick("mid"), Vector3(x, h / 2.0, z), Vector3(wd, h, dp), 5.0, true, "roof")
+			gf.note(Vector3(x, h / 2.0, z), Vector3(wd, h, dp), "mid")
 			_roof(Vector3(x, h, z), wd, dp)
 			if rng.randf() < 0.65:
 				_sign(x, z, wd, dp, a, b)
@@ -663,6 +671,8 @@ func _stepped(c: Vector3, base: float, height: float, key: String, neon: int, ti
 		_box(key, c + Vector3(0, y + th / 2.0, 0), Vector3(size, th, size), 5.0, true, "roof")
 		_box("neon%d" % neon, c + Vector3(0, y + th - 0.3, 0), Vector3(size + 0.3, 0.5, size + 0.3), 0.0)
 		_mark("tier", c + Vector3(0, y + th / 2.0, 0), Vector3(size, th, size))
+		if t == 0:
+			gf.note(c + Vector3(0, th / 2.0, 0), Vector3(size, th, size), "core")
 		_mark("fixture", c + Vector3(0, y + th - 0.3, 0), Vector3(size + 0.3, 0.5, size + 0.3))
 		y += th
 		size *= 0.72
@@ -697,7 +707,7 @@ func _core_block(cell: Vector2i) -> void:
 ## comes out exactly as it did before the block was given over to something else.
 ## Returns the lights it would have added: {"pos": [Vector3], "col": [Vector3]}.
 func _discard(build: Callable) -> Dictionary:
-	var keep := [chunks, lights_pos, lights_col, towers]
+	var keep := [chunks, lights_pos, lights_col, towers, gf.hold()]
 	chunks = {}
 	lights_pos = []
 	lights_col = []
@@ -710,6 +720,7 @@ func _discard(build: Callable) -> Dictionary:
 	lights_pos = keep[1]
 	lights_col = keep[2]
 	towers = keep[3]
+	gf.release(keep[4])
 	return thrown
 
 
@@ -751,6 +762,8 @@ func _core_tower(cell: Vector2i) -> void:
 		_box(key, c + Vector3(0, h2 / 2.0, 5.2), Vector3(17.0, h2, 6.6), 5.0, true, "roof")
 		_mark("slab", c + Vector3(0, h1 / 2.0, -5.2), Vector3(17.0, h1, 6.6))
 		_mark("slab", c + Vector3(0, h2 / 2.0, 5.2), Vector3(17.0, h2, 6.6))
+		gf.note(c + Vector3(0, h1 / 2.0, -5.2), Vector3(17.0, h1, 6.6), "core")
+		gf.note(c + Vector3(0, h2 / 2.0, 5.2), Vector3(17.0, h2, 6.6), "core")
 		var by := minf(h1, h2) * rng.randf_range(0.5, 0.8)
 		var bridge := c + Vector3(rng.randf_range(-5.0, 5.0), by, 0)
 		_box("metal", bridge, Vector3(3.0, 2.6, 3.8), 2.0)
@@ -771,6 +784,7 @@ func _dock_block(cell: Vector2i) -> void:
 		var size := Vector3(17.0, h, 11.0) if along_x else Vector3(11.0, h, 17.0)
 		var off := Vector3(0, 0, -3.0) if along_x else Vector3(-3.0, 0, 0)
 		_box(_pick("dock"), c + off + Vector3(0, h / 2.0, 0), size, 5.0, true, "roof")
+		gf.note(c + off + Vector3(0, h / 2.0, 0), size, "dock")
 		for k in 3:   # a row of roof lights
 			var along := (float(k) - 1.0) * 5.0
 			_box("lamp", c + off + Vector3(along if along_x else 0.0, h + 0.08, 0.0 if along_x else along), Vector3(2.4, 0.16, 1.0) if along_x else Vector3(1.0, 0.16, 2.4), 0.0)
@@ -819,6 +833,8 @@ func _spire(cell: Vector2i) -> void:
 		_box(keys[t], c + Vector3(0, y + h / 2.0, 0), Vector3(s, h, s), 5.0, true, "roof")
 		_box("neon0", c + Vector3(0, y + h - 0.4, 0), Vector3(s + 0.6, 0.8, s + 0.6), 0.0)
 		_mark("spire", c + Vector3(0, y + h / 2.0, 0), Vector3(s, h, s))
+		if t == 0:
+			gf.note(c + Vector3(0, h / 2.0, 0), Vector3(s, h, s), "core", "spire")
 		_mark("fixture", c + Vector3(0, y + h - 0.4, 0), Vector3(s + 0.6, 0.8, s + 0.6))
 		for a in [-1.0, 1.0]:
 			for b in [-1.0, 1.0]:
@@ -848,6 +864,8 @@ func _ziggurat(cell: Vector2i) -> void:
 	for t in 6:
 		var h := 14.0
 		_box("facade11" if t % 2 == 0 else "facade12", c + Vector3(0, y + h / 2.0, 0), Vector3(size, h, size), 5.0, true, "roof")
+		if t == 0:
+			gf.note(c + Vector3(0, h / 2.0, 0), Vector3(size, h, size), "mid")
 		_box("neon2", c + Vector3(0, y + h + 0.15, 0), Vector3(size + 0.2, 0.3, size + 0.2), 0.0)
 		y += h
 		size -= 3.0
@@ -933,6 +951,7 @@ func _air_traffic() -> void:
 func _home_tower(cell: Vector2i) -> void:
 	var c := _centre_of(cell)
 	_box("facade1", c + Vector3(0, 29.0, 0), Vector3(16.0, 58.0, 16.0), 5.0, true, "roof")
+	gf.note(c + Vector3(0, 29.0, 0), Vector3(16.0, 58.0, 16.0), "core", "home")
 	_box("concrete", c + Vector3(0, 58.9, 0), Vector3(16.6, 1.8, 16.6), 2.0, true)
 	_box("neon2", c + Vector3(0, 57.9, 0), Vector3(16.8, 0.3, 16.8), 0.0)
 	# Brackets under the landing pad.

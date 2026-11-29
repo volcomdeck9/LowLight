@@ -11,6 +11,7 @@ extends RefCounted
 
 const Tex := preload("res://scripts/textures.gd")
 const Vend := preload("res://scripts/vending.gd")
+const GroundFloor := preload("res://scripts/groundfloor.gd")
 
 const WALL := 8.5      # block centre to building face
 const EDGE := 10.0     # block centre to kerb
@@ -22,6 +23,7 @@ var batches := {}      # ShaderMaterial -> SurfaceTool
 var reserved: Array[Vector3] = []
 var m := {}            # named materials
 var lamp_count := 0
+var gf_props: Array[Vector3] = []   # props stood against the walls, for groundfloor.gd
 
 
 func build(world) -> void:
@@ -38,6 +40,7 @@ func build(world) -> void:
 	_furniture()
 	_overhead()
 	_alleys()
+	GroundFloor.new().ward(self)
 	for material in batches:
 		var mi := MeshInstance3D.new()
 		mi.mesh = batches[material].commit()
@@ -265,10 +268,12 @@ func _face(t: Dictionary, on_x: bool, plane: float, centre: float, width: float,
 		var along := rng.randf_range(-1.0, 1.0) * (width - sw - 0.6) / 2.0
 		_box(m["shops"][rng.randi() % m["shops"].size()], at.call(along, 1.25, 0.05), sized.call(sw, 2.5, 0.1), 0.0)
 		_box(m["awnings"][rng.randi() % m["awnings"].size()], at.call(along, 2.72, 0.5), sized.call(sw + 0.3, 0.08, 1.0), 1.0)
+		t["gf_" + ("x" if on_x else "z")] = [along, sw]
 	else:
 		var along := rng.randf_range(-1.0, 1.0) * (width / 2.0 - 1.0)
 		_box(m["door"], at.call(along, 1.05, 0.04), sized.call(1.0, 2.1, 0.08), 0.0)
 		_box(m["lamp"], at.call(along, 2.35, 0.08), sized.call(0.3, 0.08, 0.14))
+		t["gf_" + ("x" if on_x else "z")] = [along, 1.0]
 
 	# Air-conditioning units on the lower floors, kept clear of the neon sign.
 	var face_name := "x" if on_x else "z"
@@ -327,6 +332,7 @@ func _furniture() -> void:
 					var p := _on_side(cx, cz, side, along, WALL + 0.42, 0.0)
 					if _is_clear(p, 2.6):
 						_item(p, side)
+						gf_props.append(p)
 				# Bollards at both ends of the kerb.
 				for end in [-9.4, 9.4]:
 					var b := _on_side(cx, cz, side, end, EDGE - 0.45, 0.0)

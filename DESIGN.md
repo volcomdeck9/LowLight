@@ -24,6 +24,10 @@ then work your way up from courier to owning homes and a piece of the city.
 - The look, second pass (in progress): the 3D view is drawn at 960x720 instead of 320x240, so distance reads
   clearly, and surfaces are being repainted at 256x256 (first: road, paving, three building faces, street
   ironwork). Shapes stay low-poly; rain, dither and vertex wobble stay chunky.
+- Ground floors: every building's street-facing bottom storey is dressed as street life (groundfloor.gd): shopfronts,
+  noodle bars, boutiques and glass lobbies downtown, clinics and capsule hotels, roller shutters (some half up),
+  loading bays at the docks, doors to stairs, with piers, fascia sign bands of invented glyphs, awnings, canopies,
+  steps and lit pictogram boxes. About half are lit. Tallow Ward's faces are filled round its existing shops.
 - Test kit: a CHEATS app on the phone (credits, debt, food and energy, deliveries, combat jobs, warp to the map
   waypoint; switches for infinite ammo, infinite boost, an invincible aircraft and no hunger or fatigue; practice
   targets that appear once you are flying). Switches are saved.

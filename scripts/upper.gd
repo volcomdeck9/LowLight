@@ -738,6 +738,7 @@ func _signs() -> void:
 		if not free:
 			continue
 		isl._box("sign%d" % i, pos, size, 0.0)
+		isl.gf.avoid(pos, size)
 		if rng.randf() < 0.5:
 			var out := Vector3(0, 0, -s) if along_x else Vector3(-s, 0, 0)
 			isl._light(pos + out * 1.5, w.NEON[i], 1.2)

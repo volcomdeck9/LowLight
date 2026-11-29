@@ -438,6 +438,7 @@ func _stepped_block(cell: Vector2i) -> void:
 		var h: float = look["h"]
 		var mid := r.get_center()
 		isl._box(look["face"], Vector3(mid.x, h / 2.0, mid.y), Vector3(r.size.x, h, r.size.y), 5.0, true, "roof")
+		isl.gf.note(Vector3(mid.x, h / 2.0, mid.y), Vector3(r.size.x, h, r.size.y), isl.zone[cell], "stepped")
 		if part["first"]:
 			isl._roof(Vector3(mid.x, h, mid.y), r.size.x, r.size.y)    # one roof's worth of parapet and plant per pair
 		if not look["signed"] and rng.randf() < 0.7:

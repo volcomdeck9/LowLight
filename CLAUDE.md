@@ -142,6 +142,20 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   weights in `PIECES` (add a piece there and in `_piece`); one noodle bar per market is a
   usable food counter (`counters`). `dress()` puts props on the pavement of some ordinary
   blocks (`dressed`). Own RNG; materials are keyed `stall_...`.
+- `scripts/groundfloor.gd` - ground floors: the street-facing bottom storey of every building (island.gd's mid towers and
+  slabs, core tiers and slabs, dock sheds, the Spire, the ziggurat, Harbour Tower; avenues.gd's stepped strips; the ward's
+  towers) dressed as bays of shopfront, noodle bar, boutique, lobby, clinic, capsule hotel, shutter, half-up shutter,
+  loading door, closed shop or stair door (`VARIANTS`, weights per district in `ZONES`), with piers, a fascia and sign
+  band, and an awning, canopy or pictogram box. island.gd calls `note(pos, size, zone, kind)` as it puts a building up and
+  `avoid(pos, size)` for each sign it hangs (upper.gd too); `dress()` runs before the island commits and draws into its
+  chunks under keys "gf_fronts" / "gf_kit" (two 512 atlases painted here, cached in user://texcache/gf/). `_discard`
+  holds and releases the notes so thrown-away blocks are not dressed. The ward: detail.gd records its shop or door span
+  per face (`gf_x` / `gf_z` on the tower) and its wall props (`gf_props`), then `ward(detail)` fills the rest into
+  detail.gd's batches. Every choice is a hash of the building's position, side and bay (`_h`): no random numbers, so
+  nothing else moves. Nothing is solid; a bay goes flat where a prop, lamp post or column stands close (`_room`).
+  Faces at least `STREET_FACE` from the block centre front a street (avenues strips: if open ground is ahead).
+  Lights: one island `_light` per `LIGHT_EVERY` faces with a lit bay; none in the ward. `LOWLIGHT_GF=off` leaves them
+  out (before/after pictures), `LOWLIGHT_GF_STATS=1` prints counts and timings. Not done: the Crown deck's level (y = 12).
 - `scripts/facades.gd` - the 23 building face textures, each tagged with the districts it
   suits. The ward uses the `mid` ones. Add new faces here and list them in `all()`.
 - `scripts/detail.gd` - the detail pass, run after the district is built: kerbs, road
@@ -399,6 +413,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   surface (lit top-left edges, shadows under sills, stains). One-off features (a grate, a manhole, a patch)
   do not go in a tiling texture: they repeat. Make them pieces and place them (`island._street_iron`,
   `detail._street_iron`) from a hash of the cell, never from a shared RNG.
+- Street level is dressed by groundfloor.gd: a new building calls `gf.note` (and a sign on its wall `gf.avoid`) so its
+  bottom storey gets a ground floor; do not paint shopfronts into a tiling facade texture.
 - Go easy on self-lit pixels. Lit windows are about one in five, the shader shows them at
   `glow` (0.85) and eases that down with distance. A city that is all light reads as noise.
 - Texture alpha 0 means "self-lit pixel". Use it for windows, screens, stripes.
