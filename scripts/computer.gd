@@ -1,6 +1,7 @@
 extends Control
 ## The apartment computer: a cyberdeck console drawn over the game.
-## Modules: STATUS (account, vitals, the lease), JOBS (three courier offers and the combat contract),
+## Modules: STATUS (account, vitals, the lease), JOBS (three courier offers, the combat contract and the
+## pest-control contract),
 ## POKER (five-card draw for credits) and HOMES (hands over to the housing board, scripts/housing).
 ## Game time is paused while it is open. main.gd forwards key presses here.
 ##
@@ -11,6 +12,7 @@ extends Control
 signal closed
 
 const Poker := preload("res://scripts/poker.gd")
+const Foot := preload("res://scripts/foot.gd")
 const HEAD := preload("res://fonts/ChakraPetch-SemiBold.ttf")
 const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
 
@@ -41,8 +43,12 @@ const CARD_TOP := 478.0
 const BETS := [5, 10, 25, 50]
 const MODULES := ["status", "jobs", "poker", "homes"]
 const COMBAT_ROW := 3      # the combat contract sits under the three courier offers on JOBS
-const ROW_PITCH := 118.0
-const ROW_HEIGHT := 104.0
+const PEST_ROW := 4        # ...and the pest-control contract (strays.gd), done on foot, under that
+const ROW_PITCH := 95.0    # five rows fill the panel
+const ROW_HEIGHT := 87.0
+const ROW_TITLE := 34.0    # baselines inside a row: its title...
+const ROW_LABEL := 54.0    # ...its field labels...
+const ROW_VALUE := 76.0    # ...and their values
 
 var mode := "status"
 var world: Node3D          # set by main.gd; the JOBS module reads its contract offers
@@ -115,9 +121,15 @@ func handle_input(event: InputEvent) -> void:
 		if key == KEY_W or key == KEY_UP:
 			pick = maxi(0, pick - 1)
 		elif key == KEY_S or key == KEY_DOWN:
-			pick = mini(COMBAT_ROW, pick + 1)
-		var chosen := key - KEY_1 if key >= KEY_1 and key <= KEY_4 else (pick if key == KEY_ENTER or key == KEY_KP_ENTER else -1)
-		if chosen == COMBAT_ROW and world != null:
+			pick = mini(PEST_ROW, pick + 1)
+		var chosen := key - KEY_1 if key >= KEY_1 and key <= KEY_5 else (pick if key == KEY_ENTER or key == KEY_KP_ENTER else -1)
+		if chosen == PEST_ROW and world != null:
+			if Game.pest >= 0:
+				note = "FINISH THE PEST CONTRACT YOU HAVE FIRST"
+			elif world.strays.accept_offer():
+				close()
+				return
+		elif chosen == COMBAT_ROW and world != null:
 			if Game.sortie >= 0:
 				note = "FINISH THE COMBAT CONTRACT YOU HAVE FIRST"
 			elif world.accept_sortie():
@@ -353,14 +365,15 @@ func _draw_status() -> void:
 		["DELIVERIES", "%d completed" % Game.deliveries + ("" if next == 0 else "   %d to next rank" % next), FG],
 		["BEST DRIFT", "%d pts" % Game.best_drift, FG],
 		["AIR COMBAT", "%d contracts won   %d machines downed" % [Game.sorties_won, Game.kills], FG],
+		["PEST CONTROL", "%d sites cleared   %d strays scrapped" % [Game.pests_won, Game.strays_down], FG],
 		["FLIGHT", "[%s] invert Y: %s     [%s] JET assist: %s" % ["Y" if Game.using_pad else "I", "ON" if Game.invert_y else "OFF",
 			"BACK" if Game.using_pad else "O", "ON" if Game.flight_assist else "OFF"], CYAN],
 	]
 	for i in rows.size():
-		var at := p + Vector2(0, 31 * i)
+		var at := p + Vector2(0, 29 * i)
 		_t(MONO, at, rows[i][0], 15, MUTE)
 		_t(MONO, at + Vector2(200, 0), rows[i][1], 20, rows[i][2])
-		draw_line(at + Vector2(0, 13), at + Vector2(MAIN.size.x - 60, 13), LINE)
+		draw_line(at + Vector2(0, 11), at + Vector2(MAIN.size.x - 60, 11), LINE)
 
 	# The goal: buy the place outright.
 	var g := p + Vector2(0, 318)
@@ -383,7 +396,7 @@ func _draw_status() -> void:
 
 
 func _draw_jobs() -> void:
-	_main_header("NET-02", "COURIER CONTRACTS", AMBER)
+	_main_header("NET-02", "CONTRACTS", AMBER)
 	var p := MAIN.position + Vector2(30, 84)
 	_t(MONO, p, "%s   FEES x%.2f   %d DELIVERED" % [Game.rank_title(), Game.pay_scale(), Game.deliveries], 15, CYAN)
 	if Game.has_parcel:
@@ -397,17 +410,18 @@ func _draw_jobs() -> void:
 		_module(r, 12.0, Color(1, 1, 1, 0.03), LINE2 if Game.has_parcel else AMBER, 1.0)
 		if Game.using_pad and i == pick:
 			_module(r, 12.0, Color(AMBER, 0.12), MAGENTA, 3.0)
-		var w := _pill(r.position + Vector2(18, 16), "%d" % (i + 1), AMBER, true, 18)
-		_t(HEAD, r.position + Vector2(34 + w, 38), str(job["drop"].name), 26, FG)
+		var w := _pill(r.position + Vector2(18, 10), "%d" % (i + 1), AMBER, true, 18)
+		_t(HEAD, r.position + Vector2(34 + w, ROW_TITLE), str(job["drop"].name), 26, FG)
 		var high: bool = job["drop"].position.y > 20.0
-		_pill(r.position + Vector2(r.size.x - 150, 16), "AIR ONLY" if high else "STREET", MAGENTA if high else CYAN)
-		_t(MONO, r.position + Vector2(18, 66), "DISTANCE", 12, MUTE)
-		_t(MONO, r.position + Vector2(18, 90), "%d m" % int(job["dist"]), 20, FG)
-		_t(MONO, r.position + Vector2(200, 66), "FEE", 12, MUTE)
-		_t(MONO, r.position + Vector2(200, 90), "%d cr" % job["pay"], 20, AMBER)
-		_t(MONO, r.position + Vector2(380, 66), "EXPRESS BONUS", 12, MUTE)
-		_t(MONO, r.position + Vector2(380, 90), "+%d cr inside %d s" % [job["bonus"], int(job["time"])], 20, GREEN)
+		_pill(r.position + Vector2(r.size.x - 150, 11), "AIR ONLY" if high else "STREET", MAGENTA if high else CYAN)
+		_t(MONO, r.position + Vector2(18, ROW_LABEL), "DISTANCE", 12, MUTE)
+		_t(MONO, r.position + Vector2(18, ROW_VALUE), "%d m" % int(job["dist"]), 20, FG)
+		_t(MONO, r.position + Vector2(200, ROW_LABEL), "FEE", 12, MUTE)
+		_t(MONO, r.position + Vector2(200, ROW_VALUE), "%d cr" % job["pay"], 20, AMBER)
+		_t(MONO, r.position + Vector2(380, ROW_LABEL), "EXPRESS BONUS", 12, MUTE)
+		_t(MONO, r.position + Vector2(380, ROW_VALUE), "+%d cr inside %d s" % [job["bonus"], int(job["time"])], 20, GREEN)
 	_draw_combat_row(p + Vector2(0, 60 + ROW_PITCH * COMBAT_ROW))
+	_draw_pest_row(p + Vector2(0, 60 + ROW_PITCH * PEST_ROW))
 	if note != "":
 		_t(MONO, p + Vector2(0, 556), note, 16, BAD)
 
@@ -422,16 +436,42 @@ func _draw_combat_row(at: Vector2) -> void:
 	_module(r, 12.0, Color(MAGENTA, 0.05), LINE2 if taken else MAGENTA, 1.0)
 	if Game.using_pad and pick == COMBAT_ROW:
 		_module(r, 12.0, Color(MAGENTA, 0.12), MAGENTA, 3.0)
-	var w := _pill(r.position + Vector2(18, 16), "%d" % (COMBAT_ROW + 1), MAGENTA, true, 18)
+	var w := _pill(r.position + Vector2(18, 10), "%d" % (COMBAT_ROW + 1), MAGENTA, true, 18)
 	var shown: Dictionary = fight.ENCOUNTERS[Game.sortie] if taken else fight.offer
-	_t(HEAD, r.position + Vector2(34 + w, 38), str(shown["title"]), 26, FG)
-	_pill(r.position + Vector2(r.size.x - 150, 16), "ACCEPTED" if taken else "AIR COMBAT", AMBER if taken else MAGENTA)
-	_t(MONO, r.position + Vector2(18, 66), "TARGETS", 12, MUTE)
-	_t(MONO, r.position + Vector2(18, 90), str(shown["brief"]), 17, FG)
-	_t(MONO, r.position + Vector2(560, 66), "BOUNTY", 12, MUTE)
-	_t(MONO, r.position + Vector2(560, 90), "%d cr" % (Game.sortie_pay if taken else int(shown["pay"])), 20, AMBER)
-	_t(MONO, r.position + Vector2(680, 66), "RISK", 12, MUTE)
-	_t(MONO, r.position + Vector2(680, 90), "repairs", 17, BAD)
+	_t(HEAD, r.position + Vector2(34 + w, ROW_TITLE), str(shown["title"]), 26, FG)
+	_pill(r.position + Vector2(r.size.x - 150, 11), "ACCEPTED" if taken else "AIR COMBAT", AMBER if taken else MAGENTA)
+	_t(MONO, r.position + Vector2(18, ROW_LABEL), "TARGETS", 12, MUTE)
+	_t(MONO, r.position + Vector2(18, ROW_VALUE), str(shown["brief"]), 17, FG)
+	_t(MONO, r.position + Vector2(560, ROW_LABEL), "BOUNTY", 12, MUTE)
+	_t(MONO, r.position + Vector2(560, ROW_VALUE), "%d cr" % (Game.sortie_pay if taken else int(shown["pay"])), 20, AMBER)
+	_t(MONO, r.position + Vector2(680, ROW_LABEL), "RISK", 12, MUTE)
+	_t(MONO, r.position + Vector2(680, ROW_VALUE), "repairs", 17, BAD)
+
+
+## The pest-control contract: feral street machines to clear at a site, on foot, with a gun
+## from the phone's ARMS app (strays.gd keeps the offer and runs the job).
+func _draw_pest_row(at: Vector2) -> void:
+	if world == null or world.strays == null:
+		return
+	var pests = world.strays
+	var r := Rect2(at, Vector2(MAIN.size.x - 60, ROW_HEIGHT))
+	var taken: bool = Game.pest >= 0 and Game.pest < pests.SITES.size()
+	_module(r, 12.0, Color(GREEN, 0.04), LINE2 if taken else GREEN, 1.0)
+	if Game.using_pad and pick == PEST_ROW:
+		_module(r, 12.0, Color(GREEN, 0.1), MAGENTA, 3.0)
+	var w := _pill(r.position + Vector2(18, 10), "%d" % (PEST_ROW + 1), GREEN, true, 18)
+	var shown: Dictionary = pests.SITES[Game.pest] if taken else pests.offer
+	_t(HEAD, r.position + Vector2(34 + w, ROW_TITLE), str(shown["title"]), 26, FG)
+	var tag := "ACCEPTED" if taken else "PEST CONTROL"
+	var tag_w := MONO.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
+	_pill(r.position + Vector2(r.size.x - 18.0 - tag_w, 11), tag, AMBER if taken else GREEN)
+	_t(MONO, r.position + Vector2(18, ROW_LABEL), "SITE", 12, MUTE)
+	_t(MONO, r.position + Vector2(18, ROW_VALUE), str(shown["brief"]), 17, FG)
+	_t(MONO, r.position + Vector2(560, ROW_LABEL), "BOUNTY", 12, MUTE)
+	_t(MONO, r.position + Vector2(560, ROW_VALUE), "%d cr" % (Game.pest_pay if taken else int(shown["pay"])), 20, AMBER)
+	var held: String = Game.guns["held"]
+	_t(MONO, r.position + Vector2(680, ROW_LABEL), "ON FOOT", 12, MUTE)
+	_t(MONO, r.position + Vector2(680, ROW_VALUE), str(Foot.GUNS[held]["label"]) if Foot.GUNS.has(held) else "no gun", 17, GREEN if Foot.GUNS.has(held) else BAD)
 
 
 func _draw_poker() -> void:
@@ -532,7 +572,7 @@ func _draw_keys() -> void:
 	if mode == "status":
 		keys = "[L] PAY LEASE INSTALMENT     [TAB] NEXT MODULE     [E] / [ESC] LOG OFF"
 	elif mode == "jobs":
-		keys = "[1]-[4] ACCEPT CONTRACT     [TAB] NEXT MODULE     [E] / [ESC] LOG OFF"
+		keys = "[1]-[5] ACCEPT CONTRACT     [TAB] NEXT MODULE     [E] / [ESC] LOG OFF"
 	if mode == "poker":
 		match poker.state:
 			"bet":
