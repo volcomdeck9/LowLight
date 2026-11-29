@@ -1,21 +1,24 @@
-// Full-screen pass on the low-res 3D view: rain streaks, then 15-bit colour
-// with ordered dithering. Screen touches from vfx.gd (colour fringe, lightning
+// Full-screen pass on the 3D view: rain streaks, then 15-bit colour with ordered
+// dithering. Rain, dither and scanlines sit on `grid`, a coarser grid than the view's
+// own pixels, so they stay chunky whatever resolution the view is drawn at. Screen touches from vfx.gd (colour fringe, lightning
 // glow, vignette, scanlines) each have a strength uniform; 0 switches one off,
 // and all are off unless vfx.gd sets them.
 shader_type canvas_item;
 
 uniform float levels = 31.0;
+// The chunky grid, in cells across and down the frame.
+uniform vec2 grid = vec2(320.0, 240.0);
 uniform float dither_strength = 1.0;
 // 0 = dry (indoors), 1 = steady rain.
 uniform float rain = 0.0;
-// Red and blue drift apart toward the screen edges, by this many 3D pixels at the corners
+// Red and blue drift apart toward the screen edges, by this many grid cells at the corners
 // (growing with the square of the distance from the middle, so the middle stays sharp).
 uniform float fringe = 0.0;
 // How much the sky's lightning lights the upper half of the frame.
 uniform float flash = 0.0;
 // Darkening of the corners.
 uniform float vignette = 0.0;
-// Darkening of the last window row of every 3D pixel row: a CRT's gaps between lines.
+// Darkening of the last quarter of every grid row: a CRT's gaps between lines.
 uniform float scanlines = 0.0;
 
 const mat4 BAYER = mat4(
@@ -39,11 +42,11 @@ float lightning(float time) {
 }
 
 void fragment() {
-	vec2 px = floor(UV / TEXTURE_PIXEL_SIZE);
+	vec2 px = floor(UV * grid);
 	vec4 c = texture(TEXTURE, UV);
 	vec2 centred = UV - 0.5;
 	if (fringe > 0.0) {
-		vec2 shift = centred * dot(centred, centred) * 4.0 * fringe * TEXTURE_PIXEL_SIZE;
+		vec2 shift = centred * dot(centred, centred) * 4.0 * fringe / grid;
 		c.r = texture(TEXTURE, UV + shift).r;
 		c.b = texture(TEXTURE, UV - shift).b;
 	}
@@ -69,8 +72,8 @@ void fragment() {
 	int y4 = int(mod(px.y, 4.0));
 	float d = (BAYER[x][y4] / 16.0 - 0.5) * dither_strength;
 	c.rgb = floor(c.rgb * levels + d + 0.5) / levels;
-	// Applied after the colour depth, at window resolution: one dark row per 3D pixel row.
-	float row = fract(UV.y / TEXTURE_PIXEL_SIZE.y);
+	// Applied after the colour depth, at window resolution: one dark band per grid row.
+	float row = fract(UV.y * grid.y);
 	c.rgb *= 1.0 - scanlines * step(0.75, row);
 	COLOR = c;
 }

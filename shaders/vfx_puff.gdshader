@@ -41,7 +41,7 @@ void vertex() {
 
 void fragment() {
 	float d = texture(puff_tex, UV).r * v_density;
-	if (d < vfx_bayer(FRAGCOORD.xy)) {
+	if (d < vfx_bayer(vfx_cell(FRAGCOORD.xy, VIEWPORT_SIZE))) {
 		discard;
 	}
 	ALBEDO = mix(v_tint, fog_color, v_fog);

@@ -19,6 +19,9 @@ way up from courier to owning a piece of the ward.
 - Debt of 200 cr gets you evicted and the run restarts.
 
 ## Also built
+- The look, second pass (in progress): the 3D view is drawn at 960x720 instead of 320x240, so distance reads
+  clearly, and surfaces are being repainted at 256x256 (first: road, paving, three building faces, street
+  ironwork). Shapes stay low-poly; rain, dither and vertex wobble stay chunky.
 - Test kit: a CHEATS app on the phone (credits, debt, food and energy, deliveries, combat jobs, warp to the map
   waypoint; switches for infinite ammo, infinite boost, an invincible aircraft and no hunger or fatigue; practice
   targets that appear once you are flying). Switches are saved.
