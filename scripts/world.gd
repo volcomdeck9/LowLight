@@ -435,7 +435,7 @@ func _npc_look(outfit: Color, hair: Color, skin: Color) -> ShaderMaterial:
 	return body
 
 
-## The girl in the apartment: the original character in her pink outfit, dancing
+## The girl in the apartment: the original character in her pink outfit, standing
 ## by the bed. She is there whether or not the street characters are switched on.
 func _spawn_roommate() -> void:
 	var Npc = load("res://scripts/npc.gd")
@@ -443,7 +443,7 @@ func _spawn_roommate() -> void:
 	girl.position = APT + Vector3(-0.6, 0.0, -1.1)
 	girl.rotation.y = 0.5
 	add_child(girl)
-	girl.setup(self, rng, _npc_look(Color(0.95, 0.2, 0.55), Color(0.16, 0.09, 0.06), Color(1.0, 1.0, 1.0)), -1, 1.68)
+	girl.setup(self, rng, _npc_look(Color(0.95, 0.2, 0.55), Color(0.16, 0.09, 0.06), Color(1.0, 1.0, 1.0)), Npc.STANDING, 1.68)
 
 
 func _spawn_npcs() -> void:

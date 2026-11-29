@@ -61,6 +61,7 @@ view (third/first person on foot, outside/cockpit in the hover car).
   repo): projects `tools/ref/hero_front.png` onto the model as vertex colours and keeps
   three on-the-spot clips. The rig is Z-up, so root motion is removed in scene space; each
   clip records its natural ground speed, which `hero.move` uses to keep the feet from sliding.
+- `tools/extract_stand.gd` - makes `models/anims/stand.res`, her standing pose.
 - `tools/extract_walks.gd` - turns Mixamo walk FBX files into small on-the-spot loops in
   `models/anims/`. The source FBX files are not in the repo.
 - `scripts/textures.gd` - procedural textures (walls, road, paving, wood, plaster, fabric,

@@ -11,6 +11,8 @@ const WALKS := [
 	preload("res://models/anims/walk_relaxed.res"),
 	preload("res://models/anims/walk_catwalk.res"),
 ]
+const STAND := preload("res://models/anims/stand.res")
+const STANDING := -2   # walk_index for standing still
 const LOD_BIAS := 8.0      # high value = always use the full-detail mesh
 const SOLE := 0.01         # model units between the lowest foot bone and the sole
 const TURN_SPEED := 6.0
@@ -31,7 +33,7 @@ var prev_l := -1
 var target := Vector3.ZERO
 
 
-## walk_index picks an entry of WALKS; -1 means dance on the spot.
+## walk_index picks an entry of WALKS; -1 means dance on the spot, STANDING means stand still.
 func setup(w, rng: RandomNumberGenerator, body: ShaderMaterial, walk_index: int, height: float) -> void:
 	world = w
 	var model: Node3D = MODEL.instantiate()
@@ -64,7 +66,12 @@ func setup(w, rng: RandomNumberGenerator, body: ShaderMaterial, walk_index: int,
 		return
 	anim = players[0]
 	var clip := ""
-	if walk_index >= 0:
+	if walk_index == STANDING:
+		clip = "stand"
+		var library := anim.get_animation_library("")
+		if not library.has_animation(clip):
+			library.add_animation(clip, STAND)
+	elif walk_index >= 0:
 		clip = "walk_%d" % walk_index
 		var library := anim.get_animation_library("")
 		if not library.has_animation(clip):
