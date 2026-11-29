@@ -10,6 +10,7 @@ extends RefCounted
 ## should bump into (vending machines) are separate nodes with collision.
 
 const Tex := preload("res://scripts/textures.gd")
+const Vend := preload("res://scripts/vending.gd")
 
 const WALL := 8.5      # block centre to building face
 const EDGE := 10.0     # block centre to kerb
@@ -344,9 +345,9 @@ func _item(p: Vector3, side: Array) -> void:
 			for n in rng.randi_range(1, 3):
 				_box(m["wood"], p + Vector3(rng.randf_range(-0.06, 0.06), 0.28 + 0.56 * n, rng.randf_range(-0.06, 0.06)), Vector3(0.6, 0.56, 0.6), 0.6)
 			_box(m["wood"], p + Vector3(0, 0.28, 0), Vector3(0.62, 0.56, 0.62), 0.6)
-		2:  # vending machine (solid)
-			var size := Vector3(0.9, 1.9, 0.62) if across else Vector3(0.62, 1.9, 0.9)
-			w.box(p + Vector3(0, 0.95, 0), size, m["vending"][rng.randi() % 2], true)
+		2:  # vending machine (solid): one of the user's models (vending.gd), back to the wall
+			rng.randi()                     # (the old box's skin: drawn so nothing reshuffles)
+			Vend.node(w, w, p, -inward, 1.6)
 		3:  # bench against the wall
 			_side_box(m["wood"], p + Vector3(0, 0.45, 0), 1.6, 0.08, 0.45, across, 0.8)
 			_side_box(m["wood"], p + inward * 0.2 + Vector3(0, 0.75, 0), 1.6, 0.5, 0.06, across, 0.8)

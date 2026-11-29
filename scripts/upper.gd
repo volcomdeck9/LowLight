@@ -945,8 +945,9 @@ func _walkway_dressing() -> void:
 		match item:
 			"pillar": kit._pillar(-0.35)
 			"machine":
-				kit._b("stall_vend%d" % (rng.randi() % w.NEON.size()), 0, 0, -0.36, 0.9, 1.9, 0.66)
-				kit._solid(-0.45, 0.45, -0.7, 0.0, 1.9)
+				rng.randi()                                  # (the old box's glow: drawn so nothing reshuffles)
+				var mw: float = kit._machine(0, -0.36, 1.2)
+				kit._solid(-mw / 2.0, mw / 2.0, -0.7, 0.0, 2.0)
 			"bench":
 				kit._bench(0, -0.45, 1.5)
 				kit._plant(1.2, -0.4)

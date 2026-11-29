@@ -178,6 +178,18 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/cig_machines.gd` - the cigarette machines (13): ward noodle stall, Harbour Tower lobby, one by each
   usable market counter. Placed after the world is built at the first clear spot from a fixed list (physics
   overlap test, no RNG draws), so nothing else moves.
+- `scripts/vending.gd` - the vending machines: the user's three models (`models/vending/vm<n>.res`; 1 drinks 1.09 m wide,
+  2 drinks with a lit top sign 1.14 m, 3 hot food 0.74 m; all about 1.9 m tall, 142-202 triangles, over the ~100 prop
+  guideline, accepted) in nine repainted skins (`vm<n>_<skin>.res`, island material keys of the same name, defined by
+  stalls.gd). They stand wherever a box machine used to: the bodega recess (`stalls._machine`), vending rows (`_vending`
+  packs models into the span), pavement "machine" items, the Crown walkways (upper.gd) and the ward (`Vend.node`, a body
+  of its own, detail.gd). `choose(spot, slot width)` picks the model and skin from a hash of the spot (no RNG draws);
+  a slot takes models up to `SPILL` wider than it. The old box code's random numbers are still drawn, so nothing moves.
+- `tools/bake_vending.gd` - bakes those meshes (front to +Z, scaled 0.87, origin at the middle of the footprint) and skins
+  from `models/vending/src/` (FBX plus `clean/`, the pack's white textures with every photographed area painted out: the
+  supplied textures were photos of real brands and are not in the repo). Body tint per colourway (`SKINS`), then the
+  display, posters and stickers painted from code (`AREAS`, `_paint_<n>`): invented drinks and dishes, print with no words,
+  display glass self-lit. `godot --headless --path . -s res://tools/bake_vending.gd`.
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
   from cross-section tables, shared neon trim, chase camera. Ground cars keep momentum
   (`vel`) separate from heading; sideways grip drops when the tyres let go (handbrake or a
@@ -336,7 +348,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `tools/extract_walks.gd` - turns Mixamo walk FBX files into small on-the-spot loops in
   `models/anims/`. The source FBX files are not in the repo.
 - `scripts/textures.gd` - procedural textures (walls, road, paving, wood, plaster, fabric,
-  panels, screens, signs, shopfronts, awnings, vending machines, vehicle skins). These are the original
+  panels, screens, signs, shopfronts, awnings, vending machines (`vending`: now only the cigarette machines and
+  random numbers the city shares; the street's machines are vending.gd), vehicle skins). These are the original
   64x64 painters; one that has been repainted hands over to textures_hd.gd in its last lines.
 - `scripts/textures_hd.gd` - the 256x256 painters (so far: road, paving, the street grate and manhole pieces,
   and the brick, tenement and neon-frame building faces) and their kit (`_noise`, `_slab`, `_window`, `_crack`,

@@ -18,6 +18,7 @@ extends RefCounted
 ## signs, lanterns) reach past z = 0.
 
 const Tex := preload("res://scripts/textures.gd")
+const Vend := preload("res://scripts/vending.gd")
 
 const SEED := 51515
 const LOT := 8.45              # block centre to the edge of the market's built area
@@ -183,7 +184,9 @@ func _materials() -> void:
 		isl._def("stall_banner%d" % i, Tex.vbanner(rng, banners[i][0], banners[i][1]))
 	for i in neon.size():
 		isl._def("stall_vsign%d" % i, Tex.vsign(rng), 1.0, neon[i])
-		isl._def("stall_vend%d" % i, Tex.vending(rng, neon[i]))
+		isl._def("stall_vend%d" % i, Tex.vending(rng, neon[i]))   # still drawn: the random numbers are shared; the machines are vending.gd's now
+	for key in Vend.keys():
+		isl._def(key, Vend.texture(key))
 	var papers := [Color(1.0, 0.3, 0.22), Color(1.0, 0.72, 0.35), Color(1.0, 0.95, 0.85)]
 	for i in papers.size():
 		isl._def("stall_lantern%d" % i, Tex.lantern(rng, papers[i]))
@@ -267,6 +270,19 @@ func _small(key: String, pos: Vector3, size: Vector3, tile := 0.0) -> void:
 					st.set_normal(n)
 					st.set_uv(uvs[i])
 					st.add_vertex(quad[i])
+
+
+## One of the user's vending machines (vending.gd), its middle at x, z in the frame and its front to the lane,
+## in a slot `slot` metres wide. The model and skin come from the spot. Returns its width.
+func _machine(x: float, z: float, slot: float) -> float:
+	var pick := Vend.choose(_p(x, 0, z), slot)
+	_stamp(pick, x, z)
+	return Vend.size(pick[0]).x
+
+
+func _stamp(pick: Array, x: float, z: float) -> void:
+	var foot := _p(x, 0, z)
+	Vend.stamp(isl._batch(pick[1], foot), pick[0], foot, f)
 
 
 ## Collision for the part of a piece between x0..x1 and z0..z1, up to height h.
@@ -370,7 +386,8 @@ func _bodega(wd: float, dp: float, dock: bool) -> void:
 	var side := -1.0 if rng.randf() < 0.5 else 1.0
 	# Vending machine at one end of the recess, crates at the other.
 	var vx := side * (wd / 2.0 - 0.28 - 0.47)
-	_b("stall_vend%d" % _neon(), vx, 0, front / 2.0 + 0.02, 0.9, 1.9, -front - 0.1)
+	_neon()                                              # (the old box's glow: drawn so nothing reshuffles)
+	_machine(vx, front / 2.0 + 0.02, 0.9)
 	_crates(-side * (wd / 2.0 - 0.6), front / 2.0, 1, rng.randi_range(1, 3), dock)
 	if drop < 2.6:
 		_glow(0, 2.1, 0.9, WARM.lerp(Color.WHITE, 0.3), 0.85)
@@ -530,8 +547,24 @@ func _vending(wd: float, dp: float) -> void:
 	_b("concrete", x0 + span / 2.0, 0, -dp + 0.05, span, 2.45, 0.1, 2.0)
 	var glow := _neon()
 	for k in n:
-		var g: int = (glow + k * 2) % w.NEON.size()
-		_b("stall_vend%d" % g, x0 + 0.475 + k * 0.95, 0, -dp / 2.0 + 0.05, 0.9, rng.randf_range(1.8, 2.0), dp - 0.14)
+		rng.randf_range(1.8, 2.0)                        # the old boxes' heights: drawn so nothing reshuffles
+	# Pack the machines along the row (each picks its model from the spot), then centre them in it.
+	var picks: Array = []
+	var used := 0.0
+	for k in 5:
+		var room := span - used
+		if room < Vend.size(3).x + 0.02:
+			break
+		var pick := Vend.choose(_p(x0 + used + 0.4, 0, 0), room - Vend.SPILL - 0.02)
+		var mw: float = Vend.size(pick[0]).x
+		if mw > room:
+			break
+		picks.append([pick, mw])
+		used += mw + 0.02
+	var at := x0 + (span - used) / 2.0
+	for q: Array in picks:
+		_stamp(q[0], at + q[1] / 2.0, -dp / 2.0 + 0.05)
+		at += q[1] + 0.02
 	_b("metal", x0 + span / 2.0, 2.4, -dp / 2.0 + 0.15, span + 0.2, 0.08, dp + 0.3)
 	_b("neon%d" % glow, x0 + span / 2.0, 2.34, 0.28, span + 0.2, 0.05, 0.05)
 	if wd - span > 0.55:
@@ -1019,8 +1052,9 @@ func _dress_block(c: Vector3, core: bool) -> void:
 			"pillar": _pillar(-0.3)
 			"vending": _vending(2.9, 0.72)
 			"machine":
-				_b("stall_vend%d" % _neon(), 0, 0, -0.36, 0.9, 1.9, 0.66)
-				_solid(-0.45, 0.45, -0.7, 0.0, 1.9)
+				_neon()
+				var mw := _machine(0, -0.36, 1.0)
+				_solid(-mw / 2.0, mw / 2.0, -0.7, 0.0, 2.0)
 			"cart": _cart(1.8, 1.1)
 			"banners":
 				for s in [-1.0, 1.0]:
