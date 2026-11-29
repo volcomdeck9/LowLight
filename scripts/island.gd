@@ -13,6 +13,7 @@ extends Node3D
 
 const Tex := preload("res://scripts/textures.gd")
 const Facades := preload("res://scripts/facades.gd")
+const Stalls := preload("res://scripts/stalls.gd")
 
 const LO := -6               # first and last lattice cell on each axis
 const HI := 11
@@ -42,6 +43,7 @@ var warned := 0.0
 var safe_vehicle = null           # the driven ground vehicle, and the last place it was safely on a road
 var safe_spot := Transform3D()
 var soaked := 0.0                  # how long it has been in the water
+var stalls := Stalls.new()   # night markets and pavement stalls (stalls.gd)
 
 
 func build(world) -> void:
@@ -50,6 +52,7 @@ func build(world) -> void:
 	centre = Vector3(w.block_centre(0) + 2.5 * w.PITCH, 0.0, w.block_centre(0) + 2.5 * w.PITCH)
 	_plan()
 	_materials()
+	stalls.plan(self)
 	_sea()
 	for i in range(LO, HI + 1):
 		for j in range(LO, HI + 1):
@@ -66,11 +69,14 @@ func build(world) -> void:
 				_ziggurat(cell)
 			elif cell == HOME:
 				_home_tower(cell)
+			elif stalls.markets.has(cell):
+				stalls.market(cell)
 			else:
 				match zone[cell]:
 					"core": _core_block(cell)
 					"mid": _mid_block(cell)
 					"dock": _dock_block(cell)
+	stalls.dress()
 	_courier_points()
 	_commit()
 	_air_traffic()

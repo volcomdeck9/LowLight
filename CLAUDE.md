@@ -55,6 +55,14 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   StaticBody3D boxes follow the vehicles nearest the player so the car has something to hit.
   Add traffic to another route (it needs `lanes`) with `Traffic.new()` + `setup(world, "name")`
   in world.gd; tune counts, speeds and colours in the const block at the top.
+- `scripts/stalls.gd` - street life outside the ward: a kit of small structures (bodega, noodle
+  bar, market stall, kiosk, vending row, booth or info pillar, food cart, crate heap, sign tower,
+  sign gate, nobori banner, lantern string), built in a local frame (`_face`, `_b`) into the
+  island's batches. `plan()` picks the night-market blocks (`markets`, `flavour`, `layout`,
+  `lanes`); `market(cell)` fills one with lanes from `LAYOUTS` lined with pieces chosen by the
+  weights in `PIECES` (add a piece there and in `_piece`); one noodle bar per market is a
+  usable food counter (`counters`). `dress()` puts props on the pavement of some ordinary
+  blocks (`dressed`). Own RNG; materials are keyed `stall_...`.
 - `scripts/facades.gd` - the 23 building face textures, each tagged with the districts it
   suits. The ward uses the `mid` ones. Add new faces here and list them in `all()`.
 - `scripts/detail.gd` - the detail pass, run after the district is built: kerbs, road
