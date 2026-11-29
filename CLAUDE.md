@@ -156,7 +156,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   fridge, eat (counters), interact (terminals, drops, cigarette machines), rail_lean (standing still at
   something waist-high, `_at_rail`), idle_look / idle_stretch / idle_chill (now and then when still), hard_landing
   (landing faster than HARD_FALL), walk_rain (walking outdoors), smoke, turn_left / turn_right (setting off
-  more than TURN_FROM behind). sit_ledge is imported but used by nothing yet. Clips come from
+  more than TURN_FROM behind). sit_ledge is imported but used by nothing yet. Weapon clips (Mixamo, Y Bot), imported
+  but used by nothing yet: pistol_idle / aim / fire / walk / run / draw / holster / reload and the same eight for
+  rifle_ (draw/holster = Grabbing Pistol / Lower Pistol, Rifle Pull Out / Put Away). The hands hold no weapon
+  model yet. Clips come from
   tools/import_anims.gd; sources: ActionForge (CC0) and Mixamo, on the Y Bot.
 - Smoking: `Game.cigs` (saved), `Game.buy_cigs` / `take_cig`, the "smoke" action (G, pad D-pad down; on foot
   only, the same button is flares in the air). `player.smoke()` lights one for SMOKE_TIME (or puts it out);
@@ -399,7 +402,8 @@ Nothing sampled or copied from a game, film or song unless the user supplies it.
   (check it with /home/claude/ftests/strays/sites.gd: solid ground, outdoors, open air).
 - Street machines do not shoot and the player has no health on foot. Guns on foot can also hit an air-combat machine in range.
 - Keep it opt-in and machines-only: nothing spawns without a contract or the test hook; the world is never in
-  `targets`; rounds stop on geometry. No flashes over large parts of the screen (hit flash is the frame edge only).
+  `targets`; rounds stop on geometry. The user lifted the old "no on-foot violence" rule (29 Nov 2026) and wants
+  on-foot combat; still no gore. No flashes over large parts of the screen (hit flash is the frame edge only).
 
 ## Conventions
 - Interactable objects are StaticBody3D with two metas: `prompt` (Callable -> String)

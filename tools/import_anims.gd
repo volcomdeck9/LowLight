@@ -35,6 +35,14 @@ const OPTIONS := {
 	"lie_down": {"loop": false},
 	"interact": {"loop": false},
 	"walk_rain": {"speed": 1.35},   # a little slower than the standard walk (1.70)
+	# Weapons (Mixamo, downloaded in place): speeds matched to walk 1.70 / run 2.88.
+	"pistol_walk": {"speed": 1.6},
+	"pistol_run": {"speed": 2.88},
+	"rifle_walk": {"speed": 1.3},
+	"rifle_run": {"speed": 2.88},
+	"pistol_draw": {"loop": false, "in_place": true},
+	"pistol_reload": {"loop": false, "in_place": true},
+	"rifle_reload": {"loop": false, "in_place": true},
 }
 
 
