@@ -33,6 +33,7 @@ func build(world) -> void:
 	_kerbs_and_markings()
 	_street_lamps()
 	_facades()
+	_street_iron()
 	_furniture()
 	_overhead()
 	_alleys()
@@ -41,6 +42,28 @@ func build(world) -> void:
 		mi.mesh = batches[material].commit()
 		mi.material_override = material
 		w.add_child(mi)
+
+
+## A gully grate by the kerb and, on most streets, a manhole in the lane, east and south of
+## every block. Placed from a hash of the block, not the RNG, so the rest of the pass is unmoved.
+func _street_iron() -> void:
+	if Tex.Hd.size() == 0:
+		return
+	var grate: ShaderMaterial = w.mat(Tex.Hd.grate())
+	var manhole: ShaderMaterial = w.mat(Tex.Hd.manhole())
+	for i in w.GRID:
+		for j in w.GRID:
+			var c := Vector3(w.block_centre(i), 0.008, w.block_centre(j))
+			for street in 2:
+				var roll: int = absi(hash(Vector3i(i, j, street + 7)))
+				var along := -8.0 + float(roll % 161) / 10.0
+				var spots := [[Vector2(EDGE + 0.75, along), grate, 0.9]]
+				if (roll / 161) % 4 != 0:
+					spots.append([Vector2(EDGE + 2.1, -8.0 + float((roll / 644) % 161) / 10.0), manhole, 1.25])
+				for spot in spots:
+					var at: Vector2 = spot[0]
+					var p := Vector3(at.x, 0.0, at.y) if street == 0 else Vector3(at.y, 0.0, at.x)
+					_box(spot[1], c + p, Vector3(spot[2], 0.016, spot[2]), 0.0)
 
 
 # --- helpers -------------------------------------------------------------------

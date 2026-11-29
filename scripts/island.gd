@@ -229,6 +229,9 @@ func _materials() -> void:
 			by_zone["core"].erase(key)    # used for billboards, not whole towers
 	_def("road", w.tex_road)
 	_def("paving", w.tex_paving)
+	if Tex.Hd.size() > 0:
+		_def("road_grate", Tex.Hd.grate())
+		_def("road_manhole", Tex.Hd.manhole())
 	_def("roof", Tex.roof(rng))
 	_def("concrete", Tex.noise(rng, Color(0.36, 0.36, 0.40), 0.05))
 	_def("metal", Tex.noise(rng, Color(0.10, 0.10, 0.12)))
@@ -495,6 +498,25 @@ func _street_surface(cell: Vector2i) -> void:
 				st.set_uv(Vector2(p.x / 4.0, p.z / 4.0))
 				st.add_vertex(p)
 	_solid(c + Vector3(0, -0.5, 0), Vector3(w.PITCH, 1.0, w.PITCH))
+	_street_iron(cell)
+
+
+## A gully grate by the kerb and, on most streets, a manhole in the lane, on the two streets
+## this cell owns. Placed from a hash of the cell, not the RNG, so nothing else moves.
+func _street_iron(cell: Vector2i) -> void:
+	if not defs.has("road_grate"):
+		return
+	var c := _centre_of(cell)
+	for street in 2:
+		var roll: int = absi(hash(Vector3i(cell.x, cell.y, street)))
+		var along := -9.0 + float(roll % 181) / 10.0
+		var spots := [[Vector2(10.85, along), "road_grate", 0.9]]
+		if (roll / 181) % 4 != 0:
+			spots.append([Vector2(12.1, -9.0 + float((roll / 724) % 181) / 10.0), "road_manhole", 1.25])
+		for spot in spots:
+			var at: Vector2 = spot[0]
+			var p := Vector3(at.x, 0.008, at.y) if street == 0 else Vector3(at.y, 0.008, at.x)
+			_box(spot[1], c + p, Vector3(spot[2], 0.016, spot[2]), 0.0)
 
 
 ## The block's pavement, the lane dashes down its two streets, its kerb line and lamps.
@@ -964,6 +986,7 @@ func _courier_points() -> void:
 		drop.name = place[0]
 		drop.set_meta("prompt", w._drop_prompt.bind(drop))
 		drop.set_meta("action", w._drop_use.bind(drop))
+		drop.set_meta("gesture", "interact")
 		w.drop_points.append(drop)
 		_light(pos + Vector3(-1.2, 1.0, 0.0), green, 0.6)
 	var amber: Color = w.NEON[2]
@@ -972,4 +995,5 @@ func _courier_points() -> void:
 			w.mat(Tex.panel(rng, Color(0.22, 0.22, 0.27), amber), w.face_uv(1, 1)), true)
 		terminal.set_meta("prompt", w.job_prompt)
 		terminal.set_meta("action", w.take_job.bind(pos))
+		terminal.set_meta("gesture", "interact")
 		_light(pos + Vector3(1.4, 0.8, 0.0), amber, 1.0)

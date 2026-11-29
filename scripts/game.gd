@@ -8,6 +8,8 @@ const SAVE_PATH := "user://save.json"
 const RENT := 40
 const FOOD_COST := 12
 const HOME_FOOD_COST := 6      # eating from your own fridge is cheaper than the stall
+const CIG_PACK_COST := 14      # a pack from a cigarette machine
+const CIG_PACK := 10           # cigarettes in a pack
 const LEASE_TOTAL := 4000      # buy the penthouse outright and the nightly rent stops
 const LEASE_STEP := 250
 ## Courier ranks: [deliveries needed, title]. Each rank adds 15% to every fee.
@@ -27,6 +29,7 @@ var deliveries := 0
 var best_drift := 0
 var poker_wins := 0
 var drops := {}
+var cigs := 0                  # cigarettes carried; the smoke control lights one (player.gd)
 ## Housing writes these after a night in a furnished home. 1 is ordinary hunger.
 var comfort_hunger := 1.0
 var comfort_pay := 0.0
@@ -91,6 +94,8 @@ const BINDINGS := {
 	"sprint": {"key": KEY_SHIFT, "pad": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_LEFT_STICK]},
 	"jump": {"key": KEY_SPACE, "pad": [JOY_BUTTON_A, JOY_BUTTON_RIGHT_SHOULDER]},
 	"interact": {"key": KEY_E, "pad": [JOY_BUTTON_X]},
+	# On foot only; in the air D-pad down is flares (main.gd decides which).
+	"smoke": {"key": KEY_G, "pad": [JOY_BUTTON_DPAD_DOWN]},
 	"camera": {"key": KEY_C, "pad": [JOY_BUTTON_Y]},
 	"phone": {"key": KEY_TAB, "pad": [JOY_BUTTON_DPAD_UP, JOY_BUTTON_BACK]},
 	"ui_cancel": {"key": KEY_ESCAPE, "pad": [JOY_BUTTON_START]},
@@ -112,8 +117,8 @@ const BINDINGS := {
 	"next_target": {"key": KEY_R, "pad": [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]},
 	# Guns on foot (foot.gd). While a gun is out the triggers shoot and aim, so walking reads
 	# the stick-only "walk_" actions instead of move_forward / move_back.
-	"gun_draw": {"key": KEY_Q, "pad": [JOY_BUTTON_DPAD_DOWN]},
-	"gun_next": {"key": KEY_F, "pad": [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]},
+	"gun_draw": {"key": KEY_Q, "pad": [JOY_BUTTON_DPAD_LEFT]},   # D-pad down is the cigarette
+	"gun_next": {"key": KEY_F, "pad": [JOY_BUTTON_DPAD_RIGHT], "pad_name": "D-pad right"},
 	"gun_fire": {"key": KEY_J, "mouse": MOUSE_BUTTON_LEFT, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
 	"gun_aim": {"key": KEY_K, "mouse": MOUSE_BUTTON_RIGHT, "pad": [[JOY_AXIS_TRIGGER_LEFT, 1.0]]},
 	"gun_reload": {"key": KEY_R, "pad": [JOY_BUTTON_B]},
@@ -125,7 +130,7 @@ const BUTTON_NAMES := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
 	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_LEFT_STICK: "L-stick click",
 	JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start",
-	JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_RIGHT: "D-pad L/R", JOY_BUTTON_RIGHT_STICK: "R-stick click",
+	JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_RIGHT: "D-pad L/R", JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_RIGHT_STICK: "R-stick click",
 }
 const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB"}
 const AXIS_NAMES := {
@@ -172,6 +177,8 @@ func prompt_key(action: String) -> String:
 		if binding.has("mouse"):
 			return "%s/%s" % [MOUSE_NAMES[binding["mouse"]], OS.get_keycode_string(binding["key"])]
 		return OS.get_keycode_string(binding["key"])
+	if binding.has("pad_name"):
+		return binding["pad_name"]
 	var input = binding["pad"][0]
 	return AXIS_NAMES[input[0]] if input is Array else BUTTON_NAMES[input]
 
@@ -296,6 +303,25 @@ func buy_food() -> void:
 	credits -= FOOD_COST
 	hunger = minf(100.0, hunger + 45.0)
 	message.emit("Hot noodles. -%d cr" % FOOD_COST)
+
+
+func buy_cigs() -> void:
+	if credits < CIG_PACK_COST:
+		message.emit("Not enough credits.")
+		return
+	credits -= CIG_PACK_COST
+	cigs += CIG_PACK
+	message.emit("A pack of %d. -%d cr" % [CIG_PACK, CIG_PACK_COST])
+	save_game()
+
+
+## Takes one cigarette from the pack; false (and a message) when there are none.
+func take_cig() -> bool:
+	if cigs <= 0:
+		message.emit("No cigarettes. Machines stand by the noodle counters.")
+		return false
+	cigs -= 1
+	return true
 
 
 func sleep(passed_out := false) -> void:
@@ -456,7 +482,7 @@ func save_game() -> void:
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
 		"best_drift": best_drift, "poker_wins": poker_wins, "drops": drops,
-		"housing": housing, "audio": audio, "cheats": cheats,
+		"housing": housing, "audio": audio, "cheats": cheats, "cigs": cigs,
 		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pests_won": pests_won, "strays_down": strays_down,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -489,6 +515,7 @@ func load_game() -> void:
 	flight_assist = bool(data.get("flight_assist", flight_assist))
 	best_drift = int(data.get("best_drift", best_drift))
 	poker_wins = int(data.get("poker_wins", poker_wins))
+	cigs = maxi(0, int(data.get("cigs", cigs)))
 	var raw_drops = data.get("drops", {})
 	drops = raw_drops if typeof(raw_drops) == TYPE_DICTIONARY else {}
 	var levels = data.get("audio", {})

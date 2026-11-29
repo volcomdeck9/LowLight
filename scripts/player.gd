@@ -29,6 +29,34 @@ var hero: Node3D
 var third := true
 var jump_pressed := false   # set by main.gd when the jump control goes down in the game (not in a menu)
 var foot                    # the guns carried on foot (world.foot), set in add_body
+var world = null
+
+## Gestures: clips the body plays for what the player does. Each is played only if the body
+## has it (tools/import_anims.gd adds them); without it the action simply happens. Names:
+##   sit_idle (seated), typing (computer up), phone (phone up), lie_down (before sleeping),
+##   fridge, eat, interact (terminals, drops, machines): from an object's "gesture" meta,
+##   rail_lean (standing still at something waist-high), idle_look / idle_stretch / idle_chill
+##   (now and then when standing still), hard_landing (after a long drop), walk_rain (walking
+##   outdoors), smoke (smoking, standing still), turn_left / turn_right (setting off from standing
+##   in a direction well behind the body's shoulder).
+const TURN_FROM := deg_to_rad(100.0)   # setting off this far round from facing steps round first
+const TURN_TIME := 0.45
+const FIDGETS := ["idle_look", "idle_stretch", "idle_chill"]
+const HARD_FALL := 11.0      # m/s down at landing (about a 3.4 m drop) that buckles the knees
+const SMOKE_TIME := 45.0     # seconds one cigarette lasts
+var act := ""                # the gesture playing now
+var act_left := 0.0
+var act_lock := false        # true: no moving until it ends; false: moving cuts it short
+var act_then := Callable()   # run when the gesture ends (sleeping after lying down)
+var act_back := Vector3.INF  # where to stand again after a gesture that put the body somewhere (a bed)
+var pose := ""               # held while a screen is up (phone, typing)
+var still := 0.0             # seconds standing still
+var next_fidget := 12.0
+var fall := 0.0              # the speed of the last fall, read on landing
+var smoking := 0.0           # seconds of cigarette left
+var puff_clock := 0.0
+var turn_to := NAN           # heading the body turns to during a turn-in-place
+var gesture_rng := RandomNumberGenerator.new()   # its own, so nothing else's numbers move
 
 
 func _ready() -> void:
@@ -55,10 +83,11 @@ func add_body(world) -> void:
 	hero = Hero.new()
 	hero.rotation.y = PI   # the model faces +Z; the player looks along -Z
 	add_child(hero)
+	self.world = world
 	hero.setup(world)
 	foot = world.foot
 	# island.gd re-lights these as the player moves: the body and the guns he carries.
-	set_meta("mats", [hero.material] + (foot.materials if foot != null else []))
+	set_meta("mats", hero.mats + (foot.materials if foot != null else []))
 
 
 func toggle_view() -> void:
@@ -82,11 +111,12 @@ func _physics_process(delta: float) -> void:
 		global_position = vehicle.global_position
 		rotation.y = vehicle.rotation.y + PI
 		return
+	_smoke_tick(delta)
 	if bool(get_meta("seated", false)):
 		velocity = Vector3.ZERO
 		if hero != null:
 			hero.visible = third
-			hero.play("idle", 1.0)
+			hero.play("sit_idle" if hero.has("sit_idle") else "idle", 1.0)
 		_place_camera()
 		_update_focus()
 		return
@@ -94,6 +124,30 @@ func _physics_process(delta: float) -> void:
 	# With a gun out the triggers shoot and aim, so only the stick and keys walk.
 	var input := Input.get_vector("move_left", "move_right", "walk_forward" if armed else "move_forward",
 		"walk_back" if armed else "move_back")
+	if armed and smoking > 0.0:
+		_put_out()   # the gun hand is the smoking hand
+	if act != "":
+		act_left -= delta
+		if act_left <= 0.0 or (not act_lock and input.length() > 0.2):
+			_end_act()
+		elif act_lock:
+			input = Vector2.ZERO
+			jump_now = false
+		if act_back != Vector3.INF:
+			velocity = Vector3.ZERO   # laid on something: held there, no gravity
+			_place_camera()
+			return
+	if act == "" and not armed and still > 0.2 and input.length() > 0.2 and hero != null and is_on_floor():
+		var want := atan2(input.x, input.y)
+		var off := wrapf(want - hero.rotation.y, -PI, PI)
+		var clip := "turn_left" if off > 0.0 else "turn_right"
+		if absf(off) > TURN_FROM and hero.has(clip):
+			perform(clip, Callable(), true)
+			act_left = minf(act_left, TURN_TIME)
+			turn_to = want
+			input = Vector2.ZERO
+	if act.begins_with("turn_") and not is_nan(turn_to) and hero != null:
+		hero.rotation.y = lerp_angle(hero.rotation.y, turn_to, minf(1.0, 9.0 * delta))
 	var dir := (transform.basis * Vector3(input.x, 0.0, input.y)).limit_length(1.0)   # a half-pushed stick walks slower
 	var running := Input.is_action_pressed("sprint")
 	var top := (SPRINT if running else SPEED) * Game.speed_factor()
@@ -110,7 +164,12 @@ func _physics_process(delta: float) -> void:
 				hero.jump()
 	else:
 		velocity.y -= GRAVITY * delta
+	var airborne := not is_on_floor()
+	if airborne:
+		fall = -velocity.y
 	move_and_slide()
+	if airborne and is_on_floor() and fall > HARD_FALL and act == "":
+		perform("hard_landing", Callable(), true)
 
 	var moving := dir.length() > 0.0
 	if is_on_floor() and moving:
@@ -123,14 +182,136 @@ func _physics_process(delta: float) -> void:
 		elif moving:
 			# The body turns to face the way it is going.
 			hero.rotation.y = lerp_angle(hero.rotation.y, atan2(input.x, input.y), minf(1.0, 10.0 * delta))
+		still = 0.0 if moving or not is_on_floor() else still + delta
 		if hero.clip == "jump" and not is_on_floor():
 			pass   # in the air: let the jump play out
+		elif act != "":
+			pass   # a gesture is playing
 		elif moving:
-			hero.move("run" if running else "walk", sp)
+			var walk := "walk"
+			if hero.has("walk_rain") and world != null and not world.indoors(global_position):
+				walk = "walk_rain"
+			hero.move("run" if running else walk, sp)
 		else:
-			hero.play("idle", 1.0)
+			hero.play("idle" if armed else _standing(), 1.0)
+			if still > next_fidget:
+				still = 0.0
+				next_fidget = gesture_rng.randf_range(12.0, 22.0)
+				var have := FIDGETS.filter(func(n: String) -> bool: return hero.has(n))
+				if smoking <= 0.0 and not armed and not have.is_empty():
+					perform(have[gesture_rng.randi() % have.size()])
 	_place_camera()
 	_update_focus()
+
+
+## The clip for standing still: smoking, leaning on a rail, or plain idle.
+func _standing() -> String:
+	if smoking > 0.0 and hero.has("smoke"):
+		return "smoke"
+	if still > 2.5 and hero.has("rail_lean") and _at_rail():
+		return "rail_lean"
+	return "idle"
+
+
+## Something waist-high just in front of the body, and nothing at head height: a railing,
+## a counter or a balcony edge.
+func _at_rail() -> bool:
+	var ahead := hero.global_transform.basis.z.normalized()   # the model faces +Z
+	var space := get_world_3d().direct_space_state
+	var waist := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.0, 0), global_position + Vector3(0, 1.0, 0) + ahead * 0.75)
+	waist.exclude = [get_rid()]
+	var head := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.65, 0), global_position + Vector3(0, 1.65, 0) + ahead * 0.9)
+	head.exclude = [get_rid()]
+	return not space.intersect_ray(waist).is_empty() and space.intersect_ray(head).is_empty()
+
+
+## Plays a gesture once. `then` runs when it ends; with no such clip it runs at once.
+## `lock` holds the player still until it ends; otherwise moving cuts it short.
+## `spot` (feet, and the heading the body faces as `spot.w`) moves the body there for the gesture and
+## back afterwards; `from` starts the clip that far in.
+## `time` plays it for that long instead of once through (a looping clip repeats).
+func perform(name: String, then := Callable(), lock := false, spot := Vector4.ZERO, from := 0.0, time := 0.0) -> bool:
+	if hero == null or not hero.has(name) or vehicle != null:
+		if then.is_valid():
+			then.call()
+		return false
+	if act != "":
+		_end_act()
+	act = name
+	from = clampf(from if from >= 0.0 else hero.length(name) + from, 0.0, hero.length(name))
+	act_left = time if time > 0.0 else hero.length(name) - from
+	act_lock = lock
+	act_then = then
+	if spot != Vector4.ZERO:
+		act_back = global_position
+		global_position = Vector3(spot.x, spot.y, spot.z)
+		hero.rotation.y = spot.w - rotation.y
+	hero.once(name, from)
+	return true
+
+
+func _end_act() -> void:
+	act = ""
+	if act_back != Vector3.INF:
+		global_position = act_back
+		act_back = Vector3.INF
+	var then := act_then
+	act_then = Callable()
+	if then.is_valid():
+		then.call()
+
+
+## A pose held while a screen is up ("phone", "typing"), or "" to let go. The game is paused
+## then, so the body is set here rather than in _physics_process.
+func hold_pose(name: String) -> void:
+	if name == pose or hero == null:
+		return
+	pose = name
+	if name != "" and hero.has(name) and vehicle == null:
+		hero.play(name, 1.0)
+	elif name == "" and vehicle == null:
+		hero.play("idle", 1.0)
+
+
+## The smoke control: lights a cigarette, or flicks away the one in hand.
+func smoke() -> void:
+	if vehicle != null or hero == null or bool(get_meta("seated", false)) or act_lock:
+		return
+	if smoking > 0.0:
+		_put_out()
+		return
+	if not Game.take_cig():
+		return
+	smoking = SMOKE_TIME
+	puff_clock = 0.0
+	still = 0.0
+	hero.show_cig(true)
+
+
+func _put_out() -> void:
+	smoking = 0.0
+	hero.show_cig(false)
+
+
+## While smoking: a thin wisp off the ember, and now and then a breath of smoke from the
+## mouth when standing still.
+func _smoke_tick(delta: float) -> void:
+	if smoking <= 0.0:
+		return
+	smoking -= delta
+	if smoking <= 0.0 or vehicle != null:
+		_put_out()
+		return
+	if world == null or world.vfx == null or not hero.visible:
+		return
+	puff_clock += delta
+	var steam = world.vfx.steam
+	if fmod(puff_clock, 0.6) < delta:
+		steam.puff(hero.ember_pos(), 1.6, Vector2(0.05, 0.02), Color(0.7, 0.72, 0.76), 0.25, 0.12)
+	if hero.clip == "smoke" and fmod(puff_clock, 4.5) < delta:
+		var mouth := hero.global_position + Vector3(0, 1.62, 0) + hero.global_transform.basis.z.normalized() * 0.25
+		var out := hero.global_transform.basis.z.normalized() * 0.3
+		steam.puff(mouth, 2.2, Vector2(out.x, out.z), Color(0.72, 0.74, 0.78), 0.45, 0.3)
 
 
 func _place_camera() -> void:
@@ -205,4 +386,21 @@ func interact() -> void:
 			Game.message.emit("Land and stop before getting out.")
 		return
 	if focus != null:
-		focus.get_meta("action").call()
+		var gesture: String = focus.get_meta("gesture", "")
+		if gesture == "":
+			focus.get_meta("action").call()
+			return
+		_face(focus.global_position)
+		if bool(focus.get_meta("gesture_first", false)):
+			# e.g. lie down on the bed, then sleep
+			perform(gesture, focus.get_meta("action"), true, focus.get_meta("gesture_spot", Vector4.ZERO),
+				float(focus.get_meta("gesture_from", 0.0)))
+		else:
+			focus.get_meta("action").call()
+			perform(gesture, Callable(), false, Vector4.ZERO, 0.0, float(focus.get_meta("gesture_time", 0.0)))
+
+
+## Turns the body to face a point (the camera stays where it is).
+func _face(at: Vector3) -> void:
+	var d := to_local(at)
+	hero.rotation.y = atan2(d.x, d.z)

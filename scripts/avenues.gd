@@ -960,6 +960,7 @@ func _drops() -> void:
 		drop.name = spot[0]
 		drop.set_meta("prompt", w._drop_prompt.bind(drop))
 		drop.set_meta("action", w._drop_use.bind(drop))
+		drop.set_meta("gesture", "interact")
 		drops.append(drop)
 		isl._light(pos + Vector3(-1.2, 1.0, 0.0), green, 0.6)
 	# Listed once the world is built, after the Crown's and the Heights' drops, so every

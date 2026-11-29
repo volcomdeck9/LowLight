@@ -4,7 +4,7 @@ Single-player life sim in a neon sci-fi dystopia, rendered in a PS1 style.
 Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the game design.
 
 ## Run
-Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc; C switches
+Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc, G smoke (pad D-pad down, on foot); C switches
 view (third/first person on foot, outside/cockpit in the hover car). Tab pulls up the phone
 (on foot): W/S select, E or Enter choose, Esc back, Tab puts it away.
 Gamepad (any standard pad, used alongside keyboard and mouse): left stick move/steer, right stick
@@ -18,13 +18,13 @@ Aircraft (HALCYON, PETREL) fly in two modes; R-stick click or F switches between
 | HOVER (as before) | L-stick steer, RT/LT thrust, A or RB up, LB or L3 down | W/S thrust, A/D turn, Space up, Shift down |
 | JET | L-stick pitch (pull back = nose up) and roll, RT faster, LT slower and airbrake, LB/RB yaw, A or L3 boost, R-stick look | W/S pitch, A/D roll, Q/E yaw, Shift faster, Ctrl slower/airbrake, Space boost |
 | weapons (both modes, airborne) | B gun (hold), X missile, D-pad down flares, D-pad left/right next target | LMB or J gun, RMB or K missile, X flares, R next target |
-On foot with a gun (bought on the phone's ARMS app; outdoors only): D-pad down / Q draws and holsters, RT / LMB or J fires,
-LT / RMB or K aims, B / R reloads, D-pad left-right / F picks the next gun. While a gun is out the triggers no longer walk
+On foot with a gun (bought on the phone's ARMS app; outdoors only): D-pad left / Q draws and holsters, RT / LMB or J fires,
+LT / RMB or K aims, B / R reloads, D-pad right / F picks the next gun. While a gun is out the triggers no longer walk
 (`walk_forward` / `walk_back` read the stick and keys only); holstered, everything is as before.
 Y / C switches view in both. In the air X and (in JET) E do not ask to get out (`main._weapon_hands`).
 
 ## Layout
-- `project.godot` - window is 1280x960; the 3D view renders at 320x240 (see main.gd).
+- `project.godot` - window is 1280x960; the 3D view renders at 960x720 (`VIEW_SIZE` in main.gd) and is scaled up with hard pixels.
 - `scenes/main.tscn` - one Control node. Everything else is built in code.
 - `scripts/main.gd` - SubViewport setup, HUD, input routing, debug hooks. `_pad_key` is the one place a pad button becomes the
   key a menu (computer, phone) expects; `Game.using_pad` follows the last device used (`_note_device`).
@@ -145,7 +145,25 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/player.gd` - player controller with a third-person camera (default) and a
   first-person one, interaction raycast, getting in and out of vehicles.
 - `scripts/hero.gd` - the player's stand-in body (`models/hero.scn`): idle, walk, run and
-  jump clips, turned to face the way he moves. Drawn like the street characters.
+  jump clips, turned to face the way he moves, plus the gesture clips below (`has`, `once`). Drawn like the
+  street characters. Carries the cigarette (`show_cig`, moved to the RightHand bone each frame; drawn about
+  twice life size so it reads at 320x240).
+- Gestures (player.gd): `perform(clip, then, lock, spot, from, time)` plays one; with no such clip in hero.scn
+  the action just happens, so a missing clip never breaks anything. An interactable opts in with metas:
+  `gesture` (clip), `gesture_time`, `gesture_first` (play, then run the action: the bed), `gesture_spot`
+  (Vector4 feet + heading: lie on the bed) and `gesture_from` (negative = from the end). Wired: sit_idle
+  (seated), typing / phone (held while the computer / phone is up, `hold_pose` from main.gd), lie_down (bed),
+  fridge, eat (counters), interact (terminals, drops, cigarette machines), rail_lean (standing still at
+  something waist-high, `_at_rail`), idle_look / idle_stretch / idle_chill (now and then when still), hard_landing
+  (landing faster than HARD_FALL), walk_rain (walking outdoors), smoke, turn_left / turn_right (setting off
+  more than TURN_FROM behind). sit_ledge is imported but used by nothing yet. Clips come from
+  tools/import_anims.gd; sources: ActionForge (CC0) and Mixamo, on the Y Bot.
+- Smoking: `Game.cigs` (saved), `Game.buy_cigs` / `take_cig`, the "smoke" action (G, pad D-pad down; on foot
+  only, the same button is flares in the air). `player.smoke()` lights one for SMOKE_TIME (or puts it out);
+  smoke puffs go through `world.vfx.steam.puff`. No effect on stats.
+- `scripts/cig_machines.gd` - the cigarette machines (13): ward noodle stall, Harbour Tower lobby, one by each
+  usable market counter. Placed after the world is built at the first clear spot from a fixed list (physics
+  overlap test, no RNG draws), so nothing else moves.
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
   from cross-section tables, shared neon trim, chase camera. Ground cars keep momentum
   (`vel`) separate from heading; sideways grip drops when the tyres let go (handbrake or a
@@ -283,12 +301,19 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `tools/extract_walks.gd` - turns Mixamo walk FBX files into small on-the-spot loops in
   `models/anims/`. The source FBX files are not in the repo.
 - `scripts/textures.gd` - procedural textures (walls, road, paving, wood, plaster, fabric,
-  panels, screens, signs, shopfronts, awnings, vending machines, vehicle skins).
+  panels, screens, signs, shopfronts, awnings, vending machines, vehicle skins). These are the original
+  64x64 painters; one that has been repainted hands over to textures_hd.gd in its last lines.
+- `scripts/textures_hd.gd` - the 256x256 painters (so far: road, paving, the street grate and manhole pieces,
+  and the brick, tenement and neon-frame building faces) and their kit (`_noise`, `_slab`, `_window`, `_crack`,
+  `_run`). To repaint a texture: add a painter here with its own RNG (`_rng(name)`), laid out in "u" (one old
+  pixel = 4 new ones) so the tile covers the same ground, and return it from the end of the old painter. Leave
+  the old painter's body alone: it still runs, because the random numbers it draws are shared with the city.
 - `shaders/ps1.gdshader` - vertex snap, affine UVs, vertex lighting, smog (thinner with
   height; lit pixels carry further), optional texture scroll.
 - `shaders/sky.gdshader` - the sky: haze, city glow, clouds, stars, ringed planet, moon,
   lightning, and a far city on the horizon (thickest to the east, the penthouse's view). Its `haze` is set from `World.FOG` so distant buildings fade into it.
-- `shaders/post.gdshader` - rain streaks (off indoors), then 15-bit colour and dithering.
+- `shaders/post.gdshader` - rain streaks (off indoors), then 15-bit colour and dithering, all on a chunky
+  320x240 grid (`grid`) that does not follow the view's resolution.
   Screen touches set by vfx.gd: `fringe` (red/blue split toward the corners), `flash` (the sky's
   lightning lights the top of the frame; its clock copies sky.gdshader's), `vignette`, `scanlines`.
 - `scripts/vfx.gd` - every visual effect, one node (`world.vfx`, made last in world.gd's `_ready`), reading the
@@ -309,9 +334,15 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 
 ## Rules for the look (do not break these)
 - Every 3D surface uses `ps1.gdshader` through `world.mat()`. No StandardMaterial3D.
-- Environment textures are 64x64; character and plain-colour textures are 32x32.
-  Nothing larger than 64x64. Nearest filtering. No mipmaps, except building faces and roofs
-  (`Tex._finish_far`): without them a skyline of lit windows sparkles and glares.
+- The target is old-school shapes with richer surfaces: low-poly meshes, 256x256 textures, hard pixels.
+  Environment textures are being repainted from 64x64 to 256x256 (textures_hd.gd); plain-colour and character
+  textures stay 32x32. Nothing larger than 256x256. Nearest filtering. Every 256 texture has mipmaps; of the
+  old 64x64 ones only building faces and roofs do (`Tex._finish_far`): without them a skyline of lit windows
+  sparkles and glares.
+- A repainted texture keeps its tile size, its layout and its share of lit pixels, and paints light into the
+  surface (lit top-left edges, shadows under sills, stains). One-off features (a grate, a manhole, a patch)
+  do not go in a tiling texture: they repeat. Make them pieces and place them (`island._street_iron`,
+  `detail._street_iron`) from a hash of the cell, never from a shared RNG.
 - Go easy on self-lit pixels. Lit windows are about one in five, the shader shows them at
   `glow` (0.85) and eases that down with distance. A city that is all light reads as noise.
 - Texture alpha 0 means "self-lit pixel". Use it for windows, screens, stripes.
@@ -334,7 +365,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   triangle model shown at full detail, with smooth animation, no vertex wobble and a
   brighter base light (set in `world._spawn_npcs`). Coarse LODs and stepped animation
   were tried and looked broken.
-- The 3D view stays at 320x240. HUD text is drawn at window resolution on top.
+- The 3D view is 960x720 (it was 320x240 until the distance read as too coarse). HUD text is drawn at window
+  resolution on top. What keeps it old-school at that size is on fixed grids of its own, which do not follow
+  the view: the vertex snap (`snap_res`), and the 320x240 chunky grid for rain, colour dither, scanlines
+  (post.gdshader `grid`) and the effects' screen-door dither (`vfx_cell`). A new screen-space effect uses
+  that grid, not FRAGCOORD. The cockpit and flight HUD keep their own 320x240 viewports.
 - Terrain (terrain.gd) is the one exception to "about every 2 m": it uses a 4 m grid, and its
   materials lower `affine` (0.15 to 0.2) so the larger ground triangles do not swim.
 - Ground materials (road, paving, deck tiles) carry `wet` (vfx.gd); a new ground texture should be added to
@@ -383,7 +418,9 @@ Nothing sampled or copied from a game, film or song unless the user supplies it.
 
 ## Testing without a screen
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
-saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
+saves a frame after 60 frames (`LOWLIGHT_FRAMES=n` to change that) and quits. `LOWLIGHT_RES="320,240"` sets the 3D
+view's size and `LOWLIGHT_TEX=64` brings back the old 64x64 textures (and removes the street ironwork), for before/after pictures.
+`tools/layout_dump.gd` lists every mesh in the world; run it before and after touching generation to prove nothing moved. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
 `LOWLIGHT_PAD=1` shows pad prompts and help line from the start,
 `LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` / `map` / `cheats` for its GARAGE / MAP / CHEATS app),
 `LOWLIGHT_DRIVE=n` starts in vehicle n (add `LOWLIGHT_ALT=30` to start the hover car in the air,
@@ -420,3 +457,5 @@ family, loft, dock, corp, duplex, highrise, skyhold, den, vat, squat, hostel, ho
 buys the fifth listing and opens decorate mode, `LOWLIGHT_HOUSING_TEST=1` runs `homes._self_test`. The self-test
 buys, places and saves, and wipes the save file (`_wipe_save`): never run it against a save worth keeping.
 `LOWLIGHT_DRIFT=1` (with `LOWLIGHT_SHOT`) drives a scripted handbrake turn for a picture.
+`LOWLIGHT_SMOKE=1` starts with a lit cigarette. Gesture and smoking tests: /home/claude/atests/cigs_test.gd
+(headless, writes and reloads the save: delete it after), bed_shot.gd and machine_shot.gd (pictures, xvfb).

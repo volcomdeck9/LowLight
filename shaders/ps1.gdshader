@@ -26,8 +26,8 @@ uniform vec3 outfit_tint : source_color = vec3(1.0);
 uniform vec3 hair_tint : source_color = vec3(1.0);
 uniform vec3 skin_tint : source_color = vec3(1.0);
 
-// Snap grid in half-screen units: (160, 120) snaps to whole pixels of the
-// 320x240 view (true PS1); (320, 240) snaps to half pixels, a milder wobble.
+// Snap grid in half-screen units, whatever the view's resolution: (160, 120) snaps to a
+// 320x240 grid (true PS1); (320, 240) to a 640x480 one, a milder wobble.
 uniform vec2 snap_res = vec2(320.0, 240.0);
 // 0 = normal perspective-correct textures, 1 = full PS1 texture swim.
 uniform float affine = 0.3;

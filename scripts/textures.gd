@@ -1,9 +1,11 @@
 extends RefCounted
-## Procedural textures. Environment textures are 64x64; `noise` (used for
-## characters and plain props) stays 32x32.
+## Procedural textures. The painters here are the original 64x64 ones (`noise`, used for
+## characters and plain props, is 32x32); those already repainted at 256x256 hand over to
+## textures_hd.gd at the end.
 ## Alpha 0 marks self-lit pixels (see ps1.gdshader).
 
 const S := 64
+const Hd := preload("res://scripts/textures_hd.gd")   # the 256x256 painters; see its header
 const SMALL := 32
 
 
@@ -206,6 +208,8 @@ static func road(rng: RandomNumberGenerator) -> ImageTexture:
 				elif (x + y) % 4 == 0 or (x - y) % 4 == 0:
 					c = Color(0.24, 0.23, 0.27)
 				img.set_pixel(x, y, c)
+	if Hd.size() > 0:   # the old painting above still runs: it keeps the world's random numbers in order
+		return Hd.road()
 	return _finish(img)
 
 
@@ -234,6 +238,8 @@ static func paving(rng: RandomNumberGenerator) -> ImageTexture:
 			img.set_pixel(x, y, c)
 	for n in 3:
 		_crack(img, rng, rng.randi_range(8, 16), -0.35)
+	if Hd.size() > 0:   # the old painting above still runs: it keeps the world's random numbers in order
+		return Hd.paving()
 	return _finish(img)
 
 

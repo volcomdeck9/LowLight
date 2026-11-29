@@ -978,5 +978,6 @@ func _drops() -> void:
 		drop.name = place[0]
 		drop.set_meta("prompt", w._drop_prompt.bind(drop))
 		drop.set_meta("action", w._drop_use.bind(drop))
+		drop.set_meta("gesture", "interact")
 		w.drop_points.append(drop)
 		isl._light(pos + (place[2] as Vector3) * 1.2 + Vector3(0, 0.4, 0), green, 0.6)

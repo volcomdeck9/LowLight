@@ -436,6 +436,8 @@ func _noodle(wd: float, dp: float, usable: bool) -> void:
 		body.add_child(reach)
 		body.set_meta("prompt", func() -> String: return "E: Eat at the counter (%d cr)" % Game.FOOD_COST)
 		body.set_meta("action", func() -> void: Game.buy_food())
+		body.set_meta("gesture", "eat")
+		body.set_meta("gesture_time", 4.0)   # a few mouthfuls
 		counters.append(body)
 		_b("neon0", 0, 0.92, -0.27, cw, 0.06, 0.06)
 		_glow(0, 2.0, 0.5, w.NEON[0], 1.2, true)

@@ -39,7 +39,7 @@ void fragment() {
 		uv.x += (vfx_hash(slot + 5.0) - 0.5) * 0.3;
 	}
 	float shape = texture(mask, uv).a;
-	float scan = mix(0.45, 1.0, step(0.5, fract(FRAGCOORD.y * 0.5)));
+	float scan = mix(0.45, 1.0, step(0.5, fract(vfx_cell(FRAGCOORD.xy, VIEWPORT_SIZE).y * 0.5)));
 	float sweep = 1.0 + 0.8 * exp(-pow((fract(UV.y + TIME * 0.12 + seed) - 0.5) * 14.0, 2.0));
 	float flutter = 0.88 + 0.12 * vfx_hash(floor(TIME * 10.0) + seed * 7.0);
 	ALBEDO = colour * strength * shape * scan * sweep * flutter * (1.0 - v_fog * 0.8);

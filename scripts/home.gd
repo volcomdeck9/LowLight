@@ -150,6 +150,12 @@ func _bedroom() -> void:
 	bed.set_meta("prompt", func() -> String:
 		return "E: Sleep" if Game.owns_home() else "E: Sleep (rent %d cr)" % Game.RENT)
 	bed.set_meta("action", func() -> void: Game.sleep())
+	bed.set_meta("gesture", "lie_down")
+	bed.set_meta("gesture_first", true)   # lie down, then sleep
+	# On the duvet, the last 2 s of the clip (lying back, settled), then the night passes.
+	var lie: Vector3 = o + Vector3(-4.4, 0.6, -3.5)
+	bed.set_meta("gesture_spot", Vector4(lie.x, lie.y, lie.z, 0.0))
+	bed.set_meta("gesture_from", -2.0)
 	# Bedside table and lamp, and a wardrobe along the wall.
 	_b(Vector3(-2.75, 0.25, -5.6), Vector3(0.5, 0.5, 0.5), m["wood"], true)
 	_b(Vector3(-2.75, 0.62, -5.6), Vector3(0.2, 0.24, 0.2), m["warm"])
@@ -184,6 +190,7 @@ func _desk() -> void:
 		w.mat(Tex.panel(rng, Color(0.22, 0.22, 0.27), w.NEON[2]), w.face_uv(1, 1)), true)
 	uplink.set_meta("prompt", w.job_prompt)
 	uplink.set_meta("action", w.take_job.bind(o + Vector3(3.3, 0.0, -3.2)))
+	uplink.set_meta("gesture", "interact")
 
 
 func _lounge() -> void:
@@ -222,6 +229,8 @@ func _kitchen() -> void:
 		w.mat(Tex.panel(rng, Color(0.4, 0.42, 0.46), Color(0.2, 0.9, 1.0)), w.face_uv(1, 1)), true)
 	fridge.set_meta("prompt", func() -> String: return "E: Eat from the fridge (%d cr)" % Game.HOME_FOOD_COST)
 	fridge.set_meta("action", func() -> void: Game.eat_at_home())
+	fridge.set_meta("gesture", "fridge")
+	fridge.set_meta("gesture_time", 3.5)   # the first swig of the drinking clip
 	# Breakfast bar with three stools.
 	_b(Vector3(-1.8, 0.5, 3.6), Vector3(2.6, 1.0, 0.7), m["cabinet"], true)
 	_b(Vector3(-1.8, 1.02, 3.6), Vector3(2.8, 0.05, 0.9), m["stone"])

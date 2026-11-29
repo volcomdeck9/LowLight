@@ -1,5 +1,5 @@
 extends Control
-## Entry point. Renders the 3D world at 320x240 inside a SubViewport, scales it
+## Entry point. Renders the 3D world at 960x720 inside a SubViewport, scales it
 ## up with hard pixels, and draws a sharp HUD on top.
 
 const World := preload("res://scripts/world.gd")
@@ -10,7 +10,8 @@ const FlightHud := preload("res://scripts/flight_hud.gd")
 const Homes := preload("res://scripts/housing/homes.gd")
 const POST := preload("res://shaders/post.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
-const PIXEL_SCALE := 4  # 1280x960 / 4 = 320x240
+const VIEW_SIZE := Vector2i(960, 720)     # the 3D view; a whole number of screen pixels each on 1440- and 2160-line screens
+const WINDOW_SIZE := Vector2(1280, 960)   # project.godot's window, which the HUD is laid out in
 const LOOK_RATE := 900.0     # right stick at full tilt turns like a mouse moving this many pixels a second
 const FLICK_ON := 0.7        # a left-stick push past this is one d-pad press in a menu
 const FLICK_OFF := 0.4       # and it must fall back below this before it can press again
@@ -49,8 +50,13 @@ var cross: Label   # the crosshair
 func _ready() -> void:
 	var container := SubViewportContainer.new()
 	container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	container.stretch = true
-	container.stretch_shrink = PIXEL_SCALE
+	# LOWLIGHT_RES="w,h" overrides the 3D view's size, for comparison pictures.
+	var view_size := VIEW_SIZE
+	var res := OS.get_environment("LOWLIGHT_RES")
+	if res != "":
+		view_size = Vector2i(int(res.get_slice(",", 0)), int(res.get_slice(",", 1)))
+	container.stretch = false
+	container.scale = WINDOW_SIZE / Vector2(view_size)
 	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var post := ShaderMaterial.new()
@@ -61,6 +67,7 @@ func _ready() -> void:
 
 	var view := SubViewport.new()
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	view.size = view_size
 	container.add_child(view)
 
 	var sky_material := ShaderMaterial.new()
@@ -242,6 +249,8 @@ func _input(event: InputEvent) -> void:
 		player.jump_pressed = true   # only a press the menus did not take
 	elif event.is_action_pressed("interact") and not _weapon_hands(event):
 		player.interact()
+	elif event.is_action_pressed("smoke") and player.vehicle == null and not world.foot.drawn:
+		player.smoke()   # on foot only: in the air the same pad button drops flares
 	elif event.is_action_pressed("camera"):
 		if player.vehicle != null:
 			player.vehicle.toggle_camera()
@@ -259,6 +268,7 @@ func _weapon_hands(event: InputEvent) -> bool:
 
 
 func _process(delta: float) -> void:
+	player.hold_pose("phone" if phone.is_open else "typing" if computer.visible else "")
 	# It rains everywhere outdoors; the penthouse room and the street under the Crown's deck are dry.
 	var p := player.global_position
 	var dry: bool = world.indoors(p) or (world.vfx != null and world.vfx.sheltered(p))
@@ -329,11 +339,11 @@ func _help_line(driving: bool, flying: bool) -> String:
 			return "L-stick move  R-stick look  %s  %s run  %s jump  %s use" % [
 				_gun_help(), k.call("sprint"), k.call("jump"), k.call("interact")]
 		if not Game.guns["owned"].is_empty():
-			return "L-stick move  R-stick look  %s run  %s jump  %s use  %s view  %s phone  %s gun  %s free mouse" % [
+			return "L-stick move  R-stick look  %s run  %s jump  %s use  %s view  %s phone  %s gun%s  %s free mouse" % [
 				k.call("sprint"), k.call("jump"), k.call("interact"), k.call("camera"), k.call("phone"),
-				k.call("gun_draw"), k.call("ui_cancel")]
-		return "L-stick move   R-stick look   %s run   %s jump   %s use   %s view   %s phone   Start free mouse" % [
-			k.call("sprint"), k.call("jump"), k.call("interact"), k.call("camera"), k.call("phone")]
+				k.call("gun_draw"), _smoke_help(), k.call("ui_cancel")]
+		return "L-stick move   R-stick look   %s run   %s jump   %s use   %s view   %s phone%s   Start free mouse" % [
+			k.call("sprint"), k.call("jump"), k.call("interact"), k.call("camera"), k.call("phone"), _smoke_help()]
 	if phone.is_open:
 		return "W/S select   E choose   Esc back   Tab put the phone away"
 	if flying and not player.vehicle.is_on_floor():
@@ -347,8 +357,17 @@ func _help_line(driving: bool, flying: bool) -> String:
 	if world.foot.drawn:
 		return "WASD move  %s  %s run  %s jump  %s use" % [_gun_help(), k.call("sprint"), k.call("jump"), k.call("interact")]
 	if not Game.guns["owned"].is_empty():
-		return "WASD move   Shift run   Space jump   E use   C view   Tab phone   %s gun   Esc free mouse" % k.call("gun_draw")
-	return "WASD move   Shift run   Space jump   E use   C view   Tab phone   Esc free mouse"
+		return "WASD move   Shift run   Space jump   E use   C view   Tab phone   %s gun%s   Esc free mouse" % [k.call("gun_draw"), _smoke_help()]
+	return "WASD move   Shift run   Space jump   E use   C view   Tab phone%s   Esc free mouse" % _smoke_help()
+
+
+## "   G smoke (7)" while there are cigarettes in the pack or one in hand, else nothing.
+func _smoke_help() -> String:
+	if player.smoking > 0.0:
+		return "   %s put it out" % Game.prompt_key("smoke")
+	if Game.cigs > 0:
+		return "   %s smoke (%d)" % [Game.prompt_key("smoke"), Game.cigs]
+	return ""
 
 
 ## The gun controls for the help line while a gun is out, named for the device in use.
@@ -376,11 +395,13 @@ func _air_help(car) -> String:
 
 # --- development aids -----------------------------------------------------
 # LOWLIGHT_CAM="x,y,z,yaw_degrees" places the player.
-# LOWLIGHT_SHOT="/path/out.png" saves a frame after 60 frames, then quits.
+# LOWLIGHT_SHOT="/path/out.png" saves a frame after 60 frames (LOWLIGHT_FRAMES=n to change that), then quits.
+# LOWLIGHT_RES="w,h" sets the 3D view's size (default 960,720); LOWLIGHT_TEX=64 uses the old 64x64 textures.
 # LOWLIGHT_DRIFT=1 (with LOWLIGHT_DRIVE) performs a handbrake turn first and saves after about two seconds.
 # LOWLIGHT_LOOK="x,z" faces the player toward a point; LOWLIGHT_VIEW=first uses first person on foot.
 # LOWLIGHT_CLIP="walk,0.3" freezes the player's body at that moment of a clip.
 # LOWLIGHT_TURN=degrees turns the player's body (0 faces the third-person camera).
+# LOWLIGHT_SMOKE=1 starts with a lit cigarette in hand (and a pack).
 # LOWLIGHT_PAD=1 starts with pad prompts and help line showing, as if a pad had just been used.
 # LOWLIGHT_JOB=1 starts with the first contract on the board accepted.
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
@@ -471,6 +492,9 @@ func _debug_screenshot() -> void:
 	var clip := OS.get_environment("LOWLIGHT_CLIP")   # "name,seconds": freeze the body on one moment of a clip
 	if clip != "" and player.hero != null and not player.hero.hold:
 		player.hero.pose(clip.get_slice(",", 0), float(clip.get_slice(",", 1)))
+	if OS.get_environment("LOWLIGHT_SMOKE") != "" and player.smoking <= 0.0:
+		Game.cigs = maxi(Game.cigs, 1)
+		player.smoke()
 	var turn := OS.get_environment("LOWLIGHT_TURN")   # degrees: turns the player's body in third person
 	if turn != "" and player.hero != null:
 		player.hero.rotation.y = deg_to_rad(float(turn))
@@ -483,7 +507,8 @@ func _debug_screenshot() -> void:
 	if path == "":
 		return
 	frames += 1
-	var done := frames == 60
+	var want := OS.get_environment("LOWLIGHT_FRAMES")   # frames to wait before the picture (default 60)
+	var done := frames == (int(want) if want != "" else 60)
 	if OS.get_environment("LOWLIGHT_DRIFT") != "":
 		# Scripted handbrake turn for a picture: accelerate, flick, power out.
 		# Timed in game seconds, because a software renderer draws few frames.
