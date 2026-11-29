@@ -117,11 +117,77 @@ fights at 320 x 240 (big target boxes, a lead pipper, one clear warning at a tim
 matters lightly (climbs and hard pulls bleed speed, dives build it), enemies that fly by the same
 rules as the player and miss like people do.
 
+## Housing
+Bought homes sit beside the Harbour Tower lease. Eighteen interiors (a coffin
+pod, Unit 4-C, a studio, a one-bed, a two-bed, a loft over a shop, a dock shed,
+a corporate suite, a duplex, a high-rise, Skyhold with a pool and pad, a windowless
+den, a grow-light vat house, a squat, a hostel bunk, a houseboat, a cliff villa,
+and an executive floor) each have a price and a door on a real street, the Crown
+deck, or the Heights shore. The door teleports you in; the place is not carved
+into the building. You can look around before you buy. Buying spends credits.
+Owned homes, which one is home, the furniture, shop tokens, and the light mood
+are in the save. Setting a home makes you wake there when you pass out, and
+when you load.
+
+The home computer's HOMES module and the phone's HOMES app open the same
+listings board. E buys the place empty. F (or the second plate by the door)
+buys it furnished, at a premium of about 40% of the furniture's price. A
+furnished home keeps the show dressing; an empty one is stripped. Inside a
+home you own, a plate by the door starts decorate mode. Pieces snap to a
+quarter-metre grid, to walls, and onto tables and shelves. The ghost is green
+when the piece fits. Sell a piece back for half. Chairs and sofas can be sat
+on, screens can be watched, catalogue beds sleep, and a fridge or food printer
+sells a cheap meal. Notes, terminals, and a few other objects are readable
+with E.
+
+Every listing is dressed by hand, as if the last resident left in a hurry.
+The pieces sit on measured spots. Nothing is scattered into a free cell, and
+the doorway and a path in from it stay clear. Each home has several readable
+things (a note, a terminal, a notice, a bag, a shrine, a poster) that say who
+was there. Small things (mugs, chips, bottles, figures, pets) are their own
+catalogue category and prefer a surface. Neon flickers, fans spin, fish move,
+screens change, and those lights are pushed into the room, capped so one
+interior does not spend the whole light budget.
+
+Windows are a stacked view of the city, shifted a little as you move, with
+rain on the glass. Which picture you get depends on the door: a low street,
+the docks, the Crown, the Heights hillside, or a sky-high deck. The sill plate
+opens and closes the blinds. A lamp plate by the door cycles the room through
+neon, warm, blackout, and party. Blackout kills the built-in lights and leaves
+anything you placed, and the dark show homes keep a lantern or a screen so a
+visit is not pitch black. There is no audio yet; if a node named Ambience
+appears and has `room(id, mood, service)`, entering and changing the lights
+will call it.
+
+In decorate mode, G buys a finish for one surface of one room: concrete, tile,
+chrome, graffiti, padding, wood, holo, carpet, grating, marble, on the floor,
+a wall, or the ceiling. T tints the piece you are placing (neon, upholstery,
+metal) without adding a catalogue entry. The board shows a comfort score
+against what that lease ought to look like. Sleeping in a home that meets it
+slows hunger the next day and adds a little to delivery fees. A bare luxury
+flat does not.
+
+A robot pet or a cat, once placed, walks the room, sits on chairs, and comes
+over when you walk in. E on an aquarium changes the fish.
+
+Twenty-two trophies stay locked until you earn them: delivery receipts and
+rank plaques, poker chips, drift cups, and souvenirs from the Spire, the
+docks, the Crown, the arcology, and the Heights. They place for free.
+
+Two stalls sell furniture at the same price as the catalogue. Buying there
+pays for one placement. Selling a rare puts that single copy back on the stall.
+
+Sleeping bills the home you are in, if you own it. If you are in the street
+or back in the penthouse but a purchased home is set as home, that home's
+service fee is the bill, not the penthouse rent. With no purchased home set,
+the penthouse rent applies until the lease is paid off, and then the night is
+free.
+
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.
 2. A second job type with a different rhythm (e.g. repair minigame or stall shifts).
 3. Shop interiors and an inventory: buy goods low, sell high between vendors.
-4. Housing ladder: room -> apartment -> penthouse, each with storage and a bonus.
+4. A bonus for each owned home (the ladder and decorating are in; the perk is not).
 5. Owning a business: buy a stall, stock it, collect income overnight.
 6. NPC dialogue, a debt collector, and a handful of named characters.
 7. Give the other districts things to do: jobs, shops and drop points outside Tallow Ward;

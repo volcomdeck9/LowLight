@@ -2,6 +2,7 @@ extends Node
 ## Autoload "Game": player stats, clock, economy and saving.
 
 signal message(text: String)
+signal slept(passed_out: bool)
 
 const SAVE_PATH := "user://save.json"
 const RENT := 40
@@ -23,9 +24,17 @@ var minutes := WAKE_MINUTE
 var hunger := 100.0
 var energy := 100.0
 var deliveries := 0
-var best_drift := 0   # best single drift this session (not saved)
+var best_drift := 0
+var poker_wins := 0
+var drops := {}
+## Housing writes these after a night in a furnished home. 1 is ordinary hunger.
+var comfort_hunger := 1.0
+var comfort_pay := 0.0
 
 var lease_paid := 0
+## Bought homes. Owned ids, the one you wake in, and each home's furniture.
+## Housing (scripts/housing/) is the only writer.
+var housing := {"owned": [], "home": "", "layouts": {}}
 
 var has_parcel := false
 var parcel_pay := 0
@@ -144,7 +153,7 @@ func _process(delta: float) -> void:
 	if paused:
 		return
 	minutes += delta * MINUTES_PER_SECOND
-	hunger = maxf(0.0, hunger - delta * 0.12)
+	hunger = maxf(0.0, hunger - delta * 0.12 * comfort_hunger)
 	energy = maxf(0.0, energy - delta * 0.10)
 	if has_parcel and parcel_clock > 0.0:
 		parcel_clock = maxf(0.0, parcel_clock - delta)
@@ -183,7 +192,16 @@ func to_next_rank() -> int:
 
 
 func pay_scale() -> float:
-	return 1.0 + 0.15 * rank()
+	return 1.0 + 0.15 * rank() + comfort_pay
+
+
+func note_poker(won: bool) -> void:
+	if won:
+		poker_wins += 1
+
+
+func note_drop(drop_name: String) -> void:
+	drops[drop_name] = int(drops.get(drop_name, 0)) + 1
 
 
 func owns_home() -> bool:
@@ -265,16 +283,25 @@ func sleep(passed_out := false) -> void:
 	sortie = -1
 	sortie_pay = 0
 
+	var due := -1
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		var housing := tree.root.find_child("Housing", true, false)
+		if housing != null and housing.has_method("lodging_due"):
+			due = int(housing.lodging_due(passed_out))
+	var service := due >= 0
+	if due < 0:
+		due = 0 if owns_home() else RENT
 	var note := ""
-	if owns_home():
-		note = "No rent due. The place is yours."
-	elif credits >= RENT:
-		credits -= RENT
-		note = "Rent paid. -%d cr" % RENT
+	if due <= 0:
+		note = "No rent due. The place is yours." if owns_home() and not service else "No charge for the night."
+	elif credits >= due:
+		credits -= due
+		note = ("Service charge. -%d cr" if service else "Rent paid. -%d cr") % due
 	else:
-		debt += RENT - credits
+		debt += due - credits
 		credits = 0
-		note = "Rent short. Debt is now %d cr" % debt
+		note = "Short for the night. Debt is now %d cr" % debt
 	if debt > 0 and credits > 0:
 		var pay := mini(credits, debt)
 		credits -= pay
@@ -285,6 +312,7 @@ func sleep(passed_out := false) -> void:
 		message.emit("Evicted. The city spits you back out at day 1.")
 	else:
 		message.emit("Day %d. %s" % [day, note])
+	slept.emit(passed_out)
 	save_game()
 
 
@@ -296,6 +324,11 @@ func reset_game() -> void:
 	hunger = 100.0
 	energy = 100.0
 	deliveries = 0
+	best_drift = 0
+	poker_wins = 0
+	drops = {}
+	comfort_hunger = 1.0
+	comfort_pay = 0.0
 	lease_paid = 0
 	has_parcel = false
 	parcel_pay = 0
@@ -305,6 +338,7 @@ func reset_game() -> void:
 	sortie_pay = 0
 	sorties_won = 0
 	kills = 0
+	housing = {"owned": [], "home": "", "layouts": {}}
 
 
 # --- air combat -----------------------------------------------------------------------
@@ -345,6 +379,8 @@ func save_game() -> void:
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
+		"best_drift": best_drift, "poker_wins": poker_wins, "drops": drops,
+		"housing": housing,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -374,3 +410,10 @@ func load_game() -> void:
 	kills = int(data.get("kills", kills))
 	invert_y = bool(data.get("invert_y", invert_y))
 	flight_assist = bool(data.get("flight_assist", flight_assist))
+	best_drift = int(data.get("best_drift", best_drift))
+	poker_wins = int(data.get("poker_wins", poker_wins))
+	var raw_drops = data.get("drops", {})
+	drops = raw_drops if typeof(raw_drops) == TYPE_DICTIONARY else {}
+	var saved = data.get("housing", {})
+	if typeof(saved) == TYPE_DICTIONARY:
+		housing = saved

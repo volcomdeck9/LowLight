@@ -70,6 +70,14 @@ func _physics_process(delta: float) -> void:
 		global_position = vehicle.global_position
 		rotation.y = vehicle.rotation.y + PI
 		return
+	if bool(get_meta("seated", false)):
+		velocity = Vector3.ZERO
+		if hero != null:
+			hero.visible = third
+			hero.play("idle", 1.0)
+		_place_camera()
+		_update_focus()
+		return
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var dir := (transform.basis * Vector3(input.x, 0.0, input.y)).limit_length(1.0)   # a half-pushed stick walks slower
 	var top := (SPRINT if Input.is_action_pressed("sprint") else SPEED) * Game.speed_factor()
