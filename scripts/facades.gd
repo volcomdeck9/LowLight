@@ -8,6 +8,7 @@ extends RefCounted
 ## towers), "mid" (residential and mixed), "dock" (industrial waterfront).
 
 const Tex := preload("res://scripts/textures.gd")
+const FHd := preload("res://scripts/facades_hd.gd")   # the 512 px repaints of these faces
 const S := 64
 
 
@@ -64,6 +65,8 @@ static func curtain(rng: RandomNumberGenerator, glass: Color, lit: Color) -> Ima
 	for x in S:
 		for y in [28, 29, 30, 31, 60, 61, 62, 63]:          # floor bands
 			img.set_pixel(x, y, Color(0.07, 0.08, 0.10) if y % 4 != 0 else Color(0.14, 0.15, 0.18))
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("curtain", [glass, lit])
 	return Tex._finish_far(img)
 
 
@@ -95,6 +98,8 @@ static func fins(rng: RandomNumberGenerator, metal: Color, lit: Color) -> ImageT
 			for x in S:
 				if x % 8 > 2:
 					img.set_pixel(x, y, _glow(Tex._noisy(rng, lit, 0.05)))
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("fins", [metal, lit])
 	return Tex._finish_far(img)
 
 
@@ -117,6 +122,8 @@ static func corporate(rng: RandomNumberGenerator, panel: Color, neon: Color) -> 
 	for y in S:
 		for x in [30, 31, 62, 63]:
 			img.set_pixel(x, y, _glow(neon if x % 2 == 0 else neon.darkened(0.35)))
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("corporate", [panel, neon])
 	return Tex._finish_far(img)
 
 
@@ -138,6 +145,8 @@ static func braced(rng: RandomNumberGenerator, glass: Color, steel: Color, lit: 
 		img.set_pixel(x, 0, steel.lightened(0.15))
 		img.set_pixel(x, 1, steel)
 		img.set_pixel(x, 2, steel.darkened(0.4))
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("braced", [glass, steel, lit])
 	return Tex._finish_far(img)
 
 
@@ -182,6 +191,8 @@ static func screens(rng: RandomNumberGenerator) -> ImageTexture:
 					if y % 2 == 0:
 						c = c.darkened(0.2)                                       # scanlines
 					img.set_pixel(ox + x, oy + y, _glow(c))
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("screens", [])
 	return Tex._finish_far(img)
 
 
@@ -207,6 +218,8 @@ static func deco(rng: RandomNumberGenerator, stone: Color, lit: Color) -> ImageT
 		for y in [0, 32]:
 			img.set_pixel(x, y, stone.lightened(0.2))
 			img.set_pixel(x, y + 1, stone.darkened(0.35))
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("deco", [stone, lit])
 	return Tex._finish_far(img)
 
 
@@ -228,6 +241,8 @@ static func megablock(rng: RandomNumberGenerator, panel: Color, accent: Color, l
 	for x in range(2, 30):
 		img.set_pixel(x, 62, _glow(accent))
 	_streaks(img, rng, 14)
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("megablock", [panel, accent, lit])
 	return Tex._finish_far(img)
 
 
@@ -245,6 +260,8 @@ static func hotel(rng: RandomNumberGenerator, wall: Color, lit: Color) -> ImageT
 				img.set_pixel(ox + x, oy + 9, wall.lightened(0.2))       # balcony slab
 				if x % 2 == 0:
 					img.set_pixel(ox + x, oy + 8, wall.darkened(0.5))    # rail
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("hotel", [wall, lit])
 	return Tex._finish_far(img)
 
 
@@ -330,6 +347,8 @@ static func brutalist(rng: RandomNumberGenerator, concrete: Color, lit: Color) -
 			img.fill_rect(Rect2i(ox - 1, oy + 12, 10, 12), concrete.darkened(0.45))   # deep reveal
 			_pane(img, rng, ox, oy + 14, 8, 9, lit, rng.randf() < 0.18)
 	_streaks(img, rng, 26, -0.25)
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("brutalist", [concrete, lit])
 	return Tex._finish_far(img)
 
 
@@ -353,6 +372,8 @@ static func patchwork(rng: RandomNumberGenerator, lit: Color) -> ImageTexture:
 			elif rng.randf() < 0.25:                                      # tarpaulin
 				img.fill_rect(Rect2i(px * 16 + 2, py * 16 + 3, 12, 10), Color.from_hsv(rng.randf(), 0.5, 0.45))
 	_streaks(img, rng, 30, -0.25)
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("patchwork", [lit])
 	return Tex._finish_far(img)
 
 
@@ -382,6 +403,8 @@ static func industrial(rng: RandomNumberGenerator, sheet: Color) -> ImageTexture
 			for y in 8:
 				img.set_pixel(ox + x, 8 + y, Color(0.03, 0.03, 0.04))    # glazing bars
 	_streaks(img, rng, 30, -0.3)
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("industrial", [sheet])
 	return Tex._finish_far(img)
 
 
@@ -406,6 +429,8 @@ static func datacentre(rng: RandomNumberGenerator, panel: Color) -> ImageTexture
 				var led: Color = [Color(0.2, 1.0, 0.4), Color(0.2, 1.0, 0.4), Color(1.0, 0.7, 0.1), Color(1.0, 0.15, 0.1)][rng.randi() % 4]
 				if rng.randf() < 0.8:
 					img.set_pixel(ox + 16 + (i % 4) * 3, oy + 20 + (i / 4) * 3, _glow(led))
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("datacentre", [panel])
 	return Tex._finish_far(img)
 
 
@@ -430,6 +455,8 @@ static func warehouse(rng: RandomNumberGenerator, wall: Color, door: Color) -> I
 		img.set_pixel(x, 0, wall.lightened(0.15))
 		img.set_pixel(x, 1, wall.darkened(0.4))
 	_streaks(img, rng, 24, -0.25)
+	if Tex.Hd.size() > 0:   # repainted (facades_hd.gd); the painting above keeps the random numbers in order
+		return FHd.cached("warehouse", [wall, door])
 	return Tex._finish_far(img)
 
 
