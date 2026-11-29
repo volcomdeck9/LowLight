@@ -10,6 +10,20 @@ const FlightHud := preload("res://scripts/flight_hud.gd")
 const POST := preload("res://shaders/post.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
 const PIXEL_SCALE := 4  # 1280x960 / 4 = 320x240
+const LOOK_RATE := 900.0     # right stick at full tilt turns like a mouse moving this many pixels a second
+const FLICK_ON := 0.7        # a left-stick push past this is one d-pad press in a menu
+const FLICK_OFF := 0.4       # and it must fall back below this before it can press again
+## Menus read raw keys, so a pad button is translated into the key that does the same there.
+const PAD_MENU_KEYS := {
+	JOY_BUTTON_DPAD_UP: KEY_W, JOY_BUTTON_DPAD_DOWN: KEY_S, JOY_BUTTON_DPAD_LEFT: KEY_A,
+	JOY_BUTTON_DPAD_RIGHT: KEY_D, JOY_BUTTON_B: KEY_ESCAPE,
+}
+## Only the computer has these: next module, pay the lease, deal and draw. (On the phone,
+## Tab would close it.)
+const PAD_COMPUTER_KEYS := {
+	JOY_BUTTON_LEFT_SHOULDER: KEY_TAB, JOY_BUTTON_RIGHT_SHOULDER: KEY_TAB,
+	JOY_BUTTON_X: KEY_L, JOY_BUTTON_START: KEY_SPACE,
+}
 
 var world: Node3D
 var player: CharacterBody3D
@@ -25,6 +39,7 @@ var phone: Control
 var flight_hud: Control
 var help: Label
 var post_material: ShaderMaterial
+var flicks := {}   # left-stick axis -> direction (-1 or 1) already sent as a press
 
 
 func _ready() -> void:
@@ -143,7 +158,47 @@ func _show_toast(text: String) -> void:
 	toast_time = 4.0
 
 
+## The key a pad event stands for in a menu, as an event; null if it stands for none.
+func _pad_key(event: InputEvent) -> InputEventKey:
+	var key := 0
+	if event is InputEventJoypadButton and event.pressed:
+		key = PAD_MENU_KEYS.get(event.button_index, 0)
+		if key == 0 and event.button_index == JOY_BUTTON_A:
+			key = computer.confirm_key() if computer.visible else KEY_ENTER
+		if key == 0 and computer.visible:
+			key = PAD_COMPUTER_KEYS.get(event.button_index, 0)
+	elif event is InputEventJoypadMotion and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_LEFT_Y):
+		var tilt: float = event.axis_value
+		if absf(tilt) < FLICK_OFF:
+			flicks[event.axis] = 0
+		elif absf(tilt) >= FLICK_ON and flicks.get(event.axis, 0) != signf(tilt):
+			flicks[event.axis] = int(signf(tilt))
+			var pair := [KEY_A, KEY_D] if event.axis == JOY_AXIS_LEFT_X else [KEY_W, KEY_S]
+			key = pair[1 if tilt > 0.0 else 0]
+	if key == 0:
+		return null
+	var out := InputEventKey.new()
+	out.physical_keycode = key
+	out.pressed = true
+	return out
+
+
+## Remembers whether the player last used a pad or the keyboard and mouse.
+func _note_device(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed:
+		Game.using_pad = true
+	elif event is InputEventJoypadMotion and absf(event.axis_value) > Game.STICK_DEADZONE:
+		Game.using_pad = true
+	elif (event is InputEventKey and event.pressed) or event is InputEventMouseButton or event is InputEventMouseMotion:
+		Game.using_pad = false
+
+
 func _input(event: InputEvent) -> void:
+	_note_device(event)
+	if (computer.visible or phone.is_open) and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		event = _pad_key(event)
+		if event == null:
+			return
 	if computer.visible:
 		computer.handle_input(event)
 		return
@@ -156,6 +211,9 @@ func _input(event: InputEvent) -> void:
 		else:
 			phone.open()
 		return
+	if event is InputEventJoypadButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
+			and not event.is_action("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # a pad press resumes play, as a click does
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and player.vehicle == null:
 			player.look(event.relative)
@@ -164,6 +222,8 @@ func _input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event.is_action_pressed("jump"):
+		player.jump_pressed = true   # only a press the menus did not take
 	elif event.is_action_pressed("interact"):
 		player.interact()
 	elif event.is_action_pressed("camera"):
@@ -192,22 +252,45 @@ func _process(delta: float) -> void:
 			lines.append("DRIFT %d   %d°" % [int(player.vehicle.drift_points), int(player.vehicle.slip)])
 	flight_hud.show_for(player.vehicle if flying else null)
 	stats.text = "\n".join(lines)
-	prompt.text = player.prompt()
-	var keys := "WASD move   Shift run   Space jump   E use   C view   Tab phone   Esc free mouse"
-	if phone.is_open:
-		keys = "W/S select   E choose   Esc back   Tab put the phone away"
-	if flying:
-		keys = "W/S thrust   A/D turn   Space up   Shift down   C view   E get out (stopped on the ground)"
-		if player.vehicle.in_cockpit:
-			keys = "C outside view"
-	elif driving and not phone.is_open:
-		keys = "WASD drive   S brake   Space handbrake (drift)   E get out"
-	help.text = keys + "      build " + build_id
+	var asked: String = player.prompt()
+	if asked.begins_with("E:"):   # prompts are written for the keyboard; name the pad button instead
+		asked = Game.prompt_key("interact") + asked.substr(1)
+	prompt.text = asked
+	if not Game.paused and not driving:
+		var turn := Input.get_vector("look_left", "look_right", "look_up", "look_down")   # right stick
+		player.look(turn * turn.length() * LOOK_RATE * delta)
+	help.text = _help_line(driving, flying) + "      build " + build_id
 
 	toast_time = maxf(0.0, toast_time - delta)
 	toast.modulate.a = clampf(toast_time, 0.0, 1.0)
 
 	_debug_screenshot()
+
+
+func _help_line(driving: bool, flying: bool) -> String:
+	var k := Game.prompt_key
+	if Game.using_pad:
+		if phone.is_open:
+			return "D-pad select   A choose   B back"
+		if flying:
+			if player.vehicle.in_cockpit:
+				return "%s outside view" % k.call("camera")
+			return "L-stick steer   RT/LT thrust   %s up   %s down   %s view   %s get out (stopped on the ground)" % [
+				k.call("jump"), k.call("sprint"), k.call("camera"), k.call("interact")]
+		if driving:
+			return "L-stick steer   RT gas   LT brake   %s handbrake (drift)   %s view   %s get out" % [
+				k.call("jump"), k.call("camera"), k.call("interact")]
+		return "L-stick move   R-stick look   %s run   %s jump   %s use   %s view   %s phone   Start free mouse" % [
+			k.call("sprint"), k.call("jump"), k.call("interact"), k.call("camera"), k.call("phone")]
+	if phone.is_open:
+		return "W/S select   E choose   Esc back   Tab put the phone away"
+	if flying:
+		if player.vehicle.in_cockpit:
+			return "C outside view"
+		return "W/S thrust   A/D turn   Space up   Shift down   C view   E get out (stopped on the ground)"
+	if driving:
+		return "WASD drive   S brake   Space handbrake (drift)   E get out"
+	return "WASD move   Shift run   Space jump   E use   C view   Tab phone   Esc free mouse"
 
 
 # --- development aids -----------------------------------------------------
@@ -217,6 +300,7 @@ func _process(delta: float) -> void:
 # LOWLIGHT_LOOK="x,z" faces the player toward a point; LOWLIGHT_VIEW=first uses first person on foot.
 # LOWLIGHT_CLIP="walk,0.3" freezes the player's body at that moment of a clip.
 # LOWLIGHT_TURN=degrees turns the player's body (0 faces the third-person camera).
+# LOWLIGHT_PAD=1 starts with pad prompts and help line showing, as if a pad had just been used.
 # LOWLIGHT_JOB=1 starts with the first contract on the board accepted.
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
 # LOWLIGHT_PHONE=1 pulls the phone up on its home screen at start; LOWLIGHT_PHONE=garage opens its GARAGE app.
@@ -225,6 +309,7 @@ func _process(delta: float) -> void:
 # starts it in the chase view.
 
 func _apply_debug_camera() -> void:
+	Game.using_pad = OS.get_environment("LOWLIGHT_PAD") != ""
 	var pc := OS.get_environment("LOWLIGHT_PC")
 	if pc != "":
 		computer.open.call_deferred()

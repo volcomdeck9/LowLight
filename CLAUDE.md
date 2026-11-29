@@ -7,13 +7,20 @@ Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the gam
 Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc; C switches
 view (third/first person on foot, outside/cockpit in the hover car). Tab pulls up the phone
 (on foot): W/S select, E or Enter choose, Esc back, Tab puts it away.
+Gamepad (any standard pad, used alongside keyboard and mouse): left stick move/steer, right stick
+look (on foot), RT/LT gas/brake (also forward/back), A or RB jump/handbrake/climb, LB or stick click
+run/descend, X use, Y view, D-pad up or Back phone, Start free mouse. In menus: D-pad (or left-stick
+flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw.
 
 ## Layout
 - `project.godot` - window is 1280x960; the 3D view renders at 320x240 (see main.gd).
 - `scenes/main.tscn` - one Control node. Everything else is built in code.
-- `scripts/main.gd` - SubViewport setup, HUD, input routing, debug hooks.
+- `scripts/main.gd` - SubViewport setup, HUD, input routing, debug hooks. `_pad_key` is the one place a pad button becomes the
+  key a menu (computer, phone) expects; `Game.using_pad` follows the last device used (`_note_device`).
 - `scripts/game.gd` - autoload `Game`: clock, credits, hunger, energy, rent, courier rank and
-  fees, the express clock, the lease buy-out (the goal), save file.
+  fees, the express clock, the lease buy-out (the goal), save file, and the input table
+  `BINDINGS` (key and pad inputs per action). `Game.prompt_key(action)` names the control for
+  the device in use ("E" or "X"); use it for any text that mentions a key.
 - `scripts/world.gd` - generates Tallow Ward (the four by four blocks around the origin), its
   props and lights, and runs the courier work: quotes, the three offers on the computer,
   terminals, drop points, the target marker and beam. `APT` is the penthouse floor.
@@ -135,6 +142,7 @@ view (third/first person on foot, outside/cockpit in the hover car). Tab pulls u
 ## Testing without a screen
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
+`LOWLIGHT_PAD=1` shows pad prompts and help line from the start,
 `LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` for its GARAGE app),
 `LOWLIGHT_DRIVE=n` starts in vehicle n (add `LOWLIGHT_ALT=30` to start the hover car in the air,
 `LOWLIGHT_VIEW=chase` for its outside view, `LOWLIGHT_JOB=1` to start with a contract; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_TURN=degrees` turns the player's body

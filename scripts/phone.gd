@@ -322,7 +322,7 @@ func _draw_home() -> void:
 	if note != "":
 		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 86), note, 12, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
 	_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 60), "TOWERNET  //  3 BARS", 10, LINE2, HORIZONTAL_ALIGNMENT_CENTER, w)
-	_hints("[WASD] SELECT  [E] OPEN  [TAB] CLOSE")
+	_hints("[D-PAD] SELECT  [A] OPEN  [B] CLOSE" if Game.using_pad else "[WASD] SELECT  [E] OPEN  [TAB] CLOSE")
 
 
 func _draw_garage() -> void:
@@ -373,11 +373,11 @@ func _draw_garage() -> void:
 	# The button.
 	var btn := Rect2(SCREEN.position.x + 14.0, SCREEN.end.y - 100.0, w - 28.0, 46)
 	_module(btn, 12.0, AMBER, AMBER, 1.0)
-	_pill(btn.position + Vector2(12, 14), "E", INK, false, 12)
+	_pill(btn.position + Vector2(12, 14), "A" if Game.using_pad else "E", INK, false, 12)
 	_t(HEAD, btn.position + Vector2(40, 30), "SUMMON", 20, INK)
 	if pick < cars.size():
 		var chosen_title: String = cars[pick].title
 		_t(MONO, btn.position + Vector2(0, 29), chosen_title, 12, INK, HORIZONTAL_ALIGNMENT_RIGHT, btn.size.x - 16.0)
 	if note != "":
 		_t(MONO, Vector2(SCREEN.position.x, btn.position.y - 8.0), note, 11, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
-	_hints("[W/S] SELECT  [E] SUMMON  [ESC] BACK")
+	_hints("[D-PAD] SELECT  [A] SUMMON  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] SUMMON  [ESC] BACK")

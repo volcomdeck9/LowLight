@@ -39,24 +39,71 @@ func _ready() -> void:
 	load_game()
 
 
+## Every action with its keyboard key and its pad inputs. A pad input is a JOY_BUTTON_*
+## number, or [JOY_AXIS_*, direction] for a stick or trigger. The first pad input names the
+## action in prompts. Actions without a "key" are pad-only (the right stick looks around).
+const BINDINGS := {
+	"move_forward": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0], [JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
+	"move_back": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0], [JOY_AXIS_TRIGGER_LEFT, 1.0]]},
+	"move_left": {"key": KEY_A, "pad": [[JOY_AXIS_LEFT_X, -1.0]]},
+	"move_right": {"key": KEY_D, "pad": [[JOY_AXIS_LEFT_X, 1.0]]},
+	"look_up": {"pad": [[JOY_AXIS_RIGHT_Y, -1.0]]},
+	"look_down": {"pad": [[JOY_AXIS_RIGHT_Y, 1.0]]},
+	"look_left": {"pad": [[JOY_AXIS_RIGHT_X, -1.0]]},
+	"look_right": {"pad": [[JOY_AXIS_RIGHT_X, 1.0]]},
+	"sprint": {"key": KEY_SHIFT, "pad": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_LEFT_STICK]},
+	"jump": {"key": KEY_SPACE, "pad": [JOY_BUTTON_A, JOY_BUTTON_RIGHT_SHOULDER]},
+	"interact": {"key": KEY_E, "pad": [JOY_BUTTON_X]},
+	"camera": {"key": KEY_C, "pad": [JOY_BUTTON_Y]},
+	"phone": {"key": KEY_TAB, "pad": [JOY_BUTTON_DPAD_UP, JOY_BUTTON_BACK]},
+	"ui_cancel": {"key": KEY_ESCAPE, "pad": [JOY_BUTTON_START]},
+}
+const STICK_DEADZONE := 0.25
+const BUTTON_NAMES := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_LEFT_STICK: "L-stick click",
+	JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start",
+}
+const AXIS_NAMES := {
+	JOY_AXIS_LEFT_X: "L-stick", JOY_AXIS_LEFT_Y: "L-stick", JOY_AXIS_RIGHT_X: "R-stick", JOY_AXIS_RIGHT_Y: "R-stick",
+	JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT",
+}
+
+## True while the last input came from a pad; prompts and help lines then name pad buttons.
+var using_pad := false
+
+
 func _setup_input() -> void:
-	var keys := {
-		"move_forward": KEY_W,
-		"move_back": KEY_S,
-		"move_left": KEY_A,
-		"move_right": KEY_D,
-		"sprint": KEY_SHIFT,
-		"jump": KEY_SPACE,
-		"interact": KEY_E,
-		"camera": KEY_C,
-		"phone": KEY_TAB,
-	}
-	for action in keys:
+	for action in BINDINGS:
+		var binding: Dictionary = BINDINGS[action]
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
-		var ev := InputEventKey.new()
-		ev.physical_keycode = keys[action]
-		InputMap.action_add_event(action, ev)
+		elif action == "ui_cancel":
+			InputMap.action_erase_events(action)   # the built-in pad B would free the mouse
+		if binding.has("key"):
+			var ev := InputEventKey.new()
+			ev.physical_keycode = binding["key"]
+			InputMap.action_add_event(action, ev)
+		for input in binding["pad"]:
+			if input is Array:
+				var motion := InputEventJoypadMotion.new()
+				motion.axis = input[0]
+				motion.axis_value = input[1]
+				InputMap.action_add_event(action, motion)
+				InputMap.action_set_deadzone(action, STICK_DEADZONE)
+			else:
+				var button := InputEventJoypadButton.new()
+				button.button_index = input
+				InputMap.action_add_event(action, button)
+
+
+## What to call this action's control right now: "E" or "Space" at the keyboard, "X" or "A" on a pad.
+func prompt_key(action: String) -> String:
+	var binding: Dictionary = BINDINGS[action]
+	if not using_pad:
+		return OS.get_keycode_string(binding["key"])
+	var input = binding["pad"][0]
+	return AXIS_NAMES[input[0]] if input is Array else BUTTON_NAMES[input]
 
 
 func _process(delta: float) -> void:
