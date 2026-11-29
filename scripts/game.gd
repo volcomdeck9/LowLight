@@ -60,6 +60,15 @@ var audio := AUDIO_DEFAULTS.duplicate()
 ## aircraft take no damage), `needs` (hunger and energy stand still).
 const CHEAT_DEFAULTS := {"ammo": false, "boost": false, "armour": false, "needs": false}
 var cheats := CHEAT_DEFAULTS.duplicate()
+# Guns carried on foot (foot.gd): the ids owned (keys of foot.gd's GUNS) and the one in hand
+# ("" for none). They only ever hit machines (strays.gd), never the city, traffic or people.
+var guns := {"owned": [], "held": ""}
+# Pest control (strays.gd), the on-foot contract: the index of the accepted entry in
+# strays.gd's SITES, or -1 for none.
+var pest := -1
+var pest_pay := 0
+var pests_won := 0
+var strays_down := 0
 
 
 func _ready() -> void:
@@ -101,6 +110,15 @@ const BINDINGS := {
 	"fire_missile": {"key": KEY_K, "mouse": MOUSE_BUTTON_RIGHT, "pad": [JOY_BUTTON_X]},
 	"flares": {"key": KEY_X, "pad": [JOY_BUTTON_DPAD_DOWN]},
 	"next_target": {"key": KEY_R, "pad": [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]},
+	# Guns on foot (foot.gd). While a gun is out the triggers shoot and aim, so walking reads
+	# the stick-only "walk_" actions instead of move_forward / move_back.
+	"gun_draw": {"key": KEY_Q, "pad": [JOY_BUTTON_DPAD_DOWN]},
+	"gun_next": {"key": KEY_F, "pad": [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]},
+	"gun_fire": {"key": KEY_J, "mouse": MOUSE_BUTTON_LEFT, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
+	"gun_aim": {"key": KEY_K, "mouse": MOUSE_BUTTON_RIGHT, "pad": [[JOY_AXIS_TRIGGER_LEFT, 1.0]]},
+	"gun_reload": {"key": KEY_R, "pad": [JOY_BUTTON_B]},
+	"walk_forward": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0]]},
+	"walk_back": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},
 }
 const STICK_DEADZONE := 0.25
 const BUTTON_NAMES := {
@@ -292,6 +310,8 @@ func sleep(passed_out := false) -> void:
 	parcel_clock = 0.0
 	sortie = -1
 	sortie_pay = 0
+	pest = -1
+	pest_pay = 0
 
 	var due := -1
 	var tree := Engine.get_main_loop() as SceneTree
@@ -348,6 +368,11 @@ func reset_game() -> void:
 	sortie_pay = 0
 	sorties_won = 0
 	kills = 0
+	guns = {"owned": [], "held": ""}
+	pest = -1
+	pest_pay = 0
+	pests_won = 0
+	strays_down = 0
 	housing = {"owned": [], "home": "", "layouts": {}}
 
 
@@ -375,6 +400,47 @@ func fail_sortie(reason: String) -> void:
 	save_game()
 
 
+# --- guns on foot and pest control ------------------------------------------------------
+
+func owns_gun(id: String) -> bool:
+	return (guns["owned"] as Array).has(id)
+
+
+## Buys a gun (or takes a free one) and puts it in hand. False if it is owned or too dear.
+func buy_gun(id: String, price: int) -> bool:
+	if owns_gun(id) or credits < price:
+		return false
+	credits -= price
+	(guns["owned"] as Array).append(id)
+	guns["held"] = id
+	save_game()
+	return true
+
+
+## Chooses the gun to carry ("" for none). False if it is not owned.
+func hold_gun(id: String) -> bool:
+	if id != "" and not owns_gun(id):
+		return false
+	guns["held"] = id
+	save_game()
+	return true
+
+
+func take_pest(index: int, pay: int) -> void:
+	pest = index
+	pest_pay = pay
+	save_game()
+
+
+func win_pest() -> void:
+	credits += pest_pay
+	pests_won += 1
+	message.emit("Site clear. Contract paid. +%d cr" % pest_pay)
+	pest = -1
+	pest_pay = 0
+	save_game()
+
+
 ## Takes a fee from the credits; what they cannot cover goes on the debt, but never so far
 ## that a repair bill alone gets the player evicted.
 func charge(fee: int) -> void:
@@ -391,6 +457,7 @@ func save_game() -> void:
 		"invert_y": invert_y, "flight_assist": flight_assist,
 		"best_drift": best_drift, "poker_wins": poker_wins, "drops": drops,
 		"housing": housing, "audio": audio, "cheats": cheats,
+		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pests_won": pests_won, "strays_down": strays_down,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -432,6 +499,19 @@ func load_game() -> void:
 	if typeof(switches) == TYPE_DICTIONARY:
 		for k in CHEAT_DEFAULTS:
 			cheats[k] = bool(switches.get(k, false))
+	var arms = data.get("guns", {})
+	if typeof(arms) == TYPE_DICTIONARY:
+		var owned: Array = []
+		var had = arms.get("owned", [])
+		if typeof(had) == TYPE_ARRAY:
+			for id in had:
+				owned.append(str(id))
+		var held := str(arms.get("held", ""))
+		guns = {"owned": owned, "held": held if owned.has(held) else ""}
+	pest = int(data.get("pest", pest))
+	pest_pay = int(data.get("pest_pay", pest_pay))
+	pests_won = int(data.get("pests_won", pests_won))
+	strays_down = int(data.get("strays_down", strays_down))
 	var saved = data.get("housing", {})
 	if typeof(saved) == TYPE_DICTIONARY:
 		housing = saved

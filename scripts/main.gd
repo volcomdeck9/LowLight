@@ -270,6 +270,9 @@ func _process(delta: float) -> void:
 	var sortie: String = world.combat.hint(player)
 	if sortie != "":
 		lines.append(sortie)
+	var pest: String = world.strays.hint(player)
+	if pest != "":
+		lines.append(pest)
 	var way: String = phone.waypoint_hint(player)
 	if way != "":
 		lines.append(way)

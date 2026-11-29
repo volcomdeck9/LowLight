@@ -175,6 +175,8 @@ func _physics_process(delta: float) -> void:
 func _tick(delta: float) -> void:
 	var car = w.player.vehicle if w.player != null else null
 	_exclude.clear()
+	if w.player != null:
+		_exclude.append(w.player.get_rid())   # rounds fired on foot (foot.gd) leave from inside the body
 	if car != null:
 		_exclude.append(car.get_rid())
 	_refresh_targets(car)
@@ -207,6 +209,9 @@ func _refresh_targets(car) -> void:
 			list.append({"node": car, "team": 0, "radius": 2.2, "hit": func(d: float, at: Vector3, how: String, _m) -> void: _player_hit(a, d, at, how)})
 	for b in bogeys:
 		list.append({"node": b, "team": 1, "radius": b.radius, "hit": b.take_hit})
+	if w.strays != null:   # street-level machines, for the guns carried on foot
+		for s in w.strays.list:
+			list.append({"node": s, "team": 1, "radius": s.radius, "hit": s.take_hit})
 	weapons.targets = list
 
 
