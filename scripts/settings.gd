@@ -8,6 +8,7 @@ const ROWS := [
 	["music", "MUSIC", "switch"],
 	["music_vol", "MUSIC VOLUME", "slider"],
 	["master", "MASTER VOLUME", "slider"],
+	["sfx", "EFFECTS VOLUME", "slider"],
 	["invert_y", "INVERT Y (JET)", "switch"],
 	["assist", "JET ASSIST", "switch"],
 ]
@@ -27,6 +28,7 @@ static func level(id: String) -> float:
 	match id:
 		"music_vol": return float(Game.audio["music"])
 		"master": return float(Game.audio["master"])
+		"sfx": return float(Game.audio["sfx"])
 	return 0.0
 
 
@@ -44,7 +46,7 @@ static func change(id: String, kind: String, dir: int) -> void:
 			"invert_y": Game.invert_y = not Game.invert_y
 			"assist": Game.flight_assist = not Game.flight_assist
 	else:
-		var key := "music" if id == "music_vol" else "master"
+		var key := "music" if id == "music_vol" else id
 		var v := roundf(float(Game.audio[key]) / STEP)
 		if dir == 0:
 			v = 0.0 if v >= 10.0 else v + 1.0

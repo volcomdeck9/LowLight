@@ -35,6 +35,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/settings.gd` - the settings rows (music switch, music and master volume, invert Y, JET assist) shared by the
   title screen and the phone; add a setting here and both show it. Each change saves.
 - `scripts/music.gd` - the music player: the user's tracks in `audio/music/<mood>/`, chosen by place (see Sound).
+- `scripts/sfx.gd` - sound effects (main.gd's child Sfx): menus, footsteps, guns, hits, blasts, the player's engine (see Sound).
 - `scripts/game.gd` - autoload `Game`: clock, credits, hunger, energy, rent, courier rank and
   fees, the express clock, the lease buy-out (the goal), save file, and the input table
   `BINDINGS` (key and pad inputs per action). `Game.prompt_key(action)` names the control for
@@ -479,7 +480,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   LOOP 9 (the bus) climbs 8.5% at 13.5 of its 14 m/s and stalls from a standstill at about 22 degrees.
 
 ## Sound
-Music is in (`scripts/music.gd`, a child of main.gd named Music); there are no sound effects yet.
+Music is in (`scripts/music.gd`, a child of main.gd named Music); sound effects are in `scripts/sfx.gd` (child Sfx).
 - Tracks are the user's own files in `audio/music/<mood>/` (mp3 or ogg). Adding a file to a mood's folder is all
   it takes; a new folder is a new mood, but it only plays once `mood_for` returns its name.
 - Moods, most important first: `combat` (combat.gd or strays.gd `live`), `home` (`world.indoors`), `drive` (in a
@@ -496,7 +497,22 @@ Music is in (`scripts/music.gd`, a child of main.gd named Music); there are no s
   /home/claude/mtests/music.gd prints mood, track, position and fades twice a second (MOVE_AT/BACK_AT
   teleport to the street and back, SEEK_END jumps near each track's end). Headless runs use the dummy audio
   driver, so this proves the logic, not what it sounds like.
-What else is there for sound effects: `Game.audio`'s sfx/ambience/ui levels and weapons.gd's `exploded` signal.
+Sound effects (sfx.gd):
+- Files in `audio/sfx/<group>/` (ogg), Kenney's CC0 packs for now (`audio/sfx/SOURCES.md` says where each came from).
+  `SOUNDS`: name -> [group, file stems (`name_*` = _000.._004), dB, pitch wander, bus]; a different file each time.
+  `ENGINES`: the loop for the vehicle the player is in (ground, hover, jet), volume and pitch rising with speed.
+- It mostly listens, so other scripts need no edits: it polls the screens (phone, computer, title, housing board, tips)
+  for open/close sounds, hears menu keys in its own `_input` (it is main's child, so it sees them first), counts the
+  player's walked distance for footsteps (concrete outside, wood in the penthouse, carpet in a bought home; a thud on
+  hard landings), watches `world.foot` for draw/holster/reload, and hears weapons.gd's `fired` (every weapon, by its
+  WEAPONS name), `round_stopped` (on a machine or the world) and `exploded`. Game.message plays a soft blip.
+- One-offs from anywhere: `main.sfx.play(name)` (flat) or `main.sfx.play_at(name, position)` (in the 3D view; the
+  pool of players lives under world, so it is heard from the view's camera).
+- Levels: master x sfx on the "SFX" bus, master x ui on "UI". EFFECTS VOLUME is on the SETTINGS screens.
+- Missing: rain, city hum, ground-car engines that sound like cars, tyres, ambience (`Game.audio["ambience"]` unused).
+- Test: /home/claude/stests/walk.gd (headless, `--fixed-fps 60 -s`) walks, runs, jumps and drives the phone, printing
+  `sfx.played`. `LOWLIGHT_SFX_LOG=1` prints every sound with any other hook (LOWLIGHT_GUN, LOWLIGHT_FIGHT,
+  LOWLIGHT_DRIVE). Headless uses the dummy audio driver: this proves what plays when, not how it sounds.
 Nothing sampled or copied from a game, film or song unless the user supplies it.
 
 ## Air combat (how to extend)

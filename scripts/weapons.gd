@@ -20,7 +20,9 @@ extends Node3D
 ## "hit": Callable(damage, at, kind, mount)}. Rounds stop with a spark on anything solid in the
 ## world and damage nothing there: the city, its traffic and its people are never targets.
 
-signal exploded(at: Vector3, scale: float)   # every blast, wherever it is (a hook for sound)
+signal exploded(at: Vector3, scale: float)   # every blast, wherever it is (sfx.gd listens)
+signal fired(name: String, at: Vector3, team: int)   # a weapon went off at its muzzle (sfx.gd)
+signal round_stopped(at: Vector3, machine: bool)   # a round stopped: on a target, or on the world (sfx.gd)
 
 const Tex := preload("res://scripts/textures.gd")
 const Steam := preload("res://scripts/vfx_steam.gd")
@@ -273,6 +275,7 @@ func fire(m: Mount, name: String, aim: Vector3, target: Node3D = null) -> bool:
 		"decoy":
 			_flares(m, spec)
 	m.wait[name] = 1.0 / float(spec["rate"])
+	fired.emit(name, m.origin(), m.team)
 	if int(m.ammo[name]) > 0 and not free:
 		m.ammo[name] = int(m.ammo[name]) - 1
 	return true
@@ -477,10 +480,12 @@ func _fly_shots(delta: float) -> void:
 			(t["hit"] as Callable).call(s.damage, s.pos, "gun", s.mount)
 			s.mount.rounds_hit += 1
 			spark(s.pos)
+			round_stopped.emit(s.pos, true)
 			shots.remove_at(i)
 		elif s.life <= 0.0:
 			if s.walled:
 				spark(s.pos, Color(1.0, 0.9, 0.7))
+				round_stopped.emit(s.pos, false)
 			shots.remove_at(i)
 		i -= 1
 

@@ -9,6 +9,7 @@ const Phone := preload("res://scripts/phone.gd")
 const FlightHud := preload("res://scripts/flight_hud.gd")
 const Homes := preload("res://scripts/housing/homes.gd")
 const Music := preload("res://scripts/music.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 const Tips := preload("res://scripts/tips.gd")
 const Title := preload("res://scripts/title.gd")
 const BACK_HOLD := 0.6       # s holding a pad's Back that turns the music off or on (a shorter press is the phone)
@@ -51,6 +52,7 @@ var post_material: ShaderMaterial
 var flicks := {}   # left-stick axis -> direction (-1 or 1) already sent as a press
 var cross: Label   # the crosshair
 var music: Node    # music.gd: the user's tracks by mood
+var sfx: Node      # sfx.gd: sound effects (menus, feet, guns, engines)
 var title: Control  # title.gd: the start screen
 var back_down := -1.0   # s a pad's Back has been held (-1 up; -2 held and already used)
 
@@ -141,6 +143,11 @@ func _ready() -> void:
 	phone.to_title = func() -> void: title.open()
 	if Title.wanted():
 		title.open()
+	sfx = Sfx.new()
+	sfx.name = "Sfx"
+	sfx.main = self
+	add_child(sfx)
+	sfx.attach()
 
 
 func _label(size: int, colour: Color) -> Label:
