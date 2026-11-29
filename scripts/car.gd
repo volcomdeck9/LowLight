@@ -15,7 +15,7 @@ const SLIP_START := 4.5    # sideways speed (m/s) at which gripping tyres break 
 const SLIP_END := 1.2      # sideways speed below which sliding tyres hook up again
 const GRAVITY := 18.0
 const CANOPY_POINTS := 13
-const CEILING := 66.0      # aircraft cannot climb above this; the ward's walls are 70 m
+const CEILING := 320.0     # aircraft cannot climb above this; the Spire's beacon is at 273 m
 
 var world
 var spec := {}
@@ -233,7 +233,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		cockpit_cam.rotation.y = PI           # cameras look along -Z; the nose is +Z
 		cockpit_cam.fov = 78.0
 		cockpit_cam.near = 0.05
-		cockpit_cam.far = 120.0
+		cockpit_cam.far = 1400.0
 		shell.add_child(cockpit_cam)
 		var screen: ShaderMaterial = w.mat(Tex.screen(rng, glow_colour), w.face_uv(1, 1))
 		var eye: Vector3 = spec["cockpit"]
@@ -280,7 +280,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	cam.top_level = true
 	cam.fov = 65.0
 	cam.near = 0.05
-	cam.far = 120.0
+	cam.far = 1400.0
 	add_child(cam)
 
 	var verb := "Fly" if flyer else ("Ride" if lean > 0.0 else "Drive")

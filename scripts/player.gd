@@ -1,5 +1,6 @@
 extends CharacterBody3D
-## First-person controller. Mouse look is fed in from main.gd.
+## Player controller. Mouse look is fed in from main.gd. The view is third
+## person by default, showing the stand-in body (hero.gd); C switches to first person.
 
 const SPEED := 4.2
 const SPRINT := 6.5
@@ -7,6 +8,8 @@ const GRAVITY := 18.0
 const JUMP := 5.5
 const EYE_HEIGHT := 1.55
 const REACH := 2.6
+const Hero := preload("res://scripts/hero.gd")
+const BOOM := 3.0          # third-person camera distance
 
 var cam: Camera3D
 var pitch := 0.0
@@ -14,6 +17,8 @@ var bob := 0.0
 var focus: Object = null
 var vehicle = null  # the car being driven, if any
 var body_shape: CollisionShape3D
+var hero: Node3D
+var third := true
 
 
 func _ready() -> void:
@@ -30,9 +35,22 @@ func _ready() -> void:
 	cam.position.y = EYE_HEIGHT
 	cam.fov = 70.0
 	cam.near = 0.05
-	cam.far = 120.0
+	cam.far = 1400.0
 	add_child(cam)
 	cam.current = true
+
+
+## Called by main.gd once the world exists (the body needs a world material).
+func add_body(world) -> void:
+	hero = Hero.new()
+	hero.rotation.y = PI   # the model faces +Z; the player looks along -Z
+	add_child(hero)
+	hero.setup(world)
+	set_meta("mats", [hero.material])   # island.gd re-lights these as the player moves
+
+
+func toggle_view() -> void:
+	third = not third
 
 
 func look(rel: Vector2) -> void:
@@ -61,14 +79,44 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
 
-	if is_on_floor() and dir.length() > 0.0:
+	var moving := dir.length() > 0.0
+	if is_on_floor() and moving:
 		bob += delta * sp * 1.8
-	cam.position.y = EYE_HEIGHT + sin(bob) * 0.04
+	if hero != null:
+		hero.visible = third
+		if moving:
+			# The body turns to face the way it is walking.
+			hero.rotation.y = lerp_angle(hero.rotation.y, atan2(input.x, input.y), minf(1.0, 10.0 * delta))
+			if Input.is_action_pressed("sprint"):
+				hero.play("jog", sp / 3.4)
+			else:
+				hero.play("walk", sp / 2.6)
+		else:
+			hero.play("idle", 1.0)
+	_place_camera()
 	_update_focus()
 
 
+func _place_camera() -> void:
+	if not third or hero == null:
+		cam.position = Vector3(0.0, EYE_HEIGHT + sin(bob) * 0.04, 0.0)
+		return
+	# Over the right shoulder, pulled in if a wall is in the way.
+	var pivot := Vector3(0.0, 1.5, 0.0)
+	var arm := Basis(Vector3.RIGHT, pitch) * Vector3(0.45, 0.2, BOOM)
+	var from := global_position + pivot
+	var to := from + global_transform.basis * arm
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var reach := 1.0
+	if not hit.is_empty():
+		reach = clampf((hit.position - from).length() / arm.length() - 0.08, 0.1, 1.0)
+	cam.position = pivot + arm * reach
+
+
 func _update_focus() -> void:
-	var from := cam.global_position
+	var from := global_position + Vector3(0.0, 1.5, 0.0)   # from the head, in either view
 	var to := from - cam.global_transform.basis.z * REACH
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	query.exclude = [get_rid()]
@@ -82,6 +130,8 @@ func enter_vehicle(car) -> void:
 	vehicle = car
 	focus = null
 	body_shape.disabled = true
+	if hero != null:
+		hero.visible = false
 	velocity = Vector3.ZERO
 	car.enter(self)
 

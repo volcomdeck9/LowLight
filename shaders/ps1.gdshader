@@ -2,7 +2,7 @@
 // - vertex snapping (geometry wobble)
 // - affine texture mapping (texture swim)
 // - per-vertex lighting from a fixed list of neon lights
-// - linear distance fog
+// - distance smog that fades into the sky's horizon colour
 // - texture alpha < 1 marks self-lit pixels (windows, stripes)
 // - vertex colours multiply the texture (used for the painted character)
 shader_type spatial;
@@ -14,6 +14,8 @@ uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_enable;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform float emission = 0.0;
+// Texture drift in tiles per second (the sea uses it).
+uniform vec2 uv_scroll = vec2(0.0);
 
 // Character recolouring (off for everything else). The painted character mesh
 // stores masks in UV2: x = outfit, y = hair; the rest is skin.
@@ -29,9 +31,12 @@ uniform vec2 snap_res = vec2(320.0, 240.0);
 uniform float affine = 0.3;
 
 uniform vec3 ambient = vec3(0.24, 0.21, 0.34);
-uniform vec3 fog_color : source_color = vec3(0.05, 0.02, 0.09);
-uniform float fog_start = 14.0;
-uniform float fog_end = 72.0;
+// Smog: nothing before fog_start, then thickening with distance. fog_length is
+// the distance over which about two thirds of the colour is lost.
+uniform vec3 fog_color : source_color = vec3(0.11, 0.06, 0.15);
+uniform float fog_start = 8.0;
+uniform float fog_length = 175.0;
+uniform float fog_height = 110.0;
 
 uniform vec3 light_pos[MAX_LIGHTS];
 uniform vec3 light_col[MAX_LIGHTS];
@@ -65,16 +70,21 @@ void vertex() {
 	// Vertex snapping in screen space.
 	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 clip = PROJECTION_MATRIX * view_pos;
-	vec3 ndc = clip.xyz / clip.w;
-	ndc.xy = floor(ndc.xy * snap_res + 0.5) / snap_res;
-	clip.xyz = ndc * clip.w;
+	if (clip.w > 0.0) {   // vertices behind the camera are left alone so big polygons clip cleanly
+		vec3 ndc = clip.xyz / clip.w;
+		ndc.xy = floor(ndc.xy * snap_res + 0.5) / snap_res;
+		clip.xyz = ndc * clip.w;
+	}
 	POSITION = clip;
 
 	// Affine mapping: cancel perspective correction.
-	float w = mix(1.0, clip.w, affine);
-	v_uvw = vec3(UV * uv_scale * w, w);
+	float w = mix(1.0, max(clip.w, 0.0), affine);
+	v_uvw = vec3((UV * uv_scale + uv_scroll * TIME) * w, w);
 
-	v_fog = clamp((length(view_pos.xyz) - fog_start) / (fog_end - fog_start), 0.0, 1.0);
+	// The smog lies low: sight lines that run high above the streets pass through less of it.
+	float mean_height = max((world_pos.y + CAMERA_POSITION_WORLD.y) * 0.5, 0.0);
+	float thickness = exp(-mean_height / fog_height);
+	v_fog = 1.0 - exp(-max(length(view_pos.xyz) - fog_start, 0.0) * thickness / fog_length);
 }
 
 void fragment() {
@@ -91,5 +101,6 @@ void fragment() {
 		paint = mix(mix(skin, hair, v_mask.y), outfit, v_mask.x);
 	}
 	vec3 col = tex.rgb * tint.rgb * paint * mix(v_light, vec3(1.0), self_lit);
-	ALBEDO = mix(col, fog_color, v_fog);
+	// Lit windows and signs carry further through the haze than walls do.
+	ALBEDO = mix(col, fog_color, v_fog * mix(1.0, 0.6, self_lit));
 }

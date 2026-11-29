@@ -619,3 +619,21 @@ static func vending(rng: RandomNumberGenerator, glow: Color) -> ImageTexture:
 	img.fill_rect(Rect2i(48, 34, 11, 4), lit.darkened(0.3))
 	img.fill_rect(Rect2i(8, 50, 34, 8), Color(0.03, 0.03, 0.04))  # pickup slot
 	return _finish(img)
+
+
+## Dark harbour water: slow swells and short broken highlights. Tiles every 8 m.
+static func water(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var b := _blotch(rng, 4)
+	for y in 64:
+		for x in 64:
+			var swell := 0.5 + 0.5 * sin(float(y) * TAU / 16.0 + sin(float(x) * TAU / 32.0) * 1.6)
+			var c := Color(0.035, 0.05, 0.085).lerp(Color(0.07, 0.10, 0.16), swell * 0.6 + b[y * 64 + x] * 0.4)
+			img.set_pixel(x, y, _noisy(rng, c, 0.012))
+	for n in 46:   # glints: short horizontal dashes picking up the city's colours
+		var x := rng.randi() % 64
+		var y := rng.randi() % 64
+		var tone: Color = [Color(0.30, 0.20, 0.42), Color(0.16, 0.34, 0.42), Color(0.42, 0.26, 0.16)][rng.randi() % 3]
+		for i in rng.randi_range(2, 5):
+			img.set_pixel((x + i) % 64, y, tone)
+	return _finish(img)

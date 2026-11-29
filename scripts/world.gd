@@ -7,6 +7,8 @@ const Car := preload("res://scripts/car.gd")
 const Vehicles := preload("res://scripts/vehicles.gd")
 const Detail := preload("res://scripts/detail.gd")
 const Skid := preload("res://scripts/skid.gd")
+const Island := preload("res://scripts/island.gd")
+const Facades := preload("res://scripts/facades.gd")
 
 const MAX_LIGHTS := 96       # must match MAX_LIGHTS in ps1.gdshader
 const SIGN_LIGHTS := 64      # props and neon signs use the first 64; street lamps the rest
@@ -19,7 +21,7 @@ const INSET := 1.5         # pavement strip between kerb and building face
 const NPCS_ENABLED := false  # street characters are switched off for now; set true to bring them back
 const WALKER_COUNT := 16
 const NPC_LOOKS := 8
-const FOG := Color(0.05, 0.02, 0.09)
+const FOG := Color(0.11, 0.06, 0.15)   # smog colour; sky.gdshader's horizon must match
 
 const NEON := [
 	Color(1.0, 0.15, 0.6), Color(0.1, 0.9, 1.0), Color(1.0, 0.65, 0.1),
@@ -36,7 +38,7 @@ var sign_tex: Array[ImageTexture] = []
 var tex_road: ImageTexture
 var tex_paving: ImageTexture
 
-const APT := Vector3(300.0, 0.0, 0.0)  # the apartment interior sits outside the ward
+const APT := Vector3(2000.0, 0.0, 0.0)  # the apartment interior sits far out past the sea
 var spawn_point := APT + Vector3(-0.2, 0.1, 0.5)
 var spawn_yaw := -PI / 2.0
 var street_door_pos := Vector3.ZERO
@@ -44,6 +46,7 @@ var player: CharacterBody3D
 var cars: Array[CharacterBody3D] = []
 var skid: Node3D            # shared tyre marks and smoke
 var towers: Array = []      # one Dictionary per building, used by detail.gd
+var island: Node3D          # everything outside the ward (island.gd)
 var stall_pos := Vector3.ZERO
 
 signal computer_used
@@ -60,13 +63,15 @@ func _ready() -> void:
 	_build_props()      # first, so their lights always fit in the light list
 	_build_apartment()
 	_build_blocks()
-	_build_bounds()
 	_build_cables()
 	skid = Skid.new()
 	add_child(skid)
 	skid.setup(self, rng)
 	_build_vehicles()
 	Detail.new().build(self)
+	island = Island.new()
+	add_child(island)
+	island.build(self)
 	if NPCS_ENABLED:
 		_spawn_npcs()
 	_push_lights()
@@ -164,6 +169,15 @@ func _make_textures() -> void:
 		Tex.wall(rng, Color(0.36, 0.26, 0.28), Color(1.0, 0.5, 0.7), 0.25),
 		Tex.wall(rng, Color(0.22, 0.22, 0.26), Color(0.9, 0.9, 1.0), 0.15),
 	]
+	# The ward's towers wear the residential faces from facades.gd. They are drawn
+	# with their own RNG so the district's layout stays the same.
+	var frng := RandomNumberGenerator.new()
+	frng.seed = 77
+	var faces: Array[ImageTexture] = []
+	for f in Facades.all(frng):
+		if "mid" in f["zones"]:
+			faces.append(f["tex"])
+	wall_tex = faces
 	for i in 4:
 		sign_tex.append(Tex.sign(rng))
 	tex_road = Tex.road(rng)
@@ -173,7 +187,8 @@ func _make_textures() -> void:
 # --- world pieces ---------------------------------------------------------
 
 func _build_ground() -> void:
-	var size := HALF * 2.0
+	# The outer half of the ward's edge streets belongs to the island's ground.
+	var size := HALF * 2.0 - STREET
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(size, size)
 	plane.subdivide_width = 79
@@ -242,17 +257,6 @@ func _build_tower(cx: float, cz: float, a: float, b: float, lot: float) -> void:
 		info["sign_y"] = sy
 		info["sign_w"] = sw
 		info["sign_h"] = sh
-
-
-func _build_bounds() -> void:
-	# The megastructure that walls the ward in.
-	var size := HALF * 2.0 + 8.0
-	var m := mat(wall_tex[3], face_uv(24, 14))
-	var edge := HALF + 2.0
-	box(Vector3(0, 35, -edge), Vector3(size, 70, 4), m, true, self, 4.0)
-	box(Vector3(0, 35, edge), Vector3(size, 70, 4), m, true, self, 4.0)
-	box(Vector3(-edge, 35, 0), Vector3(4, 70, size), m, true, self, 4.0)
-	box(Vector3(edge, 35, 0), Vector3(4, 70, size), m, true, self, 4.0)
 
 
 func _build_cables() -> void:
@@ -332,7 +336,9 @@ func _build_vehicles() -> void:
 		car.position = Vector3(spot[0], 0.05, spot[1])
 		car.rotation.y = spot[2]
 		add_child(car)
+		var first := materials.size()
 		car.build(self, rng, recipe)
+		car.set_meta("mats", materials.slice(first))   # island.gd re-lights these as it moves
 		cars.append(car)
 
 

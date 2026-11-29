@@ -7,6 +7,7 @@ const Player := preload("res://scripts/player.gd")
 const Computer := preload("res://scripts/computer.gd")
 const FlightHud := preload("res://scripts/flight_hud.gd")
 const POST := preload("res://shaders/post.gdshader")
+const SKY := preload("res://shaders/sky.gdshader")
 const PIXEL_SCALE := 4  # 1280x960 / 4 = 320x240
 
 var world: Node3D
@@ -21,6 +22,7 @@ var build_id := "?"
 var computer: Control
 var flight_hud: Control
 var help: Label
+var post_material: ShaderMaterial
 
 
 func _ready() -> void:
@@ -33,15 +35,24 @@ func _ready() -> void:
 	var post := ShaderMaterial.new()
 	post.shader = POST
 	container.material = post
+	post_material = post
 	add_child(container)
 
 	var view := SubViewport.new()
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	container.add_child(view)
 
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = SKY
+	sky_material.set_shader_parameter("haze", World.FOG)
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_32    # nothing reflects it; keep it cheap
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = World.FOG
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	var we := WorldEnvironment.new()
 	we.environment = env
 	view.add_child(we)
@@ -53,6 +64,7 @@ func _ready() -> void:
 	player.rotation.y = world.spawn_yaw
 	view.add_child(player)
 	world.player = player
+	player.add_body(world)
 
 	build_id = _build_id()
 	_build_hud()
@@ -137,11 +149,16 @@ func _input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event.is_action_pressed("interact"):
 		player.interact()
-	elif event.is_action_pressed("camera") and player.vehicle != null:
-		player.vehicle.toggle_camera()
+	elif event.is_action_pressed("camera"):
+		if player.vehicle != null:
+			player.vehicle.toggle_camera()
+		else:
+			player.toggle_view()
 
 
 func _process(delta: float) -> void:
+	# It rains everywhere outdoors; the apartment is far out along +X.
+	post_material.set_shader_parameter("rain", 0.0 if player.global_position.x > 1500.0 else 1.0)
 	var lines := [
 		"DAY %d   %s" % [Game.day, Game.clock_text()],
 		"CR %d" % Game.credits + ("   DEBT %d" % Game.debt if Game.debt > 0 else ""),
@@ -159,7 +176,7 @@ func _process(delta: float) -> void:
 	flight_hud.show_for(player.vehicle if flying else null)
 	stats.text = "\n".join(lines)
 	prompt.text = player.prompt()
-	var keys := "WASD move   Shift run   Space jump   E use   Esc free mouse"
+	var keys := "WASD move   Shift run   Space jump   E use   C view   Esc free mouse"
 	if flying:
 		keys = "W/S thrust   A/D turn   Space up   Shift down   C view   E get out (stopped on the ground)"
 	elif driving:
@@ -176,6 +193,7 @@ func _process(delta: float) -> void:
 # LOWLIGHT_CAM="x,y,z,yaw_degrees" places the player.
 # LOWLIGHT_SHOT="/path/out.png" saves a frame after 60 frames, then quits.
 # LOWLIGHT_DRIFT=1 (with LOWLIGHT_DRIVE) performs a handbrake turn first and saves after about two seconds.
+# LOWLIGHT_TURN=degrees turns the player's body (0 faces the third-person camera).
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
 # LOWLIGHT_DRIVE=n starts in vehicle n (1 = first in vehicles.gd); with it,
 # LOWLIGHT_ALT=metres starts an aircraft in the air and LOWLIGHT_VIEW=chase
@@ -217,6 +235,9 @@ func _apply_debug_camera() -> void:
 
 
 func _debug_screenshot() -> void:
+	var turn := OS.get_environment("LOWLIGHT_TURN")   # degrees: turns the player's body in third person
+	if turn != "" and player.hero != null:
+		player.hero.rotation.y = deg_to_rad(float(turn))
 	var path := OS.get_environment("LOWLIGHT_SHOT")
 	if path == "":
 		return

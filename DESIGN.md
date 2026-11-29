@@ -30,6 +30,16 @@ way up from courier to owning a piece of the ward.
 - Drifting: ground cars slide when the handbrake (Space) breaks the tyres loose, with tyre
   marks, smoke and a drift score. Each vehicle slides differently; the motorcycle does not.
 
+- The island: Tallow Ward is now one district of an island about 500 m across, ringed by a
+  seawall and open sea. Districts: the Crown (downtown towers around the 270 m Spire),
+  housing blocks, the docks (sheds, containers, cranes, piers), and a stepped arcology.
+  23 building faces. Nothing outside the ward is interactive yet.
+- Sky and weather: smog-lit night sky with a ringed planet, moon, drifting cloud, lightning
+  and rain; air traffic in fixed lanes; haze that thins as you climb.
+- The hover car can fly anywhere over the island and sea (ceiling 320 m, airspace limit
+  640 m from the centre) and set down on the water.
+- A stand-in player body with a third-person camera (C switches to first person).
+
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.
 2. A second job type with a different rhythm (e.g. repair minigame or stall shifts).
@@ -37,10 +47,12 @@ way up from courier to owning a piece of the ward.
 4. Housing ladder: room -> apartment -> penthouse, each with storage and a bonus.
 5. Owning a business: buy a stall, stock it, collect income overnight.
 6. NPC dialogue, a debt collector, and a handful of named characters.
-7. Districts beyond Tallow Ward, reached by lift or tram.
+7. Give the other districts things to do: jobs, shops and drop points outside Tallow Ward;
+   landing pads; names on the HUD as you cross between districts.
 
 ## Open questions
 - Final title.
 - Is there combat or crime, or is it purely economic?
 - Fixed story arc, or open-ended sandbox with goals?
-- Does the day/night cycle change the light, or is the ward always dark?
+- Does the day/night cycle change the light, or is the island always dark?
+- First person or third person as the main view?
