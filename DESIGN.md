@@ -25,6 +25,7 @@ way up from courier to owning a piece of the ward.
   and always there for now; buying, fuel and damage are not modelled.
 - Street characters (walkers and dancers with varied looks) exist but are switched off for now.
   The original girl is in the apartment at the start, standing by the bed.
+- A TV-headed robot stands in the corner of the apartment (a fixed pose; not rigged yet).
 - A hover car (HALCYON) outside the apartment: rolls on four thruster pods, which fold flat
   to lift off; hover flight, rooftop landings, cockpit and chase views, flight HUD.
 

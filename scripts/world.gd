@@ -73,6 +73,7 @@ func _ready() -> void:
 	add_child(island)
 	island.build(self)
 	_spawn_roommate()
+	_place_figure(load("res://models/droid.res"), APT + Vector3(-1.9, 0.0, 0.95), PI / 2.0, 1.85)
 	if NPCS_ENABLED:
 		_spawn_npcs()
 	_push_lights()
@@ -444,6 +445,25 @@ func _spawn_roommate() -> void:
 	girl.rotation.y = 0.5
 	add_child(girl)
 	girl.setup(self, rng, _npc_look(Color(0.95, 0.2, 0.55), Color(0.16, 0.09, 0.06), Color(1.0, 1.0, 1.0)), Npc.STANDING, 1.68)
+
+
+## A static, vertex-coloured figure (tools/bake_figure.gd), stood on the floor
+## at `pos` and scaled to `height`. It has no skeleton, so it cannot move.
+func _place_figure(mesh: Mesh, pos: Vector3, yaw: float, height: float) -> MeshInstance3D:
+	var body := mat(Tex.noise(rng, Color(1, 1, 1), 0.0))
+	body.set_shader_parameter("ambient", Vector3(0.95, 0.92, 1.0))
+	body.set_shader_parameter("snap_res", Vector2(4000.0, 3000.0))
+	body.set_meta("light_cap", SIGN_LIGHTS)
+	var box := mesh.get_aabb()
+	var s := height / box.size.y
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = body
+	mi.scale = Vector3.ONE * s
+	mi.rotation.y = yaw
+	mi.position = pos + Vector3(0.0, -box.position.y * s, 0.0)
+	add_child(mi)
+	return mi
 
 
 func _spawn_npcs() -> void:
