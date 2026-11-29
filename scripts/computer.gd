@@ -289,6 +289,7 @@ func _draw_status() -> void:
 		["DEBT", "%d cr" % Game.debt, BAD if Game.debt > 0 else FG],
 		["RENT", "%d cr, charged nightly" % Game.RENT, FG],
 		["DELIVERIES", "%d completed" % Game.deliveries, FG],
+		["BEST DRIFT", "%d pts" % Game.best_drift, FG],
 	]
 	for i in rows.size():
 		var at := p + Vector2(0, 44 * i)
@@ -296,7 +297,7 @@ func _draw_status() -> void:
 		_t(MONO, at + Vector2(200, 0), rows[i][1], 20, rows[i][2])
 		draw_line(at + Vector2(0, 14), at + Vector2(MAIN.size.x - 60, 14), LINE)
 
-	var n := p + Vector2(0, 270)
+	var n := p + Vector2(0, 310)
 	_t(MONO, n, "N O T I C E S", 13, CYAN2)
 	var notices := [
 		["WORK", CYAN, "Courier jobs at the amber terminal, street level."],

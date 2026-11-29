@@ -10,6 +10,9 @@ const Tex := preload("res://scripts/textures.gd")
 const REVERSE_SPEED := 7.0
 const BRAKE := 22.0
 const COAST := 3.0
+const HANDBRAKE := 5.0     # how hard the handbrake slows a car that can drift
+const SLIP_START := 4.5    # sideways speed (m/s) at which gripping tyres break loose
+const SLIP_END := 1.2      # sideways speed below which sliding tyres hook up again
 const GRAVITY := 18.0
 const CANOPY_POINTS := 13
 const CEILING := 66.0      # aircraft cannot climb above this; the ward's walls are 70 m
@@ -33,7 +36,17 @@ var pods: Array[Node3D] = []
 var fold := 1.0           # 1 = pods upright as wheels, 0 = pods flat as lift thrusters
 var ground_speed := 18.0  # top speed of a hover vehicle while rolling on its pods
 
-var speed := 0.0
+var speed := 0.0           # along the nose, signed
+var vel := Vector3.ZERO    # momentum on the ground plane; differs from the nose when sliding
+var sliding := false
+var slip := 0.0            # drift angle in degrees
+var drift_points := 0.0
+var grip := 30.0           # sideways grip in m/s^2 while the tyres hold
+var slide_grip := 14.0     # sideways grip once they have let go (at 36 km/h); lower = wider slides
+var can_drift := true
+var rear_tyres: Array[Vector3] = []
+var fx_clock := 0.0
+var view_yaw := 0.0        # where the chase camera is looking from
 var driver: Node3D = null
 var cam: Camera3D
 var shell: Node3D          # holds every visible part, so the body can lean
@@ -56,6 +69,9 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	flyer = spec.get("fly", false)
 	climb = spec.get("climb", 9.0)
 	ground_speed = spec.get("ground_speed", 18.0)
+	grip = spec.get("grip", 30.0)
+	slide_grip = spec.get("slide", 14.0)
+	can_drift = spec.get("drift", true) and not flyer
 	_top_ratio = spec.get("top_ratio", 0.8)
 
 	var body: Array = spec["body"]
@@ -250,6 +266,8 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			spinners.append(spin)
 			if wh[0] > 0.0:
 				front_pivots.append(pivot)
+			else:
+				rear_tyres.append(Vector3(float(wh[1]) * s, 0.0, wh[0]))
 
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(half_width * 2.0, minf(height, 1.2), _length * 0.96)
@@ -449,6 +467,7 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 
 func enter(who: Node3D) -> void:
 	driver = who
+	view_yaw = rotation.y
 	cam.global_position = global_transform * cam_offset
 	_aim_camera()
 	in_cockpit = cockpit_cam != null
@@ -516,7 +535,7 @@ func exit_point() -> Vector3:
 
 
 func kmh() -> int:
-	return int(absf(speed) * 3.6)
+	return int((absf(speed) if flyer else vel.length()) * 3.6)
 
 
 func _physics_process(delta: float) -> void:
@@ -533,31 +552,86 @@ func _physics_process(delta: float) -> void:
 		steer = Input.get_axis("move_right", "move_left")
 		handbrake = Input.is_action_pressed("jump")
 
-	if throttle > 0.0:
-		speed += (accel if speed >= 0.0 else BRAKE) * delta
-	elif throttle < 0.0:
-		speed -= (BRAKE if speed > 0.0 else accel * 0.6) * delta
-	else:
-		speed = move_toward(speed, 0.0, COAST * delta)
-	if handbrake:
-		speed = move_toward(speed, 0.0, BRAKE * 1.5 * delta)
-	speed = clampf(speed, -REVERSE_SPEED, max_speed)
-
-	# Steering needs some speed to bite, and reverses when backing up.
-	var grip := clampf(absf(speed) / 6.0, 0.0, 1.0)
-	rotate_y(steer * turn * grip * signf(speed) * delta)
-
+	# The car keeps its momentum (`vel`) separately from where the nose points.
+	# Tyres pull the sideways part of that momentum back toward zero: quickly
+	# when they grip, slowly once they have broken loose. That gap is the drift.
+	var planar := Vector3(vel.x, 0.0, vel.z)
+	var pace := planar.length()
 	var forward := global_transform.basis.z
-	velocity.x = forward.x * speed
-	velocity.z = forward.z * speed
+	var along := planar.dot(forward)
+
+	# Steering needs some speed to bite, eases off at high speed, reverses when
+	# backing up, and swings the tail faster while sliding.
+	var yaw := steer * turn * clampf(pace / 6.0, 0.0, 1.0) * lerpf(1.0, 0.72, clampf(pace / max_speed, 0.0, 1.0))
+	if along < -0.5:
+		yaw = -yaw
+	if sliding:
+		yaw *= 1.5 if handbrake else 1.25  # the handbrake whips the tail round
+	rotate_y(yaw * delta)
+	forward = global_transform.basis.z
+	var left := global_transform.basis.x
+	along = planar.dot(forward)
+	var side := planar.dot(left)
+
+	if throttle > 0.0:
+		along += (accel if along >= 0.0 else BRAKE) * delta
+	elif throttle < 0.0:
+		along -= (BRAKE if along > 0.0 else accel * 0.6) * delta
+	else:
+		along = move_toward(along, 0.0, COAST * delta)
+	if handbrake:
+		along = move_toward(along, 0.0, (HANDBRAKE if can_drift else BRAKE * 1.5) * delta)
+	along = clampf(along, -REVERSE_SPEED, max_speed)
+
+	# The handbrake breaks the tyres loose; so does being thrown sideways hard
+	# enough. They hook up again once the slide has nearly stopped.
+	if can_drift and is_on_floor():
+		if (handbrake and pace > 5.0) or absf(side) > SLIP_START:
+			sliding = true
+		elif absf(side) < SLIP_END and not handbrake:
+			sliding = false
+	else:
+		sliding = false
+	# Sliding grip scales with speed, so a drift holds a similar angle (and still
+	# makes the corner) whether it is taken slowly or fast.
+	var hold := slide_grip * clampf(pace / 10.0, 0.7, 1.8) if sliding else grip
+	if sliding and handbrake:
+		hold *= 0.6
+	side = move_toward(side, 0.0, hold * delta)
+
+	planar = forward * along + left * side
+	velocity.x = planar.x
+	velocity.z = planar.z
 	if is_on_floor():
 		velocity.y = 0.0
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
-	var actual := Vector3(velocity.x, 0.0, velocity.z).dot(forward)
-	if absf(actual) < absf(speed):
-		speed = lerpf(speed, actual, 0.5)  # scraping or hitting a wall costs speed
+	vel = Vector3(velocity.x, 0.0, velocity.z)
+	if vel.length() < planar.length() - 0.05:
+		vel *= 0.9  # scraping or hitting a wall costs speed
+	speed = vel.dot(forward)
+	pace = vel.length()
+
+	# Drift angle, score, tyre marks and smoke.
+	slip = rad_to_deg(atan2(absf(vel.dot(left)), maxf(absf(speed), 0.1))) if pace > 2.0 else 0.0
+	var drifting := sliding and pace > 6.0 and slip > 10.0
+	if drifting and driver != null:
+		drift_points += slip * pace * delta * 2.0
+	elif drift_points > 0.0:
+		if drift_points >= 150.0:
+			Game.best_drift = maxi(Game.best_drift, int(drift_points))
+			Game.message.emit("DRIFT  +%d" % int(drift_points))
+		drift_points = 0.0
+	fx_clock += delta
+	if sliding and pace > 4.0 and is_on_floor() and fx_clock >= 0.045 and world.skid != null:
+		fx_clock = 0.0
+		var travel := atan2(vel.x, vel.z)
+		for tyre in rear_tyres:
+			var at: Vector3 = global_transform * tyre
+			world.skid.mark(at, travel)
+			if randf() < 0.5:
+				world.skid.puff(at, vel)
 
 	for spin in spinners:
 		spin.rotate_x(speed * delta / float(spin.get_meta("radius")))
@@ -567,6 +641,9 @@ func _physics_process(delta: float) -> void:
 		# Roll into the turn; negative z rotation tips the top toward +X (the left).
 		var target := -steer * lean * clampf(absf(speed) / 12.0, 0.0, 1.0) * signf(speed)
 		shell.rotation.z = lerpf(shell.rotation.z, target, minf(1.0, 6.0 * delta))
+	else:
+		# Cars lean away from the way they are sliding.
+		shell.rotation.z = lerpf(shell.rotation.z, clampf(vel.dot(left) * 0.012, -0.09, 0.09), minf(1.0, 6.0 * delta))
 
 	if driver != null:
 		_follow_camera(delta)
@@ -655,8 +732,15 @@ func _pose_pods(thrust: float) -> void:
 
 
 func _follow_camera(delta: float) -> void:
+	# Sit behind a direction halfway between the nose and the direction of
+	# travel, so a slide shows as the car angled across the screen.
+	var facing := rotation.y
+	if not flyer and speed > 2.0 and vel.length() > 4.0:
+		facing = lerp_angle(facing, atan2(vel.x, vel.z), 0.5)
+	view_yaw = lerp_angle(view_yaw, facing, minf(1.0, 10.0 * delta))
+	var frame := Transform3D(Basis(Vector3.UP, view_yaw), global_position)
 	var focus := global_position + Vector3(0.0, 1.0, 0.0)
-	var want := global_transform * cam_offset
+	var want := frame * cam_offset
 	# Pull the camera in if a building is between it and the vehicle.
 	var query := PhysicsRayQueryParameters3D.create(focus, want)
 	query.exclude = [get_rid()]
@@ -664,7 +748,9 @@ func _follow_camera(delta: float) -> void:
 	if not hit.is_empty():
 		want = focus.lerp(hit.position, 0.85)
 	cam.global_position = cam.global_position.lerp(want, 1.0 - exp(-8.0 * delta))
-	_aim_camera()
+	var target := focus + frame.basis.z * 2.0
+	if not cam.global_position.is_equal_approx(target):
+		cam.look_at(target, Vector3.UP)
 
 
 func _aim_camera() -> void:

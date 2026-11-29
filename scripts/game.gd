@@ -18,6 +18,7 @@ var minutes := WAKE_MINUTE
 var hunger := 100.0
 var energy := 100.0
 var deliveries := 0
+var best_drift := 0   # best single drift this session (not saved)
 
 var has_parcel := false
 var parcel_pay := 0

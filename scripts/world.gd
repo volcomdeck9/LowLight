@@ -6,6 +6,7 @@ const Tex := preload("res://scripts/textures.gd")
 const Car := preload("res://scripts/car.gd")
 const Vehicles := preload("res://scripts/vehicles.gd")
 const Detail := preload("res://scripts/detail.gd")
+const Skid := preload("res://scripts/skid.gd")
 
 const MAX_LIGHTS := 96       # must match MAX_LIGHTS in ps1.gdshader
 const SIGN_LIGHTS := 64      # props and neon signs use the first 64; street lamps the rest
@@ -41,6 +42,7 @@ var spawn_yaw := -PI / 2.0
 var street_door_pos := Vector3.ZERO
 var player: CharacterBody3D
 var cars: Array[CharacterBody3D] = []
+var skid: Node3D            # shared tyre marks and smoke
 var towers: Array = []      # one Dictionary per building, used by detail.gd
 var stall_pos := Vector3.ZERO
 
@@ -60,6 +62,9 @@ func _ready() -> void:
 	_build_blocks()
 	_build_bounds()
 	_build_cables()
+	skid = Skid.new()
+	add_child(skid)
+	skid.setup(self, rng)
 	_build_vehicles()
 	Detail.new().build(self)
 	if NPCS_ENABLED:

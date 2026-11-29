@@ -23,8 +23,11 @@ view in the hover car.
 - `scripts/player.gd` - first-person controller, interaction raycast, getting in and out
   of the car.
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
-  from cross-section tables, shared neon trim, arcade driving, chase camera. Its textures
+  from cross-section tables, shared neon trim, chase camera. Ground cars keep momentum
+  (`vel`) separate from heading; sideways grip drops when the tyres let go (handbrake or a
+  hard throw), which is the drift. Hover flight is in `_fly`. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
+- `scripts/skid.gd` - shared tyre marks and smoke (two MultiMeshes) for sliding cars.
 - `scripts/flight_hud.gd` - heading tape, speed and altitude readouts and cockpit horizon,
   drawn while piloting the hover car.
 - `scripts/vehicles.gd` - the fleet: eleven recipes, ten ground vehicles and one hover car (shape tables, colours, wheels, handling,

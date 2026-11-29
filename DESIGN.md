@@ -27,6 +27,9 @@ way up from courier to owning a piece of the ward.
 - A hover car (HALCYON) outside the apartment: rolls on four thruster pods, which fold flat
   to lift off; hover flight, rooftop landings, cockpit and chase views, flight HUD.
 
+- Drifting: ground cars slide when the handbrake (Space) breaks the tyres loose, with tyre
+  marks, smoke and a drift score. Each vehicle slides differently; the motorcycle does not.
+
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.
 2. A second job type with a different rhythm (e.g. repair minigame or stall shifts).

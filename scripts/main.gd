@@ -16,6 +16,7 @@ var prompt: Label
 var toast: Label
 var toast_time := 0.0
 var frames := 0
+var drift_clock := 0.0
 var build_id := "?"
 var computer: Control
 var flight_hud: Control
@@ -153,6 +154,8 @@ func _process(delta: float) -> void:
 	var flying: bool = driving and player.vehicle.flyer
 	if driving and not flying:
 		lines.append("%d KM/H" % player.vehicle.kmh())
+		if player.vehicle.drift_points > 0.0:
+			lines.append("DRIFT %d   %d°" % [int(player.vehicle.drift_points), int(player.vehicle.slip)])
 	flight_hud.show_for(player.vehicle if flying else null)
 	stats.text = "\n".join(lines)
 	prompt.text = player.prompt()
@@ -160,7 +163,7 @@ func _process(delta: float) -> void:
 	if flying:
 		keys = "W/S thrust   A/D turn   Space up   Shift down   C view   E get out (stopped on the ground)"
 	elif driving:
-		keys = "WASD drive   Space brake   E get out"
+		keys = "WASD drive   S brake   Space handbrake (drift)   E get out"
 	help.text = keys + "      build " + build_id
 
 	toast_time = maxf(0.0, toast_time - delta)
@@ -172,6 +175,7 @@ func _process(delta: float) -> void:
 # --- development aids -----------------------------------------------------
 # LOWLIGHT_CAM="x,y,z,yaw_degrees" places the player.
 # LOWLIGHT_SHOT="/path/out.png" saves a frame after 60 frames, then quits.
+# LOWLIGHT_DRIFT=1 (with LOWLIGHT_DRIVE) performs a handbrake turn first and saves after about two seconds.
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
 # LOWLIGHT_DRIVE=n starts in vehicle n (1 = first in vehicles.gd); with it,
 # LOWLIGHT_ALT=metres starts an aircraft in the air and LOWLIGHT_VIEW=chase
@@ -217,6 +221,19 @@ func _debug_screenshot() -> void:
 	if path == "":
 		return
 	frames += 1
-	if frames == 60:
+	var done := frames == 60
+	if OS.get_environment("LOWLIGHT_DRIFT") != "":
+		# Scripted handbrake turn for a picture: accelerate, flick, power out.
+		# Timed in game seconds, because a software renderer draws few frames.
+		drift_clock += get_process_delta_time()
+		Input.action_press("move_forward")
+		if drift_clock > 1.5:
+			Input.action_press("move_left")
+		if drift_clock > 1.5 and drift_clock < 1.75:
+			Input.action_press("jump")
+		else:
+			Input.action_release("jump")
+		done = drift_clock > 2.1
+	if done:
 		get_viewport().get_texture().get_image().save_png(path)
 		get_tree().quit()
