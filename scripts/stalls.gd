@@ -973,6 +973,11 @@ func dress() -> void:
 				continue
 			var z: String = isl.zone[cell]
 			if (z == "mid" or z == "core") and rng.randf() < DRESS_SHARE:
+				if isl.avenues.owns(cell):
+					# The pavement here is the avenues' (avenues.gd): draw the props' random
+					# numbers all the same, so the other blocks are dressed as before.
+					isl._discard(_dress_block.bind(isl._centre_of(cell), z == "core"))
+					continue
 				dressed.append(cell)
 				_dress_block(isl._centre_of(cell), z == "core")
 

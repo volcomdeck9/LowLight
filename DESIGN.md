@@ -36,6 +36,12 @@ way up from courier to owning a piece of the ward.
   hillsides too steep for their tyres (road cars about 22 degrees, the RIDGE off-roader and DUNE RAT
   buggy about 35), go slower off the road, stay put where they are parked, and fly off sharp crests
   and drops on a ballistic arc and land on their springs.
+- Curves across the grid: a four-lane boulevard with a lamp-lit median sweeps from north-west of
+  Tallow Ward round the north-east coast into a roundabout whose island carries a light column
+  (a drift spot; the four streets round its block join the ring); a crescent street wraps a small dark park with
+  trees and a pond; an octagonal plaza with a kiosk, vending machines and banners opens at a
+  crossing in the west. Buildings step back along the curves. Three drop points (ROUNDABOUT,
+  BOULEVARD, CRESCENT PARK).
 - Phone MAP app: top-down island map with the expressway ramps marked, destination list with distance and
   bearing, and a waypoint that shows on the HUD and clears on arrival ("Arrived: ...").
 - Traffic on the expressway ring: cars and lorries in right-hand lanes that hold their pace, queue and brake for the player's vehicle (one held up beside it for two seconds drives on through); the ring's bends are banked.

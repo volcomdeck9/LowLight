@@ -73,6 +73,23 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   point), `barriers` ("both", "left", "right", "none"), `barrier_h`, `gaps` (no barriers round
   points), `surface` (material key), `banks` (a trapezoid channel: floor, solid banks, `rim` coping,
   `bank` material), `shoulder`. A route can also come from a function (see the Heights' entries).
+- `scripts/avenues.gd` - curves cut across the flat city at street level: the boulevard (`BOULEVARD`, centreline
+  control points smoothed and sampled every 2 m), the roundabout (`ROUNDABOUT`, round block (8, 2)), the crescent
+  and its park (`CRESCENT`, `PARK`), the plaza (`PLAZA`), each a small table at the top. One signed-distance test,
+  `open(p)` (negative on a carriageway, the roundabout's island, the park or the plaza; terms in `road`, `park`,
+  `plaza`), drives everything: `plan()` marks the cells it touches as owned (`owns`), and island.gd hands each owned
+  cell to `build_cell`, which draws the island's road surface (`island._street_surface`), fills the pavement where
+  `open` > 0 (`_fill` clips 2 m tiles along the curve), and keeps the block's own buildings unless something open
+  comes within `PAVE` of the lot; then it builds stepped buildings (strips `STEP` wide, pairs share a height and
+  facade). The block's original buildings and street dressing are still run through `island._discard`, and the
+  stalls' pavement props through it too (stalls.gd), so no other block reshuffles; it has its own RNG and borrows
+  the island's helpers (`_pick`, `_roof`, `_sign`) by lending them that RNG (`_with_own_rng`). The carriageways are
+  the island's own road (no second surface, no collision of their own); markings, kerbs, the raised median (no
+  collision; lamp posts and the island kerb are solid) are drawn in `finish()`, which also places the plaza's
+  stall-kit pieces (`_kit`), the drop points (listed in `world.drop_points` deferred, after every other) and
+  registers `roads.keep_clear` so vehicles are never summoned onto the island or into the park. To add another
+  place: a table, its term in `road`/`open`, its markings in `finish`; `owns` picks up its cells. Stay out of the
+  ward, the core, markets and ramp streets (`plan` reports a clash). The phone MAP draws `map_lines()`.
 - `scripts/terrain.gd` - a reusable heightfield landform: `setup(origin, size, cell, height_fn)`
   bakes the natural ground once; `stamp(line, half, profile, shoulder, hide, graded)` grades a
   corridor or pad into it (stamps are collected and blended in `finish()`: a stamp's flat middle
@@ -265,6 +282,9 @@ The Crown's deck is at y = 12 (`LOWLIGHT_CAM="112,12.1,126,0"` stands on it besi
 puts a ground car on it). Its ramps: "crown north ramp" from the street at (112, -75) up x = 112 to the deck at
 (112, 77), and "crown west ramp" from (-47, 168) along z = 168 to (105, 168). Ground lifts stand at (116.6, 162.1),
 (191.4, 145.9) and (88.6, 117.9); the feature plaza is the block at (126, 154).
+The avenues (avenues.gd): the boulevard runs from (-56, -78) by (20, -100), (92, -100), (136, -82) and (157, -38)
+into the roundabout at (182, 14) (island radius 14, ring to 26); crescent round (14, 140) at radius 24 with the park
+inside; plaza octagon round (-112, 56). `LOWLIGHT_CAM="60,1.7,-99,0" LOWLIGHT_LOOK="120,-96"` looks down the boulevard.
 The Heights: summit pad (-584, 90, -184); switchback foot (first turn) (-358, 5, -315), legs at x = -380
 to -584 every 34 m between z = -315 and -200; causeway joins the ring's west side near (-258, 14, -22),
 lands at (-312, 5, -138); dam crest x = -600, z -160..-66 at 37 m; channel from (-580, 26.5, -112) to
