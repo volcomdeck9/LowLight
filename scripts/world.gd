@@ -11,6 +11,7 @@ const Island := preload("res://scripts/island.gd")
 const Facades := preload("res://scripts/facades.gd")
 const Home := preload("res://scripts/home.gd")
 const Roads := preload("res://scripts/roads.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 
 const MAX_LIGHTS := 96       # must match MAX_LIGHTS in ps1.gdshader
 const SIGN_LIGHTS := 64      # props and neon signs use the first 64; street lamps the rest
@@ -88,6 +89,9 @@ func _ready() -> void:
 	roads.plan(self)    # before the island, which opens its seawall where a road climbs over it
 	island.build(self)
 	roads.build()
+	var ring_traffic := Traffic.new()
+	ring_traffic.setup(self, "ring")
+	add_child(ring_traffic)
 	_spawn_roommate()
 	_place_figure(load("res://models/droid.res"), APT + Vector3(-5.2, 0.0, 4.1), PI / 2.0, 1.85)
 	make_offers()

@@ -19,6 +19,7 @@ way up from courier to owning a piece of the ward.
 - Debt of 200 cr gets you evicted and the run restarts.
 
 ## Also built
+- Traffic on the expressway ring: cars and lorries in right-hand lanes that hold their pace, queue and brake for the player's vehicle; the ring's bends are banked.
 - Gamepad support alongside keyboard and mouse: analog stick and trigger driving, right-stick look,
   menus and poker playable with the pad alone, and prompts that show pad button names while a pad is in use.
 - Computer poker: five-card draw (Jacks or Better) for credits, bets of 5 to 50.

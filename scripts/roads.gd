@@ -19,7 +19,7 @@ extends Node3D
 const SAMPLE := 3.0          # metres between cross-sections
 const SEGMENT := 24          # cross-sections per mesh and collision chunk
 const BARRIER_H := 0.9       # barrier height above the deck
-const BARRIER_W := 0.3
+const BARRIER_W := 0.5
 const SLAB := 0.8            # deck thickness
 const SKIRT := 4.0           # lower than this, the deck's sides run down to the ground
 const EASE := 18.0           # length of the rounded start and end of a climb
@@ -27,6 +27,11 @@ const MERGE_LENGTH := 60.0   # how far a slip road runs alongside before it has 
 const OVERLAP := 0.05        # a merging deck tucks this far under the edge of the one it joins
 const HASH := 16.0           # cell size of the lookup grid for deck queries
 const LAMP_UP := 6.0
+const BANK_K := 20.0         # radians of bank per unit of curvature (1 / radius): a 175 m bend gets the full bank
+const BANK_SMOOTH := 3       # sections either side, averaged twice: the bank eases in and out over about 40 m
+const BANK_TAPER := 30.0     # metres over which the bank fades to nothing beside a flat stretch
+const TOWER_FLAT := 45.0     # no bank this close to a cable-stayed tower
+const MERGE_FLAT := 6        # sections kept flat before and after where a slip road runs alongside
 
 
 ## The route table.
@@ -47,11 +52,14 @@ const LAMP_UP := 6.0
 ## light:   "cool" or "warm" lamps
 ## neon:    index into World.NEON for the line along the barrier tops
 ## towers:  Vector2 (x, z) points where a cable-stayed tower straddles the deck
+## bank:    degrees of tilt into the bends at most (0 or absent: the deck stays level). The
+##          tilt follows the centreline's curvature, is smoothed, and is forced flat near
+##          towers and wherever another route merges in, so slip roads still meet it cleanly.
 static func all() -> Array:
 	return [
 		{
 			"name": "ring", "width": 11.0, "closed": true, "lanes": 4,
-			"pylons": 25.0, "lamps": 24.0, "light": "cool", "neon": 1,
+			"pylons": 25.0, "lamps": 24.0, "light": "cool", "neon": 1, "bank": 6.5,
 			# Clockwise from the north-west, about 20 m off the coast; the straight from
 			# (160, -218) to (270, -20) is the harbour bridge.
 			"points": [
@@ -119,6 +127,8 @@ func plan(world) -> void:
 	w = world
 	for spec in all():
 		routes.append(_plan_route(spec))
+	for r in routes:
+		_bank(r)
 	for i in routes.size():
 		_index(i)
 	for i in routes.size():
@@ -176,8 +186,14 @@ func _plan_route(spec: Dictionary) -> Dictionary:
 		var t := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
 		right.append(Vector3(-t.z, 0.0, t.x))
 		half.append(width[k] / 2.0)
+	var flat := PackedByteArray()
+	flat.resize(n)
+	var tilt := PackedFloat32Array()
+	tilt.resize(n)
+	var step := dist[1] - dist[0]       # the sections are evenly spaced along the line
 	return {"name": spec["name"], "spec": spec, "closed": closed, "pos": pos, "right": right,
-		"half": half, "s": dist, "open": PackedByteArray()}
+		"half": half, "s": dist, "open": PackedByteArray(), "flat": flat, "tilt": tilt,
+		"step": step, "length": step * (n if closed else n - 1)}
 
 
 ## Replaces the last control point with a run of points alongside the route
@@ -197,6 +213,10 @@ func _add_merge(spec: Dictionary, pts: Array[Vector3], widths: Array[float]) -> 
 	widths.pop_back()
 	var top := pts.size()
 	var count := int(MERGE_LENGTH / SAMPLE)
+	var flat: PackedByteArray = target["flat"]
+	for m in range(-MERGE_FLAT, count + MERGE_FLAT + 1):
+		flat[posmod(k + step * m, tpos.size())] = 1
+	target["flat"] = flat
 	var width: float = spec["width"]
 	for m in count + 1:
 		var kk := posmod(k + step * m, tpos.size())
@@ -213,6 +233,56 @@ func _nearest(r: Dictionary, p: Vector3) -> int:
 		if pos[k].distance_squared_to(p) < pos[best].distance_squared_to(p):
 			best = k
 	return best
+
+
+## Tilts the deck into its bends: the signed curvature (positive turning right) sets a
+## bank toward the inside, capped at the route's `bank`, smoothed, and faded out beside
+## the sections marked flat (merges) and the cable-stayed towers. Stored as `tilt`, the
+## drop in height per metre toward the right edge, which is all the geometry needs.
+func _bank(r: Dictionary) -> void:
+	var cap := deg_to_rad(float(r["spec"].get("bank", 0.0)))
+	if cap <= 0.0:
+		return
+	var pos: PackedVector3Array = r["pos"]
+	var right: PackedVector3Array = r["right"]
+	var flat: PackedByteArray = r["flat"]
+	var step: float = r["step"]
+	var closed: bool = r["closed"]
+	var n := pos.size()
+	for t in r["spec"].get("towers", []):
+		for k in n:
+			if Vector2(pos[k].x - t.x, pos[k].z - t.y).length() < TOWER_FLAT:
+				flat[k] = 1
+	var bank := PackedFloat32Array()
+	bank.resize(n)
+	for k in n:
+		var a := right[k - 1] if (k > 0 or closed) else right[k]      # index -1 wraps
+		var b := right[(k + 1) % n] if (k < n - 1 or closed) else right[k]
+		# The right vectors turn with the heading, so their cross product gives the turn (positive: to the right).
+		var turn := a.x * b.z - a.z * b.x
+		bank[k] = clampf(asin(clampf(turn, -1.0, 1.0)) / (2.0 * step) * BANK_K, -cap, cap)
+	for pass_i in 2:
+		var soft := PackedFloat32Array()
+		soft.resize(n)
+		for k in n:
+			var sum := 0.0
+			for d in range(-BANK_SMOOTH, BANK_SMOOTH + 1):
+				sum += bank[posmod(k + d, n) if closed else clampi(k + d, 0, n - 1)]
+			soft[k] = sum / float(2 * BANK_SMOOTH + 1)
+		bank = soft
+	var stops := PackedInt32Array()
+	for k in n:
+		if flat[k] != 0:
+			stops.append(k)
+	r["flat"] = flat
+	var tilt: PackedFloat32Array = r["tilt"]
+	for k in n:
+		var near := INF
+		for f in stops:
+			var gap := absi(f - k)
+			near = minf(near, float(mini(gap, n - gap) if closed else gap) * step)
+		tilt[k] = tan(bank[k] * smoothstep(0.0, BANK_TAPER, near))
+	r["tilt"] = tilt
 
 
 ## Height profile of a climb: 0 to 1, straight in the middle with parabolic
@@ -351,10 +421,61 @@ func deck_height(p: Vector3, reach := 0.0, skip := -1) -> float:
 		var c := a.lerp(b, t)
 		var side := Vector2(-ab.y, ab.x).normalized()
 		var half := lerpf((r["half"] as PackedFloat32Array)[k], (r["half"] as PackedFloat32Array)[nk], t)
-		if absf(Vector2(p.x - c.x, p.z - c.z).dot(side)) > half + reach:
+		var across := Vector2(p.x - c.x, p.z - c.z).dot(side)
+		if absf(across) > half + reach:
 			continue
-		if is_nan(best) or absf(c.y - p.y) < absf(best - p.y):
-			best = c.y
+		var tilt: PackedFloat32Array = r["tilt"]
+		var h := c.y - across * lerpf(tilt[k], tilt[nk], t)
+		if is_nan(best) or absf(h - p.y) < absf(best - p.y):
+			best = h
+	return best
+
+
+## Where a vehicle drives: the pose `s` metres along route `r`, `across` of the way from
+## the centre (-1) ... (1) to the right edge, nose along the route or against it. The
+## body sits on the (banked, pitched) surface, nose +Z like the cars. Sections are evenly
+## spaced, so this is a direct lookup, and it allocates nothing.
+func lane_pose(r: Dictionary, s: float, across: float, forward := true) -> Transform3D:
+	var pos: PackedVector3Array = r["pos"]
+	var right: PackedVector3Array = r["right"]
+	var tilt: PackedFloat32Array = r["tilt"]
+	var half: PackedFloat32Array = r["half"]
+	var n := pos.size()
+	var u: float = s / float(r["step"])
+	var k: int
+	var nk: int
+	if r["closed"]:
+		k = posmod(floori(u), n)
+		nk = (k + 1) % n
+	else:
+		k = clampi(floori(u), 0, n - 2)
+		nk = k + 1
+	var f := clampf(u - floorf(u), 0.0, 1.0) if r["closed"] else clampf(u - float(k), 0.0, 1.0)
+	var rt := right[k].lerp(right[nk], f).normalized()
+	var slope := lerpf(tilt[k], tilt[nk], f)
+	var off := across * lerpf(half[k], half[nk], f)
+	var tangent := (pos[nk] - pos[k]).normalized()
+	var surface := Vector3(rt.x, -slope, rt.z).normalized()
+	var up := surface.cross(tangent).normalized()
+	var nose := tangent if forward else -tangent
+	return Transform3D(Basis(up.cross(nose), up, nose), pos[k].lerp(pos[nk], f) + rt * off + Vector3(0.0, -off * slope, 0.0))
+
+
+## The cross-section of route `r` nearest `p`, looking first around `hint` (the answer last
+## time, for something that moves) and scanning the whole route only if that is far off.
+func nearest_section(r: Dictionary, p: Vector3, hint := 0) -> int:
+	var pos: PackedVector3Array = r["pos"]
+	var n := pos.size()
+	var best := -1
+	var best_d := INF
+	for d in range(-8, 9):
+		var k := posmod(hint + d, n) if r["closed"] else clampi(hint + d, 0, n - 1)
+		var dd := Vector2(pos[k].x - p.x, pos[k].z - p.z).length_squared()
+		if dd < best_d:
+			best_d = dd
+			best = k
+	if best_d > 400.0:
+		return _nearest(r, p)
 	return best
 
 
@@ -529,8 +650,11 @@ func _deck(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
 			# The neon line along the top, raised a touch so it never fights the concrete.
 			var mid0 := s * (half[k] + BARRIER_W / 2.0)
 			var mid1 := s * (half[nk] + BARRIER_W / 2.0)
-			var q_neon: Array[Vector3] = [_at(r, k, mid0 - 0.12, BARRIER_H + 0.03), _at(r, nk, mid1 - 0.12, BARRIER_H + 0.03), _at(r, nk, mid1 + 0.12, BARRIER_H + 0.03), _at(r, k, mid0 + 0.12, BARRIER_H + 0.03)]
+			var q_neon: Array[Vector3] = [_at(r, k, mid0 - 0.23, BARRIER_H + 0.03), _at(r, nk, mid1 - 0.23, BARRIER_H + 0.03), _at(r, nk, mid1 + 0.23, BARRIER_H + 0.03), _at(r, k, mid0 + 0.23, BARRIER_H + 0.03)]
 			_quad(seg, neon, q_neon, _wall_uv(v, 0.0, 1.0), Vector3.UP)
+			# A second line low on the outside face, so the edge reads from beside and below too.
+			var q_edge: Array[Vector3] = [_at(r, k, offs[0] + 0.02 * s, 0.35), _at(r, nk, offs[1] + 0.02 * s, 0.35), _at(r, nk, offs[1] + 0.02 * s, 0.6), _at(r, k, offs[0] + 0.02 * s, 0.6)]
+			_quad(seg, neon, q_edge, _wall_uv(v, 0.0, 1.0), right[k] * s)
 		# Outer face, down to the slab's underside, or to the ground where the deck is low.
 		var bottoms: Array[float] = []
 		for e in ends:
@@ -584,9 +708,11 @@ func _markings(seg: Dictionary, r: Dictionary, k: int, nk: int, v: Array) -> voi
 		_quad(seg, "marking", q, _wall_uv(v, 0.0, 0.16), Vector3.UP)
 
 
-## A point on cross-section k: `off` metres to the right of centre, `up` above the deck.
+## A point on cross-section k: `off` metres to the right of centre (level distance), `up`
+## above the deck's surface there, which is tilted by the bank.
 func _at(r: Dictionary, k: int, off: float, up := 0.0) -> Vector3:
-	return (r["pos"] as PackedVector3Array)[k] + (r["right"] as PackedVector3Array)[k] * off + Vector3(0.0, up, 0.0)
+	var lift := up - off * (r["tilt"] as PackedFloat32Array)[k]
+	return (r["pos"] as PackedVector3Array)[k] + (r["right"] as PackedVector3Array)[k] * off + Vector3(0.0, lift, 0.0)
 
 
 func _wall_uv(v: Array, a: float, b: float) -> Array[Vector2]:
@@ -597,6 +723,14 @@ func _wall_uv(v: Array, a: float, b: float) -> Array[Vector2]:
 func _frame(r: Dictionary, k: int) -> Basis:
 	var x: Vector3 = (r["right"] as PackedVector3Array)[k]
 	return Basis(x, Vector3.UP, Vector3(x.z, 0.0, -x.x))
+
+
+## The same, tilted with the deck: x runs across the surface, y is its normal.
+func _deck_frame(r: Dictionary, k: int) -> Basis:
+	var x: Vector3 = (r["right"] as PackedVector3Array)[k]
+	var across := Vector3(x.x, -(r["tilt"] as PackedFloat32Array)[k], x.z).normalized()
+	var along := Vector3(x.z, 0.0, -x.x)
+	return Basis(across, across.cross(along), along)
 
 
 ## A box in any orientation, its faces cut about every 2.5 m for vertex lighting.
@@ -659,7 +793,7 @@ func _pylon(seg: Dictionary, r: Dictionary, k: int) -> void:
 	var size := Vector3(1.8 if half > 4.5 else 1.2, tall, 1.2)
 	_obox(seg, "concrete", Vector3(p.x, low + tall / 2.0, p.z), axes, size)
 	_solid_box(seg, Vector3(p.x, low + tall / 2.0, p.z), axes, size)
-	_obox(seg, "concrete", Vector3(p.x, under - cap / 2.0, p.z), axes, Vector3(2.0 * half, cap, 1.6), true)
+	_obox(seg, "concrete", Vector3(p.x, under - cap / 2.0, p.z), _deck_frame(r, k), Vector3(2.0 * half, cap, 1.6), true)
 
 
 ## A street lamp standing on the barrier on side `s`, leaning out over the road.
@@ -670,14 +804,15 @@ func _lamp(seg: Dictionary, r: Dictionary, k: int, s: float) -> void:
 	var p: Vector3 = (r["pos"] as PackedVector3Array)[k]
 	if (open[k] & (1 << (0 if s > 0.0 else 1))) != 0 or half < 2.0 or p.y < ground + 1.0:
 		return
-	var axes := _frame(r, k)
+	var axes := _deck_frame(r, k)       # the pole stands square to the tilted deck
 	var right: Vector3 = axes.x * s
-	var foot := p + right * (half + BARRIER_W / 2.0) + Vector3(0.0, BARRIER_H, 0.0)
+	var foot := _at(r, k, s * (half + BARRIER_W / 2.0), BARRIER_H)
 	var cool: bool = r["spec"].get("light", "warm") == "cool"
-	_obox(seg, "metal", foot + Vector3(0.0, LAMP_UP / 2.0, 0.0), axes, Vector3(0.18, LAMP_UP, 0.18))
-	_beam(seg, "metal", foot + Vector3(0.0, LAMP_UP - 0.05, 0.0), foot + Vector3(0.0, LAMP_UP - 0.05, 0.0) - right * 1.9, 0.12)
-	_obox(seg, "lamp_cool" if cool else "lamp", foot - right * 1.7 + Vector3(0.0, LAMP_UP - 0.18, 0.0), axes, Vector3(0.5, 0.14, 0.7), true, 0.0)
-	island._light(foot - right * 2.2 + Vector3(0.0, LAMP_UP - 0.9, 0.0), Color(0.6, 0.9, 1.0) if cool else Color(1.0, 0.78, 0.5), 1.0)
+	var top := foot + axes.y * (LAMP_UP - 0.05)
+	_obox(seg, "metal", foot + axes.y * LAMP_UP / 2.0, axes, Vector3(0.18, LAMP_UP, 0.18))
+	_beam(seg, "metal", top, top - right * 1.9, 0.12)
+	_obox(seg, "lamp_cool" if cool else "lamp", foot - right * 1.7 + axes.y * (LAMP_UP - 0.18), axes, Vector3(0.5, 0.14, 0.7), true, 0.0)
+	island._light(foot - right * 2.2 + axes.y * (LAMP_UP - 0.9), Color(0.6, 0.9, 1.0) if cool else Color(1.0, 0.78, 0.5), 1.0)
 
 
 ## A tower straddling the deck with cable stays fanning down to both barriers.
