@@ -2,6 +2,7 @@ extends Node
 ## Autoload "Game": player stats, clock, economy and saving.
 
 signal message(text: String)
+signal slept(passed_out: bool)
 
 const SAVE_PATH := "user://save.json"
 const RENT := 40
@@ -26,6 +27,9 @@ var deliveries := 0
 var best_drift := 0   # best single drift this session (not saved)
 
 var lease_paid := 0
+## Bought homes. Owned ids, the one you wake in, and each home's furniture.
+## Housing (scripts/housing/) is the only writer.
+var housing := {"owned": [], "home": "", "layouts": {}}
 
 var has_parcel := false
 var parcel_pay := 0
@@ -249,6 +253,7 @@ func sleep(passed_out := false) -> void:
 		message.emit("Evicted. The city spits you back out at day 1.")
 	else:
 		message.emit("Day %d. %s" % [day, note])
+	slept.emit(passed_out)
 	save_game()
 
 
@@ -265,12 +270,14 @@ func reset_game() -> void:
 	parcel_pay = 0
 	parcel_bonus = 0
 	parcel_clock = 0.0
+	housing = {"owned": [], "home": "", "layouts": {}}
 
 
 func save_game() -> void:
 	var data := {
 		"credits": credits, "debt": debt, "day": day, "minutes": minutes,
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
+		"housing": housing,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -294,3 +301,6 @@ func load_game() -> void:
 	energy = float(data.get("energy", energy))
 	deliveries = int(data.get("deliveries", deliveries))
 	lease_paid = int(data.get("lease_paid", lease_paid))
+	var saved = data.get("housing", {})
+	if typeof(saved) == TYPE_DICTIONARY:
+		housing = saved

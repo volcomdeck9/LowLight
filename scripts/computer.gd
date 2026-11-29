@@ -38,7 +38,7 @@ const CARD_SIZE := Vector2(120, 170)
 const CARD_GAP := 20.0
 const CARD_TOP := 478.0
 const BETS := [5, 10, 25, 50]
-const MODULES := ["status", "jobs", "poker"]
+const MODULES := ["status", "jobs", "poker", "homes"]
 
 var mode := "status"
 var world: Node3D          # set by main.gd; the JOBS module reads its contract offers
@@ -85,6 +85,13 @@ func handle_input(event: InputEvent) -> void:
 		else:
 			mode = MODULES[(MODULES.find(mode) + 1) % MODULES.size()]
 			note = ""
+			if mode == "homes":
+				var housing := world.get_node_or_null("Housing") if world != null else null
+				if housing != null:
+					housing.open_board()
+					close()
+					Game.paused = true
+					return
 	elif mode == "status":
 		if key == KEY_E or key == KEY_ESCAPE:
 			close()
@@ -279,7 +286,7 @@ func _draw_side() -> void:
 	_tag(p + Vector2(14, 11), "NAV", CYAN)
 	_t(HEAD, p + Vector2(66, 28), "MODULES", 16, FG)
 
-	var entries := [["status", "STATUS"], ["jobs", "JOBS"], ["poker", "POKER"], ["", "MARKET"]]
+	var entries := [["status", "STATUS"], ["jobs", "JOBS"], ["poker", "POKER"], ["homes", "HOMES"]]
 	for i in entries.size():
 		var r := Rect2(p + Vector2(14, 60 + 52 * i), Vector2(SIDE.size.x - 28, 42))
 		var live: bool = entries[i][0] != ""

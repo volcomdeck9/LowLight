@@ -43,7 +43,7 @@ const MAP_ROW := 18.0                       # destination list row height
 const ZONE_TINT := {"ward": Color("1d5f6b"), "core": Color("5a2a66"), "mid": Color("26354f"), "dock": Color("5a4a22")}
 const COMPASS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ## Home screen tiles: [app, label, live].
-const APPS := [["garage", "GARAGE", true], ["map", "MAP", true], ["mail", "MESSAGES", false], ["bank", "BANK", false]]
+const APPS := [["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOMES", true], ["mail", "MESSAGES", false], ["bank", "BANK", false]]
 
 var world: Node3D          # set by main.gd
 var player: Node3D         # set by main.gd
@@ -113,9 +113,18 @@ func handle_input(event: InputEvent) -> void:
 			tile = (tile + 2) % APPS.size()      # two tiles to a row
 			note = ""
 		elif key == KEY_A or key == KEY_LEFT or key == KEY_D or key == KEY_RIGHT:
-			tile = tile ^ 1
+			var other := tile ^ 1
+			if other < APPS.size():
+				tile = other
 			note = ""
 		elif use:
+			if str(APPS[tile][0]) == "homes":
+				var housing := world.get_node_or_null("Housing") if world != null else null
+				if housing != null:
+					housing.open_board()
+					close()
+					Game.paused = true
+				return
 			if APPS[tile][2]:
 				app = str(APPS[tile][0])
 				note = ""
@@ -223,6 +232,14 @@ func _mail_glyph(c: Vector2, colour: Color) -> void:
 	draw_polyline(PackedVector2Array([c + Vector2(-15, -10), c + Vector2(0, 2), c + Vector2(15, -10)]), colour, 2.0)
 
 
+func _home_glyph(c: Vector2, colour: Color) -> void:
+	draw_polyline(PackedVector2Array([
+		c + Vector2(-14, 2), c + Vector2(0, -12), c + Vector2(14, 2),
+	]), colour, 2.0)
+	draw_rect(Rect2(c + Vector2(-9, 2), Vector2(18, 14)), colour, false, 2.0)
+	draw_rect(Rect2(c + Vector2(-3, 8), Vector2(6, 8)), colour)
+
+
 func _bank_glyph(c: Vector2, colour: Color) -> void:
 	draw_polyline(PackedVector2Array([c + Vector2(0, -13), c + Vector2(12, 0), c + Vector2(0, 13), c + Vector2(-12, 0), c + Vector2(0, -13)]), colour, 2.0)
 	draw_line(c + Vector2(-5, 0), c + Vector2(5, 0), colour, 2.0)
@@ -328,11 +345,14 @@ func _draw_home() -> void:
 	draw_rect(Rect2(p + Vector2(w / 2.0 - 14, 116.5), Vector2(28, 3)), MAGENTA)
 
 	_t(MONO, p + Vector2(18, 152), "A P P S", 10, CYAN2)
+	var rows := (APPS.size() + 1) / 2
+	var tile_h := 112.0 if rows <= 2 else 78.0
+	var row_gap := 12.0 if rows <= 2 else 6.0
 	var tw := (w - 36.0 - 12.0) / 2.0
 	for i in APPS.size():
 		var live: bool = APPS[i][2]
 		var chosen := i == tile
-		var r := Rect2(p + Vector2(18.0 + (tw + 12.0) * float(i % 2), 164.0 + 124.0 * float(i / 2)), Vector2(tw, 112))
+		var r := Rect2(p + Vector2(18.0 + (tw + 12.0) * float(i % 2), 164.0 + (tile_h + row_gap) * float(i / 2)), Vector2(tw, tile_h))
 		var edge := LINE
 		var fill := Color(1, 1, 1, 0.025)
 		if chosen:
@@ -340,18 +360,22 @@ func _draw_home() -> void:
 			fill = CYAN_BG if live else Color(PANEL2, 0.9)
 		_module(r, 12.0, fill, edge, 2.0 if chosen else 1.0)
 		var ink := (CYAN if live else LINE2)
-		var c := r.position + Vector2(r.size.x / 2.0, 42)
+		var c := r.position + Vector2(r.size.x / 2.0, 28.0 if tile_h < 90.0 else 42.0)
 		match str(APPS[i][0]):
 			"garage": _car_glyph(c + Vector2(-27, 14), 54.0, ink, CYAN_BG if chosen else BG)
 			"map": _map_glyph(c, ink)
 			"mail": _mail_glyph(c, ink)
+			"homes": _home_glyph(c, ink)
 			_: _bank_glyph(c, ink)
-		_t(HEAD, r.position + Vector2(0, 86), str(APPS[i][1]), 15, FG if live else MUTE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		if live:
-			var count: int = world.cars.size() if world != null else 0
-			_t(MONO, r.position + Vector2(0, 102), "%d VEHICLES" % count, 9, GREEN, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		else:
-			_t(MONO, r.position + Vector2(0, 102), "OFFLINE", 9, Color(MUTE, 0.7), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		var label_y := 86.0 if tile_h > 90.0 else tile_h - 22.0
+		_t(HEAD, r.position + Vector2(0, label_y), str(APPS[i][1]), 15, FG if live else MUTE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		if tile_h > 90.0:
+			if live:
+				var count: int = world.cars.size() if world != null else 0
+				var sub := "%d VEHICLES" % count if str(APPS[i][0]) == "garage" else "OPEN"
+				_t(MONO, r.position + Vector2(0, 102), sub, 9, GREEN, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			else:
+				_t(MONO, r.position + Vector2(0, 102), "OFFLINE", 9, Color(MUTE, 0.7), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		if chosen:
 			draw_rect(Rect2(r.position + Vector2(0, 0), Vector2(3, 22)), edge)
 

@@ -390,10 +390,14 @@ func _build_apartment() -> void:
 	Home.new().build(self)
 
 
-## True inside the penthouse room (not on its balcony): no rain in there.
+## True inside the penthouse room (not on its balcony), and inside a bought
+## home (housing/homes.gd keeps those rooms elsewhere): no rain in there.
 func indoors(p: Vector3) -> bool:
 	var q := p - APT
-	return q.x > -6.2 and q.x < 4.0 and absf(q.z) < 6.2 and q.y > -0.5 and q.y < 3.6
+	if q.x > -6.2 and q.x < 4.0 and absf(q.z) < 6.2 and q.y > -0.5 and q.y < 3.6:
+		return true
+	var housing := get_node_or_null("Housing")
+	return housing != null and housing.covers(p)
 
 
 ## One character look: the painted model recoloured through the shader's outfit,

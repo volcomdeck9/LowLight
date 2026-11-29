@@ -7,6 +7,7 @@ const Player := preload("res://scripts/player.gd")
 const Computer := preload("res://scripts/computer.gd")
 const Phone := preload("res://scripts/phone.gd")
 const FlightHud := preload("res://scripts/flight_hud.gd")
+const Homes := preload("res://scripts/housing/homes.gd")
 const POST := preload("res://shaders/post.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
 const PIXEL_SCALE := 4  # 1280x960 / 4 = 320x240
@@ -37,6 +38,7 @@ var build_id := "?"
 var computer: Control
 var phone: Control
 var flight_hud: Control
+var housing: Node
 var help: Label
 var post_material: ShaderMaterial
 var flicks := {}   # left-stick axis -> direction (-1 or 1) already sent as a press
@@ -100,6 +102,10 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_show_toast("Home. The door leads to the street; work is at the amber terminal.")
 	_apply_debug_camera()
+	housing = Homes.new()
+	housing.name = "Housing"
+	world.add_child(housing)
+	housing.setup(player, self)
 
 
 func _label(size: int, colour: Color) -> Label:
@@ -195,6 +201,9 @@ func _note_device(event: InputEvent) -> void:
 
 func _input(event: InputEvent) -> void:
 	_note_device(event)
+	if housing != null and housing.blocking():
+		housing.input(event)
+		return
 	if (computer.visible or phone.is_open) and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		event = _pad_key(event)
 		if event == null:
@@ -271,6 +280,8 @@ func _process(delta: float) -> void:
 
 
 func _help_line(driving: bool, flying: bool) -> String:
+	if housing != null and housing.blocking():
+		return housing.help_line()
 	var k := Game.prompt_key
 	if Game.using_pad:
 		if phone.is_open:

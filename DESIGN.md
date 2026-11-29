@@ -84,11 +84,29 @@ way up from courier to owning a piece of the ward.
   28 m and 145 m; two have lifts down to the deck, four are air-only drop points, and two more drop
   points are on the deck.
 
+## Housing
+Bought homes sit beside the Harbour Tower lease. Thirteen interiors (a coffin
+pod, Unit 4-C, a studio, a one-bed, a two-bed, a loft over a shop, a dock shed,
+a corporate suite, a duplex, a high-rise, Skyhold with a pool and pad, a windowless
+den, and a grow-light vat house) each have a price and a door on a real street,
+the Crown deck, or the Heights shore. The door teleports you in; the place is
+not carved into the building. You can look around before you buy. Buying spends
+credits. Owned homes, which one is home, and the furniture in each are in the
+save. Sleep still charges the penthouse rent until that lease is paid off.
+Setting a home makes you wake there when you pass out, and when you load.
+
+The home computer's HOMES module and the phone's HOMES app open the same
+listings board. Inside a home you own, a plate by the door starts decorate
+mode: a catalogue of furniture (well over a hundred pieces, each its own
+shape), a ghost that turns green when the piece fits and red when it clips a
+wall, another piece, or a doorway. Pieces snap to a quarter-metre grid, to
+walls, and onto tables. Sell a piece back for half. Keyboard and pad both work.
+
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.
 2. A second job type with a different rhythm (e.g. repair minigame or stall shifts).
 3. Shop interiors and an inventory: buy goods low, sell high between vendors.
-4. Housing ladder: room -> apartment -> penthouse, each with storage and a bonus.
+4. A bonus for each owned home (the ladder and decorating are in; the perk is not).
 5. Owning a business: buy a stall, stock it, collect income overnight.
 6. NPC dialogue, a debt collector, and a handful of named characters.
 7. Give the other districts things to do: jobs, shops and drop points outside Tallow Ward;

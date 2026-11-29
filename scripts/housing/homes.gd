@@ -1,0 +1,1378 @@
+extends Node
+## Purchasable homes, their street doors, and decorate mode.
+## Interiors are built far from the city and entered through a door. Layouts,
+## ownership and which door is "home" live in Game.housing and the save file.
+##
+## Decorate (inside a home you own): catalogue, ghost preview, grid and wall
+## snap, rotate, sell back at half. Keyboard and pad both drive it; main.gd
+## hands input here while it is open.
+
+const Listings := preload("res://scripts/housing/listings.gd")
+const Catalogue := preload("res://scripts/housing/catalogue.gd")
+const Build := preload("res://scripts/housing/build.gd")
+const Board := preload("res://scripts/housing/board.gd")
+const Tex := preload("res://scripts/textures.gd")
+const Island := preload("res://scripts/island.gd")
+
+const CATS := ["seating", "beds", "tables", "desks", "storage", "kitchen", "tech", "lights", "signs", "plants", "decor", "bath"]
+const ORIGIN := Vector3(3600, 50, 3600)
+const STEP := 0.25
+
+var w
+var player
+var board: Control
+var places := {}
+var order: Array[String] = []
+var owned: Array[String] = []
+var home_id := ""
+var layouts := {}
+var inside_id := ""
+
+var ui := ""
+var list_i := 0
+var cat_name := "seating"
+var cat_i := 0
+var note := ""
+var held_id := ""
+var held_from := -1
+var ghost: Node3D
+var ghost_pos := Vector3.ZERO
+var ghost_yaw := 0.0
+var ghost_ok := false
+var wall_y := 1.2
+var nudge := Vector2.ZERO
+var _flick := {}
+var _taken: Array[Vector2] = []
+
+
+func setup(who, hud: Node) -> void:
+	w = get_parent()
+	player = who
+	_read()
+	var specs := Listings.all()
+	for i in specs.size():
+		var spec: Dictionary = specs[i]
+		var home := Build.make_home(w, spec, ORIGIN + Vector3(i * 84, 0, (i % 3) * 6), self)
+		places[home["id"]] = home
+		order.append(home["id"])
+		_spawn_layout(home["id"])
+	board = Board.new()
+	board.homes = self
+	hud.add_child(board)
+	if not Game.slept.is_connected(_on_slept):
+		Game.slept.connect(_on_slept)
+	_finish_setup()
+
+
+func _finish_setup() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for id in order:
+		_place_door(places[id])
+	var shot := OS.get_environment("LOWLIGHT_HOME")
+	if shot != "" and places.has(shot):
+		_debug_enter(shot)
+	elif OS.get_environment("LOWLIGHT_BOARD") != "":
+		open_board()
+	elif OS.get_environment("LOWLIGHT_CAT") != "":
+		_debug_enter(order[4])
+		if not owns(order[4]):
+			Game.credits += 5000
+			buy(order[4])
+		open_decorate()
+	elif OS.get_environment("LOWLIGHT_CAM") == "" and home_id != "" and owns(home_id):
+		enter(home_id)
+	if OS.get_environment("LOWLIGHT_HOUSING_TEST") != "":
+		_self_test()
+
+
+func blocking() -> bool:
+	return ui != ""
+
+
+func help_line() -> String:
+	if ui == "listings":
+		if Game.using_pad:
+			return "D-pad select   A buy   X visit   Y set as home   B close"
+		return "W/S select   E buy   Enter visit   H set as home   Esc close"
+	if ui == "catalogue":
+		if Game.using_pad:
+			return "D-pad item   LB/RB category   A place   B back"
+		return "W/S item   A/D category   E place   Esc back"
+	if Game.using_pad:
+		return "L-stick move   R-stick look   A place   LB/RB turn   X pick up   R-stick click sell   Y list   B back"
+	return "WASD move   mouse look   E place   Q/R turn   X pick up   Z sell   Tab list   Esc back"
+
+
+func covers(p: Vector3) -> bool:
+	for id in places:
+		var home: Dictionary = places[id]
+		var local: Vector3 = p - home["root"].global_position
+		for room in home["rooms"]:
+			if room.get("open", false):
+				continue
+			if absf(local.x - float(room["x"])) > float(room["w"]) * 0.5 + 0.35:
+				continue
+			if absf(local.z - float(room["z"])) > float(room["d"]) * 0.5 + 0.35:
+				continue
+			if local.y > float(room["y"]) - 0.5 and local.y < float(room["y"]) + float(room["h"]) + 0.45:
+				return true
+	return false
+
+
+func owns(id: String) -> bool:
+	return owned.has(id)
+
+
+func items(cat: String) -> Array:
+	return Catalogue.in_cat(cat)
+
+
+func held_item() -> Dictionary:
+	return Catalogue.get_item(held_id)
+
+
+# --- doors and travel ---------------------------------------------------------
+
+func enter(id: String) -> void:
+	if not places.has(id):
+		return
+	if player.vehicle != null:
+		Game.message.emit("Get out of the vehicle first.")
+		return
+	var home: Dictionary = places[id]
+	inside_id = id
+	player.global_position = home["root"].global_position + home["spawn"]
+	player.velocity = Vector3.ZERO
+	player.rotation.y = home["spawn_yaw"]
+	player.pitch = 0.0
+	player.cam.rotation.x = 0.0
+
+
+func leave(id: String) -> void:
+	_close_ui()
+	var home: Dictionary = places[id]
+	inside_id = ""
+	player.global_position = home["exit"]
+	player.velocity = Vector3.ZERO
+	player.rotation.y = home["exit_yaw"]
+	player.pitch = 0.0
+	player.cam.rotation.x = 0.0
+
+
+func bed_prompt(id: String) -> String:
+	if not owns(id):
+		return "E: Buy the place before sleeping here"
+	if Game.owns_home():
+		return "E: Sleep"
+	return "E: Sleep (rent %d cr)" % Game.RENT
+
+
+func sleep_here(id: String) -> void:
+	if not owns(id):
+		Game.message.emit("It isn't yours yet.")
+		return
+	Game.sleep()
+
+
+func fridge_prompt(id: String) -> String:
+	if not owns(id):
+		return "E: The fridge is locked"
+	return "E: Eat from the fridge (%d cr)" % Game.HOME_FOOD_COST
+
+
+func fridge_use(id: String) -> void:
+	if owns(id):
+		Game.eat_at_home()
+	else:
+		Game.message.emit("The fridge is locked.")
+
+
+func panel_prompt(id: String) -> String:
+	if owns(id):
+		return "E: Decorate"
+	return "E: Buy this home (%d cr)" % int(places[id]["spec"]["price"])
+
+
+func panel_use(id: String) -> void:
+	if owns(id):
+		open_decorate()
+	else:
+		buy(id)
+
+
+func home_prompt(id: String) -> String:
+	if not owns(id):
+		return "E: Set as home, once you own it"
+	if home_id == id:
+		return "E: This is home"
+	return "E: Set as home"
+
+
+func home_use(id: String) -> void:
+	if owns(id):
+		make_home(id)
+	else:
+		Game.message.emit("Buy it first.")
+
+
+func buy(id: String) -> bool:
+	if not places.has(id):
+		return false
+	if owns(id):
+		Game.message.emit("You already own %s." % str(places[id]["spec"]["name"]))
+		return false
+	var price := int(places[id]["spec"]["price"])
+	if Game.credits < price:
+		Game.message.emit("Not enough credits. %s is %d cr." % [str(places[id]["spec"]["name"]), price])
+		note = "NOT ENOUGH CREDITS"
+		return false
+	Game.credits -= price
+	owned.append(id)
+	_write()
+	note = "BOUGHT"
+	Game.message.emit("Bought %s. -%d cr" % [str(places[id]["spec"]["name"]), price])
+	return true
+
+
+func make_home(id: String) -> void:
+	if not owns(id):
+		return
+	home_id = id
+	_write()
+	note = "HOME SET"
+	Game.message.emit("%s is home. You wake here." % str(places[id]["spec"]["name"]))
+
+
+func _place_door(home: Dictionary) -> void:
+	var spec: Dictionary = home["spec"]
+	var door: Dictionary = spec["door"]
+	var spot := {}
+	var kind := str(door.get("kind", "zone"))
+	if kind == "deck":
+		spot = _deck_spot()
+	elif kind == "heights":
+		spot = _heights_spot()
+	else:
+		spot = _zone_spot(door)
+	if spot.is_empty():
+		push_error("Housing: no clear door for %s" % str(spec["id"]))
+		home["exit"] = w.spawn_point
+		home["exit_yaw"] = 0.0
+		home["door_ok"] = false
+		return
+	home["exit"] = spot["stand"]
+	home["exit_yaw"] = spot["yaw"]
+	home["door_ok"] = true
+	var thin_x: bool = str(spot["axis"]) == "x"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = str(spec["id"]).hash()
+	var trim: Color = spec["look"]["trim"]
+	var mat: ShaderMaterial = w.mat(Tex.panel(rng, Color(0.14, 0.14, 0.18), trim), w.face_uv(1, 1), Color.WHITE, 1.0)
+	mat.set_shader_parameter("ambient", Vector3(0.5, 0.46, 0.55))
+	var size := Vector3(0.42, 2.4, 1.35) if thin_x else Vector3(1.35, 2.4, 0.42)
+	var body: Node3D = w.box(spot["door"], size, mat, true)
+	var id := str(spec["id"])
+	body.set_meta("prompt", func() -> String:
+		if owns(id):
+			return "E: Enter %s" % str(spec["name"])
+		return "E: View %s (%d cr)" % [str(spec["name"]), int(spec["price"])]
+	)
+	body.set_meta("action", func() -> void: enter(id))
+	var lip: Vector3 = spot["door"] + Vector3(0, 1.35, 0)
+	var awning := Vector3(1.5, 0.08, 0.7) if thin_x else Vector3(0.7, 0.08, 1.5)
+	w.box(lip, awning, mat, false)
+	_taken.append(Vector2(spot["door"].x, spot["door"].z))
+
+
+func _zone_spot(door: Dictionary) -> Dictionary:
+	var cells := _cells(str(door.get("zone", "ward")))
+	if cells.is_empty():
+		return {}
+	var cell: Vector2i = cells[int(door.get("n", 0)) % cells.size()]
+	var first := str(door.get("face", "s"))
+	var faces: Array[String] = [first]
+	for f in ["n", "s", "e", "w"]:
+		if f != first:
+			faces.append(f)
+	for face in faces:
+		var spot := _try_face(cell, face, float(door.get("along", 0.0)), 0.0)
+		if not spot.is_empty():
+			return spot
+	return {}
+
+
+func _cells(zone: String) -> Array:
+	var out: Array = []
+	for k in w.island.zone.keys():
+		if str(w.island.zone[k]) != zone:
+			continue
+		if k == Island.HOME or k == Island.SPIRE or k == Island.ZIGGURAT:
+			continue
+		out.append(k)
+	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x * 40 + a.y < b.x * 40 + b.y)
+	return out
+
+
+func _try_face(cell: Vector2i, face: String, along: float, ground_y: float) -> Dictionary:
+	var centre := Vector3(w.block_centre(cell.x), ground_y, w.block_centre(cell.y))
+	var outward := Vector3.ZERO
+	var tangent := Vector3.ZERO
+	match face:
+		"n":
+			outward = Vector3(0, 0, -1)
+			tangent = Vector3(1, 0, 0)
+		"s":
+			outward = Vector3(0, 0, 1)
+			tangent = Vector3(1, 0, 0)
+		"e":
+			outward = Vector3(1, 0, 0)
+			tangent = Vector3(0, 0, 1)
+		_:
+			outward = Vector3(-1, 0, 0)
+			tangent = Vector3(0, 0, 1)
+	var edge: float = float(w.BLOCK) * 0.5 + 1.05
+	for step in [0.0, 2.4, -2.4, 4.8, -4.8, 6.4]:
+		var at: Vector3 = centre + outward * edge + tangent * (along + float(step))
+		at.y = ground_y + 1.25
+		var stand: Vector3 = at + outward * 1.65
+		stand.y = ground_y + 0.12
+		if not _stand_ok(at, stand):
+			continue
+		var axis := "z" if face == "n" or face == "s" else "x"
+		return {"door": at, "stand": stand, "yaw": atan2(outward.x, outward.z), "axis": axis}
+	return {}
+
+
+func _deck_spot() -> Dictionary:
+	var upper = w.island.upper
+	var pts: Array[Vector3] = []
+	for x in [112.0, 140.0, 168.0]:
+		var z := 88.0
+		while z < 176.0:
+			pts.append(Vector3(x, 12.2, z))
+			z += 7.0
+	for z in [112.0, 140.0, 168.0]:
+		var x := 96.0
+		while x < 200.0:
+			pts.append(Vector3(x, 12.2, z))
+			x += 7.0
+	for p in pts:
+		if not upper.on_deck(p):
+			continue
+		for side in [Vector3(2.0, 0, 0), Vector3(-2.0, 0, 0), Vector3(0, 0, 2.0), Vector3(0, 0, -2.0)]:
+			var stand: Vector3 = p + side
+			stand.y = 12.15
+			if not upper.on_deck(stand):
+				continue
+			var door := Vector3(p.x, 13.25, p.z)
+			if not _stand_ok(door, stand):
+				continue
+			var outward: Vector3 = side.normalized()
+			return {"door": door, "stand": stand, "yaw": atan2(outward.x, outward.z), "axis": "z"}
+	return _zone_spot({"zone": "core", "n": 0, "face": "s", "along": 0.0})
+
+
+func _heights_spot() -> Dictionary:
+	var heights = w.heights
+	if heights == null:
+		return _zone_spot({"zone": "ward", "n": 6, "face": "n", "along": 0.0})
+	var base := Vector3(-330, 0, -230)
+	for dz in range(-20, 24, 4):
+		for dx in range(-16, 28, 4):
+			var p := base + Vector3(dx, 0, dz)
+			var hy: float = heights.land_at(p)
+			if is_nan(hy) or hy < 2.0 or hy > 14.0:
+				continue
+			var door := Vector3(p.x, hy + 1.25, p.z)
+			var stand := Vector3(p.x + 1.7, hy + 0.12, p.z)
+			var stand_y: float = heights.land_at(stand)
+			if is_nan(stand_y):
+				continue
+			stand.y = stand_y + 0.12
+			if not _stand_ok(door, stand):
+				continue
+			return {"door": door, "stand": stand, "yaw": PI / 2.0, "axis": "x"}
+	return _zone_spot({"zone": "ward", "n": 6, "face": "n", "along": 1.0})
+
+
+func _stand_ok(door: Vector3, stand: Vector3) -> bool:
+	if _crowded(door) or _crowded(stand):
+		return false
+	if w.roads != null and w.roads.blocks_street(stand):
+		return false
+	if _solid(stand + Vector3(0, 0.85, 0)) or _solid(door):
+		return false
+	return _has_floor(stand)
+
+
+func _crowded(p: Vector3) -> bool:
+	var here := Vector2(p.x, p.z)
+	for q in [w.street_door_pos, w.terminal_pos, w.stall_pos]:
+		if here.distance_to(Vector2(q.x, q.z)) < 4.2:
+			return true
+	for q in _taken:
+		if here.distance_to(q) < 3.2:
+			return true
+	return false
+
+
+func _solid(p: Vector3) -> bool:
+	var shape := SphereShape3D.new()
+	shape.radius = 0.32
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis(), p)
+	return not w.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func _has_floor(p: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.6, 0), p + Vector3(0, -2.2, 0))
+	var hit: Dictionary = w.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	return absf(hit.position.y - (p.y - 0.12)) < 0.8
+
+
+# --- decorate -----------------------------------------------------------------
+
+func open_board(focus := "") -> void:
+	ui = "listings"
+	note = ""
+	if focus != "":
+		var at := order.find(focus)
+		if at >= 0:
+			list_i = at
+	_show_board()
+
+
+func open_decorate() -> void:
+	if inside_id == "" or not owns(inside_id):
+		Game.message.emit("Decorate is for a home you own.")
+		return
+	ui = "catalogue"
+	note = ""
+	cat_i = 0
+	_show_board()
+
+
+func _show_board() -> void:
+	Game.paused = true
+	board.visible = true
+	board.queue_redraw()
+
+
+func _close_ui() -> void:
+	_cancel_hold(false)
+	ui = ""
+	Game.paused = false
+	if board != null:
+		board.visible = false
+
+
+func input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed:
+		_joy(event.button_index)
+		return
+	if event is InputEventJoypadMotion:
+		_joy_axis(event)
+		return
+	if event is InputEventMouseMotion and ui == "place" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		player.look(event.relative)
+		_ray_place()
+		return
+	if event is InputEventMouseButton and event.pressed and ui == "place":
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_confirm()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_pickup()
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		_key(event.physical_keycode)
+
+
+func _joy(button: int) -> void:
+	match button:
+		JOY_BUTTON_A:
+			_key(KEY_E if ui != "listings" else KEY_E)
+		JOY_BUTTON_B:
+			_key(KEY_ESCAPE)
+		JOY_BUTTON_X:
+			_key(KEY_ENTER if ui == "listings" else KEY_X)
+		JOY_BUTTON_Y:
+			_key(KEY_H if ui == "listings" else KEY_TAB)
+		JOY_BUTTON_LEFT_SHOULDER:
+			_key(KEY_A if ui == "catalogue" else KEY_Q)
+		JOY_BUTTON_RIGHT_SHOULDER:
+			_key(KEY_D if ui == "catalogue" else KEY_R)
+		JOY_BUTTON_DPAD_UP:
+			_key(KEY_W)
+		JOY_BUTTON_DPAD_DOWN:
+			_key(KEY_S)
+		JOY_BUTTON_DPAD_LEFT:
+			_key(KEY_A)
+		JOY_BUTTON_DPAD_RIGHT:
+			_key(KEY_D)
+		JOY_BUTTON_RIGHT_STICK:
+			_key(KEY_Z)
+
+
+func _joy_axis(event: InputEventJoypadMotion) -> void:
+	if ui != "place" and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_LEFT_Y):
+		var dir := 1 if event.axis_value > 0.7 else (-1 if event.axis_value < -0.7 else 0)
+		var prev := int(_flick.get(event.axis, 0))
+		if dir == 0:
+			_flick[event.axis] = 0
+		elif dir != prev:
+			_flick[event.axis] = dir
+			if event.axis == JOY_AXIS_LEFT_Y:
+				_key(KEY_S if dir > 0 else KEY_W)
+			else:
+				_key(KEY_D if dir > 0 else KEY_A)
+	elif ui == "place" and (event.axis == JOY_AXIS_RIGHT_X or event.axis == JOY_AXIS_RIGHT_Y):
+		pass
+
+
+func _key(key: int) -> void:
+	if ui == "listings":
+		_key_list(key)
+	elif ui == "catalogue":
+		_key_cat(key)
+	elif ui == "place":
+		_key_place(key)
+	if board != null:
+		board.queue_redraw()
+
+
+func _key_list(key: int) -> void:
+	if key == KEY_ESCAPE:
+		_close_ui()
+	elif key == KEY_W or key == KEY_UP:
+		list_i = (list_i + order.size() - 1) % order.size()
+		note = ""
+	elif key == KEY_S or key == KEY_DOWN:
+		list_i = (list_i + 1) % order.size()
+		note = ""
+	elif key == KEY_E:
+		buy(order[list_i])
+	elif key == KEY_ENTER or key == KEY_KP_ENTER:
+		var id := order[list_i]
+		_close_ui()
+		enter(id)
+	elif key == KEY_H:
+		var id := order[list_i]
+		if owns(id):
+			make_home(id)
+		else:
+			note = "BUY IT FIRST"
+
+
+func _key_cat(key: int) -> void:
+	var list := items(cat_name)
+	if key == KEY_ESCAPE:
+		_close_ui()
+	elif key == KEY_A or key == KEY_LEFT:
+		var i := CATS.find(cat_name)
+		cat_name = CATS[(i + CATS.size() - 1) % CATS.size()]
+		cat_i = 0
+		note = ""
+	elif key == KEY_D or key == KEY_RIGHT:
+		var i := CATS.find(cat_name)
+		cat_name = CATS[(i + 1) % CATS.size()]
+		cat_i = 0
+		note = ""
+	elif key == KEY_W or key == KEY_UP:
+		if not list.is_empty():
+			cat_i = (cat_i + list.size() - 1) % list.size()
+	elif key == KEY_S or key == KEY_DOWN:
+		if not list.is_empty():
+			cat_i = (cat_i + 1) % list.size()
+	elif key == KEY_E or key == KEY_ENTER or key == KEY_KP_ENTER:
+		if not list.is_empty():
+			_begin(str(list[cat_i]["id"]))
+
+
+func _key_place(key: int) -> void:
+	if key == KEY_ESCAPE or key == KEY_TAB:
+		_cancel_hold(false)
+		if key == KEY_ESCAPE:
+			ui = "catalogue"
+		else:
+			ui = "catalogue"
+		note = ""
+	elif key == KEY_E or key == KEY_ENTER or key == KEY_KP_ENTER:
+		_confirm()
+	elif key == KEY_Q:
+		_turn(-1)
+	elif key == KEY_R:
+		_turn(1)
+	elif key == KEY_X:
+		_pickup()
+	elif key == KEY_Z or key == KEY_BACKSPACE or key == KEY_DELETE:
+		_sell()
+
+
+func _begin(id: String) -> void:
+	held_id = id
+	held_from = -1
+	ui = "place"
+	wall_y = 1.15
+	var home: Dictionary = places[inside_id]
+	var forward := Vector3(-sin(home["spawn_yaw"]), 0, -cos(home["spawn_yaw"]))
+	ghost_pos = home["spawn"] + forward * 1.4
+	ghost_yaw = 0.0
+	note = ""
+	_show_ghost()
+
+
+func _confirm() -> void:
+	if held_id == "":
+		note = "PICK FROM THE LIST"
+		return
+	var item := Catalogue.get_item(held_id)
+	var pos := _resolved()
+	if not fits(inside_id, item, pos, ghost_yaw, held_from):
+		note = "DOESN'T FIT"
+		ghost_ok = false
+		return
+	if held_from < 0:
+		var price := int(item["price"])
+		if Game.credits < price:
+			note = "NOT ENOUGH CREDITS"
+			return
+		Game.credits -= price
+		if not layouts.has(inside_id):
+			layouts[inside_id] = []
+		layouts[inside_id].append({"id": held_id, "x": pos.x, "y": pos.y, "z": pos.z, "yaw": ghost_yaw})
+		places[inside_id]["props"].append(Build.make_prop(places[inside_id], item, pos, ghost_yaw))
+		note = "PLACED -%d" % price
+		Game.message.emit("%s placed. -%d cr" % [str(item["name"]), price])
+	else:
+		var rec: Dictionary = layouts[inside_id][held_from]
+		rec["x"] = pos.x
+		rec["y"] = pos.y
+		rec["z"] = pos.z
+		rec["yaw"] = ghost_yaw
+		var node: Node3D = places[inside_id]["props"][held_from]
+		node.position = pos
+		node.rotation.y = deg_to_rad(ghost_yaw)
+		node.visible = true
+		held_from = -1
+		held_id = ""
+		_free_ghost()
+		note = "MOVED"
+	_write()
+
+
+func _pickup() -> void:
+	if held_id != "" and held_from < 0:
+		held_id = ""
+		_free_ghost()
+		note = "CANCELLED"
+		return
+	if held_from >= 0:
+		places[inside_id]["props"][held_from].visible = true
+		held_from = -1
+		held_id = ""
+		_free_ghost()
+		note = "PUT BACK"
+		return
+	var idx := _item_near(_cursor())
+	if idx < 0:
+		note = "NOTHING THERE"
+		return
+	var rec: Dictionary = layouts[inside_id][idx]
+	held_from = idx
+	held_id = str(rec["id"])
+	ghost_pos = Vector3(rec["x"], rec["y"], rec["z"])
+	ghost_yaw = float(rec["yaw"])
+	wall_y = rec["y"]
+	places[inside_id]["props"][idx].visible = false
+	_show_ghost()
+	note = "MOVING"
+
+
+func _sell() -> void:
+	var idx := held_from if held_from >= 0 else _item_near(_cursor())
+	if idx < 0:
+		note = "NOTHING TO SELL"
+		return
+	var rec: Dictionary = layouts[inside_id][idx]
+	var item := Catalogue.get_item(str(rec["id"]))
+	if item.is_empty():
+		return
+	var refund := maxi(1, int(item["price"]) / 2)
+	Game.credits += refund
+	var node: Node3D = places[inside_id]["props"][idx]
+	if is_instance_valid(node):
+		node.queue_free()
+	places[inside_id]["props"].remove_at(idx)
+	layouts[inside_id].remove_at(idx)
+	if held_from == idx:
+		held_from = -1
+		held_id = ""
+		_free_ghost()
+	elif held_from > idx:
+		held_from -= 1
+	note = "SOLD +%d" % refund
+	Game.message.emit("Sold %s. +%d cr" % [str(item["name"]), refund])
+	_write()
+
+
+func _turn(dir: int) -> void:
+	var item := Catalogue.get_item(held_id)
+	if item.is_empty():
+		return
+	if str(item["place"]) == "wall":
+		wall_y += STEP * dir
+	else:
+		ghost_yaw = fposmod(ghost_yaw + 90.0 * dir, 360.0)
+	_refresh_ghost()
+
+
+func _cancel_hold(write_back: bool) -> void:
+	if held_from >= 0 and inside_id != "" and held_from < places[inside_id]["props"].size():
+		var node: Node3D = places[inside_id]["props"][held_from]
+		if is_instance_valid(node):
+			node.visible = true
+	held_from = -1
+	held_id = ""
+	_free_ghost()
+	if write_back:
+		pass
+
+
+func _show_ghost() -> void:
+	_free_ghost()
+	var item := Catalogue.get_item(held_id)
+	if item.is_empty() or inside_id == "":
+		return
+	var pos := _resolved()
+	ghost = Build.make_prop(places[inside_id], item, pos, ghost_yaw)
+	for child in ghost.get_children():
+		if child is StaticBody3D:
+			child.queue_free()
+	_refresh_ghost()
+
+
+func _free_ghost() -> void:
+	if ghost != null and is_instance_valid(ghost):
+		ghost.queue_free()
+	ghost = null
+
+
+func _refresh_ghost() -> void:
+	if ghost == null or held_id == "":
+		ghost_ok = false
+		return
+	var item := Catalogue.get_item(held_id)
+	var pos := _resolved()
+	ghost.position = pos
+	ghost.rotation.y = deg_to_rad(ghost_yaw)
+	ghost_ok = fits(inside_id, item, pos, ghost_yaw, held_from)
+	Build.paint_ghost(ghost, ghost_ok)
+	if board != null:
+		board.queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if ui == "place":
+		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+		if look.length() > 0.15:
+			player.look(look * look.length() * 900.0 * delta)
+		var stick := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		if stick.length() > 0.2:
+			var dir: Vector3 = player.global_transform.basis * Vector3(stick.x, 0.0, stick.y)
+			nudge.x += dir.x * delta * 3.4
+			nudge.y += dir.z * delta * 3.4
+			var moved := false
+			while absf(nudge.x) >= STEP:
+				ghost_pos.x += STEP * signf(nudge.x)
+				nudge.x -= STEP * signf(nudge.x)
+				moved = true
+			while absf(nudge.y) >= STEP:
+				ghost_pos.z += STEP * signf(nudge.y)
+				nudge.y -= STEP * signf(nudge.y)
+				moved = true
+			if moved:
+				_refresh_ghost()
+	if inside_id != "" and player != null and player.has_meta("mats"):
+		var home: Dictionary = places[inside_id]
+		for m in player.get_meta("mats"):
+			m.set_shader_parameter("light_pos", home["light_pos"])
+			m.set_shader_parameter("light_col", home["light_col"])
+			m.set_shader_parameter("light_count", home["light_n"])
+
+
+func _ray_place() -> void:
+	if held_id == "" or player == null:
+		return
+	var cam: Camera3D = player.cam
+	var origin := cam.global_position
+	var dir := -cam.global_transform.basis.z
+	var home: Dictionary = places[inside_id]
+	var best_t := 80.0
+	var best: Vector3 = ghost_pos
+	var hit := false
+	for room in home["rooms"]:
+		var plane_y: float = (home["root"] as Node3D).global_position.y + float(room["y"])
+		if absf(dir.y) < 0.02:
+			continue
+		var t := (plane_y - origin.y) / dir.y
+		if t < 0.3 or t > best_t:
+			continue
+		var at := origin + dir * t
+		var local: Vector3 = at - (home["root"] as Node3D).global_position
+		if _xz_in(room, local.x, local.z, 0.05):
+			best_t = t
+			best = local
+			hit = true
+	if hit:
+		ghost_pos.x = best.x
+		ghost_pos.z = best.z
+		_refresh_ghost()
+
+
+func _cursor() -> Vector3:
+	if held_id != "":
+		return _resolved()
+	return Vector3(snappedf(ghost_pos.x, STEP), ghost_pos.y, snappedf(ghost_pos.z, STEP))
+
+
+func _resolved() -> Vector3:
+	var item := Catalogue.get_item(held_id)
+	if item.is_empty():
+		return ghost_pos
+	if str(item["place"]) == "wall":
+		return _snap_wall(item)
+	var floor_y := _floor_at(ghost_pos.x, ghost_pos.z, ghost_pos.y)
+	var x := snappedf(ghost_pos.x, STEP)
+	var z := snappedf(ghost_pos.z, STEP)
+	var top := _surface_top(item, x, z, ghost_yaw)
+	var y := top if top >= 0.0 else floor_y
+	return Vector3(x, y, z)
+
+
+func _snap_wall(item: Dictionary) -> Vector3:
+	var home: Dictionary = places[inside_id]
+	var best_d := 2.2
+	var found := false
+	var point := Vector2.ZERO
+	var inward := Vector2.ZERO
+	var floor_y := 0.0
+	var ceil_y := 2.4
+	for wall in home["walls"]:
+		var a: Vector2 = wall["a"]
+		var b: Vector2 = wall["b"]
+		var ab := b - a
+		var length := ab.length()
+		if length < 0.3:
+			continue
+		var t := clampf((Vector2(ghost_pos.x, ghost_pos.z) - a).dot(ab) / (length * length), 0.0, 1.0)
+		var half := float(item["w"]) * 0.5 + 0.04
+		t = clampf(t, half / length, 1.0 - half / length)
+		var on: Vector2 = a.lerp(b, t)
+		var dist := Vector2(ghost_pos.x, ghost_pos.z).distance_to(on)
+		if dist < best_d:
+			best_d = dist
+			point = on
+			inward = wall["in"]
+			floor_y = float(wall["floor_y"])
+			ceil_y = float(wall["ceil_y"])
+			found = true
+	if not found:
+		return Vector3(ghost_pos.x, wall_y, ghost_pos.z)
+	var centre := point + inward * (float(item["d"]) * 0.5 + 0.04)
+	var bottom := clampf(wall_y, floor_y + 0.04, ceil_y - float(item["h"]) - 0.04)
+	ghost_yaw = rad_to_deg(atan2(inward.x, inward.y))
+	return Vector3(centre.x, bottom, centre.y)
+
+
+func _surface_top(item: Dictionary, x: float, z: float, yaw: float) -> float:
+	if str(item["place"]) == "wall" or not layouts.has(inside_id):
+		return -1.0
+	var fw := float(item["w"])
+	var fd := float(item["d"])
+	if int(round(fposmod(yaw, 360.0))) % 180 == 90:
+		var swap := fw
+		fw = fd
+		fd = swap
+	var best := -1.0
+	var list: Array = layouts[inside_id]
+	for i in list.size():
+		if i == held_from:
+			continue
+		var rec: Dictionary = list[i]
+		var other := Catalogue.get_item(str(rec["id"]))
+		if other.is_empty() or float(other.get("surface", 0.0)) <= 0.0:
+			continue
+		var of := _footprint(other, Vector3(float(rec["x"]), float(rec["y"]), float(rec["z"])), float(rec["yaw"]))
+		if absf(x - of["x"]) + fw * 0.5 > float(of["w"]) * 0.5 - 0.02:
+			continue
+		if absf(z - of["z"]) + fd * 0.5 > float(of["d"]) * 0.5 - 0.02:
+			continue
+		var top := float(rec["y"]) + float(other["surface"])
+		if top > best:
+			best = top
+	return best
+
+
+func fits(home_id: String, item: Dictionary, pos: Vector3, yaw: float, ignore: int) -> bool:
+	if item.is_empty() or not places.has(home_id):
+		return false
+	var home: Dictionary = places[home_id]
+	var foot := _footprint(item, pos, yaw)
+	if str(item["place"]) == "wall":
+		if not _on_wall(home, item, pos, yaw):
+			return false
+	else:
+		if not _corners_inside(home, foot):
+			return false
+		if pos.y + float(item["h"]) > _ceiling(home, pos.x, pos.z, pos.y) - 0.04:
+			return false
+	if _hits_blocked(home, foot):
+		return false
+	return not _hits_layout(home_id, foot, item, ignore)
+
+
+func _on_wall(home: Dictionary, item: Dictionary, pos: Vector3, yaw: float) -> bool:
+	var inward := Vector2(sin(deg_to_rad(yaw)), cos(deg_to_rad(yaw)))
+	var back := Vector2(pos.x, pos.z) - inward * (float(item["d"]) * 0.5)
+	for wall in home["walls"]:
+		var a: Vector2 = wall["a"]
+		var b: Vector2 = wall["b"]
+		var ab := b - a
+		var length := ab.length()
+		if length < 0.2:
+			continue
+		var t := (back - a).dot(ab) / (length * length)
+		if t < -0.02 or t > 1.02:
+			continue
+		var on: Vector2 = a.lerp(b, clampf(t, 0.0, 1.0))
+		if back.distance_to(on) > 0.14:
+			continue
+		if wall["in"].dot(inward) < 0.75:
+			continue
+		var along := t * length
+		var half := float(item["w"]) * 0.5
+		if along - half < -0.05 or along + half > length + 0.05:
+			continue
+		if pos.y < float(wall["floor_y"]) - 0.05 or pos.y + float(item["h"]) > float(wall["ceil_y"]) + 0.05:
+			continue
+		var blocked := false
+		for hole in wall["holes"]:
+			if along + half <= float(hole["t0"]) + 0.03 or along - half >= float(hole["t1"]) - 0.03:
+				continue
+			var y0 := pos.y - float(wall["floor_y"])
+			var y1 := y0 + float(item["h"])
+			if y1 > float(hole["y0"]) + 0.03 and y0 < float(hole["y1"]) - 0.03:
+				blocked = true
+		if blocked:
+			continue
+		return true
+	return false
+
+
+func _corners_inside(home: Dictionary, foot: Dictionary) -> bool:
+	var y := float(foot["y"])
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var x: float = float(foot["x"]) + float(sx) * (float(foot["w"]) * 0.5 - 0.02)
+			var z: float = float(foot["z"]) + float(sz) * (float(foot["d"]) * 0.5 - 0.02)
+			if not _in_floor(home, x, z, y):
+				return false
+	return _in_floor(home, float(foot["x"]), float(foot["z"]), y)
+
+
+func _in_floor(home: Dictionary, x: float, z: float, y: float) -> bool:
+	for room in home["rooms"]:
+		if absf(y - float(room["y"])) > 0.45:
+			continue
+		if _xz_in(room, x, z, 0.1):
+			return true
+	return false
+
+
+func _xz_in(room: Dictionary, x: float, z: float, margin: float) -> bool:
+	return absf(x - float(room["x"])) <= float(room["w"]) * 0.5 - margin \
+		and absf(z - float(room["z"])) <= float(room["d"]) * 0.5 - margin
+
+
+func _floor_at(x: float, z: float, prefer: float) -> float:
+	var home: Dictionary = places[inside_id]
+	var best := 0.0
+	var found := false
+	var best_d := 1000.0
+	for room in home["rooms"]:
+		if not _xz_in(room, x, z, 0.02):
+			continue
+		var fy := float(room["y"])
+		var d := absf(fy - prefer)
+		if not found or d < best_d - 0.05 or (absf(d - best_d) < 0.05 and fy > best):
+			best = fy
+			best_d = d
+			found = true
+	return best
+
+
+func _ceiling(home: Dictionary, x: float, z: float, y: float) -> float:
+	var top := y + 8.0
+	var found := false
+	for room in home["rooms"]:
+		if absf(float(room["y"]) - y) > 0.45 or not _xz_in(room, x, z, 0.0):
+			continue
+		top = minf(top, float(room["y"]) + float(room["h"]))
+		found = true
+	for room in home["rooms"]:
+		var fy := float(room["y"])
+		if fy > y + 0.2 and _xz_in(room, x, z, 0.0):
+			top = minf(top, fy)
+			found = true
+	return top if found else y + 2.6
+
+
+func _hits_blocked(home: Dictionary, foot: Dictionary) -> bool:
+	for b in home["blocked"]:
+		if not _xz_hit(foot, b):
+			continue
+		if _range_hit(float(foot["y"]), float(foot["y"]) + float(foot["h"]), float(b["y"]), float(b["y"]) + float(b["h"])):
+			return true
+	return false
+
+
+func _hits_layout(home_id: String, foot: Dictionary, item: Dictionary, ignore: int) -> bool:
+	if not layouts.has(home_id):
+		return false
+	var list: Array = layouts[home_id]
+	for i in list.size():
+		if i == ignore:
+			continue
+		var rec: Dictionary = list[i]
+		var other := Catalogue.get_item(str(rec["id"]))
+		if other.is_empty():
+			continue
+		var of := _footprint(other, Vector3(float(rec["x"]), float(rec["y"]), float(rec["z"])), float(rec["yaw"]))
+		if not _xz_hit(foot, of):
+			continue
+		var flat_a: bool = item.get("flat", false)
+		var flat_b: bool = other.get("flat", false)
+		if flat_a != flat_b:
+			continue
+		if _range_hit(float(foot["y"]), float(foot["y"]) + float(foot["h"]), float(of["y"]), float(of["y"]) + float(of["h"])):
+			return true
+	return false
+
+
+func _footprint(item: Dictionary, pos: Vector3, yaw: float) -> Dictionary:
+	var fw := float(item["w"])
+	var fd := float(item["d"])
+	if int(round(fposmod(yaw, 360.0))) % 180 == 90:
+		var swap := fw
+		fw = fd
+		fd = swap
+	return {"x": pos.x, "z": pos.z, "w": fw, "d": fd, "y": pos.y, "h": float(item["h"])}
+
+
+func _xz_hit(a: Dictionary, b: Dictionary) -> bool:
+	return absf(float(a["x"]) - float(b["x"])) < (float(a["w"]) + float(b["w"])) * 0.5 - 0.03 \
+		and absf(float(a["z"]) - float(b["z"])) < (float(a["d"]) + float(b["d"])) * 0.5 - 0.03
+
+
+func _range_hit(a0: float, a1: float, b0: float, b1: float) -> bool:
+	return a0 < b1 - 0.02 and b0 < a1 - 0.02
+
+
+func _item_near(pos: Vector3) -> int:
+	if not layouts.has(inside_id):
+		return -1
+	var best := -1
+	var best_d := 0.7
+	var list: Array = layouts[inside_id]
+	for i in list.size():
+		if i == held_from:
+			continue
+		var rec: Dictionary = list[i]
+		var item := Catalogue.get_item(str(rec["id"]))
+		if item.is_empty():
+			continue
+		var foot := _footprint(item, Vector3(float(rec["x"]), float(rec["y"]), float(rec["z"])), float(rec["yaw"]))
+		var dx := maxf(absf(pos.x - float(foot["x"])) - float(foot["w"]) * 0.5, 0.0)
+		var dz := maxf(absf(pos.z - float(foot["z"])) - float(foot["d"]) * 0.5, 0.0)
+		var d := Vector2(dx, dz).length()
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+func find_spot(home_id: String, item_id: String) -> Dictionary:
+	var item := Catalogue.get_item(item_id)
+	var home: Dictionary = places[home_id]
+	if item.is_empty():
+		return {}
+	if str(item["place"]) == "wall":
+		for wall in home["walls"]:
+			var a: Vector2 = wall["a"]
+			var b: Vector2 = wall["b"]
+			var length := a.distance_to(b)
+			var n := int(length / 0.35)
+			for s in maxi(n, 1):
+				var t := (float(s) + 0.5) / float(maxi(n, 1))
+				var on: Vector2 = a.lerp(b, t)
+				var centre: Vector2 = on + wall["in"] * (float(item["d"]) * 0.5 + 0.04)
+				var bottom: float = float(wall["floor_y"]) + 1.15
+				var pos := Vector3(centre.x, bottom, centre.y)
+				var yaw := rad_to_deg(atan2(wall["in"].x, wall["in"].y))
+				if fits(home_id, item, pos, yaw, -1):
+					return {"pos": pos, "yaw": yaw}
+		return {}
+	for room in home["rooms"]:
+		if room.get("open", false):
+			continue
+		var x := float(room["x"]) - float(room["w"]) * 0.5 + 0.45
+		while x < float(room["x"]) + float(room["w"]) * 0.5 - 0.3:
+			var z := float(room["z"]) - float(room["d"]) * 0.5 + 0.45
+			while z < float(room["z"]) + float(room["d"]) * 0.5 - 0.3:
+				for yaw in [0.0, 90.0]:
+					var pos := Vector3(snappedf(x, STEP), float(room["y"]), snappedf(z, STEP))
+					if fits(home_id, item, pos, yaw, -1):
+						return {"pos": pos, "yaw": yaw}
+				z += 0.5
+			x += 0.5
+	return {}
+
+
+# --- save ---------------------------------------------------------------------
+
+func _read() -> void:
+	var h = Game.housing if Game.get("housing") != null else {}
+	if typeof(h) != TYPE_DICTIONARY:
+		h = {}
+	owned = []
+	for id in h.get("owned", []):
+		owned.append(str(id))
+	home_id = str(h.get("home", ""))
+	layouts = {}
+	var raw = h.get("layouts", {})
+	if typeof(raw) == TYPE_DICTIONARY:
+		for k in raw.keys():
+			var rows: Array = []
+			for rec in raw[k]:
+				if typeof(rec) != TYPE_DICTIONARY:
+					continue
+				rows.append({
+					"id": str(rec.get("id", "")),
+					"x": float(rec.get("x", 0.0)),
+					"y": float(rec.get("y", 0.0)),
+					"z": float(rec.get("z", 0.0)),
+					"yaw": float(rec.get("yaw", 0.0)),
+				})
+			layouts[str(k)] = rows
+
+
+func _write() -> void:
+	Game.housing = {
+		"owned": owned.duplicate(),
+		"home": home_id,
+		"layouts": layouts.duplicate(true),
+	}
+	Game.save_game()
+
+
+func _spawn_layout(id: String) -> void:
+	var home: Dictionary = places[id]
+	if not home.has("props"):
+		home["props"] = []
+	for rec in layouts.get(id, []):
+		var item := Catalogue.get_item(str(rec["id"]))
+		if item.is_empty():
+			continue
+		var pos := Vector3(float(rec["x"]), float(rec["y"]), float(rec["z"]))
+		home["props"].append(Build.make_prop(home, item, pos, float(rec["yaw"])))
+
+
+func _clear_props(id: String) -> void:
+	var home: Dictionary = places[id]
+	for n in home.get("props", []):
+		if is_instance_valid(n):
+			n.queue_free()
+	home["props"] = []
+
+
+func _on_slept(passed_out: bool) -> void:
+	_read()
+	for id in order:
+		_clear_props(id)
+		_spawn_layout(id)
+	if passed_out and home_id != "" and owns(home_id):
+		enter(home_id)
+
+
+func _debug_enter(id: String) -> void:
+	if OS.get_environment("LOWLIGHT_DECOR") != "":
+		if not owns(id):
+			Game.credits += int(places[id]["spec"]["price"]) + 2000
+			buy(id)
+		enter(id)
+		for piece in ["sofa_deep", "arcade", "fern_pot", "rug_rect", "poster_sky"]:
+			var spot := find_spot(id, piece)
+			if spot.is_empty():
+				continue
+			var item := Catalogue.get_item(piece)
+			layouts[id] = layouts.get(id, [])
+			layouts[id].append({
+				"id": piece, "x": spot["pos"].x, "y": spot["pos"].y, "z": spot["pos"].z, "yaw": spot["yaw"],
+			})
+			places[id]["props"].append(Build.make_prop(places[id], item, spot["pos"], spot["yaw"]))
+		_begin("neon_bar")
+		var neon := find_spot(id, "neon_bar")
+		if not neon.is_empty():
+			ghost_pos = neon["pos"]
+			wall_y = neon["pos"].y
+			ghost_yaw = neon["yaw"]
+			_refresh_ghost()
+		return
+	enter(id)
+
+
+func _self_test() -> void:
+	var counts := Catalogue.counts()
+	var total := 0
+	var seen := {}
+	for it in Catalogue.all():
+		total += 1
+		if seen.has(it["id"]):
+			push_error("duplicate catalogue id " + str(it["id"]))
+			get_tree().quit(1)
+			return
+		seen[it["id"]] = true
+	if total < 100:
+		push_error("catalogue too small: %d" % total)
+		get_tree().quit(1)
+		return
+	if order.size() < 10:
+		push_error("not enough interiors")
+		get_tree().quit(1)
+		return
+	var missing := 0
+	for id in order:
+		if not places[id].get("door_ok", false):
+			missing += 1
+			push_error("door missing " + id)
+	if missing > 0:
+		_wipe_save()
+		get_tree().quit(1)
+		return
+	Game.credits = 80000
+	Game.debt = 0
+	var id := "highrise"
+	if not buy(id):
+		push_error("buy failed")
+		_wipe_save()
+		get_tree().quit(1)
+		return
+	enter(id)
+	var placed := 0
+	for piece in ["sofa_deep", "platform_bed", "crt_stack", "bonsai", "neon_bar", "toilet", "rug_rect", "hydro_rack"]:
+		var spot := find_spot(id, piece)
+		if spot.is_empty():
+			push_error("no spot for " + piece)
+			continue
+		var item := Catalogue.get_item(piece)
+		var before := Game.credits
+		held_id = piece
+		held_from = -1
+		ghost_pos = spot["pos"]
+		ghost_yaw = spot["yaw"]
+		wall_y = spot["pos"].y
+		inside_id = id
+		_confirm()
+		if Game.credits == before:
+			push_error("place did not charge " + piece)
+		else:
+			placed += 1
+	if placed < 6:
+		push_error("placed %d" % placed)
+		_wipe_save()
+		get_tree().quit(1)
+		return
+	# Move the first piece a little and put it back if the nudge doesn't fit; then sell the last.
+	var rec: Dictionary = layouts[id][0]
+	var item0 := Catalogue.get_item(str(rec["id"]))
+	var nudged := Vector3(float(rec["x"]) + 0.5, float(rec["y"]), float(rec["z"]))
+	if fits(id, item0, nudged, float(rec["yaw"]), 0):
+		rec["x"] = nudged.x
+		places[id]["props"][0].position = nudged
+	var sold_name := str(layouts[id][-1]["id"])
+	held_from = -1
+	held_id = ""
+	var refund_before := Game.credits
+	inside_id = id
+	ghost_pos = Vector3(layouts[id][-1]["x"], layouts[id][-1]["y"], layouts[id][-1]["z"])
+	_sell()
+	if Game.credits <= refund_before:
+		push_error("sell failed")
+		_wipe_save()
+		get_tree().quit(1)
+		return
+	make_home(id)
+	var before: Dictionary = Game.housing.duplicate(true)
+	Game.housing = {"owned": [], "home": "", "layouts": {}}
+	Game.load_game()
+	if not _same_save(before, Game.housing):
+		push_error("save roundtrip mismatch")
+		print(JSON.stringify(before))
+		print(JSON.stringify(Game.housing))
+		_wipe_save()
+		get_tree().quit(1)
+		return
+	_read()
+	for hid in order:
+		_clear_props(hid)
+		_spawn_layout(hid)
+	var props: Array = places[id]["props"]
+	if props.size() != layouts[id].size() or props.size() < 5:
+		push_error("reload layout size %d" % props.size())
+		_wipe_save()
+		get_tree().quit(1)
+		return
+	print("HOUSING_OK catalogue=%d interiors=%d doors_missing=%d placed=%d sold=%s home=%s" % [
+		total, order.size(), missing, placed, sold_name, home_id])
+	print("COUNTS ", counts)
+	_wipe_save()
+	get_tree().quit(0)
+
+
+func _same_save(a: Dictionary, b: Dictionary) -> bool:
+	if str(a.get("home", "")) != str(b.get("home", "")):
+		return false
+	var ao: Array = a.get("owned", [])
+	var bo: Array = b.get("owned", [])
+	if ao.size() != bo.size():
+		return false
+	for i in ao.size():
+		if str(ao[i]) != str(bo[i]):
+			return false
+	var al: Dictionary = a.get("layouts", {})
+	var bl: Dictionary = b.get("layouts", {})
+	if al.size() != bl.size():
+		return false
+	for k in al.keys():
+		if not bl.has(k) or al[k].size() != bl[k].size():
+			return false
+		for i in al[k].size():
+			for field in ["id", "x", "y", "z", "yaw"]:
+				var av = al[k][i].get(field, 0)
+				var bv = bl[k][i].get(field, 0)
+				if field == "id":
+					if str(av) != str(bv):
+						return false
+				elif absf(float(av) - float(bv)) > 0.001:
+					return false
+	return true
+
+
+func _wipe_save() -> void:
+	var path := ProjectSettings.globalize_path(Game.SAVE_PATH)
+	if FileAccess.file_exists(Game.SAVE_PATH):
+		DirAccess.remove_absolute(path)

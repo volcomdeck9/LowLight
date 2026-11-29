@@ -1,0 +1,883 @@
+extends RefCounted
+## Builds one home and the props inside it. Materials are private to the home
+## (their own light list) so a room does not depend on the city's 96-light cap.
+## Interactables sit on collision layer 2: the raycast finds them, the body walks through.
+
+const Tex := preload("res://scripts/textures.gd")
+const SHADER := preload("res://shaders/ps1.gdshader")
+
+const LAYER_WORLD := 1
+const LAYER_USE := 2
+const THICK := 0.14
+
+static var _tex := {}
+static var _art := {}
+
+
+static func make_home(world, spec: Dictionary, origin: Vector3, host) -> Dictionary:
+	_ensure_tex()
+	var root := Node3D.new()
+	root.name = "home_" + str(spec["id"])
+	root.position = origin
+	world.add_child(root)
+	var home := {
+		"id": str(spec["id"]),
+		"root": root,
+		"spec": spec,
+		"rooms": spec["rooms"],
+		"walls": [],
+		"blocked": [],
+		"mats": {},
+		"light_pos": PackedVector3Array(),
+		"light_col": PackedVector3Array(),
+		"light_n": 0,
+		"spawn": Vector3.ZERO,
+		"spawn_yaw": 0.0,
+		"host": host,
+	}
+	_lights(home, world)
+	_shell(home)
+	_fixtures(home)
+	for d in spec.get("dress", []):
+		_box(root, _mat(home, str(d["mat"])), d["at"], d["size"], false)
+	if spec.has("pool"):
+		var p: Dictionary = spec["pool"]
+		_box(root, _mat(home, "water"), Vector3(p["x"], 0.1, p["z"]), Vector3(p["w"], 0.12, p["d"]), false)
+		home["blocked"].append({"x": p["x"], "z": p["z"], "w": p["w"], "d": p["d"], "y": 0.0, "h": 0.4})
+	if spec.has("ramp"):
+		_ramp(home, spec["ramp"])
+	return home
+
+
+static func make_prop(home: Dictionary, item: Dictionary, pos: Vector3, yaw_deg: float) -> Node3D:
+	var node := Node3D.new()
+	node.name = str(item["id"])
+	node.position = pos
+	node.rotation.y = deg_to_rad(yaw_deg)
+	for part in item["parts"]:
+		var key := str(part[6])
+		var mat := _part_mat(home, key, item)
+		_box(node, mat, Vector3(part[0], part[1], part[2]), Vector3(part[3], part[4], part[5]), false)
+	var h := float(item["h"])
+	if h >= 0.35 and not item.get("flat", false):
+		var body := StaticBody3D.new()
+		body.collision_layer = LAYER_WORLD
+		body.collision_mask = 1
+		var shape := BoxShape3D.new()
+		var ch := minf(h, 2.05)
+		shape.size = Vector3(float(item["w"]) * 0.92, ch, float(item["d"]) * 0.92)
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		cs.position.y = ch * 0.5
+		body.add_child(cs)
+		node.add_child(body)
+	home["root"].add_child(node)
+	return node
+
+
+static func ghost_from(prop: Node3D) -> Node3D:
+	var g: Node3D = prop.duplicate()
+	g.name = "ghost"
+	for child in g.get_children():
+		if child is StaticBody3D:
+			child.queue_free()
+	return g
+
+
+static func paint_ghost(node: Node3D, ok: bool) -> void:
+	var tint := Color(0.45, 1.0, 0.6) if ok else Color(1.0, 0.35, 0.35)
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		var src = mi.material_override
+		if src == null or not (src is ShaderMaterial):
+			continue
+		var m: ShaderMaterial = src.duplicate()
+		m.set_shader_parameter("tint", tint)
+		m.set_shader_parameter("emission", 0.45)
+		mi.material_override = m
+
+
+# --- shell --------------------------------------------------------------------
+
+static func _shell(home: Dictionary) -> void:
+	var spec: Dictionary = home["spec"]
+	var rooms: Array = spec["rooms"]
+	for i in rooms.size():
+		var room: Dictionary = rooms[i]
+		var floor_y := float(room["y"])
+		_box(home["root"], _mat(home, "floor"), Vector3(room["x"], floor_y - 0.08, room["z"]),
+			Vector3(room["w"], 0.16, room["d"]), true)
+		var platform: bool = room.get("platform", false)
+		var outside: bool = room.get("open", false)
+		if not platform and not outside:
+			_box(home["root"], _mat(home, "wall"), Vector3(room["x"], floor_y + float(room["h"]) + 0.08, room["z"]),
+				Vector3(room["w"], 0.16, room["d"]), true)
+		for side in ["n", "s", "e", "w"]:
+			if platform:
+				if str(room.get("rails", "")).contains(side):
+					_rail_side(home, room, side, 0.0, _side_length(room, side))
+			elif outside:
+				_open_side(home, rooms, i, side)
+			else:
+				_solid_side(home, rooms, i, side)
+		for win in spec.get("windows", []):
+			if int(win["room"]) == i:
+				_window(home, room, win)
+
+
+static func _solid_side(home: Dictionary, rooms: Array, index: int, side: String) -> void:
+	var room: Dictionary = rooms[index]
+	var g := _geom(room, side)
+	var length: float = (g["a"] as Vector2).distance_to(g["b"])
+	var cuts: Array = []
+	var share := _overlap(rooms, index, side)
+	if not share.is_empty():
+		if share["full"]:
+			cuts.append({"t0": share["t0"], "t1": share["t1"]})
+		else:
+			var mid := (float(share["t0"]) + float(share["t1"])) * 0.5
+			cuts.append({"t0": mid - 0.58, "t1": mid + 0.58})
+	var spec: Dictionary = home["spec"]
+	var entry: Dictionary = spec.get("entry", {})
+	if int(entry.get("room", -1)) == index and str(entry.get("side", "")) == side:
+		var t := length * 0.5 + float(entry.get("along", 0.0))
+		cuts.append({"t0": t - 0.58, "t1": t + 0.58})
+		_entry_use(home, room, g, t)
+	for run in _runs(cuts, length):
+		_wall_run(home, room, g, length, run)
+
+
+static func _open_side(home: Dictionary, rooms: Array, index: int, side: String) -> void:
+	var room: Dictionary = rooms[index]
+	var g := _geom(room, side)
+	var length: float = (g["a"] as Vector2).distance_to(g["b"])
+	var cuts: Array = []
+	var share := _overlap(rooms, index, side)
+	if not share.is_empty():
+		cuts.append({"t0": share["t0"], "t1": share["t1"]})
+	for run in _runs(cuts, length):
+		_rail_side(home, room, side, run["t0"], run["t1"])
+
+
+static func _wall_run(home: Dictionary, room: Dictionary, g: Dictionary, length: float, run: Dictionary) -> void:
+	var t0 := float(run["t0"])
+	var t1 := float(run["t1"])
+	var span := t1 - t0
+	if span < 0.12:
+		return
+	var holes: Array = []
+	var spec: Dictionary = home["spec"]
+	for win in spec.get("windows", []):
+		if int(win["room"]) != _room_index(home, room) or str(win["side"]) != _side_of(g, room):
+			continue
+		var wt0 := length * 0.5 + float(win["along"]) - float(win["w"]) * 0.5
+		var wt1 := wt0 + float(win["w"])
+		var a := maxf(wt0, t0)
+		var b := minf(wt1, t1)
+		if b - a > 0.05:
+			holes.append({
+				"t0": a - t0, "t1": b - t0,
+				"y0": float(win["y"]), "y1": float(win["y"]) + float(win["h"]),
+			})
+	var inner_a: Vector2 = _at(g, t0 / length) + g["in"] * (THICK * 0.5)
+	var inner_b: Vector2 = _at(g, t1 / length) + g["in"] * (THICK * 0.5)
+	home["walls"].append({
+		"a": inner_a, "b": inner_b, "in": g["in"],
+		"floor_y": float(room["y"]), "ceil_y": float(room["y"]) + float(room["h"]),
+		"holes": holes,
+	})
+	var marks: Array = [0.0, span]
+	for hole in holes:
+		marks.append(float(hole["t0"]))
+		marks.append(float(hole["t1"]))
+	marks.sort()
+	var prev := -1.0
+	for mark in marks:
+		if prev >= 0.0 and float(mark) - prev > 0.08:
+			var mid := (prev + float(mark)) * 0.5
+			var spans := [[0.0, float(room["h"])]]
+			for hole in holes:
+				if float(hole["t0"]) < mid and float(hole["t1"]) > mid:
+					spans = _subtract(spans, float(hole["y0"]), float(hole["y1"]))
+			for s in spans:
+				_wall_piece(home, g, t0 + prev, t0 + float(mark), length, room, s[0], s[1])
+		prev = float(mark)
+
+
+static func _wall_piece(home: Dictionary, g: Dictionary, t0: float, t1: float, length: float, room: Dictionary, y0: float, y1: float) -> void:
+	if y1 - y0 < 0.05 or t1 - t0 < 0.08:
+		return
+	var mid_t := (t0 + t1) * 0.5 / length
+	var p2: Vector2 = _at(g, mid_t)
+	var y := float(room["y"]) + (y0 + y1) * 0.5
+	var pos := Vector3(p2.x, y, p2.y)
+	var along := t1 - t0
+	var tall := y1 - y0
+	var size := Vector3(along, tall, THICK) if g["axis"] == "x" else Vector3(THICK, tall, along)
+	_box(home["root"], _mat(home, "wall"), pos, size, true)
+	if y1 > float(room["h"]) - 0.2:
+		var trim_p := pos + Vector3(g["in"].x, 0, g["in"].y) * 0.02
+		trim_p.y = float(room["y"]) + float(room["h"]) - 0.06
+		var ts := Vector3(along, 0.05, 0.06) if g["axis"] == "x" else Vector3(0.06, 0.05, along)
+		_box(home["root"], _mat(home, "trim"), trim_p, ts, false)
+
+
+static func _window(home: Dictionary, room: Dictionary, win: Dictionary) -> void:
+	var g := _geom(room, str(win["side"]))
+	var length: float = (g["a"] as Vector2).distance_to(g["b"])
+	var t := (length * 0.5 + float(win["along"])) / length
+	if t < 0.02 or t > 0.98:
+		return
+	var p2: Vector2 = _at(g, t)
+	var outward: Vector2 = -g["in"]
+	var cy := float(room["y"]) + float(win["y"]) + float(win["h"]) * 0.5
+	var centre := Vector3(p2.x, cy, p2.y) + Vector3(outward.x, 0, outward.y) * 0.22
+	var w := float(win["w"])
+	var h := float(win["h"])
+	var size := Vector3(w, h, 0.04) if g["axis"] == "x" else Vector3(0.04, h, w)
+	_box(home["root"], _mat(home, "city"), centre, size, false)
+	var frame := 0.07
+	var inner := Vector3(p2.x, cy, p2.y) + Vector3(g["in"].x, 0, g["in"].y) * 0.02
+	if g["axis"] == "x":
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, h * 0.5, 0), Vector3(w + frame, frame, 0.06), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, -h * 0.5, 0), Vector3(w + frame, frame, 0.06), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(-w * 0.5, 0, 0), Vector3(frame, h, 0.06), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(w * 0.5, 0, 0), Vector3(frame, h, 0.06), false)
+	else:
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, h * 0.5, 0), Vector3(0.06, frame, w + frame), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, -h * 0.5, 0), Vector3(0.06, frame, w + frame), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, 0, -w * 0.5), Vector3(0.06, h, frame), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, 0, w * 0.5), Vector3(0.06, h, frame), false)
+
+
+static func _rail_side(home: Dictionary, room: Dictionary, side: String, t0: float, t1: float) -> void:
+	if t1 - t0 < 0.2:
+		return
+	var g := _geom(room, side)
+	var length: float = (g["a"] as Vector2).distance_to(g["b"])
+	var mid := _at(g, ((t0 + t1) * 0.5) / length)
+	var along := t1 - t0
+	var pos := Vector3(mid.x, float(room["y"]) + 0.48, mid.y)
+	var size := Vector3(along, 0.96, 0.08) if g["axis"] == "x" else Vector3(0.08, 0.96, along)
+	_box(home["root"], _mat(home, "dark"), pos, size, true)
+	var cap := pos + Vector3(0, 0.5, 0)
+	var cs := Vector3(along, 0.05, 0.1) if g["axis"] == "x" else Vector3(0.1, 0.05, along)
+	_box(home["root"], _mat(home, "trim"), cap, cs, false)
+
+
+static func _entry_use(home: Dictionary, room: Dictionary, g: Dictionary, t: float) -> void:
+	var length: float = (g["a"] as Vector2).distance_to(g["b"])
+	var p2: Vector2 = _at(g, t / length)
+	var inward: Vector2 = g["in"]
+	var spawn := Vector3(p2.x, float(room["y"]) + 0.1, p2.y) + Vector3(inward.x, 0, inward.y) * 0.85
+	home["spawn"] = spawn
+	home["spawn_yaw"] = atan2(-inward.x, -inward.y)
+	var door_pos := Vector3(p2.x, float(room["y"]) + 1.05, p2.y) + Vector3(inward.x, 0, inward.y) * 0.2
+	var size := Vector3(1.15, 2.05, 0.28) if g["axis"] == "x" else Vector3(0.28, 2.05, 1.15)
+	var body := _box(home["root"], _mat(home, "screen"), door_pos, size, true, LAYER_WORLD)
+	var id := str(home["id"])
+	var host = home["host"]
+	if body != null and host != null:
+		body.set_meta("prompt", func() -> String: return "E: Leave")
+		body.set_meta("action", func() -> void: host.leave(id))
+	# Keep the doorway clear of catalogue furniture.
+	var bw := 1.35 if g["axis"] == "x" else 0.9
+	var bd := 0.9 if g["axis"] == "x" else 1.35
+	home["blocked"].append({
+		"x": spawn.x, "z": spawn.z, "w": bw, "d": bd,
+		"y": float(room["y"]), "h": 2.1,
+	})
+
+
+static func _fixtures(home: Dictionary) -> void:
+	var spec: Dictionary = home["spec"]
+	var id := str(home["id"])
+	var host = home["host"]
+	if spec.has("bed"):
+		var b: Dictionary = spec["bed"]
+		var node := _furnish(home, b["at"], float(b.get("yaw", 0.0)))
+		var w := float(b["w"])
+		var d := float(b["d"])
+		_box(node, _mat(home, "wood"), Vector3(0, 0.16, 0), Vector3(w, 0.22, d), false)
+		_box(node, _mat(home, "sheet"), Vector3(0, 0.32, 0.05), Vector3(w - 0.12, 0.1, d - 0.16), false)
+		_box(node, _mat(home, "fabric_wine"), Vector3(0, 0.4, -0.1), Vector3(w - 0.16, 0.06, d * 0.45), false)
+		_box(node, _mat(home, "sheet"), Vector3(-w * 0.22, 0.42, -d * 0.38), Vector3(0.32, 0.08, 0.22), false)
+		_box(node, _mat(home, "sheet"), Vector3(w * 0.22, 0.42, -d * 0.38), Vector3(0.32, 0.08, 0.22), false)
+		_box(node, _mat(home, "trim"), Vector3(0, 0.7, -d * 0.5), Vector3(w, 0.5, 0.05), false)
+		var use := _use_box(node, Vector3(0, 0.4, 0), Vector3(w * 0.8, 0.5, d * 0.7))
+		if host != null and use != null:
+			use.set_meta("prompt", func() -> String: return host.bed_prompt(id))
+			use.set_meta("action", func() -> void: host.sleep_here(id))
+		_block_yaw(home, b["at"], w, d, float(b.get("yaw", 0.0)), 0.0, 0.7)
+	if spec.has("fridge"):
+		var f: Dictionary = spec["fridge"]
+		var node := _furnish(home, f["at"], float(f.get("yaw", 0.0)))
+		_box(node, _mat(home, "metal"), Vector3(0, 0.85, 0), Vector3(0.7, 1.65, 0.65), false)
+		_box(node, _mat(home, "dark"), Vector3(0, 1.15, 0.33), Vector3(0.48, 0.7, 0.03), false)
+		_box(node, _mat(home, "trim"), Vector3(0.22, 0.9, 0.35), Vector3(0.04, 0.25, 0.03), false)
+		var use := _use_box(node, Vector3(0, 0.85, 0), Vector3(0.72, 1.65, 0.68))
+		if host != null and use != null:
+			use.set_meta("prompt", func() -> String: return host.fridge_prompt(id))
+			use.set_meta("action", func() -> void: host.fridge_use(id))
+		_block_yaw(home, f["at"], 0.75, 0.7, float(f.get("yaw", 0.0)), 0.0, 1.7)
+	_panels(home)
+
+
+static func _panels(home: Dictionary) -> void:
+	var host = home["host"]
+	if host == null:
+		return
+	var id := str(home["id"])
+	var spawn: Vector3 = home["spawn"]
+	var yaw: float = home["spawn_yaw"]
+	# To the player's right as they walk in: local +X of the facing basis.
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	for i in 2:
+		var at := spawn + right * (0.7 + float(i) * 0.55)
+		at.y = 1.15
+		var body := _box(home["root"], _mat(home, "trim" if i == 0 else "screen"), at, Vector3(0.28, 0.48, 0.28), true, LAYER_USE)
+		if body == null:
+			continue
+		if i == 0:
+			body.set_meta("prompt", func() -> String: return host.panel_prompt(id))
+			body.set_meta("action", func() -> void: host.panel_use(id))
+		else:
+			body.set_meta("prompt", func() -> String: return host.home_prompt(id))
+			body.set_meta("action", func() -> void: host.home_use(id))
+
+
+static func _ramp(home: Dictionary, ramp: Dictionary) -> void:
+	var length := float(ramp["d"])
+	var width := float(ramp["w"])
+	var y0 := float(ramp["y0"])
+	var y1 := float(ramp["y1"])
+	var rise := y1 - y0
+	var angle := atan2(rise, length)
+	var box_len := sqrt(length * length + rise * rise)
+	var mid_y := (y0 + y1) * 0.5 + 0.02
+	var body := StaticBody3D.new()
+	body.position = Vector3(ramp["x"], mid_y, ramp["z"])
+	body.collision_layer = LAYER_WORLD
+	body.collision_mask = 1
+	var mesh := BoxMesh.new()
+	var size := Vector3(box_len, 0.16, width) if str(ramp["axis"]) == "x" else Vector3(width, 0.16, box_len)
+	mesh.size = size
+	mesh.subdivide_width = 4
+	mesh.subdivide_depth = 4
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _mat(home, "metal")
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	body.add_child(mi)
+	if str(ramp["axis"]) == "x":
+		body.rotation.z = angle
+	else:
+		body.rotation.x = -angle
+	home["root"].add_child(body)
+	var reach := maxf(absf(rise), 0.4) + 0.5
+	home["blocked"].append({
+		"x": ramp["x"], "z": ramp["z"],
+		"w": length if str(ramp["axis"]) == "x" else width,
+		"d": width if str(ramp["axis"]) == "x" else length,
+		"y": minf(y0, y1), "h": reach,
+	})
+
+
+# --- geometry helpers ---------------------------------------------------------
+
+static func _geom(room: Dictionary, side: String) -> Dictionary:
+	var x0 := float(room["x"]) - float(room["w"]) * 0.5
+	var x1 := float(room["x"]) + float(room["w"]) * 0.5
+	var z0 := float(room["z"]) - float(room["d"]) * 0.5
+	var z1 := float(room["z"]) + float(room["d"]) * 0.5
+	match side:
+		"n":
+			return {"a": Vector2(x0, z0), "b": Vector2(x1, z0), "in": Vector2(0, 1), "axis": "x", "side": side}
+		"s":
+			return {"a": Vector2(x0, z1), "b": Vector2(x1, z1), "in": Vector2(0, -1), "axis": "x", "side": side}
+		"e":
+			return {"a": Vector2(x1, z0), "b": Vector2(x1, z1), "in": Vector2(-1, 0), "axis": "z", "side": side}
+		_:
+			return {"a": Vector2(x0, z0), "b": Vector2(x0, z1), "in": Vector2(1, 0), "axis": "z", "side": side}
+
+
+static func _opposite(side: String) -> String:
+	match side:
+		"n": return "s"
+		"s": return "n"
+		"e": return "w"
+		_: return "e"
+
+
+static func _joined(room: Dictionary, side: String) -> bool:
+	return str(room.get("join", "")).contains(side)
+
+
+static func _overlap(rooms: Array, index: int, side: String) -> Dictionary:
+	var room: Dictionary = rooms[index]
+	if room.get("platform", false):
+		return {}
+	var g := _geom(room, side)
+	var other_side := _opposite(side)
+	var best := {}
+	var best_len := 0.0
+	for j in rooms.size():
+		if j == index:
+			continue
+		var other: Dictionary = rooms[j]
+		if other.get("platform", false):
+			continue
+		if absf(float(room["y"]) - float(other["y"])) > 0.45:
+			continue
+		var og := _geom(other, other_side)
+		var lo: float
+		var hi: float
+		var t0: float
+		var t1: float
+		if g["axis"] == "x":
+			if absf(g["a"].y - og["a"].y) > 0.08:
+				continue
+			lo = maxf(g["a"].x, og["a"].x)
+			hi = minf(g["b"].x, og["b"].x)
+			t0 = lo - g["a"].x
+			t1 = hi - g["a"].x
+		else:
+			if absf(g["a"].x - og["a"].x) > 0.08:
+				continue
+			lo = maxf(g["a"].y, og["a"].y)
+			hi = minf(g["b"].y, og["b"].y)
+			t0 = lo - g["a"].y
+			t1 = hi - g["a"].y
+		if hi - lo < 0.8 or hi - lo <= best_len:
+			continue
+		best_len = hi - lo
+		best = {
+			"t0": t0, "t1": t1,
+			"full": _joined(room, side) or _joined(other, other_side),
+		}
+	return best
+
+
+static func _runs(cuts: Array, length: float) -> Array:
+	var clean: Array = []
+	for cut in cuts:
+		var a := clampf(float(cut["t0"]), 0.0, length)
+		var b := clampf(float(cut["t1"]), 0.0, length)
+		if b - a > 0.05:
+			clean.append({"t0": a, "t1": b})
+	clean.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return float(p["t0"]) < float(q["t0"]))
+	var merged: Array = []
+	for cut in clean:
+		if merged.is_empty() or float(cut["t0"]) > float(merged[-1]["t1"]) - 0.02:
+			merged.append({"t0": cut["t0"], "t1": cut["t1"]})
+		else:
+			merged[-1]["t1"] = maxf(float(merged[-1]["t1"]), float(cut["t1"]))
+	var out: Array = []
+	var cursor := 0.0
+	for cut in merged:
+		if float(cut["t0"]) - cursor > 0.12:
+			out.append({"t0": cursor, "t1": float(cut["t0"])})
+		cursor = float(cut["t1"])
+	if length - cursor > 0.12:
+		out.append({"t0": cursor, "t1": length})
+	return out
+
+
+static func _subtract(spans: Array, y0: float, y1: float) -> Array:
+	var out: Array = []
+	for s in spans:
+		var a := float(s[0])
+		var b := float(s[1])
+		if y1 <= a + 0.02 or y0 >= b - 0.02:
+			out.append([a, b])
+		else:
+			if y0 > a + 0.05:
+				out.append([a, y0])
+			if y1 < b - 0.05:
+				out.append([y1, b])
+	return out
+
+
+static func _at(g: Dictionary, t: float) -> Vector2:
+	return g["a"].lerp(g["b"], clampf(t, 0.0, 1.0))
+
+
+static func _side_length(room: Dictionary, side: String) -> float:
+	return float(room["w"]) if side == "n" or side == "s" else float(room["d"])
+
+
+static func _room_index(home: Dictionary, room: Dictionary) -> int:
+	var rooms: Array = home["spec"]["rooms"]
+	for i in rooms.size():
+		if rooms[i] == room:
+			return i
+	return -1
+
+
+static func _side_of(g: Dictionary, _room: Dictionary) -> String:
+	return str(g["side"])
+
+
+static func _furnish(home: Dictionary, at: Vector3, yaw_deg: float) -> Node3D:
+	var node := Node3D.new()
+	node.position = at
+	node.rotation.y = deg_to_rad(yaw_deg)
+	home["root"].add_child(node)
+	return node
+
+
+static func _use_box(parent: Node3D, pos: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.collision_layer = LAYER_USE
+	body.collision_mask = 0
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	parent.add_child(body)
+	return body
+
+
+static func _block_yaw(home: Dictionary, at: Vector3, w: float, d: float, yaw_deg: float, y: float, h: float) -> void:
+	var swapped := int(round(fposmod(yaw_deg, 360.0))) % 180 == 90
+	home["blocked"].append({
+		"x": at.x, "z": at.z,
+		"w": d if swapped else w,
+		"d": w if swapped else d,
+		"y": y, "h": h,
+	})
+
+
+# --- materials ----------------------------------------------------------------
+
+static func _lights(home: Dictionary, world) -> void:
+	var lp := PackedVector3Array()
+	var lc := PackedVector3Array()
+	lp.resize(96)
+	lc.resize(96)
+	var spec: Dictionary = home["spec"]
+	var origin: Vector3 = home["root"].position
+	var n := 0
+	for L in spec.get("lights", []):
+		if n >= 16:
+			break
+		var at: Vector3 = L["at"]
+		var col: Color = L["col"]
+		lp[n] = origin + at
+		lc[n] = Vector3(col.r, col.g, col.b) * float(L.get("s", 0.8))
+		n += 1
+	home["light_pos"] = lp
+	home["light_col"] = lc
+	home["light_n"] = n
+	home["fog"] = world.FOG
+
+
+static func _mat(home: Dictionary, key: String) -> ShaderMaterial:
+	if home["mats"].has(key):
+		return home["mats"][key]
+	var look: Dictionary = home["spec"]["look"]
+	var tex: Texture2D = _tex["dark"]
+	var tint := Color.WHITE
+	var emission := 0.0
+	var uv := Vector2(3, 2)
+	if key == "wall":
+		tex = _tex[str(look["wall"])]
+		tint = look["wall_tint"]
+		uv = Vector2(6, 4)
+	elif key == "floor":
+		tex = _tex[str(look["floor"])]
+		tint = look["floor_tint"]
+		uv = Vector2(6, 4)
+	elif key == "trim":
+		tex = _tex["glow"]
+		tint = look["trim"]
+		emission = 1.0
+	elif key == "city":
+		tex = _tex["city"]
+		tint = look["city"]
+		emission = 1.0
+		uv = Vector2(3, 2)
+	elif key == "water":
+		tex = _tex["water"]
+		tint = Color(0.5, 0.85, 1.0)
+		emission = 0.4
+	elif key.begins_with("glow"):
+		tex = _tex["glow"]
+		tint = _glow_tint(key)
+		emission = 1.0
+	elif _tex.has(key):
+		tex = _tex[key]
+	var m := ShaderMaterial.new()
+	m.shader = SHADER
+	m.set_shader_parameter("albedo_tex", tex)
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("emission", emission)
+	m.set_shader_parameter("uv_scale", uv)
+	m.set_shader_parameter("fog_color", home["fog"])
+	m.set_shader_parameter("fog_start", 28.0)
+	m.set_shader_parameter("fog_length", 90.0)
+	var amb: Color = look["ambient"]
+	m.set_shader_parameter("ambient", Vector3(amb.r, amb.g, amb.b))
+	_bind(home, m)
+	home["mats"][key] = m
+	return m
+
+
+static func _part_mat(home: Dictionary, key: String, item: Dictionary) -> ShaderMaterial:
+	if key.begins_with("word:"):
+		return _art_mat(home, "word:" + str(item.get("word", key.substr(5))), false)
+	if key.begins_with("poster:"):
+		return _art_mat(home, key, null)
+	return _mat(home, key)
+
+
+static func _art_mat(home: Dictionary, key: String, _unused) -> ShaderMaterial:
+	if home["mats"].has(key):
+		return home["mats"][key]
+	var tex: Texture2D
+	if key.begins_with("word:"):
+		tex = _word_tex(key.substr(5))
+	else:
+		tex = _poster_tex(key.substr(7))
+	var m := ShaderMaterial.new()
+	m.shader = SHADER
+	m.set_shader_parameter("albedo_tex", tex)
+	m.set_shader_parameter("tint", Color.WHITE)
+	m.set_shader_parameter("emission", 0.0)
+	m.set_shader_parameter("uv_scale", Vector2(3, 2))
+	m.set_shader_parameter("fog_color", home["fog"])
+	m.set_shader_parameter("fog_start", 28.0)
+	var amb: Color = home["spec"]["look"]["ambient"]
+	m.set_shader_parameter("ambient", Vector3(amb.r, amb.g, amb.b))
+	_bind(home, m)
+	home["mats"][key] = m
+	return m
+
+
+static func _bind(home: Dictionary, m: ShaderMaterial) -> void:
+	m.set_shader_parameter("light_pos", home["light_pos"])
+	m.set_shader_parameter("light_col", home["light_col"])
+	m.set_shader_parameter("light_count", home["light_n"])
+	m.set_shader_parameter("light_radius", 16.0)
+
+
+static func _glow_tint(key: String) -> Color:
+	match key:
+		"glow_pink": return Color(1.0, 0.3, 0.65)
+		"glow_cyan": return Color(0.3, 0.9, 1.0)
+		"glow_amber": return Color(1.0, 0.7, 0.25)
+		"glow_green": return Color(0.35, 1.0, 0.5)
+		"glow_violet": return Color(0.65, 0.4, 1.0)
+		"glow_warm": return Color(1.0, 0.82, 0.55)
+		_: return Color(1, 1, 1)
+
+
+static func _box(parent: Node3D, mat: Material, pos: Vector3, size: Vector3, collide: bool, layer := 1) -> Node3D:
+	if size.x < 0.02 or size.y < 0.02 or size.z < 0.02:
+		return null
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.subdivide_width = clampi(int(size.x / 1.3), 0, 12)
+	mesh.subdivide_height = clampi(int(size.y / 1.3), 0, 8)
+	mesh.subdivide_depth = clampi(int(size.z / 1.3), 0, 12)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	if not collide:
+		mi.position = pos
+		parent.add_child(mi)
+		return mi
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.collision_layer = layer
+	body.collision_mask = 0 if layer != LAYER_WORLD else 1
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	mi.position = Vector3.ZERO
+	body.add_child(mi)
+	parent.add_child(body)
+	return body
+
+
+static func _ensure_tex() -> void:
+	if not _tex.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 424242
+	_tex["plaster"] = Tex.plaster(rng, Color(0.62, 0.6, 0.58))
+	_tex["dark"] = Tex.plaster(rng, Color(0.16, 0.16, 0.18))
+	_tex["concrete"] = Tex.noise(rng, Color(0.5, 0.5, 0.52), 0.05)
+	_tex["rust"] = Tex.noise(rng, Color(0.5, 0.3, 0.18), 0.06)
+	_tex["metal"] = Tex.noise(rng, Color(0.55, 0.58, 0.62), 0.04)
+	_tex["wood"] = Tex.planks(rng, Color(0.5, 0.36, 0.24))
+	_tex["wood_dark"] = Tex.planks(rng, Color(0.32, 0.2, 0.13))
+	_tex["tile"] = Tex.paving(rng)
+	_tex["stone"] = Tex.noise(rng, Color(0.7, 0.68, 0.64), 0.04)
+	_tex["plastic"] = Tex.noise(rng, Color(0.75, 0.76, 0.8), 0.03)
+	_tex["cabinet"] = Tex.panel(rng, Color(0.22, 0.24, 0.3), Color(0.4, 0.45, 0.55))
+	_tex["glass"] = Tex.noise(rng, Color(0.55, 0.7, 0.78), 0.02)
+	_tex["sheet"] = Tex.fabric(rng, Color(0.82, 0.82, 0.78))
+	_tex["fabric_teal"] = Tex.fabric(rng, Color(0.15, 0.4, 0.42))
+	_tex["fabric_wine"] = Tex.fabric(rng, Color(0.45, 0.14, 0.24))
+	_tex["fabric_ink"] = Tex.fabric(rng, Color(0.12, 0.14, 0.22))
+	_tex["fabric_sand"] = Tex.fabric(rng, Color(0.7, 0.62, 0.48))
+	_tex["fabric_olive"] = Tex.fabric(rng, Color(0.32, 0.36, 0.2))
+	_tex["fabric_gold"] = Tex.fabric(rng, Color(0.62, 0.48, 0.22))
+	_tex["plant"] = Tex.noise(rng, Color(0.18, 0.48, 0.24), 0.08)
+	_tex["plant_dark"] = Tex.noise(rng, Color(0.08, 0.26, 0.14), 0.08)
+	_tex["screen"] = Tex.screen(rng, Color(0.4, 1.0, 0.75))
+	_tex["screen_amber"] = Tex.screen(rng, Color(1.0, 0.7, 0.3))
+	_tex["glow"] = Tex.noise(rng, Color(1, 1, 1), 0.0)
+	_tex["water"] = Tex.water(rng)
+	_tex["city"] = _city_tex()
+
+
+static func _city_tex() -> ImageTexture:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.05, 0.04, 0.1, 1))
+	for y in 28:
+		for x in 64:
+			var t := float(y) / 28.0
+			img.set_pixel(x, y, Color(0.05 + t * 0.08, 0.03 + t * 0.04, 0.1 + t * 0.08, 1))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for i in 18:
+		var bx := rng.randi_range(2, 52)
+		var bw := rng.randi_range(4, 10)
+		var bh := rng.randi_range(10, 28)
+		var base := rng.randi_range(30, 48)
+		img.fill_rect(Rect2i(bx, base, bw, 64 - base), Color(0.07, 0.07, 0.1, 1))
+		for wy in range(base + 2, 62, 4):
+			for wx in range(bx + 1, bx + bw - 1, 3):
+				if rng.randf() < 0.35:
+					var lit := Color(rng.randf_range(0.6, 1.0), rng.randf_range(0.4, 0.9), rng.randf_range(0.3, 0.7), 0)
+					img.set_pixel(wx, wy, lit)
+					if wx + 1 < 64:
+						img.set_pixel(wx + 1, wy, lit)
+	return ImageTexture.create_from_image(img)
+
+
+static func _word_tex(word: String) -> ImageTexture:
+	if _art.has("w" + word):
+		return _art["w" + word]
+	var img := Image.create(64, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.04, 0.04, 0.07, 1))
+	var glyphs := _glyphs()
+	var scale := 2 if word.length() > 5 else 3
+	var gw := 5 * scale
+	var gap := scale
+	var total := word.length() * gw + (word.length() - 1) * gap
+	var x0 := (64 - total) / 2
+	var y0 := (32 - 5 * scale) / 2
+	for i in word.length():
+		var ch := word.substr(i, 1)
+		var rows: Array = glyphs.get(ch, glyphs[" "])
+		for ry in rows.size():
+			var row: String = rows[ry]
+			for rx in row.length():
+				if row.substr(rx, 1) != "1":
+					continue
+				for dy in scale:
+					for dx in scale:
+						var px := x0 + i * (gw + gap) + rx * scale + dx
+						var py := y0 + ry * scale + dy
+						if px >= 0 and px < 64 and py >= 0 and py < 32:
+							img.set_pixel(px, py, Color(1, 1, 1, 0))
+	var tex := ImageTexture.create_from_image(img)
+	_art["w" + word] = tex
+	return tex
+
+
+static func _poster_tex(kind: String) -> ImageTexture:
+	if _art.has("p" + kind):
+		return _art["p" + kind]
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.08, 0.07, 0.1, 1))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = kind.hash()
+	match kind:
+		"sky":
+			img.fill_rect(Rect2i(0, 0, 64, 30), Color(0.1, 0.05, 0.16, 1))
+			for i in 8:
+				var x := 4 + i * 7
+				var h := rng.randi_range(12, 28)
+				img.fill_rect(Rect2i(x, 34, 5, h), Color(0.15, 0.12, 0.2, 1))
+				img.set_pixel(x + 2, 36, Color(1, 0.4, 0.7, 0))
+		"face":
+			img.fill(Color(0.2, 0.08, 0.14, 1))
+			img.fill_rect(Rect2i(18, 10, 28, 36), Color(0.85, 0.7, 0.6, 1))
+			img.fill_rect(Rect2i(24, 22, 4, 4), Color(0.1, 0.1, 0.15, 1))
+			img.fill_rect(Rect2i(36, 22, 4, 4), Color(0.1, 0.1, 0.15, 1))
+			img.fill_rect(Rect2i(28, 36, 8, 3), Color(0.4, 0.15, 0.2, 1))
+			img.set_pixel(26, 24, Color(0.3, 0.9, 1, 0))
+		"kanji":
+			img.fill(Color(0.85, 0.8, 0.7, 1))
+			for x in [16, 32, 48]:
+				img.fill_rect(Rect2i(x, 8, 3, 48), Color(0.1, 0.05, 0.08, 1))
+			img.fill_rect(Rect2i(12, 20, 40, 3), Color(0.1, 0.05, 0.08, 1))
+			img.fill_rect(Rect2i(12, 40, 40, 3), Color(0.5, 0.05, 0.1, 1))
+		"circuit":
+			img.fill(Color(0.05, 0.1, 0.12, 1))
+			for i in 12:
+				var y := 4 + i * 5
+				img.fill_rect(Rect2i(4, y, 56, 1), Color(0.1, 0.35, 0.4, 1))
+				img.set_pixel(8 + (i * 5) % 48, y, Color(0.3, 1, 0.7, 0))
+		_:
+			for i in 30:
+				var x := rng.randi_range(2, 60)
+				var y := rng.randi_range(2, 60)
+				var c := Color(rng.randf(), rng.randf() * 0.4, rng.randf() * 0.8, 0 if rng.randf() < 0.5 else 1)
+				img.fill_rect(Rect2i(x, y, rng.randi_range(2, 8), rng.randi_range(2, 6)), c)
+	var tex := ImageTexture.create_from_image(img)
+	_art["p" + kind] = tex
+	return tex
+
+
+static func _glyphs() -> Dictionary:
+	return {
+		"A": ["01110", "10001", "11111", "10001", "10001"],
+		"B": ["11110", "10001", "11110", "10001", "11110"],
+		"C": ["01111", "10000", "10000", "10000", "01111"],
+		"D": ["11110", "10001", "10001", "10001", "11110"],
+		"E": ["11111", "10000", "11110", "10000", "11111"],
+		"F": ["11111", "10000", "11110", "10000", "10000"],
+		"G": ["01111", "10000", "10111", "10001", "01111"],
+		"H": ["10001", "10001", "11111", "10001", "10001"],
+		"I": ["11111", "00100", "00100", "00100", "11111"],
+		"J": ["00111", "00010", "00010", "10010", "01100"],
+		"K": ["10001", "10010", "11100", "10010", "10001"],
+		"L": ["10000", "10000", "10000", "10000", "11111"],
+		"M": ["10001", "11011", "10101", "10001", "10001"],
+		"N": ["10001", "11001", "10101", "10011", "10001"],
+		"O": ["01110", "10001", "10001", "10001", "01110"],
+		"P": ["11110", "10001", "11110", "10000", "10000"],
+		"Q": ["01110", "10001", "10101", "10010", "01101"],
+		"R": ["11110", "10001", "11110", "10010", "10001"],
+		"S": ["01111", "10000", "01110", "00001", "11110"],
+		"T": ["11111", "00100", "00100", "00100", "00100"],
+		"U": ["10001", "10001", "10001", "10001", "01110"],
+		"V": ["10001", "10001", "10001", "01010", "00100"],
+		"W": ["10001", "10001", "10101", "11011", "10001"],
+		"X": ["10001", "01010", "00100", "01010", "10001"],
+		"Y": ["10001", "01010", "00100", "00100", "00100"],
+		"Z": ["11111", "00010", "00100", "01000", "11111"],
+		"0": ["01110", "10011", "10101", "11001", "01110"],
+		"1": ["00100", "01100", "00100", "00100", "01110"],
+		"2": ["01110", "10001", "00110", "01000", "11111"],
+		"3": ["11110", "00001", "01110", "00001", "11110"],
+		"4": ["10010", "10010", "11111", "00010", "00010"],
+		"5": ["11111", "10000", "11110", "00001", "11110"],
+		"6": ["01110", "10000", "11110", "10001", "01110"],
+		"7": ["11111", "00010", "00100", "01000", "01000"],
+		"8": ["01110", "10001", "01110", "10001", "01110"],
+		"9": ["01110", "10001", "01111", "00001", "01110"],
+		" ": ["00000", "00000", "00000", "00000", "00000"],
+	}
