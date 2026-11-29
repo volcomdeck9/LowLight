@@ -45,7 +45,16 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   automatically), `towers` adds cable-stayed towers. Add a road by adding an entry.
   `plan()` (before the island, which opens its seawall where a road climbs over it) does the
   geometry; `build()` makes one mesh per material and one trimesh body per 24 sections.
-  Queries: `deck_height`, `on_deck`, `blocks_street` (used by `summon_vehicle`).
+  `bank` (degrees) tilts a route into its bends (smoothed, forced flat near towers and merges;
+  `tilt` per section is the drop toward the right edge; `_at` shears points by it).
+  Queries: `deck_height` (follows the tilt), `on_deck`, `blocks_street` (used by `summon_vehicle`),
+  `lane_pose(route, s, across, forward)` (where a vehicle sits), `nearest_section`.
+- `scripts/traffic.gd` - scenery traffic on one route (the ring): ~38 vehicles per km as
+  MultiMesh instances (car and lorry, body plus lamp meshes), right-hand lanes, per-lane speed
+  bands, queueing behind the vehicle ahead and braking for the player's vehicle. Eight invisible
+  StaticBody3D boxes follow the vehicles nearest the player so the car has something to hit.
+  Add traffic to another route (it needs `lanes`) with `Traffic.new()` + `setup(world, "name")`
+  in world.gd; tune counts, speeds and colours in the const block at the top.
 - `scripts/facades.gd` - the 23 building face textures, each tagged with the districts it
   suits. The ward uses the `mid` ones. Add new faces here and list them in `all()`.
 - `scripts/detail.gd` - the detail pass, run after the district is built: kerbs, road
