@@ -1,0 +1,56 @@
+extends RefCounted
+## The game settings, shared by the title screen and the phone's SETTINGS app so both show and
+## change the same things. Every change is saved at once (Game.save_game).
+## A row is [id, label, kind]: "switch" flips on use or left/right, "slider" steps by STEP
+## with left/right (use steps up and wraps to 0 past the top).
+
+const ROWS := [
+	["music", "MUSIC", "switch"],
+	["music_vol", "MUSIC VOLUME", "slider"],
+	["master", "MASTER VOLUME", "slider"],
+	["invert_y", "INVERT Y (JET)", "switch"],
+	["assist", "JET ASSIST", "switch"],
+]
+const STEP := 0.1
+
+
+static func is_on(id: String) -> bool:
+	match id:
+		"music": return Game.music_on
+		"invert_y": return Game.invert_y
+		"assist": return Game.flight_assist
+	return false
+
+
+## 0..1 for a slider.
+static func level(id: String) -> float:
+	match id:
+		"music_vol": return float(Game.audio["music"])
+		"master": return float(Game.audio["master"])
+	return 0.0
+
+
+static func text(id: String, kind: String) -> String:
+	if kind == "switch":
+		return "ON" if is_on(id) else "OFF"
+	return str(roundi(level(id) * 10.0))
+
+
+## dir: -1 left, 1 right, 0 use.
+static func change(id: String, kind: String, dir: int) -> void:
+	if kind == "switch":
+		match id:
+			"music": Game.music_on = not Game.music_on
+			"invert_y": Game.invert_y = not Game.invert_y
+			"assist": Game.flight_assist = not Game.flight_assist
+	else:
+		var key := "music" if id == "music_vol" else "master"
+		var v := roundf(float(Game.audio[key]) / STEP)
+		if dir == 0:
+			v = 0.0 if v >= 10.0 else v + 1.0
+		else:
+			v = clampf(v + float(dir), 0.0, 10.0)
+		Game.audio[key] = v * STEP
+		if id == "music_vol" and v > 0.0:
+			Game.music_on = true   # turning the volume up means wanting to hear it
+	Game.save_game()

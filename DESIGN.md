@@ -27,7 +27,7 @@ way up from courier to owning a piece of the ward.
   targets that appear once you are flying). Switches are saved.
 - Sound: music from the user's own tracks (Suno), by place: home, driving (a shuffled station of three),
   combat, and the menu track for screens out on the street. On foot outdoors and flight-only music have no
-  tracks yet; there are no sound effects yet.
+  tracks yet; there are no sound effects yet. A title screen opens the game; settings live on the phone.
 - Atmosphere effects (vfx.gd): rain-wet streets that mirror lamps and neon as streaks (dry under the
   Crown's deck, where the rain also stops), steam from vents, noodle bars and rooftop stacks, a few
   failing or colour-shifting neon signs, blinking beacons and aircraft strobes, holograms (a turning

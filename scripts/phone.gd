@@ -14,6 +14,7 @@ extends Control
 const HEAD := preload("res://fonts/ChakraPetch-SemiBold.ttf")
 const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
 const Foot := preload("res://scripts/foot.gd")
+const Settings := preload("res://scripts/settings.gd")
 
 const BG := Color("04050b")
 const PANEL := Color("0b1020")
@@ -49,7 +50,7 @@ const ZONE_TINT := {"ward": Color("1d5f6b"), "core": Color("5a2a66"), "mid": Col
 const COMPASS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ## Home screen tiles: [app, label, live].
 const APPS := [["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOMES", true], ["arms", "ARMS", true],
-	["mail", "MESSAGES", false], ["bank", "BANK", false], ["cheats", "CHEATS", true]]
+	["settings", "SETTINGS", true], ["cheats", "CHEATS", true], ["mail", "MESSAGES", false], ["bank", "BANK", false]]
 ## The CHEATS app, for testing: [id, label, kind]. "do" rows act once, "switch" rows flip a
 ## `Game.cheats` entry of the same id, "targets" steps through TARGETS (combat.gd's `queue`).
 const CHEATS := [
@@ -68,9 +69,11 @@ var world: Node3D          # set by main.gd
 var player: Node3D         # set by main.gd
 var is_open := false
 var slide := 0.0           # 0 = away below the screen, 1 = fully up
-var app := "home"          # "home", "garage", "map", "arms" or "cheats"
+var app := "home"          # "home", "garage", "map", "arms", "settings" or "cheats"
 var arm := 0               # selected row in ARMS: a gun of Foot.ORDER, then the practice row
 var cheat := 0             # selected row in CHEATS
+var setting := 0           # selected row in SETTINGS: settings.gd's ROWS, then QUIT TO TITLE
+var to_title: Callable     # set by main.gd: opens the title screen
 var tile := 0              # selected tile on the home screen
 var pick := 0              # selected vehicle in the garage
 var top := 0               # first garage row shown
@@ -193,6 +196,25 @@ func handle_input(event: InputEvent) -> void:
 			note = ""
 		elif use:
 			_arm_use()
+	elif app == "settings":
+		var rows := Settings.ROWS.size() + 1
+		var left := key == KEY_A or key == KEY_LEFT
+		var right := key == KEY_D or key == KEY_RIGHT
+		if back:
+			app = "home"
+		elif up:
+			setting = (setting + rows - 1) % rows
+		elif down:
+			setting = (setting + 1) % rows
+		elif setting == rows - 1:
+			if use:
+				Game.save_game()
+				close()
+				if to_title.is_valid():
+					to_title.call()
+		elif use or left or right:
+			var r: Array = Settings.ROWS[setting]
+			Settings.change(str(r[0]), str(r[2]), -1 if left else (1 if right else 0))
 	elif app == "cheats":
 		if back:
 			app = "home"
@@ -395,6 +417,15 @@ func _cheat_glyph(c: Vector2, colour: Color) -> void:
 
 
 ## A sidearm in side view: slide, grip and trigger guard.
+## Three sliders.
+func _settings_glyph(c: Vector2, colour: Color) -> void:
+	for i in 3:
+		var y := c.y - 9.0 + 9.0 * float(i)
+		draw_line(Vector2(c.x - 15, y), Vector2(c.x + 15, y), colour, 2.0)
+		var k: float = c.x + [-7.0, 6.0, -1.0][i]
+		draw_rect(Rect2(k - 3, y - 4, 6, 8), colour)
+
+
 func _arms_glyph(c: Vector2, colour: Color) -> void:
 	draw_polyline(PackedVector2Array([c + Vector2(-15, -10), c + Vector2(15, -10), c + Vector2(15, -3), c + Vector2(-15, -3),
 		c + Vector2(-15, -10)]), colour, 2.0)
@@ -460,6 +491,8 @@ func _draw() -> void:
 		_draw_map()
 	elif app == "arms":
 		_draw_arms()
+	elif app == "settings":
+		_draw_settings()
 	elif app == "cheats":
 		_draw_cheats()
 	else:
@@ -535,6 +568,7 @@ func _draw_home() -> void:
 			"homes": _home_glyph(c, ink)
 			"arms": _arms_glyph(c, ink)
 			"cheats": _cheat_glyph(c, ink)
+			"settings": _settings_glyph(c, ink)
 			_: _bank_glyph(c, ink)
 		var label_y := 86.0 if tile_h > 90.0 else (tile_h - 22.0 if tile_h > 70.0 else tile_h - 8.0)
 		_t(HEAD, r.position + Vector2(0, label_y), str(APPS[i][1]), 15, FG if live else MUTE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
@@ -671,6 +705,41 @@ func _draw_arms() -> void:
 		Game.prompt_key("gun_aim"), Game.prompt_key("gun_fire")]).to_upper(), 9, MUTE, HORIZONTAL_ALIGNMENT_CENTER, w)
 	var verb := "USE" if last else ("HOLD" if arm < Foot.ORDER.size() and owned.has(Foot.ORDER[arm]) else "BUY")
 	_hints("[D-PAD] SELECT  [A] %s  [B] BACK" % verb if Game.using_pad else "[W/S] SELECT  [E] %s  [ESC] BACK" % verb)
+
+
+func _draw_settings() -> void:
+	var p := SCREEN.position + Vector2(0, 28)
+	var w := SCREEN.size.x
+	_settings_glyph(p + Vector2(32, 26), CYAN)
+	_t(HEAD, p + Vector2(60, 34), "SETTINGS", 22, FG)
+	draw_line(p + Vector2(1, 48), p + Vector2(w - 1, 48), LINE2)
+	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), CYAN)
+	var list := p + Vector2(12, 60)
+	var rows := Settings.ROWS.size() + 1
+	for i in rows:
+		var chosen := i == setting
+		var r := Rect2(list + Vector2(0, 52.0 * float(i)), Vector2(w - 24.0, 46.0))
+		if chosen:
+			_module(r, 8.0, CYAN_BG, CYAN, 1.5)
+			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 8.0)), CYAN)
+		else:
+			draw_line(Vector2(r.position.x + 6, r.end.y + 2.0), Vector2(r.end.x, r.end.y + 2.0), LINE)
+		if i == rows - 1:
+			_t(HEAD, r.position + Vector2(13, 28), "QUIT TO TITLE", 15, MAGENTA if chosen else Color(MAGENTA, 0.75))
+			continue
+		var id: String = Settings.ROWS[i][0]
+		var kind: String = Settings.ROWS[i][2]
+		_t(HEAD, r.position + Vector2(13, 20), str(Settings.ROWS[i][1]), 14, FG if chosen else Color(FG, 0.8))
+		if kind == "switch":
+			var on := Settings.is_on(id)
+			_t(MONO, r.position + Vector2(0, 20), "ON" if on else "OFF", 12, GREEN if on else MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+		else:
+			var bar := Rect2(r.position + Vector2(13, 29), Vector2(r.size.x - 60.0, 7))
+			draw_rect(bar, PANEL2)
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * Settings.level(id), bar.size.y)), CYAN if chosen else CYAN2)
+			_t(MONO, r.position + Vector2(0, 20), Settings.text(id, kind), 12, FG, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+	_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 52.0), "MUSIC ON/OFF ANYWHERE: %s" % Game.prompt_key("music_toggle").to_upper(), 10, MUTE, HORIZONTAL_ALIGNMENT_CENTER, w)
+	_hints("[D-PAD] SELECT  [<>] ADJUST  [B] BACK" if Game.using_pad else "[W/S] SELECT  [A/D] ADJUST  [ESC] BACK")
 
 
 func _draw_cheats() -> void:

@@ -4,7 +4,8 @@ Single-player life sim in a neon sci-fi dystopia, rendered in a PS1 style.
 Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the game design.
 
 ## Run
-Open the folder in Godot and press F5. Controls: WASD, Shift, Space, E, Esc, G smoke (pad D-pad down, on foot); C switches
+Open the folder in Godot and press F5. The title screen (CONTINUE, SETTINGS, QUIT) comes up over the city first;
+in play all settings are on the phone's SETTINGS app. M (pad: hold Back) turns the music off or on anywhere. Controls: WASD, Shift, Space, E, Esc, G smoke (pad D-pad down, on foot); C switches
 view (third/first person on foot, outside/cockpit in the hover car). Tab pulls up the phone
 (on foot): W/S select, E or Enter choose, Esc back, Tab puts it away.
 Gamepad (any standard pad, used alongside keyboard and mouse): left stick move/steer, right stick
@@ -28,6 +29,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scenes/main.tscn` - one Control node. Everything else is built in code.
 - `scripts/main.gd` - SubViewport setup, HUD, input routing, debug hooks. `_pad_key` is the one place a pad button becomes the
   key a menu (computer, phone) expects; `Game.using_pad` follows the last device used (`_note_device`).
+- `scripts/title.gd` - the title screen over the live city at start (skipped under LOWLIGHT_SHOT or headless unless
+  LOWLIGHT_TITLE=1): CONTINUE, SETTINGS, QUIT. Pauses the game; main.gd forwards keys (pads as keys, Start = Enter).
+- `scripts/settings.gd` - the settings rows (music switch, music and master volume, invert Y, JET assist) shared by the
+  title screen and the phone; add a setting here and both show it. Each change saves.
 - `scripts/music.gd` - the music player: the user's tracks in `audio/music/<mood>/`, chosen by place (see Sound).
 - `scripts/game.gd` - autoload `Game`: clock, credits, hunger, energy, rent, courier rank and
   fees, the express clock, the lease buy-out (the goal), save file, and the input table
@@ -231,7 +236,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   keep new modules in that style. Fonts are in `fonts/` (Chakra Petch, IBM Plex Mono, OFL).
 - `scripts/phone.gd` - the phone (Tab, on foot): a handset drawn with `_draw` in the computer's
   palette that slides up from the bottom-right; home screen of app tiles: GARAGE
-  (lists `world.cars`, SUMMON calls `world.summon_vehicle`), MAP, HOMES (opens the housing board) and CHEATS work;
+  (lists `world.cars`, SUMMON calls `world.summon_vehicle`), MAP, HOMES (opens the housing board), SETTINGS
+  (settings.gd's rows, then QUIT TO TITLE through `to_title`) and CHEATS work;
   MESSAGES and BANK are placeholders. Pauses the game while up; keys are
   forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen.
   The ARMS app lists foot.gd's `GUNS` (buy with `Game.buy_gun`, choose with `Game.hold_gun`) and has the PRACTICE DRONES row;
@@ -395,9 +401,11 @@ Music is in (`scripts/music.gd`, a child of main.gd named Music); there are no s
 - Several files in a mood shuffle (never the same twice running); one file replays. Mood changes wait SETTLE
   (1.5 s, combat at once) and crossfade (2.5 s, 0.8 s into combat); a mood re-entered within 90 s resumes its
   track where it was. Its own RNG, seeded from the clock: it draws nothing from world generation.
-- Level: `Game.audio` master x music (0.8 x 0.5 by default, saved) on the "Music" bus, made in code. No screen sets
-  it yet. The tracks sit between -16.4 and -14.2 LUFS as supplied; they are not normalised.
-- Test: /home/claude/mtests/music.gd prints mood, track, position and fades twice a second (MOVE_AT/BACK_AT
+- Level: `Game.audio` master x music (0.8 x 0.5 by default, saved) on the "Music" bus, made in code, set on the
+  SETTINGS screens. `Game.music_on` (saved, default on) silences it: `Game.toggle_music` from M or a held pad Back
+  (main.gd `back_down`, BACK_HOLD 0.6 s; a shorter press is still the phone). The title screen always asks for `menu`. The tracks sit between -16.4 and -14.2 LUFS as supplied; they are not normalised.
+- Test: /home/claude/mtests/menus.gd (LOWLIGHT_TITLE=1) drives the title, the phone's SETTINGS, M and held Back.
+  /home/claude/mtests/music.gd prints mood, track, position and fades twice a second (MOVE_AT/BACK_AT
   teleport to the street and back, SEEK_END jumps near each track's end). Headless runs use the dummy audio
   driver, so this proves the logic, not what it sounds like.
 What else is there for sound effects: `Game.audio`'s sfx/ambience/ui levels and weapons.gd's `exploded` signal.

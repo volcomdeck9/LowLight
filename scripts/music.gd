@@ -6,6 +6,7 @@ extends Node
 ## shuffles through them, never the same one twice in a row. A mood with one file loops it.
 ##
 ## Moods, most important first (`mood_for`):
+##   menu    the title screen (above everything else)
 ##   combat  an opt-in fight is on (combat.gd's or strays.gd's machines are out)
 ##   home    indoors: the penthouse or a bought home
 ##   drive   in a vehicle (aircraft too, until a `flight` folder exists; see FALLBACK)
@@ -13,7 +14,7 @@ extends Node
 ##   street  on foot outdoors; silent until a `street` folder exists
 ## Changes of mood wait SETTLE seconds (combat starts at once) and crossfade over FADE.
 ## A mood left and re-entered within RESUME seconds carries on where its track was.
-## Volume: Game.audio master x music, on its own "Music" bus.
+## Volume: Game.audio master x music, on its own "Music" bus. Game.music_on off fades it out at once.
 
 const ROOT := "res://audio/music"
 const FALLBACK := {"flight": "drive"}
@@ -34,6 +35,7 @@ var _b: AudioStreamPlayer  # the one fading out
 var _fade := FADE
 var _last := {}            # mood -> {path, at, left}: where each mood was
 var _gap := 0.0
+var _off := false          # the switch was off: switching it on starts the music without the settle wait
 var _rng := RandomNumberGenerator.new()
 
 
@@ -81,6 +83,8 @@ func scan() -> void:
 func mood_for() -> String:
 	if main == null or main.world == null or main.player == null:
 		return ""
+	if main.title != null and main.title.visible:
+		return "menu"
 	var w = main.world
 	if (w.combat != null and w.combat.live) or (w.strays != null and w.strays.live):
 		return "combat"
@@ -106,13 +110,14 @@ func _resolve(m: String) -> String:
 func _process(delta: float) -> void:
 	var level: float = Game.audio.get("master", 0.8) * Game.audio.get("music", 0.5)
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS), linear_to_db(maxf(level, 0.0001)))
-	var m := _resolve(mood_for())
+	var m := _resolve(mood_for()) if Game.music_on else ""
 	if m != want:
 		want = m
 		want_for = 0.0
 	want_for += delta
-	if want != mood and (want_for >= SETTLE or want == "combat"):
+	if want != mood and (want_for >= SETTLE or want == "combat" or not Game.music_on or _off):
 		_switch(want)
+	_off = not Game.music_on
 	# Crossfade: the new player rises, the old one falls, both in dB-linear amplitude.
 	var step := delta / _fade
 	if _a.playing:

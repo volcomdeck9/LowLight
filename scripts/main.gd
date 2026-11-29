@@ -9,6 +9,8 @@ const Phone := preload("res://scripts/phone.gd")
 const FlightHud := preload("res://scripts/flight_hud.gd")
 const Homes := preload("res://scripts/housing/homes.gd")
 const Music := preload("res://scripts/music.gd")
+const Title := preload("res://scripts/title.gd")
+const BACK_HOLD := 0.6       # s holding a pad's Back that turns the music off or on (a shorter press is the phone)
 const POST := preload("res://shaders/post.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
 const VIEW_SIZE := Vector2i(960, 720)     # the 3D view; a whole number of screen pixels each on 1440- and 2160-line screens
@@ -47,6 +49,8 @@ var post_material: ShaderMaterial
 var flicks := {}   # left-stick axis -> direction (-1 or 1) already sent as a press
 var cross: Label   # the crosshair
 var music: Node    # music.gd: the user's tracks by mood
+var title: Control  # title.gd: the start screen
+var back_down := -1.0   # s a pad's Back has been held (-1 up; -2 held and already used)
 
 
 func _ready() -> void:
@@ -125,6 +129,12 @@ func _ready() -> void:
 	music.name = "Music"
 	music.main = self
 	add_child(music)
+	title = Title.new()
+	title.build_id = build_id
+	add_child(title)
+	phone.to_title = func() -> void: title.open()
+	if Title.wanted():
+		title.open()
 
 
 func _label(size: int, colour: Color) -> Label:
@@ -223,6 +233,19 @@ func _input(event: InputEvent) -> void:
 	if housing != null and housing.blocking():
 		housing.input(event)
 		return
+	if title.visible:
+		if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+			if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START:
+				var go := InputEventKey.new()
+				go.physical_keycode = KEY_ENTER
+				go.pressed = true
+				event = go
+			else:
+				event = _pad_key(event)
+			if event == null:
+				return
+		title.handle_input(event)
+		return
 	if (computer.visible or phone.is_open) and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		event = _pad_key(event)
 		if event == null:
@@ -233,11 +256,20 @@ func _input(event: InputEvent) -> void:
 	if phone.is_open:
 		phone.handle_input(event)   # the phone takes the keys; no walking or looking while it is up
 		return
-	if event.is_action_pressed("phone"):
-		if player.vehicle != null:
-			_show_toast("Park first.")
+	# A pad's Back: a short press is the phone, a hold (BACK_HOLD, timed in _process) the music switch.
+	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_BACK:
+		if event.pressed:
+			back_down = 0.0
 		else:
-			phone.open()
+			if back_down >= 0.0:
+				_phone_pressed()
+			back_down = -1.0
+		return
+	if event.is_action_pressed("music_toggle"):
+		Game.toggle_music()
+		return
+	if event.is_action_pressed("phone"):
+		_phone_pressed()
 		return
 	if event is InputEventJoypadButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
 			and not event.is_action("ui_cancel"):
@@ -264,6 +296,13 @@ func _input(event: InputEvent) -> void:
 			player.toggle_view()
 
 
+func _phone_pressed() -> void:
+	if player.vehicle != null:
+		_show_toast("Park first.")
+	else:
+		phone.open()
+
+
 ## True when the interact control is doing a flight job instead: in the air, a pad's X fires
 ## a missile and in JET mode the E key yaws, so neither asks to get out.
 func _weapon_hands(event: InputEvent) -> bool:
@@ -274,6 +313,14 @@ func _weapon_hands(event: InputEvent) -> bool:
 
 
 func _process(delta: float) -> void:
+	# The title screen hides the HUD under it.
+	for label in [stats, prompt, toast, help, cross]:
+		label.visible = not title.visible
+	if back_down >= 0.0:
+		back_down += delta
+		if back_down >= BACK_HOLD:
+			back_down = -2.0
+			Game.toggle_music()
 	player.hold_pose("phone" if phone.is_open else "typing" if computer.visible else "")
 	# It rains everywhere outdoors; the penthouse room and the street under the Crown's deck are dry.
 	var p := player.global_position
@@ -411,7 +458,8 @@ func _air_help(car) -> String:
 # LOWLIGHT_PAD=1 starts with pad prompts and help line showing, as if a pad had just been used.
 # LOWLIGHT_JOB=1 starts with the first contract on the board accepted.
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
-# LOWLIGHT_PHONE=1 pulls the phone up on its home screen at start; LOWLIGHT_PHONE=garage / map open its GARAGE / MAP app.
+# LOWLIGHT_PHONE=1 pulls the phone up on its home screen at start; LOWLIGHT_PHONE=garage / map / settings open that app.
+# LOWLIGHT_TITLE=1 shows the title screen even in a picture or headless run (it is skipped there otherwise).
 # LOWLIGHT_FIGHT=drones|interceptors|gunship|n starts in the air in JET mode (HALCYON over the sea east of
 # the city unless LOWLIGHT_DRIVE picks the aircraft) with that encounter, or a mixed swarm of n, ahead.
 # LOWLIGHT_GUN=<id> (wren, moth, bellows, lantern, needle) gives that gun for this run only (in memory, nothing
@@ -441,7 +489,7 @@ func _apply_debug_camera() -> void:
 	var ph := OS.get_environment("LOWLIGHT_PHONE")
 	if ph != "":
 		(func() -> void:
-			phone.open(ph if ph == "garage" or ph == "map" or ph == "cheats" or ph == "arms" else "home")
+			phone.open(ph if ph == "garage" or ph == "map" or ph == "cheats" or ph == "arms" or ph == "settings" else "home")
 			phone.slide = 1.0).call_deferred()   # already up, for a picture
 	if OS.get_environment("LOWLIGHT_JOB") != "":   # start with a contract accepted
 		world.accept_offer.call_deferred(0)

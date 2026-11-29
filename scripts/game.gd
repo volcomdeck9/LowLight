@@ -58,6 +58,7 @@ var flight_assist := true    # JET mode rolls back to wings-level when the stick
 # others wait for sound effects. No screen sets them yet.
 const AUDIO_DEFAULTS := {"master": 0.8, "music": 0.5, "sfx": 1.0, "ambience": 1.0, "ui": 1.0}
 var audio := AUDIO_DEFAULTS.duplicate()
+var music_on := true   # the music on/off switch (M, holding Back, or SETTINGS); the volume is kept
 ## Test cheats, switched on the phone's CHEATS app and saved: `ammo` (the player's aircraft
 ## never run out or jam), `boost` (the JET boost tank stays full), `armour` (the player's
 ## aircraft take no damage), `needs` (hunger and energy stand still).
@@ -99,6 +100,8 @@ const BINDINGS := {
 	"camera": {"key": KEY_C, "pad": [JOY_BUTTON_Y]},
 	"phone": {"key": KEY_TAB, "pad": [JOY_BUTTON_DPAD_UP, JOY_BUTTON_BACK]},
 	"ui_cancel": {"key": KEY_ESCAPE, "pad": [JOY_BUTTON_START]},
+	# Anywhere in play. On a pad it is a held Back (main.gd times it; a short press is still the phone).
+	"music_toggle": {"key": KEY_M, "pad": [], "pad_name": "Hold Back"},
 	# Aircraft only. JET mode flies on these (flight.gd); HOVER keeps the driving actions above.
 	"fly_pitch_down": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0]]},
 	"fly_pitch_up": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},
@@ -475,6 +478,13 @@ func charge(fee: int) -> void:
 	debt = maxi(debt, mini(debt + fee - paid, EVICT_DEBT - 1))
 
 
+## The music on/off switch, from the key, the held pad button or a settings screen.
+func toggle_music() -> void:
+	music_on = not music_on
+	message.emit("Music on." if music_on else "Music off.")
+	save_game()
+
+
 func save_game() -> void:
 	var data := {
 		"credits": credits, "debt": debt, "day": day, "minutes": minutes,
@@ -482,7 +492,7 @@ func save_game() -> void:
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
 		"best_drift": best_drift, "poker_wins": poker_wins, "drops": drops,
-		"housing": housing, "audio": audio, "cheats": cheats, "cigs": cigs,
+		"housing": housing, "audio": audio, "music_on": music_on, "cheats": cheats, "cigs": cigs,
 		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pests_won": pests_won, "strays_down": strays_down,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -522,6 +532,7 @@ func load_game() -> void:
 	if typeof(levels) == TYPE_DICTIONARY:
 		for k in AUDIO_DEFAULTS:
 			audio[k] = clampf(float(levels.get(k, AUDIO_DEFAULTS[k])), 0.0, 1.0)
+	music_on = bool(data.get("music_on", true))
 	var switches = data.get("cheats", {})
 	if typeof(switches) == TYPE_DICTIONARY:
 		for k in CHEAT_DEFAULTS:
