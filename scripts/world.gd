@@ -15,6 +15,8 @@ const Traffic := preload("res://scripts/traffic.gd")
 const Heights := preload("res://scripts/heights.gd")
 const Vfx := preload("res://scripts/vfx.gd")
 const Combat := preload("res://scripts/combat.gd")
+const Foot := preload("res://scripts/foot.gd")
+const Strays := preload("res://scripts/strays.gd")
 
 const MAX_LIGHTS := 96       # must match MAX_LIGHTS in ps1.gdshader
 const SIGN_LIGHTS := 64      # props and neon signs use the first 64; street lamps the rest
@@ -63,6 +65,8 @@ var roads: Node3D           # the raised expressway and its slip roads (roads.gd
 var heights: Node3D         # the hilly island to the north-west (heights.gd)
 var vfx: Node3D             # visual effects (vfx.gd); null with LOWLIGHT_VFX=off
 var combat: Node3D          # air combat: weapons, hostile machines, the combat contract (combat.gd)
+var foot: Node3D            # guns carried on foot (foot.gd)
+var strays: Node3D          # street-level machines to shoot and the pest-control contract (strays.gd)
 var stall_pos := Vector3.ZERO
 
 signal computer_used
@@ -108,6 +112,12 @@ func _ready() -> void:
 	combat = Combat.new()
 	add_child(combat)
 	combat.setup(self)
+	strays = Strays.new()
+	add_child(strays)
+	strays.setup(self)
+	foot = Foot.new()
+	add_child(foot)
+	foot.setup(self)
 	if NPCS_ENABLED:
 		_spawn_npcs()
 	_push_lights()

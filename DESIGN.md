@@ -121,6 +121,13 @@ fights at 320 x 240 (big target boxes, a lead pipper, one clear warning at a tim
 matters lightly (climbs and hard pulls bleed speed, dives build it), enemies that fly by the same
 rules as the player and miss like people do.
 
+## Guns on foot
+Five invented guns (WREN 9, MOTH, BELLOWS, LANTERN, NEEDLE), bought and chosen on the phone's ARMS app; the WREN 9 is free.
+They only damage machines: rounds stop with a spark on the city, its traffic and its people. What there is to shoot is
+strays, feral street drones (gnat, magpie, ox) that are harmless and skittish. They appear only for a PEST CONTROL contract
+on JOBS (six sites, unlocked one by one, 90 to 420 cr) or as practice drones from the ARMS app. Guns stay holstered indoors.
+Not in yet: machines that fight back, ammo to buy, draw and reload animations, a gripping hand.
+
 ## Housing
 Bought homes sit beside the Harbour Tower lease. Eighteen interiors (a coffin
 pod, Unit 4-C, a studio, a one-bed, a two-bed, a loft over a shop, a dock shed,

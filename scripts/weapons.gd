@@ -9,7 +9,8 @@ extends Node3D
 ## to aircraft: a ground vehicle or the player could carry a mount the same way. Add a weapon
 ## by adding an entry to WEAPONS with one of the kinds:
 ##   gun     straight tracer rounds: damage, rate (rounds/s), speed, range, spread (rad),
-##           heat (per round, 0 for none; the gun jams at 1 until it cools to UNJAM), colour
+##           heat (per round, 0 for none; the gun jams at 1 until it cools to UNJAM), colour;
+##           optional pellets (rounds thrown per shot, for a scattergun; one round of ammo)
 ##   missile homing: damage, speed, accel, turn (rad/s), fuel (s), proximity (m), seek_cone (rad:
 ##           a target that gets further off the missile's nose than this is lost), lock_time,
 ##           lock_cone (rad), lock_range (m) for whoever aims it (combat.gd), rate
@@ -43,6 +44,17 @@ const WEAPONS := {
 		"heat": 0.0, "colour": Color(1.0, 0.55, 0.2), "length": 7.0, "width": 0.24},
 	"seeker": {"kind": "missile", "damage": 30.0, "speed": 120.0, "accel": 50.0, "turn": 1.7, "fuel": 5.0,
 		"proximity": 5.0, "seek_cone": 0.9, "lock_time": 2.2, "lock_cone": 0.3, "lock_range": 650.0, "rate": 0.2},
+	# Guns carried on foot (foot.gd; handling and prices are in its GUNS table under the same ids).
+	"wren": {"kind": "gun", "damage": 9.0, "rate": 5.0, "speed": 240.0, "range": 90.0, "spread": 0.012,
+		"heat": 0.0, "colour": Color(0.45, 0.95, 1.0), "length": 2.2, "width": 0.05},
+	"moth": {"kind": "gun", "damage": 5.0, "rate": 13.0, "speed": 220.0, "range": 70.0, "spread": 0.035,
+		"heat": 0.0, "colour": Color(1.0, 0.8, 0.35), "length": 1.8, "width": 0.045},
+	"bellows": {"kind": "gun", "damage": 6.0, "rate": 1.3, "speed": 200.0, "range": 40.0, "spread": 0.07,
+		"heat": 0.0, "colour": Color(1.0, 0.55, 0.25), "length": 1.4, "width": 0.045, "pellets": 7},
+	"lantern": {"kind": "gun", "damage": 14.0, "rate": 6.0, "speed": 320.0, "range": 160.0, "spread": 0.008,
+		"heat": 0.0, "colour": Color(0.55, 1.0, 0.6), "length": 2.8, "width": 0.05},
+	"needle": {"kind": "gun", "damage": 70.0, "rate": 0.8, "speed": 520.0, "range": 320.0, "spread": 0.001,
+		"heat": 0.0, "colour": Color(1.0, 0.35, 0.85), "length": 5.0, "width": 0.07},
 }
 const COOL := 0.32             # gun heat lost per second
 const UNJAM := 0.4             # a jammed gun fires again once cooled to this
@@ -250,7 +262,8 @@ func fire(m: Mount, name: String, aim: Vector3, target: Node3D = null) -> bool:
 		"gun":
 			if m.jammed:
 				return false
-			_round(m, spec, aim)
+			for i in int(spec.get("pellets", 1)):
+				_round(m, spec, aim)
 			if not free:
 				m.heat += float(spec["heat"])
 			if m.heat >= 1.0:

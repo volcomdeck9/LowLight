@@ -3,6 +3,11 @@ extends Node3D
 ## jump). Built from models/hero.scn (tools/bake_hero.gd): a full-detail model with colours baked
 ## into its vertices, drawn like the street characters: no vertex wobble,
 ## smooth animation and a strong base light.
+##
+## While a gun is out (foot.gd) the arms are posed on top of whatever clip is playing: a
+## SkeletonModifier3D runs after the animation each frame and calls `poser`, which uses
+## `shoulder` and `reach` to put the hands where the gun is. Nothing is posed while `poser`
+## is unset, so the clips play untouched with the gun put away.
 
 const MODEL := preload("res://models/hero.scn")
 const Tex := preload("res://scripts/textures.gd")
@@ -19,6 +24,18 @@ var ground := {}       # clip -> ground level in model units
 var pace := {}         # clip -> natural speed over the ground, metres per second
 var clip := ""
 var hold := false      # test hook: freeze on a chosen pose (LOWLIGHT_CLIP)
+var poser := Callable()   # called with this body after the clip is applied each frame (foot.gd poses the arms)
+var arms := {}         # "Right" / "Left" -> [upper arm, forearm, hand] bone numbers
+
+
+## Runs after the AnimationPlayer has written the frame's pose, so what it sets is not
+## overwritten and does not leak into the clips.
+class ArmPose extends SkeletonModifier3D:
+	var body
+
+	func _process_modification() -> void:
+		if body.poser.is_valid():
+			body.poser.call(body)
 
 
 func setup(world) -> void:
@@ -55,6 +72,65 @@ func setup(world) -> void:
 		pace[name] = float(anim.get_animation(name).get_meta("speed", 0.0)) * scale_factor
 	ground["jump"] = ground["run"]   # feet are off the floor for most of it; stand where the run stands
 	play("idle", 1.0)
+	_find_arms()
+
+
+## Finds the arm bones by the end of their names (any Mixamo prefix) and adds the modifier.
+func _find_arms() -> void:
+	for side in ["Right", "Left"]:
+		var chain := [-1, -1, -1]
+		for b in skeleton.get_bone_count():
+			var bone := skeleton.get_bone_name(b)
+			if bone.ends_with(side + "Arm"):
+				chain[0] = b
+			elif bone.ends_with(side + "ForeArm"):
+				chain[1] = b
+			elif bone.ends_with(side + "Hand"):
+				chain[2] = b
+		if chain.min() >= 0:
+			arms[side] = chain
+	var pose := ArmPose.new()
+	pose.body = self
+	skeleton.add_child(pose)
+
+
+## Where a shoulder joint is now, in the world. `side` is "Right" or "Left".
+func shoulder(side: String) -> Vector3:
+	return skeleton.global_transform * skeleton.get_bone_global_pose(arms[side][0]).origin
+
+
+## Bends one arm so its wrist reaches `target` (world), the elbow leaning toward `pole` (a
+## world direction); an arm too short points straight at it. Returns where the wrist ends up.
+## Only for `poser`: outside the modifier the next animation frame would undo it.
+func reach(side: String, target: Vector3, pole: Vector3) -> Vector3:
+	var chain: Array = arms[side]
+	var inv := skeleton.global_transform.affine_inverse()
+	var from := skeleton.get_bone_global_pose(chain[0]).origin
+	var elbow := skeleton.get_bone_global_pose(chain[1]).origin
+	var upper := from.distance_to(elbow)
+	var fore := elbow.distance_to(skeleton.get_bone_global_pose(chain[2]).origin)
+	var to := inv * target - from
+	var dist := clampf(to.length(), absf(upper - fore) + 0.01 * upper, (upper + fore) * 0.999)
+	var along := to.normalized()
+	var out := inv.basis * pole
+	out = (out - along * out.dot(along)).normalized()
+	# The elbow sits on the circle both bone lengths allow, on the pole's side.
+	var near := clampf((upper * upper + dist * dist - fore * fore) / (2.0 * upper * dist), -1.0, 1.0)
+	var bend := from + along * (upper * near) + out * (upper * sqrt(1.0 - near * near))
+	_point(chain[0], chain[1], bend - from)
+	_point(chain[1], chain[2], from + along * dist - skeleton.get_bone_global_pose(chain[1]).origin)
+	return skeleton.global_transform * skeleton.get_bone_global_pose(chain[2]).origin
+
+
+## Turns `bone` by the shortest arc that lines its child up with `want` (skeleton space).
+func _point(bone: int, child: int, want: Vector3) -> void:
+	var pose := skeleton.get_bone_global_pose(bone)
+	var now := (skeleton.get_bone_global_pose(child).origin - pose.origin).normalized()
+	want = want.normalized()
+	if now.is_zero_approx() or want.is_zero_approx() or now.dot(want) < -0.9999:
+		return
+	pose.basis = Basis(Quaternion(now, want)) * pose.basis
+	skeleton.set_bone_global_pose(bone, pose)
 
 
 ## Lowest point the feet reach in a clip, so the soles sit on the ground.
