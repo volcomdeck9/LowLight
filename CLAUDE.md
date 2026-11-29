@@ -153,7 +153,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/hero.gd` - the player's stand-in body (`models/hero.scn`): idle, walk, run and
   jump clips, turned to face the way he moves, plus the gesture clips below (`has`, `once`). Drawn like the
   street characters. Carries the cigarette (`show_cig`, moved to the RightHand bone each frame; drawn about
-  twice life size so it reads at 320x240).
+  twice life size so it reads at a distance).
 - Gestures (player.gd): `perform(clip, then, lock, spot, from, time)` plays one; with no such clip in hero.scn
   the action just happens, so a missing clip never breaks anything. An interactable opts in with metas:
   `gesture` (clip), `gesture_time`, `gesture_first` (play, then run the action: the bed), `gesture_spot`
@@ -240,13 +240,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   keep new modules in that style. Fonts are in `fonts/` (Chakra Petch, IBM Plex Mono, OFL).
 - `scripts/phone.gd` - the phone (Tab, on foot): a handset drawn with `_draw` in the computer's
   palette that slides up from the bottom-right; home screen of app tiles: GARAGE
-  (lists `world.cars`, SUMMON calls `world.summon_vehicle`), MAP, HOMES (opens the housing board), TIPS (tips.gd's log),
+  (lists `world.cars`, SUMMON calls `world.summon_vehicle`), MAP, HOMES (opens the housing board), ARMS, TIPS (tips.gd's log),
   SETTINGS (settings.gd's rows, then QUIT TO TITLE through `to_title`) and CHEATS work;
   MESSAGES and BANK are placeholders. Pauses the game while up; keys are
   forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen.
   The ARMS app lists foot.gd's `GUNS` (buy with `Game.buy_gun`, choose with `Game.hold_gun`) and has the PRACTICE DRONES row;
-  CHEATS has ALL GUNS.
-  forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen. The handset itself is
+  CHEATS has ALL GUNS. The handset itself is
   `_draw_shell` (shadow, side keys, brushed titanium frame, bezel, wallpaper) under the app and `_draw_glass_top`
   over it (rounded glass corners masked, camera capsule, home bar, glare); apps draw inside `SCREEN` and keep
   clear of its top 30 units (status bar) and bottom 42 (`_hints` and the home bar).
@@ -470,7 +469,7 @@ saves a frame after 60 frames (`LOWLIGHT_FRAMES=n` to change that) and quits. `L
 view's size and `LOWLIGHT_TEX=64` brings back the old 64x64 textures (and removes the street ironwork), for before/after pictures.
 `tools/layout_dump.gd` lists every mesh in the world; run it before and after touching generation to prove nothing moved. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
 `LOWLIGHT_PAD=1` shows pad prompts and help line from the start,
-`LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` / `map` / `cheats` for its GARAGE / MAP / CHEATS app),
+`LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` / `map` / `arms` / `tips` / `cheats` opens that app),
 `LOWLIGHT_DRIVE=n` starts in vehicle n (add `LOWLIGHT_ALT=30` to start the hover car in the air,
 `LOWLIGHT_VIEW=chase` for its outside view, `LOWLIGHT_JOB=1` to start with a contract; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_TURN=degrees` turns the player's body
 (0 faces the camera) and `LOWLIGHT_CLIP="walk,0.3"` freezes it at one moment of a clip. Camera yaw + 90 is the compass heading; the Spire is at about (126, 126) and the penthouse floor at (209, 60, 98).

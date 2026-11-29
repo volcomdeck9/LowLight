@@ -1,21 +1,23 @@
-# LOWLIGHT - design notes (v0.1)
+# LOWLIGHT - design notes
 
 ## Pitch
-You arrive in Tallow Ward, a sealed district of an off-world megacity, with 60 credits
-and a rented one-room apartment. Earn enough each day to eat and make rent, then work your
-way up from courier to owning a piece of the ward.
+You arrive in an island city of an off-world megacity with 60 credits and a leased penthouse on
+Harbour Tower you cannot yet afford. Earn enough each day to eat and make rent, buy out the lease,
+then work your way up from courier to owning homes and a piece of the city.
 
 ## Pillars
-1. Street-level and small. One dense district beats a big empty city.
+1. Street-level and dense. The city has grown from one district to an island and the Heights, but every
+   district should be packed and lived-in rather than big and empty.
 2. Money is the game. Every system feeds earning, spending or owing.
-3. The look is the mood: low-res, neon, fog, stiff little people.
+3. The look is the mood: low-poly shapes with hard pixels, neon, fog, rain.
 
-## Core loop (built in v0.1)
-- Wake in your apartment (Unit 4-C) at 07:00. The computer shows your account. The day runs to 02:00 (about 9.5 real minutes).
+## Core loop (first built in v0.1; home has since moved to the Harbour Tower penthouse)
+- Wake at home at 07:00. The computer shows your account. The day runs to 02:00 (about 9.5 real minutes).
 - Take a parcel from the amber courier terminal, carry it to the marked drop box, get paid
   by distance.
-- Eat at the noodle stall (12 cr) before hunger hits zero and slows you down.
-- Sleep in your bed: rent (40 cr) is charged. If you can't pay, it becomes debt.
+- Eat at a noodle counter (12 cr) or your own fridge (6 cr) before hunger hits zero and slows you down.
+- Sleep in your bed: rent (40 cr) is charged until the lease is paid off (an owned home charges its service fee
+  instead). If you can't pay, it becomes debt.
 - Debt of 200 cr gets you evicted and the run restarts.
 
 ## Also built
@@ -62,7 +64,8 @@ way up from courier to owning a piece of the ward.
   menus and poker playable with the pad alone, and prompts that show pad button names while a pad is in use.
 - Computer poker: five-card draw (Jacks or Better) for credits, bets of 5 to 50.
 - Ten drivable vehicles parked around the ward (supercar, saloon, city pod, pickup,
-  courier van, off-roader, muscle coupe, shuttle bus, buggy, motorcycle). They are free
+  courier van, off-roader, muscle coupe, shuttle bus, buggy, motorcycle; eleven ground vehicles and two
+  aircraft in all, with LANCE, HALCYON and PETREL). They are free
   and always there for now; buying, fuel and damage are not modelled.
 - Street characters (walkers and dancers with varied looks) exist but are switched off for now.
   The original girl is in the apartment at the start, standing by the bed.
@@ -75,7 +78,7 @@ way up from courier to owning a piece of the ward.
 - The island: Tallow Ward is now one district of an island about 500 m across, ringed by a
   seawall and open sea. Districts: the Crown (downtown towers around the 270 m Spire),
   housing blocks, the docks (sheds, containers, cranes, piers), and a stepped arcology.
-  23 building faces. Nothing outside the ward is interactive yet.
+  23 building faces. (Drop points, terminals, markets, pads and homes outside the ward came later.)
 - Sky and weather: smog-lit night sky with a ringed planet, moon, drifting cloud, lightning
   and rain; air traffic in fixed lanes; haze that thins as you climb.
 - The hover car can fly anywhere over the island and sea (ceiling 320 m, airspace limit
@@ -96,7 +99,7 @@ way up from courier to owning a piece of the ward.
   twice the street lamps, hover traffic threading the streets, a far city across the water.
 - A phone (Tab, on foot): a slim handset that slides up over the game. Its GARAGE app lists
   all thirteen vehicles with their distance and has any of them delivered to the nearest
-  street, free for now. MESSAGES and BANK are placeholders (MAP, HOMES and CHEATS came later).
+  street, free for now. MESSAGES and BANK are placeholders (MAP, HOMES, ARMS, TIPS and CHEATS came later).
 - An elevated expressway: a 1.7 km ring on pylons just offshore, 14 m up, four lanes, lit
   and neon-lined, with a cable-stayed bridge across the harbour mouth. Four slip roads climb
   to it from coastal streets (north, east, south, west) and merge alongside. Ground cars
@@ -117,12 +120,15 @@ way up from courier to owning a piece of the ward.
   the phone), a card slides in with what it is for and its controls for the keyboard or the pad; on a pad a small
   controller map lights the buttons. Use the control or read it for a few seconds and it is logged for good. The
   phone's TIPS app lists the logged tips, shows any again, switches new tips off or resets them.
+  Not yet covered: drawing and firing guns on foot, the ARMS app, pest control.
+- Gestures and smoking: the hero sits, types, lies down, eats, leans on rails, stretches and looks around (17 clips).
+  Cigarettes come from 13 machines (ward, tower lobby, markets) and are smoked on foot; they change no stats.
 
 ## Interface
 Reference points for the HUD and tips. Breath of the Wild and Ghost of Tsushima: the control appears at the thing,
 when it can be used, not in a front-loaded tutorial. Death Stranding: tips are logged and can be read again later.
-Signalis: retro-tech panels, but low-resolution text tires the eye, so LOWLIGHT keeps the world at 320 x 240 and
-draws text sharp at window resolution. Metal Gear Solid's codec: framed panels and a CRT finish carry the period.
+Signalis: retro-tech panels, but low-resolution text tires the eye, so LOWLIGHT keeps the world pixelated (a
+960 x 720 view with rain and dither on a chunky 320 x 240 grid) and draws text sharp at window resolution. Metal Gear Solid's codec: framed panels and a CRT finish carry the period.
 Cyberpunk 2077: angular frames suit the genre, but a HUD that shows everything at once is noise; ours shows one card
 at a time and only when it applies. Xbox accessibility guidance: say what a control does as well as which button.
 A button letter alone is hard to find on a pad, so pad cards also show where the button is. Our own rules: the
@@ -137,7 +143,7 @@ aircraft to the marker, switch to JET, clear the sky. Targets are always machine
 harmlessly on the city and never touch traffic or people. Losing is never game over: the craft is
 disabled, falls, and is towed to the penthouse pad and patched up for a fee, and the contract
 fails. Landing on any pad rearms for free and mends the hull for credits. Feel goals: readable
-fights at 320 x 240 (big target boxes, a lead pipper, one clear warning at a time), energy that
+fights in a pixelated view (big target boxes, a lead pipper, one clear warning at a time), energy that
 matters lightly (climbs and hard pulls bleed speed, dives build it), enemies that fly by the same
 rules as the player and miss like people do.
 
@@ -146,7 +152,8 @@ Five invented guns (WREN 9, MOTH, BELLOWS, LANTERN, NEEDLE), bought and chosen o
 They only damage machines: rounds stop with a spark on the city, its traffic and its people. What there is to shoot is
 strays, feral street drones (gnat, magpie, ox) that are harmless and skittish. They appear only for a PEST CONTROL contract
 on JOBS (six sites, unlocked one by one, 90 to 420 cr) or as practice drones from the ARMS app. Guns stay holstered indoors.
-Not in yet: machines that fight back, ammo to buy, draw and reload animations, a gripping hand.
+The body plays pistol or rifle animations under the aiming arms: idle, aim, fire, walk, run, draw, holster and reload.
+Not in yet: machines that fight back, ammo to buy, a gripping hand, tutorial tips for the guns.
 
 ## Housing
 Bought homes sit beside the Harbour Tower lease. Eighteen interiors (a coffin
@@ -186,9 +193,9 @@ the docks, the Crown, the Heights hillside, or a sky-high deck. The sill plate
 opens and closes the blinds. A lamp plate by the door cycles the room through
 neon, warm, blackout, and party. Blackout kills the built-in lights and leaves
 anything you placed, and the dark show homes keep a lantern or a screen so a
-visit is not pitch black. There is no audio yet; if a node named Ambience
-appears and has `room(id, mood, service)`, entering and changing the lights
-will call it.
+visit is not pitch black. Homes play the `home` music; there are no room sounds
+yet. If a node named Ambience appears and has `room(id, mood, service)`,
+entering and changing the lights will call it.
 
 In decorate mode, G buys a finish for one surface of one room: concrete, tile,
 chrome, graffiti, padding, wood, holo, carpet, grating, marble, on the floor,
@@ -215,14 +222,16 @@ the penthouse rent applies until the lease is paid off, and then the night is
 free.
 
 ## Next steps, in order
-1. Sound: footsteps, city hum, terminal beeps, one music loop.
-2. A second job type with a different rhythm (e.g. repair minigame or stall shifts).
-3. Shop interiors and an inventory: buy goods low, sell high between vendors.
-4. A bonus for each owned home (the ladder and decorating are in; the perk is not).
-5. Owning a business: buy a stall, stock it, collect income overnight.
-6. NPC dialogue, a debt collector, and a handful of named characters.
-7. Give the other districts things to do: jobs, shops and drop points outside Tallow Ward;
-   landing pads; names on the HUD as you cross between districts.
+1. Finish the 256x256 texture repaint (20 building faces, ward walls, stalls and markets, roofs, vehicles,
+   signs, terrain, interiors).
+2. Sound effects from the user's own files (music is in): footsteps, city hum, vehicles, weapons, UI.
+3. Tune by hand: jet controls, combat difficulty, gun feel and aim assist.
+4. Guns, next: machines that fight back, ammo to buy, a gripping hand, tips for guns and pest control.
+5. Shop interiors and an inventory: buy goods low, sell high between vendors.
+6. A bonus for each owned home; owning a business: buy a stall, stock it, collect income overnight.
+7. NPC dialogue, a debt collector, and a handful of named characters.
+8. Give the other districts more to do; names on the HUD as you cross between districts.
+9. Traffic on city streets and the boulevard.
 
 ## Open questions
 - Final title.
@@ -231,3 +240,4 @@ free.
 - Fixed story arc, or open-ended sandbox with goals?
 - Does the day/night cycle change the light, or is the island always dark?
 - First person or third person as the main view?
+- Does the window go widescreen (it is 4:3 now)?
