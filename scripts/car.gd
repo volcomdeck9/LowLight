@@ -126,6 +126,12 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	_top_ratio = spec.get("top_ratio", 0.8)
 	if flyer:
 		jet = Flight.new(self, spec.get("jet", {}))
+	# A "facet" body is hard-edged: crisp chamfers, flat-shaded panels, more stations along it.
+	var facet: bool = spec.get("facet", false)
+	if spec.has("seed"):
+		# Its own random numbers, so adding the vehicle draws nothing from the world's.
+		rng = RandomNumberGenerator.new()
+		rng.seed = spec["seed"]
 
 	var body: Array = spec["body"]
 	var canopy: Array = spec["canopy"]
@@ -182,8 +188,8 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	# Body skin.
 	var grid: Array = []
 	var uvs: Array = []
-	for st in _smooth(body, 3):
-		var half := _half_ring(st[1], st[2], st[3], st[4])
+	for st in _smooth(body, 6 if facet else 3):
+		var half := _half_ring(st[1], st[2], st[3], st[4], facet)
 		var last := half.size() - 1
 		var u := _texel((_nose_z - float(st[0])) / _length)
 		var ring := PackedVector3Array()
@@ -196,25 +202,30 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			ring_uv.append(Vector2(u, _texel(float(j) / float(last))))
 		grid.append(ring)
 		uvs.append(ring_uv)
-	_skin_mesh(grid, uvs, true, (float(mid[2]) + float(mid[4])) / 2.0, skin)
+	_skin_mesh(grid, uvs, true, (float(mid[2]) + float(mid[4])) / 2.0, skin, facet)
 	_cap(grid[0], Vector3(0, 0, 1), mats["trim"])
 	_cap(grid[grid.size() - 1], Vector3(0, 0, -1), tail_panel)
 
 	# Glass canopy.
 	grid = []
 	uvs = []
-	var smooth_canopy := _smooth(canopy, 3)
+	var smooth_canopy := _smooth(canopy, 5 if facet else 3)
 	for i in smooth_canopy.size():
 		var st: Array = smooth_canopy[i]
 		var ring := PackedVector3Array()
 		var ring_uv := PackedVector2Array()
-		for j in CANOPY_POINTS:
-			var angle := PI * (1.0 - float(j) / float(CANOPY_POINTS - 1))
-			ring.append(Vector3(st[1] * cos(angle), st[2] + (st[3] - st[2]) * sin(angle), st[0]))
-			ring_uv.append(Vector2(_texel(float(i) / float(smooth_canopy.size() - 1)), _texel(float(j) / float(CANOPY_POINTS - 1))))
+		var outline := _canopy_ring(st[1], st[2], st[3]) if facet else PackedVector2Array()
+		var count := outline.size() if facet else CANOPY_POINTS
+		for j in count:
+			if facet:
+				ring.append(Vector3(outline[j].x, outline[j].y, st[0]))
+			else:
+				var angle := PI * (1.0 - float(j) / float(CANOPY_POINTS - 1))
+				ring.append(Vector3(st[1] * cos(angle), st[2] + (st[3] - st[2]) * sin(angle), st[0]))
+			ring_uv.append(Vector2(_texel(float(i) / float(smooth_canopy.size() - 1)), _texel(float(j) / float(count - 1))))
 		grid.append(ring)
 		uvs.append(ring_uv)
-	_skin_mesh(grid, uvs, false, float(canopy[canopy.size() / 2][2]) - 0.1, glass)
+	_skin_mesh(grid, uvs, false, float(canopy[canopy.size() / 2][2]) - 0.1, glass, facet)
 
 	# Shared trim, placed from the body's own dimensions.
 	if spec.get("auto_trim", true):
@@ -266,6 +277,10 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		var spin := Node3D.new()
 		spin.set_meta("radius", pod[3])
 		pivot.add_child(spin)
+		if facet:
+			_nacelle(spin, pod[3], mats)
+			pods.append(pivot)
+			continue
 		for part in [[wheel_mat, pod[3], 0.2, 0.0], [mats["glow"], float(pod[3]) * 0.7, 0.03, -0.105]]:
 			var ring := CylinderMesh.new()
 			ring.top_radius = part[1]
@@ -377,25 +392,114 @@ func _smooth(control: Array, steps: int) -> Array:
 ## to the centre of the top, with the corners rounded off. Always 18 points, so
 ## a given point index is the same feature (sill, flank, shoulder) at every
 ## station; the body texture relies on that.
-func _half_ring(w: float, floor_y: float, shoulder: float, top: float) -> PackedVector2Array:
+func _half_ring(w: float, floor_y: float, shoulder: float, top: float, facet := false) -> PackedVector2Array:
 	var h := shoulder - floor_y
 	var key := [
 		Vector2(0.0, floor_y), Vector2(0.80 * w, floor_y), Vector2(0.97 * w, floor_y + 0.12 * h),
 		Vector2(w, floor_y + 0.33 * h), Vector2(w, floor_y + 0.80 * h), Vector2(0.95 * w, shoulder),
 		Vector2(_top_ratio * w, top), Vector2(0.55 * _top_ratio * w, top + 0.025), Vector2(0.0, top + 0.035),
 	]
+	if facet:
+		# Hard-surface: a chined sill, a flat flank with a crease, a sharp shoulder line and a
+		# raised spine, each edge only lightly chamfered.
+		key = [
+			Vector2(0.0, floor_y), Vector2(0.72 * w, floor_y), Vector2(0.98 * w, floor_y + 0.22 * h),
+			Vector2(w, floor_y + 0.45 * h), Vector2(0.97 * w, floor_y + 0.86 * h), Vector2(0.99 * w, shoulder),
+			Vector2(_top_ratio * w, top - 0.01), Vector2(0.30 * _top_ratio * w, top + 0.01), Vector2(0.0, top + 0.05),
+		]
+	var lo := 0.1 if facet else 0.25
 	var out := PackedVector2Array([key[0]])
 	for i in key.size() - 1:
-		out.append(key[i].lerp(key[i + 1], 0.25))
-		out.append(key[i].lerp(key[i + 1], 0.75))
+		out.append(key[i].lerp(key[i + 1], lo))
+		out.append(key[i].lerp(key[i + 1], 1.0 - lo))
 	out.append(key[key.size() - 1])
 	return out
+
+
+## A hard-edged canopy section, left sill to right sill: steep side glass, a crease, a flat roof.
+func _canopy_ring(w: float, base: float, top: float) -> PackedVector2Array:
+	var h := top - base
+	var key := [Vector2(w, base), Vector2(0.86 * w, base + 0.62 * h), Vector2(0.62 * w, base + 0.94 * h), Vector2(0.0, top)]
+	var right := PackedVector2Array()
+	for i in key.size() - 1:
+		right.append(key[i])
+		right.append(key[i].lerp(key[i + 1], 0.5))
+	right.append(key[key.size() - 1])
+	var out := PackedVector2Array()
+	for i in right.size():
+		out.append(Vector2(-right[i].x, right[i].y))
+	for i in range(right.size() - 2, -1, -1):
+		out.append(right[i])
+	return out
+
+
+## A ducted lift fan for a facet craft, axis along y like the cylinder pods: a faceted shroud
+## with chamfered lips, an open duct, a lit fan face set in it and blades on a hub that turn
+## with the pod (rolling on the ground, spinning up in the air).
+func _nacelle(spin: Node3D, r: float, mats: Dictionary) -> void:
+	var sides := 12
+	var h := 0.26
+	var ring := func(rad: float, y: float) -> PackedVector3Array:
+		var out := PackedVector3Array()
+		for i in sides:
+			var a := TAU * (float(i) + 0.5) / float(sides)
+			out.append(Vector3(cos(a) * rad, y, sin(a) * rad))
+		return out
+	# Shroud profile [radius share, y], outside then in: bottom lip, outer wall, top lip, inner wall.
+	var profile := [
+		[0.80, -h / 2.0], [0.92, -h / 2.0], [1.0, -h / 2.0 + 0.05], [1.0, h / 2.0 - 0.05],
+		[0.92, h / 2.0], [0.80, h / 2.0], [0.74, h / 2.0 - 0.04], [0.74, -h / 2.0 + 0.04], [0.80, -h / 2.0],
+	]
+	var shroud := SurfaceTool.new()
+	shroud.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lips := SurfaceTool.new()
+	lips.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in profile.size() - 1:
+		var a: PackedVector3Array = ring.call(r * float(profile[k][0]), profile[k][1])
+		var b: PackedVector3Array = ring.call(r * float(profile[k + 1][0]), profile[k + 1][1])
+		var st: SurfaceTool = shroud if k >= 1 and k <= 3 else lips
+		for i in sides:
+			var j := (i + 1) % sides
+			_tri(st, a[i], b[i], b[j])
+			_tri(st, a[i], b[j], a[j])
+	_add_mesh_to(shroud, mats["paint"], spin)
+	_add_mesh_to(lips, mats["trim"], spin)
+	# The lit fan face, set into the bottom of the duct (the side that faces down in the air).
+	var disc := SurfaceTool.new()
+	disc.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var face: PackedVector3Array = ring.call(r * 0.74, -h / 2.0 + 0.06)
+	var centre := Vector3(0.0, -h / 2.0 + 0.06, 0.0)
+	for i in sides:
+		_tri(disc, centre, face[i], face[(i + 1) % sides])
+	_add_mesh_to(disc, mats["glow"], spin)
+	# Hub and seven blades in front of the glow, so they cut dark shapes across it.
+	var blades := SurfaceTool.new()
+	blades.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hub_lo: PackedVector3Array = ring.call(r * 0.2, -0.06)
+	var hub_hi: PackedVector3Array = ring.call(r * 0.15, 0.08)
+	var cap := Vector3(0.0, 0.1, 0.0)
+	for i in sides:
+		var j := (i + 1) % sides
+		_tri(blades, hub_lo[i], hub_hi[i], hub_hi[j])
+		_tri(blades, hub_lo[i], hub_hi[j], hub_lo[j])
+		_tri(blades, hub_hi[i], cap, hub_hi[j])
+	for n in 7:
+		var a := TAU * float(n) / 7.0
+		var d := Vector3(cos(a), 0.0, sin(a))
+		var t := Vector3(-d.z, 0.0, d.x)
+		var up := Vector3(0.0, 0.03, 0.0)
+		# A flat blade pitched across the flow: leading edge high, trailing edge low.
+		var p0 := d * r * 0.18
+		var p1 := d * r * 0.73
+		_tri(blades, p0 + t * 0.04 + up, p1 + t * 0.08 + up, p1 - t * 0.08 - up)
+		_tri(blades, p0 + t * 0.04 + up, p1 - t * 0.08 - up, p0 - t * 0.04 - up)
+	_add_mesh_to(blades, mats["alloy"], spin)
 
 
 ## Builds a smooth-shaded surface over a grid of points: grid[row][column].
 ## `closed` joins the last column back to the first. Triangles are wound and
 ## normals pointed away from the line y = axis_y running along the vehicle.
-func _skin_mesh(grid: Array, uvs: Array, closed: bool, axis_y: float, material: ShaderMaterial) -> void:
+func _skin_mesh(grid: Array, uvs: Array, closed: bool, axis_y: float, material: ShaderMaterial, flat := false) -> void:
 	var rows := grid.size()
 	var cols: int = grid[0].size()
 	var normals: Array = []
@@ -421,12 +525,13 @@ func _skin_mesh(grid: Array, uvs: Array, closed: bool, axis_y: float, material: 
 				for v in t:
 					normals[v.x][v.y] += n
 				# Front faces are clockwise seen from outside.
-				tris.append([t[0], t[2], t[1]] if outward else t)
+				tris.append([[t[0], t[2], t[1]] if outward else t, n.normalized()])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for t in tris:
+	for entry in tris:
+		var t: Array = entry[0]
 		for v in t:
-			st.set_normal(normals[v.x][v.y].normalized())
+			st.set_normal(entry[1] if flat else normals[v.x][v.y].normalized())
 			st.set_uv(uvs[v.x][v.y])
 			st.add_vertex(grid[v.x][v.y])
 	_add_mesh(st, material)
@@ -499,10 +604,14 @@ func _flat(p: Vector2, y: float) -> Vector3:
 
 
 func _add_mesh(st: SurfaceTool, material: ShaderMaterial) -> void:
+	_add_mesh_to(st, material, shell)
+
+
+func _add_mesh_to(st: SurfaceTool, material: ShaderMaterial, parent: Node3D) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = material
-	shell.add_child(mi)
+	parent.add_child(mi)
 
 
 func _at(p: Vector2, x: float) -> Vector3:

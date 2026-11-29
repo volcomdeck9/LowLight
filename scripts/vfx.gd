@@ -66,7 +66,7 @@ var glows: MultiMesh
 var craft_count := 0
 var strobe_colours: Array[Color] = []   # per glow slot before the thrusters, for switching off
 var thruster_first := 0               # glow slots for aircraft pods start here
-const THRUSTER_SLOTS := 16
+const THRUSTER_SLOTS := 28
 
 var holos: Array[Node3D] = []
 var spinner: Node3D                   # the Crown plaza's turning figure

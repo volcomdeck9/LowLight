@@ -119,7 +119,7 @@ const TIPS := [
 		"rows": [[["jump"], "handbrake"], [["move_left", "move_right"], "catch the slide"]],
 		"done": ["jump"], "after": "drive"},
 	{"id": "aircraft", "tag": "AIRCRAFT", "title": "Aircraft",
-		"body": "The two flyers lift off anywhere and set down on any roof, pad or the sea.",
+		"body": "The flyers lift off anywhere and set down on any roof, pad or the sea.",
 		"rows": [[["interact"], "board"]], "done": ["interact"]},
 	{"id": "hover", "tag": "HOVER", "title": "Lifting off",
 		"body": "Hover flight: climb, thrust and turn like a car in the air. Land and stop to get out.",

@@ -104,7 +104,7 @@ then work your way up from courier to owning homes and a piece of the city.
 - Atmosphere pass: glowing kerb lines per district, a lit coastline, rooftop clutter and neon,
   twice the street lamps, hover traffic threading the streets, a far city across the water.
 - A phone (Tab, on foot): a slim handset that slides up over the game. Its GARAGE app lists
-  all thirteen vehicles with their distance and has any of them delivered to the nearest
+  all sixteen vehicles with their distance and has any of them delivered to the nearest
   street, free for now. MESSAGES and BANK are placeholders (MAP, HOMES, ARMS, TIPS and CHEATS came later).
 - An elevated expressway: a 1.7 km ring on pylons just offshore, 14 m up, four lanes, lit
   and neon-lined, with a cable-stayed bridge across the harbour mouth. Four slip roads climb

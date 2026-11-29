@@ -401,4 +401,171 @@ static func all() -> Array:
 			],
 			"spot": [-2.0, 21.0, 0.0],
 		},
+		# --- the facet flyers: hard-edged hover craft in the supercar's low wedge, with ducted
+		# lift fans in side sponsons (facet: true; see car.gd). Each has its own seed, so adding
+		# them draws nothing from the world's random numbers.
+		{
+			# A hover GT: the supercar's stance lifted off the road. Balanced in the air.
+			"name": "ARCLIGHT", "kind": "hover GT", "facet": true, "seed": 5101,
+			"paint": Color(0.80, 0.12, 0.05), "glow": Color(0.2, 0.95, 1.0),
+			"fly": true, "max_speed": 40.0, "ground_speed": 18.0, "accel": 13.0, "turn": 1.7, "climb": 11.0,
+			"top_ratio": 0.74,
+			"body": [
+				[2.50, 0.40, 0.30, 0.34, 0.36], [2.30, 0.78, 0.24, 0.40, 0.44], [1.90, 0.96, 0.22, 0.50, 0.55],
+				[1.40, 1.02, 0.22, 0.60, 0.65], [0.80, 0.98, 0.22, 0.62, 0.67], [0.00, 0.96, 0.22, 0.64, 0.69],
+				[-0.80, 1.02, 0.22, 0.70, 0.75], [-1.50, 1.08, 0.22, 0.75, 0.80], [-2.10, 1.04, 0.24, 0.76, 0.82],
+				[-2.50, 0.96, 0.34, 0.74, 0.84],
+			],
+			"canopy": [
+				[1.10, 0.50, 0.64, 0.65], [0.75, 0.62, 0.65, 0.86], [0.25, 0.68, 0.66, 1.04], [-0.30, 0.68, 0.70, 1.08],
+				[-0.95, 0.60, 0.74, 0.96], [-1.55, 0.44, 0.76, 0.82], [-1.90, 0.26, 0.78, 0.79],
+			],
+			"skin": {"doors": 2, "intake": true, "vents": true, "louvres": true, "arches": false},
+			"sport": true, "mirrors": false, "half_width": 1.5, "height": 1.15,
+			"cockpit": Vector3(0.0, 0.97, 0.2),
+			"pods": [[1.32, 0.32, 1.62, 0.32], [-1.32, 0.32, 1.62, 0.32], [1.38, 0.36, -1.78, 0.36], [-1.38, 0.36, -1.78, 0.36]],
+			"plates": [
+				# sponsons carrying the fans, and the wing between the tail fins
+				["paint", [Vector2(0.90, 2.00), Vector2(1.16, 1.86), Vector2(1.16, 1.38), Vector2(0.90, 1.24)], 0.34, 0.08],
+				["paint", [Vector2(-0.90, 2.00), Vector2(-0.90, 1.24), Vector2(-1.16, 1.38), Vector2(-1.16, 1.86)], 0.34, 0.08],
+				["paint", [Vector2(0.98, -1.32), Vector2(1.18, -1.50), Vector2(1.18, -2.06), Vector2(0.98, -2.22)], 0.38, 0.09],
+				["paint", [Vector2(-0.98, -1.32), Vector2(-0.98, -2.22), Vector2(-1.18, -2.06), Vector2(-1.18, -1.50)], 0.38, 0.09],
+				["paint", [Vector2(-0.78, -2.16), Vector2(0.78, -2.16), Vector2(0.84, -2.50), Vector2(-0.84, -2.50)], 1.14, 0.04],
+			],
+			"fins": [
+				["paint", [Vector2(-1.70, 0.80), Vector2(-2.48, 0.82), Vector2(-2.62, 1.20), Vector2(-2.26, 1.20)], 0.025, 0.72],
+				["paint", [Vector2(-1.70, 0.80), Vector2(-2.48, 0.82), Vector2(-2.62, 1.20), Vector2(-2.26, 1.20)], 0.025, -0.72],
+				["trim", [Vector2(-0.10, 0.30), Vector2(-1.05, 0.30), Vector2(-1.05, 0.60), Vector2(-0.55, 0.60)], 0.04, 1.02],   # flank scoops
+				["trim", [Vector2(-0.10, 0.30), Vector2(-1.05, 0.30), Vector2(-1.05, 0.60), Vector2(-0.55, 0.60)], 0.04, -1.02],
+				["trim", [Vector2(2.35, 0.22), Vector2(1.70, 0.20), Vector2(1.70, 0.27), Vector2(2.45, 0.29)], 0.03, 0.55],     # nose blades
+				["trim", [Vector2(2.35, 0.22), Vector2(1.70, 0.20), Vector2(1.70, 0.27), Vector2(2.45, 0.29)], 0.03, -0.55],
+			],
+			"extras": [
+				["glow", Vector3(0.36, 0.56, -2.51), Vector3(0.40, 0.18, 0.04)],    # main engines
+				["glow", Vector3(-0.36, 0.56, -2.51), Vector3(0.40, 0.18, 0.04)],
+				["lamp", Vector3(0.62, 0.43, 2.29), Vector3(0.32, 0.03, 0.04)],     # headlamp slits
+				["lamp", Vector3(-0.62, 0.43, 2.29), Vector3(0.32, 0.03, 0.04)],
+				["glow", Vector3(1.17, 0.34, 1.62), Vector3(0.02, 0.03, 0.46)],     # sponson edge lights
+				["glow", Vector3(-1.17, 0.34, 1.62), Vector3(0.02, 0.03, 0.46)],
+				["glow", Vector3(1.19, 0.38, -1.78), Vector3(0.02, 0.03, 0.54)],
+				["glow", Vector3(-1.19, 0.38, -1.78), Vector3(0.02, 0.03, 0.54)],
+				["glow", Vector3(0.0, 0.205, -0.1), Vector3(1.0, 0.02, 3.4)],      # belly glow
+			],
+			"spot": [-14.0, -2.4, -PI / 2.0],
+			"jet": {"min": 28.0, "cruise": 50.0, "max": 78.0, "boost": 104.0, "pitch": 1.3, "roll": 2.8,
+				"yaw": 0.33, "boost_time": 4.5, "boost_recharge": 7.5, "cam": Vector3(0.0, 2.4, -10.0)},
+			"armour": {"hull": 110.0, "shield": 35.0},
+			"weapons": {"cannon": -1, "missile": 6, "flare": 8}, "muzzle": Vector3(0.0, 0.40, 2.6),
+		},
+		{
+			# A heavy hover interceptor: a long armoured slab with big fans, a chin cannon
+			# and a dorsal spine. Slow to throw about, takes the most punishment.
+			"name": "HALBERD", "kind": "hover interceptor", "facet": true, "seed": 5102,
+			"paint": Color(0.30, 0.32, 0.36), "glow": Color(1.0, 0.62, 0.12),
+			"fly": true, "max_speed": 34.0, "ground_speed": 16.0, "accel": 10.0, "turn": 1.4, "climb": 9.0,
+			"top_ratio": 0.80,
+			"body": [
+				[2.90, 0.50, 0.36, 0.44, 0.46], [2.70, 0.90, 0.28, 0.54, 0.58], [2.20, 1.10, 0.26, 0.66, 0.72],
+				[1.50, 1.16, 0.26, 0.76, 0.82], [0.70, 1.12, 0.26, 0.80, 0.86], [-0.20, 1.12, 0.26, 0.84, 0.90],
+				[-1.10, 1.18, 0.26, 0.90, 0.96], [-1.90, 1.20, 0.26, 0.92, 0.98], [-2.55, 1.14, 0.30, 0.92, 1.00],
+				[-2.90, 1.02, 0.42, 0.88, 1.00],
+			],
+			"canopy": [
+				[1.35, 0.56, 0.78, 0.79], [0.95, 0.70, 0.79, 1.00], [0.40, 0.76, 0.80, 1.20], [-0.30, 0.76, 0.84, 1.24],
+				[-1.00, 0.70, 0.88, 1.14], [-1.60, 0.52, 0.92, 1.00], [-1.95, 0.30, 0.94, 0.95],
+			],
+			"skin": {"doors": 2, "vents": true, "louvres": true, "arches": false, "stripe": Color(1.0, 0.62, 0.12)},
+			"mirrors": false, "half_width": 1.8, "height": 1.3,
+			"cockpit": Vector3(0.0, 1.12, 0.35),
+			"pods": [[1.54, 0.42, 1.85, 0.42], [-1.54, 0.42, 1.85, 0.42], [1.58, 0.44, -2.05, 0.44], [-1.58, 0.44, -2.05, 0.44]],
+			"plates": [
+				["paint", [Vector2(1.02, 2.40), Vector2(1.30, 2.22), Vector2(1.30, 1.50), Vector2(1.02, 1.32)], 0.42, 0.10],
+				["paint", [Vector2(-1.02, 2.40), Vector2(-1.02, 1.32), Vector2(-1.30, 1.50), Vector2(-1.30, 2.22)], 0.42, 0.10],
+				["paint", [Vector2(1.10, -1.50), Vector2(1.32, -1.68), Vector2(1.32, -2.42), Vector2(1.10, -2.60)], 0.44, 0.11],
+				["paint", [Vector2(-1.10, -1.50), Vector2(-1.10, -2.60), Vector2(-1.32, -2.42), Vector2(-1.32, -1.68)], 0.44, 0.11],
+			],
+			"fins": [
+				["paint", [Vector2(-1.80, 0.98), Vector2(-2.86, 1.00), Vector2(-2.86, 1.24), Vector2(-2.20, 1.24)], 0.12, 0.0],    # dorsal spine
+				["glow", [Vector2(-2.30, 1.25), Vector2(-2.80, 1.25), Vector2(-2.80, 1.27), Vector2(-2.30, 1.27)], 0.04, 0.0],
+				["trim", [Vector2(1.20, 0.40), Vector2(-0.70, 0.40), Vector2(-0.70, 0.72), Vector2(0.95, 0.66)], 0.03, 1.18],      # flank armour
+				["trim", [Vector2(1.20, 0.40), Vector2(-0.70, 0.40), Vector2(-0.70, 0.72), Vector2(0.95, 0.66)], 0.03, -1.18],
+				["trim", [Vector2(-1.00, 0.44), Vector2(-2.50, 0.44), Vector2(-2.50, 0.80), Vector2(-1.30, 0.84)], 0.03, 1.22],
+				["trim", [Vector2(-1.00, 0.44), Vector2(-2.50, 0.44), Vector2(-2.50, 0.80), Vector2(-1.30, 0.84)], 0.03, -1.22],
+				["paint", [Vector2(-2.10, 1.00), Vector2(-2.85, 1.00), Vector2(-3.00, 1.38), Vector2(-2.62, 1.38)], 0.03, 0.86],  # tail fins
+				["paint", [Vector2(-2.10, 1.00), Vector2(-2.85, 1.00), Vector2(-3.00, 1.38), Vector2(-2.62, 1.38)], 0.03, -0.86],
+			],
+			"extras": [
+				["alloy", Vector3(0.0, 0.30, 2.90), Vector3(0.14, 0.14, 0.70)],     # chin cannon
+				["trim", Vector3(0.0, 0.30, 2.58), Vector3(0.30, 0.20, 0.30)],
+				["alloy", Vector3(1.16, 0.30, 0.0), Vector3(0.08, 0.08, 1.40)],     # missile rails
+				["alloy", Vector3(-1.16, 0.30, 0.0), Vector3(0.08, 0.08, 1.40)],
+				["glow", Vector3(0.46, 0.66, -2.91), Vector3(0.50, 0.24, 0.04)],    # main engines
+				["glow", Vector3(-0.46, 0.66, -2.91), Vector3(0.50, 0.24, 0.04)],
+				["lamp", Vector3(0.70, 0.56, 2.69), Vector3(0.36, 0.05, 0.04)],     # headlamp bars
+				["lamp", Vector3(-0.70, 0.56, 2.69), Vector3(0.36, 0.05, 0.04)],
+				["glow", Vector3(1.31, 0.42, 1.86), Vector3(0.02, 0.04, 0.68)],     # sponson edge lights
+				["glow", Vector3(-1.31, 0.42, 1.86), Vector3(0.02, 0.04, 0.68)],
+				["glow", Vector3(1.33, 0.44, -2.05), Vector3(0.02, 0.04, 0.70)],
+				["glow", Vector3(-1.33, 0.44, -2.05), Vector3(0.02, 0.04, 0.70)],
+				["glow", Vector3(0.0, 0.245, -0.1), Vector3(1.2, 0.02, 4.0)],      # belly glow
+			],
+			"spot": [-20.5, -2.4, -PI / 2.0],
+			"jet": {"min": 32.0, "cruise": 46.0, "max": 68.0, "boost": 92.0, "pitch": 1.0, "roll": 2.0,
+				"yaw": 0.25, "boost_time": 5.0, "boost_recharge": 8.5, "cam": Vector3(0.0, 2.6, -11.0)},
+			"armour": {"hull": 180.0, "shield": 50.0},
+			"weapons": {"cannon": -1, "missile": 8, "flare": 10}, "muzzle": Vector3(0.0, 0.30, 3.3),
+		},
+		{
+			# A hover dart: narrow and very low, small fans ahead, big ones behind, long swept
+			# tail fins and canards. The quickest thing in the sky and the most fragile.
+			"name": "SCYTHE", "kind": "hover dart", "facet": true, "seed": 5103,
+			"paint": Color(0.05, 0.17, 0.19), "glow": Color(1.0, 0.2, 0.75),
+			"fly": true, "max_speed": 46.0, "ground_speed": 20.0, "accel": 15.0, "turn": 1.9, "climb": 13.0,
+			"top_ratio": 0.70,
+			"body": [
+				[2.80, 0.26, 0.26, 0.28, 0.30], [2.50, 0.56, 0.20, 0.34, 0.38], [1.90, 0.74, 0.18, 0.44, 0.49],
+				[1.20, 0.80, 0.18, 0.52, 0.57], [0.40, 0.80, 0.18, 0.56, 0.61], [-0.40, 0.84, 0.18, 0.60, 0.65],
+				[-1.20, 0.86, 0.18, 0.62, 0.67], [-1.90, 0.80, 0.20, 0.60, 0.66], [-2.40, 0.66, 0.26, 0.56, 0.64],
+				[-2.60, 0.52, 0.32, 0.52, 0.60],
+			],
+			"canopy": [
+				[1.20, 0.36, 0.54, 0.55], [0.85, 0.48, 0.55, 0.74], [0.35, 0.54, 0.57, 0.90], [-0.25, 0.52, 0.60, 0.92],
+				[-0.85, 0.42, 0.62, 0.80], [-1.35, 0.26, 0.64, 0.66],
+			],
+			"skin": {"doors": 0, "intake": true, "vents": true, "arches": false, "stripe": Color(1.0, 0.2, 0.75)},
+			"sport": true, "mirrors": false, "half_width": 1.6, "height": 0.95,
+			"cockpit": Vector3(0.0, 0.82, 0.15),
+			"pods": [[1.06, 0.28, 1.68, 0.28], [-1.06, 0.28, 1.68, 0.28], [1.24, 0.38, -1.80, 0.38], [-1.24, 0.38, -1.80, 0.38]],
+			"plates": [
+				["paint", [Vector2(0.64, 1.96), Vector2(0.86, 1.84), Vector2(0.86, 1.50), Vector2(0.68, 1.42)], 0.29, 0.07],
+				["paint", [Vector2(-0.64, 1.96), Vector2(-0.68, 1.42), Vector2(-0.86, 1.50), Vector2(-0.86, 1.84)], 0.29, 0.07],
+				["paint", [Vector2(0.78, -1.40), Vector2(0.96, -1.54), Vector2(0.96, -2.06), Vector2(0.72, -2.22)], 0.38, 0.09],
+				["paint", [Vector2(-0.78, -1.40), Vector2(-0.72, -2.22), Vector2(-0.96, -2.06), Vector2(-0.96, -1.54)], 0.38, 0.09],
+				["paint", [Vector2(0.24, 2.30), Vector2(0.78, 2.10), Vector2(0.78, 2.02), Vector2(0.28, 2.06)], 0.27, 0.03],   # canards
+				["paint", [Vector2(-0.24, 2.30), Vector2(-0.28, 2.06), Vector2(-0.78, 2.02), Vector2(-0.78, 2.10)], 0.27, 0.03],
+			],
+			"fins": [
+				["paint", [Vector2(-1.30, 0.64), Vector2(-2.50, 0.62), Vector2(-2.95, 1.16), Vector2(-2.62, 1.16)], 0.02, 0.52],
+				["paint", [Vector2(-1.30, 0.64), Vector2(-2.50, 0.62), Vector2(-2.95, 1.16), Vector2(-2.62, 1.16)], 0.02, -0.52],
+				["glow", [Vector2(-2.62, 1.16), Vector2(-2.95, 1.16), Vector2(-2.93, 1.13), Vector2(-2.60, 1.13)], 0.025, 0.52],
+				["glow", [Vector2(-2.62, 1.16), Vector2(-2.95, 1.16), Vector2(-2.93, 1.13), Vector2(-2.60, 1.13)], 0.025, -0.52],
+				["trim", [Vector2(0.30, 0.24), Vector2(-0.90, 0.24), Vector2(-0.90, 0.50), Vector2(-0.30, 0.50)], 0.035, 0.84],   # flank scoops
+				["trim", [Vector2(0.30, 0.24), Vector2(-0.90, 0.24), Vector2(-0.90, 0.50), Vector2(-0.30, 0.50)], 0.035, -0.84],
+			],
+			"extras": [
+				["glow", Vector3(0.0, 0.44, -2.61), Vector3(0.62, 0.20, 0.04)],     # main engine
+				["lamp", Vector3(0.36, 0.33, 2.52), Vector3(0.24, 0.025, 0.04)],    # headlamp slits
+				["lamp", Vector3(-0.36, 0.33, 2.52), Vector3(0.24, 0.025, 0.04)],
+				["glow", Vector3(0.86, 0.29, 1.67), Vector3(0.02, 0.03, 0.34)],     # sponson edge lights
+				["glow", Vector3(-0.86, 0.29, 1.67), Vector3(0.02, 0.03, 0.34)],
+				["glow", Vector3(0.97, 0.38, -1.80), Vector3(0.02, 0.03, 0.50)],
+				["glow", Vector3(-0.97, 0.38, -1.80), Vector3(0.02, 0.03, 0.50)],
+				["glow", Vector3(0.0, 0.165, 0.0), Vector3(0.8, 0.02, 3.6)],       # belly glow
+			],
+			"spot": [-27.0, -2.4, -PI / 2.0],
+			"jet": {"min": 26.0, "cruise": 56.0, "max": 90.0, "boost": 120.0, "pitch": 1.6, "roll": 3.6,
+				"yaw": 0.40, "boost_time": 3.5, "boost_recharge": 6.5, "cam": Vector3(0.0, 2.3, -10.0)},
+			"armour": {"hull": 75.0, "shield": 25.0},
+			"weapons": {"cannon": -1, "missile": 4, "flare": 8}, "muzzle": Vector3(0.0, 0.32, 2.9),
+		},
 	]

@@ -14,7 +14,7 @@ look (on foot), RT/LT gas/brake (also forward/back), A or RB jump/handbrake/clim
 run/descend, X use, Y view, D-pad up or Back phone, Start free mouse. In menus: D-pad (or left-stick
 flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw; on STATUS, Y (I) invert-Y,
 Back (O) JET assist.
-Aircraft (HALCYON, PETREL) fly in two modes; R-stick click or F switches between them in the air.
+Aircraft (HALCYON, PETREL, ARCLIGHT, HALBERD, SCYTHE) fly in two modes; R-stick click or F switches between them in the air.
 | | pad | keys |
 |---|---|---|
 | HOVER (as before) | L-stick steer, RT/LT thrust, A or RB up, LB down, hold L3 drift | W/S thrust, A/D turn, Space up, Shift down, hold Ctrl drift |
@@ -285,9 +285,16 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   frame (green head-up display, radar CRT, status CRT, attitude ball, four gauges, warning
   lamps). Text uses its own 3 x 5 pixel font. Keep it chunky: whole pixels only, no smooth
   lines or scalable fonts.
-- `scripts/vehicles.gd` - the fleet: thirteen recipes, eleven ground vehicles and two aircraft (shape tables, colours, wheels, handling,
+- `scripts/vehicles.gd` - the fleet: sixteen recipes, eleven ground vehicles and five aircraft (shape tables, colours, wheels, handling,
   extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. All vehicles are
-  original designs with invented names; do not copy real cars or use real brand names.
+  original designs with invented names; do not copy real cars or use real brand names. The last three (ARCLIGHT,
+  HALBERD, SCYTHE, parked along the street west of the ward's centre at z = -2.4) are `facet` craft: car.gd builds
+  them hard-edged (`_half_ring(..., facet)`: light chamfers, chined sill, shoulder crease, spine; `_canopy_ring`;
+  flat-shaded panels via `_skin_mesh(..., flat)`; twice the stations along the body) with ducted fans for pods
+  (`_nacelle`: faceted shroud, lit fan face, seven blades that turn), about 7,000 triangles each. A recipe's `seed`
+  gives it its own RNG, so adding one draws nothing from the world's (the other vehicles are untouched: layout dump
+  identical). Add another such craft with `"facet": true` and a fresh seed; append it, since `LOWLIGHT_DRIVE` and
+  main.gd's `cars[10]` (HALCYON) go by index.
 - `scripts/computer.gd` - the home computer, a cyberdeck console (STATUS with the lease,
   JOBS with three courier contracts, the combat contract and the pest-control contract (five rows), POKER, and HOMES, which hands over to the housing board) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
   chamfered panels, brackets and meters follow the user's "Exosuit Command Deck" artifact;
