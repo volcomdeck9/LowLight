@@ -8,16 +8,17 @@ extends SceneTree
 ## tall; the city's machines stand about 1.9 m) and moved so the origin is the middle of its footprint on the
 ## floor. Written to models/vending/vm<n>.res.
 ##
-## Skins: the models came with photographed textures full of real drink brands, ads and a real face. Those are
-## not used. src/clean/vm<n>_clean.png is the supplied white texture (256 px) with every photographed area
+## Skins (512 px, K = 2 texture pixels to each pixel of the 256 px layout in AREAS): the models came with photographed textures full of real drink brands, ads and a real face. Those are
+## not used. src/clean/vm<n>_clean.png is the supplied white texture (512 px) with every photographed area
 ## painted out to bare panel; this tool tints the body to each colourway in SKINS and paints the display, posters
 ## and stickers back in from code with invented products and no words (`_paint_<n>`). The display glass is
 ## self-lit (alpha 0), the posters and stickers are paper. Written to models/vending/vm<n>_<skin>.res.
-## The areas (`AREAS`) are in texture pixels, read off the models' UV layout.
+## The areas (`AREAS`) are in pixels of the 256 px layout, read off the models' UV layout; `_area` scales them by K.
 
 const SRC := "res://models/vending/src/"
 const OUT := "res://models/vending/"
 const SCALE := 0.87
+const K := 2                   # texture pixels per pixel of the 256 px layout
 
 const SKINS := {
 	1: {"red": Color(0.70, 0.11, 0.10), "blue": Color(0.12, 0.27, 0.62), "white": Color(0.92, 0.92, 0.90)},
@@ -52,7 +53,7 @@ func _init() -> void:
 		base.convert(Image.FORMAT_RGBA8)
 		for skin in SKINS[n]:
 			var img := base.duplicate() as Image
-			_tint(img, SKINS[n][skin], AREAS[n])
+			_tint(img, SKINS[n][skin])
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash("vending %d %s" % [n, skin])
 			call("_paint_%d" % n, img, rng)
@@ -119,7 +120,7 @@ func _to_root(node: Node) -> Transform3D:
 # --- skins: tint ------------------------------------------------------------------------------
 
 ## Pale, grey-white body pixels take the colourway; the dark back, vents, coin parts keep theirs.
-func _tint(img: Image, body: Color, areas: Dictionary) -> void:
+func _tint(img: Image, body: Color) -> void:
 	for y in img.get_height():
 		for x in img.get_width():
 			var c := img.get_pixel(x, y)
@@ -130,6 +131,14 @@ func _tint(img: Image, body: Color, areas: Dictionary) -> void:
 			var t := Color(body.r, body.g, body.b) * (lum / 0.84)
 			t.a = 1.0
 			img.set_pixel(x, y, c.lerp(t, k))
+
+
+func _areas(n: int) -> Dictionary:
+	var out := {}
+	for key in AREAS[n]:
+		var r: Array = AREAS[n][key]
+		out[key] = [r[0] * K, r[1] * K, r[2] * K, r[3] * K]
+	return out
 
 
 # --- skins: kit -------------------------------------------------------------------------------
@@ -195,15 +204,17 @@ func _poster(img: Image, rng: RandomNumberGenerator, a: Array, field: Color, acc
 					var d := Vector2(i, j).length()
 					if d <= r * 0.7 or (d <= r + 2 and (i == 0 or j == 0 or absi(i) == absi(j))):
 						_px(img, cx + i, cy + j, accent)
-	_rect(img, x, y + h - maxi(2, h / 6), w, maxi(2, h / 6), accent.darkened(0.3))
-	_print(img, rng, x + 2, y + 2, w / 2, mini(4, (h - 4) / 3), ink, 3)
-	_rect(img, x, y, w, 1, field.lightened(0.3))     # the lit top edge
+	_rect(img, x, y + h - maxi(2 * K, h / 6), w, maxi(2 * K, h / 6), accent.darkened(0.3))
+	_print(img, rng, x + 2 * K, y + 2 * K, w / 2, mini(6, (h - 4 * K) / (2 * K)), ink, 2 * K)
+	_rect(img, x, y, w, K, field.lightened(0.3))     # the lit top edge
+	_rect(img, x + w - 1, y, 1, h, field.darkened(0.3))   # its shadowed right edge
 
 
 ## A small sticker: paper and a few lines of print.
 func _label(img: Image, rng: RandomNumberGenerator, a: Array, paper: Color, ink: Color) -> void:
 	_rect(img, a[0], a[1], a[2], a[3], paper)
-	_print(img, rng, a[0] + 1, a[1] + 1, a[2] - 2, maxi(1, (int(a[3]) - 2) / 2), ink)
+	_rect(img, a[0], a[1] + a[3] - 1, a[2], 1, paper.darkened(0.3))
+	_print(img, rng, a[0] + K, a[1] + K, a[2] - 2 * K, maxi(1, (int(a[3]) - 2 * K) / 2), ink)
 
 
 ## One drink, standing on y = foot, x..x+w across.
@@ -215,28 +226,37 @@ func _drink(img: Image, x: int, foot: int, w: int, h: int, d: Array) -> void:
 		for j in ch:
 			for i in w:
 				var c := label
-				if j == 0:
-					c = Color(0.75, 0.76, 0.78)
-				elif j > ch / 3 and j < ch / 3 + 2:
+				if j < K:
+					c = Color(0.75, 0.76, 0.78) if j == 0 else Color(0.55, 0.56, 0.6)   # rim, then its shadow
+				elif j > ch / 3 and j < ch / 3 + 2 * K:
 					c = second
-				if i == 0:
-					c = c.darkened(0.3)
-				elif i == 1:
+				elif j == ch * 2 / 3 and i > w / 4 and i < w * 3 / 4:
+					c = second.lerp(label, 0.5)                                 # a thin second stripe
+				if i < K:
+					c = c.darkened(0.3 if i == 0 else 0.15)
+				elif i < 2 * K:
 					c = c.lightened(0.25)
+				elif i == w - 1:
+					c = c.darkened(0.2)
 				_px(img, x + i, foot - ch + j, _lit(c))
 	else:
 		var cap := Color(0.95, 0.95, 0.95) if label.get_luminance() < 0.5 else label.darkened(0.4)
-		_rect(img, x + w / 2 - 1, foot - h, 2, 2, _lit(cap))
-		_rect(img, x + 1, foot - h + 2, w - 2, 2, _lit(second.lightened(0.2)))
-		for j in range(4, h):
+		_rect(img, x + w / 2 - K, foot - h, 2 * K, 2 * K, _lit(cap))
+		_rect(img, x + w / 2 - K, foot - h, 2 * K, 1, _lit(cap.lightened(0.3)))
+		_rect(img, x + K, foot - h + 2 * K, w - 2 * K, 2 * K, _lit(second.lightened(0.2)))
+		for j in range(4 * K, h):
 			for i in w:
 				var c := second
 				if j >= h / 3 and j < h / 3 + h / 4:
 					c = label
-				if i == 0:
-					c = c.darkened(0.3)
-				elif i == 1:
+					if j == h / 3 + h / 8 and i % 3 != 2:
+						c = second.lightened(0.4)                               # a line of print on the label
+				if i < K:
+					c = c.darkened(0.3 if i == 0 else 0.15)
+				elif i < 2 * K:
 					c = c.lightened(0.3)
+				elif i == w - 1:
+					c = c.darkened(0.2)
 				_px(img, x + i, foot - h + j, _lit(c))
 
 
@@ -253,35 +273,37 @@ func _drinks(img: Image, rng: RandomNumberGenerator, a: Array, rows: int, cols: 
 			_px(img, x + i, y + j, _lit(_noisy(rng, back, 0.02)))
 	if header > 0:
 		_rect(img, x, y, w, header, Color(0.08, 0.08, 0.1))
-		_rect(img, x + 1, y + header - 2, w - 2, 1, _lit(glow))
-		var at := x + 3
-		while at < x + w - 6:     # an invented maker's mark: blocks, no letters
-			var bw := rng.randi_range(2, 4)
-			_rect(img, at, y + 2, bw, header - 5, _lit(Color(0.95, 0.95, 0.92) if rng.randf() < 0.7 else glow))
-			at += bw + rng.randi_range(1, 3)
-	var top := y + header + 1
-	var row_h := (h - header - 2) / rows
-	var cell := float(w - 2) / cols
+		_rect(img, x + K, y + header - 2 * K, w - 2 * K, K, _lit(glow))
+		var at := x + 3 * K
+		while at < x + w - 6 * K:     # an invented maker's mark: blocks, no letters
+			var bw := rng.randi_range(2, 4) * K
+			_rect(img, at, y + 2 * K, bw, header - 5 * K, _lit(Color(0.95, 0.95, 0.92) if rng.randf() < 0.7 else glow))
+			at += bw + rng.randi_range(1, 3) * K
+	var top := y + header + K
+	var row_h := (h - header - 2 * K) / rows
+	var cell := float(w - 2 * K) / cols
 	for r in rows:
-		var foot := top + (r + 1) * row_h - 5
+		var foot := top + (r + 1) * row_h - 5 * K
 		var pick: int = rng.randi() % DRINKS.size()
 		for c in cols:
 			if rng.randf() < 0.35:
 				pick = rng.randi() % DRINKS.size()      # runs of the same drink, as stocked
-			var cx := x + 1 + int(c * cell)
-			_drink(img, cx + 1, foot, maxi(4, int(cell) - 2), row_h - 7, DRINKS[pick])
-		_rect(img, x, foot, w, 3, _lit(Color(0.82, 0.83, 0.85)))            # shelf rail
-		_rect(img, x, foot + 3, w, 2, Color(0.25, 0.26, 0.3))
+			var cx := x + K + int(c * cell)
+			_drink(img, cx + K, foot, maxi(4 * K, int(cell) - 2 * K), row_h - 7 * K, DRINKS[pick])
+		_rect(img, x, foot, w, 3 * K, _lit(Color(0.82, 0.83, 0.85)))        # shelf rail
+		_rect(img, x, foot, w, 1, _lit(Color(0.95, 0.96, 0.97)))            # its lit top edge
+		_rect(img, x, foot + 3 * K, w, 2 * K, Color(0.25, 0.26, 0.3))
 		for c in cols:
-			var bx := x + 1 + int(c * cell) + int(cell) / 2 - 1
+			var bx := x + K + int(c * cell) + int(cell) / 2 - K
 			var b := Color(1.0, 0.25, 0.2) if rng.randf() < 0.1 else Color(0.3, 0.95, 1.0)
-			_rect(img, bx, foot + 1, 2, 1, _lit(b))
-	for i in w:                                                             # frame
-		_px(img, x + i, y, Color(0.1, 0.1, 0.12))
-		_px(img, x + i, y + h - 1, Color(0.1, 0.1, 0.12))
-	for j in h:
-		_px(img, x, y + j, Color(0.1, 0.1, 0.12))
-		_px(img, x + w - 1, y + j, Color(0.1, 0.1, 0.12))
+			_rect(img, bx, foot + K, 2 * K, K, _lit(b))
+			_rect(img, bx + 2 * K + 1, foot + K, 3 * K, 1, Color(0.2, 0.2, 0.22))   # the price, printed
+	_rect(img, x, y, w, K, Color(0.1, 0.1, 0.12))                        # frame
+	_rect(img, x, y + h - K, w, K, Color(0.1, 0.1, 0.12))
+	_rect(img, x, y, K, h, Color(0.1, 0.1, 0.12))
+	_rect(img, x + w - K, y, K, h, Color(0.1, 0.1, 0.12))
+	for j in range(K, h - K, 3):                                            # a glint down the glass
+		_px(img, x + w / 5 + j / 6, y + j, _lit(Color(0.9, 0.95, 1.0)))
 
 
 ## One lit food panel: a plate on a coloured field, a dish, a price bar and a blue select button.
@@ -292,15 +314,15 @@ func _food(img: Image, rng: RandomNumberGenerator, x: int, y: int, w: int, h: in
 			_px(img, x + i, y + j, _lit(_noisy(rng, field.lerp(field.darkened(0.25), float(j) / h), 0.03)))
 	var cx := x + w / 2
 	var cy := y + h / 2 - 2
-	var r := mini(w, h) / 2 - 2
+	var r := mini(w, h) / 2 - 2 * K
 	for j in range(-r, r + 1):          # the plate
 		for i in range(-r, r + 1):
 			if Vector2(i, j * 1.4).length() <= r:
 				_px(img, cx + i, cy + j, _lit(Color(0.93, 0.93, 0.9)))
 	var dish := rng.randi() % 4
-	for j in range(-r + 2, r - 1):
-		for i in range(-r + 2, r - 1):
-			if Vector2(i, j * 1.4).length() > r - 2:
+	for j in range(-r + 2 * K, r - 1):
+		for i in range(-r + 2 * K, r - 1):
+			if Vector2(i, j * 1.4).length() > r - 2 * K:
 				continue
 			var c := Color.TRANSPARENT
 			match dish:
@@ -309,15 +331,15 @@ func _food(img: Image, rng: RandomNumberGenerator, x: int, y: int, w: int, h: in
 				2: c = Color(0.55, 0.3, 0.1) if i < 0 else Color(0.97, 0.97, 0.95)                      # curry and rice
 				_: c = Color(0.55, 0.2, 0.12) if j % 3 != 0 else Color(0.35, 0.6, 0.2)                   # skewers
 			_px(img, cx + i, cy + j, _lit(c))
-	_rect(img, x + 1, y + h - 4, w - 2, 3, _lit(Color(0.97, 0.97, 0.95)))
-	_rect(img, x + w - 7, y + h - 3, 5, 1, _lit(Color(0.85, 0.1, 0.1)))   # the price, as a bar
-	_rect(img, x + 1, y + h - 3, 4, 2, _lit(Color(0.15, 0.45, 1.0)))
+	_rect(img, x + K, y + h - 4 * K, w - 2 * K, 3 * K, _lit(Color(0.97, 0.97, 0.95)))
+	_rect(img, x + w - 7 * K, y + h - 3 * K, 5 * K, K, _lit(Color(0.85, 0.1, 0.1)))   # the price, as a bar
+	_rect(img, x + K, y + h - 3 * K, 4 * K, 2 * K, _lit(Color(0.15, 0.45, 1.0)))
 
 
 # --- skins: per model -------------------------------------------------------------------------
 
 func _paint_1(img: Image, rng: RandomNumberGenerator) -> void:
-	var a: Dictionary = AREAS[1]
+	var a := _areas(1)
 	var glow: Color = NEON[rng.randi() % NEON.size()]
 	_drinks(img, rng, a["display"], 3, 8, 0, glow)
 	# The lit strip down the window's side: a neon column with pictogram blocks.
@@ -326,7 +348,7 @@ func _paint_1(img: Image, rng: RandomNumberGenerator) -> void:
 		for i in int(s[2]):
 			_px(img, s[0] + i, s[1] + j, _lit(glow.darkened(0.45 + 0.25 * float(j) / s[3])))
 	for k in 6:
-		_rect(img, s[0] + 3, s[1] + 5 + k * 12, s[2] - 6, 6, _lit(Color(0.95, 0.95, 0.9) if k % 2 == 0 else glow))
+		_rect(img, s[0] + 3 * K, s[1] + (5 + k * 12) * K, s[2] - 6 * K, 6 * K, _lit(Color(0.95, 0.95, 0.9) if k % 2 == 0 else glow))
 	_poster(img, rng, a["ad"], Color(0.95, 0.92, 0.82), DRINKS[rng.randi() % 4][0])
 	_poster(img, rng, a["side"], Color(0.18, 0.3, 0.55), Color(0.98, 0.8, 0.2))
 	_label(img, rng, a["tag"], Color(0.2, 0.65, 0.35), Color(0.9, 0.95, 0.9))
@@ -334,9 +356,9 @@ func _paint_1(img: Image, rng: RandomNumberGenerator) -> void:
 
 
 func _paint_2(img: Image, rng: RandomNumberGenerator) -> void:
-	var a: Dictionary = AREAS[2]
+	var a := _areas(2)
 	var glow: Color = NEON[rng.randi() % NEON.size()]
-	_drinks(img, rng, a["display"], 3, 9, 10, glow)
+	_drinks(img, rng, a["display"], 3, 9, 10 * K, glow)
 	_poster(img, rng, a["ad"], Color(0.12, 0.35, 0.22), Color(0.95, 0.85, 0.3))
 	_poster(img, rng, a["side"], Color(0.92, 0.88, 0.85), Color(0.85, 0.15, 0.2))
 	_label(img, rng, a["tag"], Color(0.95, 0.95, 0.92), Color(0.3, 0.3, 0.32))
@@ -344,22 +366,20 @@ func _paint_2(img: Image, rng: RandomNumberGenerator) -> void:
 	# The lit sign on top: neon border round an invented emblem (a wave) and blocks.
 	var s: Array = a["sign"]
 	_rect(img, s[0], s[1], s[2], s[3], Color(0.07, 0.07, 0.09))
-	for i in int(s[2]):
-		_px(img, s[0] + i, s[1] + 1, _lit(glow))
-		_px(img, s[0] + i, s[1] + s[3] - 2, _lit(glow))
-	for j in int(s[3]):
-		_px(img, s[0] + 1, s[1] + j, _lit(glow))
-		_px(img, s[0] + s[2] - 2, s[1] + j, _lit(glow))
-	var ex: int = s[0] + 6
+	_rect(img, s[0], s[1] + K, s[2], K, _lit(glow))
+	_rect(img, s[0], s[1] + s[3] - 2 * K, s[2], K, _lit(glow))
+	_rect(img, s[0] + K, s[1], K, s[3], _lit(glow))
+	_rect(img, s[0] + s[2] - 2 * K, s[1], K, s[3], _lit(glow))
+	var ex: int = s[0] + 6 * K
 	var ey: int = s[1] + s[3] / 2
-	for i in 14:
-		var wy := int(round(sin(float(i) / 14.0 * TAU) * 3.0))
-		_rect(img, ex + i, ey + wy - 1, 1, 3, _lit(Color(0.95, 0.95, 0.92)))
-	var at: int = s[0] + 24
-	while at < s[0] + s[2] - 6:
-		var bw := rng.randi_range(2, 5)
-		_rect(img, at, s[1] + 6, bw, s[3] - 12, _lit(Color(0.95, 0.95, 0.92) if rng.randf() < 0.75 else glow))
-		at += bw + 2
+	for i in 14 * K:
+		var wy := int(round(sin(float(i) / (14.0 * K) * TAU) * 3.0 * K))
+		_rect(img, ex + i, ey + wy - K, 1, 3 * K, _lit(Color(0.95, 0.95, 0.92)))
+	var at: int = s[0] + 24 * K
+	while at < s[0] + s[2] - 6 * K:
+		var bw := rng.randi_range(2, 5) * K
+		_rect(img, at, s[1] + 6 * K, bw, s[3] - 12 * K, _lit(Color(0.95, 0.95, 0.92) if rng.randf() < 0.75 else glow))
+		at += bw + 2 * K
 	# The round part beside the coin slot: a speaker grille.
 	var g: Array = a["grille"]
 	var gc := Vector2(g[0] + g[2] / 2.0, g[1] + g[3] / 2.0)
@@ -367,19 +387,19 @@ func _paint_2(img: Image, rng: RandomNumberGenerator) -> void:
 	for j in int(g[3]):
 		for i in int(g[2]):
 			var d := Vector2(g[0] + i + 0.5, g[1] + j + 0.5).distance_to(gc)
-			if d < g[2] / 2.0 - 1.0:
+			if d < g[2] / 2.0 - K:
 				_px(img, g[0] + i, g[1] + j, Color(0.12, 0.12, 0.14) if (i + j) % 2 == 0 else Color(0.22, 0.22, 0.24))
 
 
 func _paint_3(img: Image, rng: RandomNumberGenerator) -> void:
-	var a: Dictionary = AREAS[3]
+	var a := _areas(3)
 	var d: Array = a["display"]
 	_rect(img, d[0], d[1], d[2], d[3], Color(0.05, 0.05, 0.06))
-	var pw := (int(d[2]) - 3) / 2
-	var ph := (int(d[3]) - 4) / 3
+	var pw := (int(d[2]) - 3 * K) / 2
+	var ph := (int(d[3]) - 4 * K) / 3
 	for r in 3:
 		for c in 2:
-			_food(img, rng, d[0] + 1 + c * (pw + 1), d[1] + 1 + r * (ph + 1), pw, ph)
+			_food(img, rng, d[0] + K + c * (pw + K), d[1] + K + r * (ph + K), pw, ph)
 	_label(img, rng, a["price"], Color(0.9, 0.2, 0.25), Color(1.0, 0.9, 0.3))
 	_label(img, rng, a["side"], Color(0.85, 0.15, 0.2), Color(0.98, 0.95, 0.9))
 	_poster(img, rng, a["ad"], Color(0.95, 0.85, 0.3), Color(0.8, 0.2, 0.15))

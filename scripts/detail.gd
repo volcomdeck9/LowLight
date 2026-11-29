@@ -50,8 +50,8 @@ func build(world) -> void:
 func _street_iron() -> void:
 	if Tex.Hd.size() == 0:
 		return
-	var grate: ShaderMaterial = w.mat(Tex.Hd.grate())
-	var manhole: ShaderMaterial = w.mat(Tex.Hd.manhole())
+	var grate: ShaderMaterial = w.mat(Tex.Hd.cached("grate"))
+	var manhole: ShaderMaterial = w.mat(Tex.Hd.cached("manhole"))
 	for i in w.GRID:
 		for j in w.GRID:
 			var c := Vector3(w.block_centre(i), 0.008, w.block_centre(j))

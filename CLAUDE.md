@@ -179,8 +179,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   usable market counter. Placed after the world is built at the first clear spot from a fixed list (physics
   overlap test, no RNG draws), so nothing else moves.
 - `scripts/vending.gd` - the vending machines: the user's three models (`models/vending/vm<n>.res`; 1 drinks 1.09 m wide,
-  2 drinks with a lit top sign 1.14 m, 3 hot food 0.74 m; all about 1.9 m tall, 142-202 triangles, over the ~100 prop
-  guideline, accepted) in nine repainted skins (`vm<n>_<skin>.res`, island material keys of the same name, defined by
+  2 drinks with a lit top sign 1.14 m, 3 hot food 0.74 m; all about 1.9 m tall, 142-202 triangles) in nine repainted skins (`vm<n>_<skin>.res`, island material keys of the same name, defined by
   stalls.gd). They stand wherever a box machine used to: the bodega recess (`stalls._machine`), vending rows (`_vending`
   packs models into the span), pavement "machine" items, the Crown walkways (upper.gd) and the ward (`Vend.node`, a body
   of its own, detail.gd). `choose(spot, slot width)` picks the model and skin from a hash of the spot (no RNG draws);
@@ -189,7 +188,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   from `models/vending/src/` (FBX plus `clean/`, the pack's white textures with every photographed area painted out: the
   supplied textures were photos of real brands and are not in the repo). Body tint per colourway (`SKINS`), then the
   display, posters and stickers painted from code (`AREAS`, `_paint_<n>`): invented drinks and dishes, print with no words,
-  display glass self-lit. `godot --headless --path . -s res://tools/bake_vending.gd`.
+  display glass self-lit. Skins are 512 px: `AREAS` are in the 256 px layout and `K` scales them.
+  `godot --headless --path . -s res://tools/bake_vending.gd`.
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
   from cross-section tables, shared neon trim, chase camera. Ground cars keep momentum
   (`vel`) separate from heading; sideways grip drops when the tyres let go (handbrake or a
@@ -351,7 +351,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   panels, screens, signs, shopfronts, awnings, vending machines (`vending`: now only the cigarette machines and
   random numbers the city shares; the street's machines are vending.gd), vehicle skins). These are the original
   64x64 painters; one that has been repainted hands over to textures_hd.gd in its last lines.
-- `scripts/textures_hd.gd` - the 256x256 painters (so far: road, paving, the street grate and manhole pieces,
+- `scripts/textures_hd.gd` - the 512x512 painters (256 until 29 Nov; layouts are in "u", k = t / 64) (so far: road, paving, the street grate and manhole pieces,
   and the brick, tenement and neon-frame building faces) and their kit (`_noise`, `_slab`, `_window`, `_crack`,
   `_run`). To repaint a texture: add a painter here with its own RNG (`_rng(name)`), laid out in "u" (one old
   pixel = 4 new ones) so the tile covers the same ground, and return it from the end of the old painter. Leave
@@ -382,11 +382,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 
 ## Rules for the look (do not break these)
 - Every 3D surface uses `ps1.gdshader` through `world.mat()`. No StandardMaterial3D.
-- The target is old-school shapes with richer surfaces: low-poly meshes, 256x256 textures, hard pixels.
-  Environment textures are being repainted from 64x64 to 256x256 (textures_hd.gd); plain-colour and character
-  textures stay 32x32. Nothing larger than 256x256. Nearest filtering. Every 256 texture has mipmaps; of the
+- The target (since 29 Nov) is late PS1 / early PS2: low-poly meshes with real shape, 512x512 textures, hard
+  pixels, vertex snap. Everything already built is being upgraded to it. Environment textures are being repainted
+  from 64x64 to 512x512 (textures_hd.gd; the painters there went from 256 to 512); plain-colour and character
+  textures stay 32x32. Nothing larger than 512x512. Nearest filtering. Every 512 texture has mipmaps; of the
   old 64x64 ones only building faces and roofs do (`Tex._finish_far`): without them a skyline of lit windows
-  sparkles and glares.
+  sparkles and glares. Painting 512 px in GDScript is slow: call textures_hd.gd painters through
+  `Hd.cached(name, args)`, which keeps the result in user://texcache/ until the script changes.
 - A repainted texture keeps its tile size, its layout and its share of lit pixels, and paints light into the
   surface (lit top-left edges, shadows under sills, stains). One-off features (a grate, a manhole, a patch)
   do not go in a tiling texture: they repeat. Make them pieces and place them (`island._street_iron`,
@@ -408,7 +410,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - New static scenery goes through `detail.gd`'s batches (ward) or `island._box` (rest of
   the island), not one node per object; only things the player must collide with get their
   own node in the ward, and island collision is one body per chunk.
-- Keep props low-poly (under ~100 triangles). Characters (the street character and the
+- Props up to ~500 triangles (it was ~100 until 29 Nov): spend them on silhouette and edges (bevels, rounded
+  parts, recesses) that read at a distance, not on detail a texture can carry. Merged into batches as before. Characters (the street character and the
   player's body) are the exception: a 95k
   triangle model shown at full detail, with smooth animation, no vertex wobble and a
   brighter base light (set in `world._spawn_npcs`). Coarse LODs and stepped animation
@@ -489,7 +492,7 @@ Nothing sampled or copied from a game, film or song unless the user supplies it.
 ## Testing without a screen
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames (`LOWLIGHT_FRAMES=n` to change that) and quits. `LOWLIGHT_RES="320,240"` sets the 3D
-view's size and `LOWLIGHT_TEX=64` brings back the old 64x64 textures (and removes the street ironwork), for before/after pictures.
+view's size and `LOWLIGHT_TEX=64` brings back the old 64x64 textures (`LOWLIGHT_TEX=256` paints the repainted ones at 256) (and removes the street ironwork), for before/after pictures.
 `tools/layout_dump.gd` lists every mesh in the world; run it before and after touching generation to prove nothing moved. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
 `LOWLIGHT_PAD=1` shows pad prompts and help line from the start,
 `LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` / `map` / `arms` / `tips` / `cheats` opens that app),
