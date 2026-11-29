@@ -105,7 +105,7 @@ func open(start := "home") -> void:
 		return
 	app = start
 	if start == "home" and not _hooked and OS.get_environment("LOWLIGHT_PHONE") == "arms":
-		app = "arms"     # debug hook for pictures (main.gd passes only garage / map / cheats through)
+		app = "arms"     # debug hook for pictures
 	_hooked = true
 	note = ""
 	tile = 0
