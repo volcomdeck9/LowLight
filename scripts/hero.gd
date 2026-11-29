@@ -249,12 +249,12 @@ func move(name: String, speed: float) -> void:
 
 
 ## Plays a clip from its first frame, even if it is already playing (gestures, player.gd).
-func once(name: String, from := 0.0) -> void:
+func once(name: String, from := 0.0, rate := 1.0) -> void:
 	if hold or not has(name):
 		return
 	clip = name
-	anim.speed_scale = 1.0
-	anim.play(name, 0.2)
+	anim.speed_scale = rate   # below 0 plays it backwards from `from`
+	anim.play(name, 0.15)
 	anim.seek(from)
 	model.position.y = -float(ground[name]) * scale_factor
 

@@ -157,10 +157,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   fridge, eat (counters), interact (terminals, drops, cigarette machines), rail_lean (standing still at
   something waist-high, `_at_rail`), idle_look / idle_stretch / idle_chill (now and then when still), hard_landing
   (landing faster than HARD_FALL), walk_rain (walking outdoors), smoke, turn_left / turn_right (setting off
-  more than TURN_FROM behind). sit_ledge is imported but used by nothing yet. Weapon clips (Mixamo, Y Bot), imported
-  but used by nothing yet: pistol_idle / aim / fire / walk / run / draw / holster / reload and the same eight for
-  rifle_ (draw/holster = Grabbing Pistol / Lower Pistol, Rifle Pull Out / Put Away). The hands hold no weapon
-  model yet. Clips come from
+  more than TURN_FROM behind). sit_ledge is imported but used by nothing yet. Weapon clips (Mixamo, Y Bot):
+  pistol_idle / aim / fire / walk / run / draw / holster / reload and the same eight for rifle_, played under the
+  posed arms by foot.gd `body()` (pistol_holster, "Lower Pistol", does not move the hand and is unused). Clips come from
   tools/import_anims.gd; sources: ActionForge (CC0) and Mixamo, on the Y Bot.
 - Smoking: `Game.cigs` (saved), `Game.buy_cigs` / `take_cig`, the "smoke" action (G, pad D-pad down; on foot
   only, the same button is flares in the air). `player.smoke()` lights one for SMOKE_TIME (or puts it out);
@@ -202,6 +201,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   rate timer, `_cool`), reload, pad aim assist (`ASSIST_CONE`, `ASSIST_SHARE`), a small muzzle flash, the gun in the hand
   (third person) or in front of the camera (first person). Input is polled; `menu_up` (set by main.gd) and `swallow()` keep
   menu presses out. Guns do not come out indoors, in vehicles or seated. Owned and held guns are `Game.guns`.
+  Under the arms the body plays a gun clip (`body()`: "pistol_" set for one-handed guns, "rifle_" for two-handed): idle,
+  aim, fire (0.4 s after a shot), walk/run going forward (sideways and back keep the plain walk), reload (sped to
+  the gun's reload time; the left arm is the clip's then), and draw/holster: `SHIFTS` picks the stretch of a clip
+  where the hand travels and squeezes it into SHIFT_TIME (holstering a pistol plays the draw backwards); the arms
+  are the clip's and the gun is hidden for that time. Test: /home/claude/atests/gun_body.gd.
   hero.gd poses the arms for it (`shoulder`, `reach`, a SkeletonModifier3D after the clip); player.gd faces the camera's way,
   pulls the camera in and narrows the fov while aiming, and scales look speed by fov.
 - `scripts/strays.gd` - `world.strays`: the street machines the guns are for, and the pest-control contract. `STRAYS` (gnat,
