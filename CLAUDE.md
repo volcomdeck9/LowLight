@@ -40,7 +40,7 @@ view (third/first person on foot, outside/cockpit in the hover car).
 - `scripts/skid.gd` - shared tyre marks and smoke (two MultiMeshes) for sliding cars.
 - `scripts/flight_hud.gd` - heading tape, speed and altitude readouts and cockpit horizon,
   drawn while piloting the hover car.
-- `scripts/vehicles.gd` - the fleet: eleven recipes, ten ground vehicles and one hover car (shape tables, colours, wheels, handling,
+- `scripts/vehicles.gd` - the fleet: thirteen recipes, eleven ground vehicles and two aircraft (shape tables, colours, wheels, handling,
   extra parts, parking spot). Add or change vehicles here, not in car.gd. All vehicles are
   original designs with invented names; do not copy real cars or use real brand names.
 - `scripts/computer.gd` - the apartment computer, a cyberdeck console (STATUS and POKER
@@ -107,5 +107,5 @@ view (third/first person on foot, outside/cockpit in the hover car).
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=poker` opens the poker module and
 `LOWLIGHT_DRIVE=n` starts in vehicle n (add `LOWLIGHT_ALT=30` to start the hover car in the air,
-`LOWLIGHT_VIEW=chase` for its outside view). `LOWLIGHT_TURN=degrees` turns the player's body
+`LOWLIGHT_VIEW=chase` for its outside view; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_TURN=degrees` turns the player's body
 (0 faces the camera). Camera yaw + 90 is the compass heading; the Spire is at about (126, 126).

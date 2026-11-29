@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## body:    stations nose to tail, [z, half width, floor, shoulder height, top height]
 ## canopy:  stations, [z, half width, base height, top height]
-## wheels:  axles, [z, x, radius, width]; x = 0 means a single centre wheel; omit for aircraft
+## wheels:  axles, [z, x, radius, width]; x = 0 means a single centre wheel; optional for aircraft
 ## fly:     true for a hover vehicle (see car.gd _fly); adds climb, ground_speed, pods
 ##          ([x, y, z, radius] thrusters that double as wheels), fins, plates, cockpit
 ## skin:    options for Tex.car_skin (doors, intake, vents, louvres, stripe, band, arches,
@@ -285,5 +285,89 @@ static func all() -> Array:
 				["glow", Vector3(0.0, 0.205, 0.0), Vector3(1.1, 0.02, 3.2)],       # belly glow
 			],
 			"spot": [2.3, -5.5, 0.0],
+		},
+		{
+			# A tilt-wing flyer: a teardrop cabin under a high wing with a lift rotor at each
+			# tip and a ducted fan behind. The rotors stand upright when parked.
+			"name": "PETREL", "kind": "tilt-wing flyer",
+			"paint": Color(0.80, 0.86, 0.95), "glow": Color(1.0, 0.8, 0.15),
+			"fly": true, "max_speed": 44.0, "ground_speed": 14.0, "accel": 12.0, "turn": 1.5, "climb": 12.0,
+			"top_ratio": 0.76,
+			"body": [
+				[2.30, 0.30, 0.42, 0.50, 0.52], [2.05, 0.62, 0.32, 0.56, 0.60], [1.50, 0.86, 0.26, 0.66, 0.72],
+				[0.70, 0.96, 0.24, 0.74, 0.80], [-0.20, 0.98, 0.24, 0.80, 0.86], [-1.10, 0.92, 0.26, 0.84, 0.90],
+				[-1.80, 0.76, 0.32, 0.84, 0.92], [-2.25, 0.50, 0.44, 0.80, 0.90],
+			],
+			"canopy": [
+				[1.70, 0.40, 0.66, 0.67], [1.30, 0.60, 0.70, 0.92], [0.60, 0.74, 0.76, 1.18], [-0.20, 0.76, 0.82, 1.26],
+				[-0.90, 0.66, 0.86, 1.16], [-1.50, 0.44, 0.88, 0.98], [-1.80, 0.24, 0.89, 0.90],
+			],
+			"wheels": [[1.35, 0.78, 0.22, 0.16], [-1.30, 0.80, 0.22, 0.16]],
+			"skin": {"doors": 2, "intake": true},
+			"mirrors": false, "half_width": 1.2, "height": 1.4,
+			"cockpit": Vector3(0.0, 1.04, 0.35),
+			"pods": [[2.30, 1.30, -0.95, 0.44], [-2.30, 1.30, -0.95, 0.44]],
+			"plates": [
+				["paint", [Vector2(0.25, -0.50), Vector2(1.95, -0.72), Vector2(1.95, -1.18), Vector2(0.25, -1.42)], 1.30, 0.08],
+				["paint", [Vector2(-0.25, -0.50), Vector2(-0.25, -1.42), Vector2(-1.95, -1.18), Vector2(-1.95, -0.72)], 1.30, 0.08],
+				["paint", [Vector2(-0.25, -0.50), Vector2(0.25, -0.50), Vector2(0.25, -1.42), Vector2(-0.25, -1.42)], 1.30, 0.08],
+			],
+			"fins": [
+				["trim", [Vector2(-0.45, 0.90), Vector2(-1.50, 0.90), Vector2(-1.40, 1.28), Vector2(-0.60, 1.28)], 0.05, 0.26],
+				["trim", [Vector2(-0.45, 0.90), Vector2(-1.50, 0.90), Vector2(-1.40, 1.28), Vector2(-0.60, 1.28)], 0.05, -0.26],
+			],
+			"extras": [
+				["trim", Vector3(0.0, 0.62, -2.28), Vector3(1.0, 0.66, 0.34)],     # fan duct
+				["glow", Vector3(0.0, 0.62, -2.46), Vector3(0.5, 0.24, 0.03)],     # fan glow
+				["trim", Vector3(2.08, 1.30, -0.95), Vector3(0.3, 0.1, 0.3)],      # rotor mounts
+				["trim", Vector3(-2.08, 1.30, -0.95), Vector3(0.3, 0.1, 0.3)],
+				["lamp", Vector3(0.7, 1.35, -0.62), Vector3(0.06, 0.03, 0.06)],    # wing markers
+				["lamp", Vector3(1.2, 1.35, -0.68), Vector3(0.06, 0.03, 0.06)],
+				["lamp", Vector3(-0.7, 1.35, -0.62), Vector3(0.06, 0.03, 0.06)],
+				["lamp", Vector3(-1.2, 1.35, -0.68), Vector3(0.06, 0.03, 0.06)],
+				["glow", Vector3(0.0, 0.225, 0.0), Vector3(0.9, 0.02, 2.6)],       # belly glow
+			],
+			"spot": [2.6, 20.5, 0.0],
+		},
+		{
+			# An open-wheel track car: a narrow dart of a body, a bubble canopy, four big
+			# exposed wheels on arms and twin engines behind.
+			"name": "LANCE", "kind": "track special",
+			"paint": Color(0.93, 0.93, 0.95), "glow": Color(1.0, 0.2, 0.15),
+			"slide": 11.0, "max_speed": 30.0, "accel": 14.0, "turn": 2.0, "top_ratio": 0.78,
+			"body": [
+				[2.45, 0.20, 0.20, 0.26, 0.28], [2.10, 0.34, 0.14, 0.32, 0.36], [1.40, 0.48, 0.12, 0.42, 0.47],
+				[0.60, 0.66, 0.12, 0.50, 0.55], [-0.30, 0.74, 0.12, 0.54, 0.59], [-1.10, 0.72, 0.12, 0.56, 0.61],
+				[-1.90, 0.62, 0.14, 0.54, 0.60], [-2.35, 0.50, 0.22, 0.48, 0.56],
+			],
+			"canopy": [
+				[1.10, 0.30, 0.50, 0.51], [0.75, 0.44, 0.52, 0.70], [0.20, 0.52, 0.55, 0.86], [-0.40, 0.50, 0.57, 0.88],
+				[-1.00, 0.38, 0.59, 0.76], [-1.50, 0.20, 0.60, 0.61],
+			],
+			"wheels": [[1.55, 1.04, 0.36, 0.32], [-1.55, 1.08, 0.40, 0.40]],
+			"skin": {"doors": 0, "arches": false, "vents": true, "stripe": Color(0.08, 0.08, 0.10)},
+			"mirrors": false, "half_width": 1.28, "height": 0.95,
+			"wing": [-2.25, 0.80, 1.9],
+			"extras": [
+				["alloy", Vector3(0.70, 0.30, 1.55), Vector3(0.62, 0.04, 0.07)],   # front arms
+				["alloy", Vector3(-0.70, 0.30, 1.55), Vector3(0.62, 0.04, 0.07)],
+				["alloy", Vector3(0.70, 0.42, 1.50), Vector3(0.62, 0.04, 0.07)],
+				["alloy", Vector3(-0.70, 0.42, 1.50), Vector3(0.62, 0.04, 0.07)],
+				["alloy", Vector3(0.84, 0.36, -1.55), Vector3(0.40, 0.06, 0.10)],  # rear arms
+				["alloy", Vector3(-0.84, 0.36, -1.55), Vector3(0.40, 0.06, 0.10)],
+				["paint", Vector3(0.0, 0.17, 2.42), Vector3(1.9, 0.04, 0.36)],     # front wing
+				["trim", Vector3(0.95, 0.25, 2.42), Vector3(0.04, 0.2, 0.42)],
+				["trim", Vector3(-0.95, 0.25, 2.42), Vector3(0.04, 0.2, 0.42)],
+				["paint", Vector3(0.84, 0.32, -0.25), Vector3(0.26, 0.3, 1.2)],    # side pods
+				["paint", Vector3(-0.84, 0.32, -0.25), Vector3(0.26, 0.3, 1.2)],
+				["trim", Vector3(0.84, 0.32, 0.37), Vector3(0.22, 0.24, 0.04)],    # side pod intakes
+				["trim", Vector3(-0.84, 0.32, 0.37), Vector3(0.22, 0.24, 0.04)],
+				["trim", Vector3(0.40, 0.50, -2.25), Vector3(0.46, 0.34, 0.7)],    # twin engines
+				["trim", Vector3(-0.40, 0.50, -2.25), Vector3(0.46, 0.34, 0.7)],
+				["glow", Vector3(0.40, 0.50, -2.61), Vector3(0.32, 0.2, 0.03)],
+				["glow", Vector3(-0.40, 0.50, -2.61), Vector3(0.32, 0.2, 0.03)],
+				["glow", Vector3(0.0, 0.105, 0.0), Vector3(0.7, 0.02, 3.0)],       # underglow
+			],
+			"spot": [-2.0, 21.0, 0.0],
 		},
 	]

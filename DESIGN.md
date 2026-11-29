@@ -39,6 +39,8 @@ way up from courier to owning a piece of the ward.
 - The hover car can fly anywhere over the island and sea (ceiling 320 m, airspace limit
   640 m from the centre) and set down on the water.
 - A stand-in player body with a third-person camera (C switches to first person).
+- Two more vehicles south of the apartment: PETREL, a tilt-wing flyer, and LANCE, an
+  open-wheel track car.
 
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.

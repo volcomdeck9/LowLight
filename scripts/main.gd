@@ -193,6 +193,7 @@ func _process(delta: float) -> void:
 # LOWLIGHT_CAM="x,y,z,yaw_degrees" places the player.
 # LOWLIGHT_SHOT="/path/out.png" saves a frame after 60 frames, then quits.
 # LOWLIGHT_DRIFT=1 (with LOWLIGHT_DRIVE) performs a handbrake turn first and saves after about two seconds.
+# LOWLIGHT_LOOK="x,z" faces the player toward a point; LOWLIGHT_VIEW=first uses first person on foot.
 # LOWLIGHT_TURN=degrees turns the player's body (0 faces the third-person camera).
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
 # LOWLIGHT_DRIVE=n starts in vehicle n (1 = first in vehicles.gd); with it,
@@ -214,7 +215,8 @@ func _apply_debug_camera() -> void:
 	if drive != "":
 		var car: Node3D = world.cars[clampi(int(drive) - 1, 0, world.cars.size() - 1)]
 		player.enter_vehicle.call_deferred(car)
-		var at := OS.get_environment("LOWLIGHT_CAM").split_floats(",")
+		var place := OS.get_environment("LOWLIGHT_CAM")
+		var at := place.split_floats(",") if place != "" else PackedFloat64Array()
 		if at.size() >= 4:  # with LOWLIGHT_DRIVE, LOWLIGHT_CAM places the vehicle instead
 			car.global_position = Vector3(at[0], car.global_position.y, at[2])
 			car.rotation.y = deg_to_rad(at[3])
@@ -235,6 +237,12 @@ func _apply_debug_camera() -> void:
 
 
 func _debug_screenshot() -> void:
+	if OS.get_environment("LOWLIGHT_VIEW") == "first":
+		player.third = false
+	var look := OS.get_environment("LOWLIGHT_LOOK")   # "x,z": face the player toward this point
+	if look != "":
+		var target := look.split_floats(",")
+		player.look_at(Vector3(target[0], player.global_position.y, target[1]), Vector3.UP)
 	var turn := OS.get_environment("LOWLIGHT_TURN")   # degrees: turns the player's body in third person
 	if turn != "" and player.hero != null:
 		player.hero.rotation.y = deg_to_rad(float(turn))
