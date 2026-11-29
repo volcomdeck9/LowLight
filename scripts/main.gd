@@ -23,6 +23,7 @@ const PAD_MENU_KEYS := {
 const PAD_COMPUTER_KEYS := {
 	JOY_BUTTON_LEFT_SHOULDER: KEY_TAB, JOY_BUTTON_RIGHT_SHOULDER: KEY_TAB,
 	JOY_BUTTON_X: KEY_L, JOY_BUTTON_START: KEY_SPACE,
+	JOY_BUTTON_Y: KEY_I, JOY_BUTTON_BACK: KEY_O,   # STATUS: invert Y, JET assist
 }
 
 var world: Node3D
@@ -226,13 +227,22 @@ func _input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event.is_action_pressed("jump"):
 		player.jump_pressed = true   # only a press the menus did not take
-	elif event.is_action_pressed("interact"):
+	elif event.is_action_pressed("interact") and not _weapon_hands(event):
 		player.interact()
 	elif event.is_action_pressed("camera"):
 		if player.vehicle != null:
 			player.vehicle.toggle_camera()
 		else:
 			player.toggle_view()
+
+
+## True when the interact control is doing a flight job instead: in the air, a pad's X fires
+## a missile and in JET mode the E key yaws, so neither asks to get out.
+func _weapon_hands(event: InputEvent) -> bool:
+	var car = player.vehicle
+	if car == null or not car.flyer or car.is_on_floor():
+		return false
+	return event is InputEventJoypadButton or car.jet.mode == "jet"
 
 
 func _process(delta: float) -> void:
@@ -248,6 +258,9 @@ func _process(delta: float) -> void:
 	var hint: String = world.delivery_hint(player)
 	if hint != "":
 		lines.append(hint)
+	var sortie: String = world.combat.hint(player)
+	if sortie != "":
+		lines.append(sortie)
 	var way: String = phone.waypoint_hint(player)
 	if way != "":
 		lines.append(way)
@@ -279,6 +292,8 @@ func _help_line(driving: bool, flying: bool) -> String:
 	if Game.using_pad:
 		if phone.is_open:
 			return "D-pad select   A choose   B back"
+		if flying and not player.vehicle.is_on_floor():
+			return _air_help(player.vehicle)
 		if flying:
 			if player.vehicle.in_cockpit:
 				return "%s outside view" % k.call("camera")
@@ -291,6 +306,8 @@ func _help_line(driving: bool, flying: bool) -> String:
 			k.call("sprint"), k.call("jump"), k.call("interact"), k.call("camera"), k.call("phone")]
 	if phone.is_open:
 		return "W/S select   E choose   Esc back   Tab put the phone away"
+	if flying and not player.vehicle.is_on_floor():
+		return _air_help(player.vehicle)
 	if flying:
 		if player.vehicle.in_cockpit:
 			return "C outside view"
@@ -298,6 +315,22 @@ func _help_line(driving: bool, flying: bool) -> String:
 	if driving:
 		return "WASD drive   S brake   Space handbrake (drift)   E get out"
 	return "WASD move   Shift run   Space jump   E use   C view   Tab phone   Esc free mouse"
+
+
+## The controls in the air, for HOVER or JET mode and the device in use.
+func _air_help(car) -> String:
+	var k := Game.prompt_key
+	var arms := "%s gun  %s missile  %s flares  %s target  %s view" % [k.call("fire_gun"), k.call("fire_missile"),
+		k.call("flares"), k.call("next_target"), k.call("camera")]
+	if Game.using_pad:
+		arms = "B gun  X missile  D-pad down flares, L/R target  Y view"   # the pad names, kept short
+	if car.jet.mode == "jet":
+		if Game.using_pad:
+			return "L-stick pitch/roll  RT/LT speed  LB/RB yaw  A boost  %s  R-stick look, click hover" % arms
+		return "W/S pitch   A/D roll   Q/E yaw   Shift/Ctrl speed   %s boost   %s   %s hover" % [k.call("fly_boost"), arms, k.call("fly_mode")]
+	if Game.using_pad:
+		return "L-stick steer  RT/LT thrust  A up  LB down  %s  R-stick click jet" % arms
+	return "W/S thrust   A/D turn   Space up   Shift down   %s   %s jet" % [arms, k.call("fly_mode")]
 
 
 # --- development aids -----------------------------------------------------
@@ -311,6 +344,8 @@ func _help_line(driving: bool, flying: bool) -> String:
 # LOWLIGHT_JOB=1 starts with the first contract on the board accepted.
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
 # LOWLIGHT_PHONE=1 pulls the phone up on its home screen at start; LOWLIGHT_PHONE=garage / map open its GARAGE / MAP app.
+# LOWLIGHT_FIGHT=drones|interceptors|gunship|n starts in the air in JET mode (HALCYON over the sea east of
+# the city unless LOWLIGHT_DRIVE picks the aircraft) with that encounter, or a mixed swarm of n, ahead.
 # LOWLIGHT_DRIVE=n starts in vehicle n (1 = first in vehicles.gd); with it,
 # LOWLIGHT_ALT=metres starts an aircraft in the air and LOWLIGHT_VIEW=chase
 # starts it in the chase view.
@@ -339,6 +374,16 @@ func _apply_debug_camera() -> void:
 	if OS.get_environment("LOWLIGHT_JOB") != "":   # start with a contract accepted
 		world.accept_offer.call_deferred(0)
 	var drive := OS.get_environment("LOWLIGHT_DRIVE")
+	var fight := OS.get_environment("LOWLIGHT_FIGHT")
+	if fight != "" and drive == "":
+		var craft: Node3D = world.cars[10]
+		player.enter_vehicle.call_deferred(craft)
+		craft.global_position = Vector3(300.0, 90.0, 100.0)
+		craft.rotation.y = PI / 2.0
+		if OS.get_environment("LOWLIGHT_VIEW") == "chase":
+			craft.toggle_camera.call_deferred()
+	if fight != "":
+		(func() -> void: world.combat.instant(fight)).call_deferred()
 	if drive != "":
 		var car: Node3D = world.cars[clampi(int(drive) - 1, 0, world.cars.size() - 1)]
 		player.enter_vehicle.call_deferred(car)

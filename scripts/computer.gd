@@ -39,6 +39,9 @@ const CARD_GAP := 20.0
 const CARD_TOP := 478.0
 const BETS := [5, 10, 25, 50]
 const MODULES := ["status", "jobs", "poker"]
+const COMBAT_ROW := 3      # the combat contract sits under the three courier offers on JOBS
+const ROW_PITCH := 118.0
+const ROW_HEIGHT := 104.0
 
 var mode := "status"
 var world: Node3D          # set by main.gd; the JOBS module reads its contract offers
@@ -91,6 +94,12 @@ func handle_input(event: InputEvent) -> void:
 			return
 		if key == KEY_L:
 			Game.pay_lease()
+		elif key == KEY_I:
+			Game.invert_y = not Game.invert_y
+			Game.save_game()
+		elif key == KEY_O:
+			Game.flight_assist = not Game.flight_assist
+			Game.save_game()
 	elif mode == "jobs":
 		if key == KEY_E or key == KEY_ESCAPE:
 			close()
@@ -98,9 +107,15 @@ func handle_input(event: InputEvent) -> void:
 		if key == KEY_W or key == KEY_UP:
 			pick = maxi(0, pick - 1)
 		elif key == KEY_S or key == KEY_DOWN:
-			pick = mini(2, pick + 1)
-		var chosen := key - KEY_1 if key >= KEY_1 and key <= KEY_3 else (pick if key == KEY_ENTER or key == KEY_KP_ENTER else -1)
-		if chosen >= 0 and world != null:
+			pick = mini(COMBAT_ROW, pick + 1)
+		var chosen := key - KEY_1 if key >= KEY_1 and key <= KEY_4 else (pick if key == KEY_ENTER or key == KEY_KP_ENTER else -1)
+		if chosen == COMBAT_ROW and world != null:
+			if Game.sortie >= 0:
+				note = "FINISH THE COMBAT CONTRACT YOU HAVE FIRST"
+			elif world.accept_sortie():
+				close()
+				return
+		elif chosen >= 0 and world != null:
 			if Game.has_parcel:
 				note = "DELIVER THE PARCEL YOU HAVE FIRST"
 			elif world.accept_offer(chosen):
@@ -327,21 +342,24 @@ func _draw_status() -> void:
 		["RANK", "%s   fees x%.2f" % [Game.rank_title(), Game.pay_scale()], CYAN],
 		["DELIVERIES", "%d completed" % Game.deliveries + ("" if next == 0 else "   %d to next rank" % next), FG],
 		["BEST DRIFT", "%d pts" % Game.best_drift, FG],
+		["AIR COMBAT", "%d contracts won   %d machines downed" % [Game.sorties_won, Game.kills], FG],
+		["FLIGHT", "[%s] invert Y: %s     [%s] JET assist: %s" % ["Y" if Game.using_pad else "I", "ON" if Game.invert_y else "OFF",
+			"BACK" if Game.using_pad else "O", "ON" if Game.flight_assist else "OFF"], CYAN],
 	]
 	for i in rows.size():
-		var at := p + Vector2(0, 40 * i)
+		var at := p + Vector2(0, 34 * i)
 		_t(MONO, at, rows[i][0], 15, MUTE)
 		_t(MONO, at + Vector2(200, 0), rows[i][1], 20, rows[i][2])
 		draw_line(at + Vector2(0, 13), at + Vector2(MAIN.size.x - 60, 13), LINE)
 
 	# The goal: buy the place outright.
-	var g := p + Vector2(0, 296)
+	var g := p + Vector2(0, 318)
 	_t(MONO, g, "L E A S E   B U Y - O U T", 13, CYAN2)
 	_t(MONO, g + Vector2(0, 30), "%d / %d cr" % [Game.lease_paid, Game.LEASE_TOTAL], 20, AMBER)
 	_meter(g + Vector2(200, 16), float(Game.lease_paid) / float(Game.LEASE_TOTAL), AMBER, 24)
 	_t(MONO, g + Vector2(0, 58), "OWNED. NO RENT." if Game.owns_home() else "[%s] pay an instalment of %d cr. Paid in full, the rent stops." % ["X" if Game.using_pad else "L", Game.LEASE_STEP], 15, GREEN if Game.owns_home() else FG)
 
-	var n := p + Vector2(0, 400)
+	var n := p + Vector2(0, 410)
 	_t(MONO, n, "N O T I C E S", 13, CYAN2)
 	var notices := [
 		["WORK", CYAN, "Contracts on the JOBS module, or any amber terminal."],
@@ -365,7 +383,7 @@ func _draw_jobs() -> void:
 	var offers: Array = world.offers if world != null else []
 	for i in offers.size():
 		var job: Dictionary = offers[i]
-		var r := Rect2(p + Vector2(0, 60 + 150 * i), Vector2(MAIN.size.x - 60, 132))
+		var r := Rect2(p + Vector2(0, 60 + ROW_PITCH * i), Vector2(MAIN.size.x - 60, ROW_HEIGHT))
 		_module(r, 12.0, Color(1, 1, 1, 0.03), LINE2 if Game.has_parcel else AMBER, 1.0)
 		if Game.using_pad and i == pick:
 			_module(r, 12.0, Color(AMBER, 0.12), MAGENTA, 3.0)
@@ -373,14 +391,37 @@ func _draw_jobs() -> void:
 		_t(HEAD, r.position + Vector2(34 + w, 38), str(job["drop"].name), 26, FG)
 		var high: bool = job["drop"].position.y > 20.0
 		_pill(r.position + Vector2(r.size.x - 150, 16), "AIR ONLY" if high else "STREET", MAGENTA if high else CYAN)
-		_t(MONO, r.position + Vector2(18, 78), "DISTANCE", 12, MUTE)
-		_t(MONO, r.position + Vector2(18, 104), "%d m" % int(job["dist"]), 20, FG)
-		_t(MONO, r.position + Vector2(200, 78), "FEE", 12, MUTE)
-		_t(MONO, r.position + Vector2(200, 104), "%d cr" % job["pay"], 20, AMBER)
-		_t(MONO, r.position + Vector2(380, 78), "EXPRESS BONUS", 12, MUTE)
-		_t(MONO, r.position + Vector2(380, 104), "+%d cr inside %d s" % [job["bonus"], int(job["time"])], 20, GREEN)
+		_t(MONO, r.position + Vector2(18, 66), "DISTANCE", 12, MUTE)
+		_t(MONO, r.position + Vector2(18, 90), "%d m" % int(job["dist"]), 20, FG)
+		_t(MONO, r.position + Vector2(200, 66), "FEE", 12, MUTE)
+		_t(MONO, r.position + Vector2(200, 90), "%d cr" % job["pay"], 20, AMBER)
+		_t(MONO, r.position + Vector2(380, 66), "EXPRESS BONUS", 12, MUTE)
+		_t(MONO, r.position + Vector2(380, 90), "+%d cr inside %d s" % [job["bonus"], int(job["time"])], 20, GREEN)
+	_draw_combat_row(p + Vector2(0, 60 + ROW_PITCH * COMBAT_ROW))
 	if note != "":
-		_t(MONO, p + Vector2(0, 530), note, 16, BAD)
+		_t(MONO, p + Vector2(0, 556), note, 16, BAD)
+
+
+## The combat contract: a fight with unmanned machines somewhere off the coast, flown in an aircraft.
+func _draw_combat_row(at: Vector2) -> void:
+	if world == null or world.combat == null:
+		return
+	var fight = world.combat
+	var r := Rect2(at, Vector2(MAIN.size.x - 60, ROW_HEIGHT))
+	var taken := Game.sortie >= 0
+	_module(r, 12.0, Color(MAGENTA, 0.05), LINE2 if taken else MAGENTA, 1.0)
+	if Game.using_pad and pick == COMBAT_ROW:
+		_module(r, 12.0, Color(MAGENTA, 0.12), MAGENTA, 3.0)
+	var w := _pill(r.position + Vector2(18, 16), "%d" % (COMBAT_ROW + 1), MAGENTA, true, 18)
+	var shown: Dictionary = fight.ENCOUNTERS[Game.sortie] if taken else fight.offer
+	_t(HEAD, r.position + Vector2(34 + w, 38), str(shown["title"]), 26, FG)
+	_pill(r.position + Vector2(r.size.x - 150, 16), "ACCEPTED" if taken else "AIR COMBAT", AMBER if taken else MAGENTA)
+	_t(MONO, r.position + Vector2(18, 66), "TARGETS", 12, MUTE)
+	_t(MONO, r.position + Vector2(18, 90), str(shown["brief"]), 17, FG)
+	_t(MONO, r.position + Vector2(560, 66), "BOUNTY", 12, MUTE)
+	_t(MONO, r.position + Vector2(560, 90), "%d cr" % (Game.sortie_pay if taken else int(shown["pay"])), 20, AMBER)
+	_t(MONO, r.position + Vector2(680, 66), "RISK", 12, MUTE)
+	_t(MONO, r.position + Vector2(680, 90), "repairs", 17, BAD)
 
 
 func _draw_poker() -> void:
@@ -481,7 +522,7 @@ func _draw_keys() -> void:
 	if mode == "status":
 		keys = "[L] PAY LEASE INSTALMENT     [TAB] NEXT MODULE     [E] / [ESC] LOG OFF"
 	elif mode == "jobs":
-		keys = "[1] [2] [3] ACCEPT CONTRACT     [TAB] NEXT MODULE     [E] / [ESC] LOG OFF"
+		keys = "[1]-[4] ACCEPT CONTRACT     [TAB] NEXT MODULE     [E] / [ESC] LOG OFF"
 	if mode == "poker":
 		match poker.state:
 			"bet":

@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## Space and gets out with E. The camera follows from behind while driving.
 
 const Tex := preload("res://scripts/textures.gd")
+const Flight := preload("res://scripts/flight.gd")
 
 const REVERSE_SPEED := 7.0
 const BRAKE := 22.0
@@ -65,6 +66,7 @@ var in_cockpit := false
 var pods: Array[Node3D] = []
 var fold := 1.0           # 1 = pods upright as wheels, 0 = pods flat as lift thrusters
 var ground_speed := 18.0  # top speed of a hover vehicle while rolling on its pods
+var jet                   # flight.gd: JET mode and the disabled fall (aircraft only)
 
 var speed := 0.0           # along the nose, signed
 var vel := Vector3.ZERO    # momentum on the ground plane; differs from the nose when sliding
@@ -114,6 +116,8 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	hill = spec.get("hill", 0.42)
 	rough = spec.get("rough", 0.3)
 	_top_ratio = spec.get("top_ratio", 0.8)
+	if flyer:
+		jet = Flight.new(self, spec.get("jet", {}))
 
 	var body: Array = spec["body"]
 	var canopy: Array = spec["canopy"]
@@ -558,11 +562,11 @@ func heading() -> int:
 
 
 func bank() -> float:
-	return shell.rotation.z
+	return jet.bank() if jet != null and jet.active() else shell.rotation.z
 
 
 func pitch() -> float:
-	return shell.rotation.x
+	return jet.pitch() if jet != null and jet.active() else shell.rotation.x
 
 
 ## A clear spot beside the vehicle for the driver to step out to.
@@ -887,6 +891,8 @@ func _sag(n: Vector3, forward: Vector3) -> float:
 ## is left, so it can be set down anywhere flat, rooftops included.
 ## W/S thrust, A/D turn, Space climb, Shift descend.
 func _fly(delta: float) -> void:
+	if jet.step(delta):   # JET mode and the disabled fall are flown by flight.gd
+		return
 	var throttle := 0.0
 	var steer := 0.0
 	var lift := 0.0

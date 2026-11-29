@@ -26,6 +26,8 @@ const GREEN_DIM := Color(0.12, 0.42, 0.26)
 const SKY := Color(0.30, 0.62, 0.92)
 const EARTH := Color(0.50, 0.30, 0.12)
 const RADAR_RANGE := 320.0
+const COMBAT_RANGE := 1200.0       # the scope zooms out while machines are about
+const HOSTILE := Color(1.0, 0.3, 0.22)
 const PER_DEGREE := 240.0 / 78.0   # pixels per degree in the cockpit camera's view
 
 const RADAR := Vector2i(62, 200)
@@ -267,6 +269,7 @@ func _draw() -> void:
 	# The low-resolution viewport is 320 x 240 at the default window size; scale if it is not.
 	draw_set_transform(Vector2.ZERO, 0.0, size / Vector2(W, H))
 	_glass()
+	_combat_glass()
 	draw_texture(art, Vector2.ZERO)
 	_lamps()
 	_radar()
@@ -345,6 +348,90 @@ func _glass() -> void:
 		_text(at.x, at.y + 8.0, "%dM" % int(dist), AMBER, true)
 
 
+## Combat on the glass: target box, lock diamond, lead pipper, an edge arrow to an off-screen
+## target, the weapons and armour line, warnings and the kill tick. All whole pixels.
+func _combat_glass() -> void:
+	var fight = craft.world.combat
+	if fight == null or craft.is_on_floor():
+		return
+	var a = fight.airframe(craft)
+	var m = a.mount
+	var blink := fmod(clock, 0.4) < 0.24
+	# Armour and weapons, top left of the glass; mode top right.
+	_text(58, 40, "HUL", GREEN_DIM)
+	_pip_bar(72, 40, a.hull / a.hull_max, RED if a.hull < a.hull_max * 0.3 else GREEN)
+	_text(58, 47, "SHD", GREEN_DIM)
+	_pip_bar(72, 47, a.shield / maxf(a.shield_max, 1.0), CYAN)
+	_text(58, 54, "GUN", RED if m.jammed else GREEN_DIM)
+	_pip_bar(72, 54, m.heat, RED if m.jammed else AMBER)
+	_text(58, 61, "BST", GREEN_DIM)
+	_pip_bar(72, 61, craft.jet.fuel, MAGENTA if craft.jet.boost_lock else GREEN)
+	_text(58, 68, "M%d F%d" % [int(m.ammo.get("missile", 0)), int(m.ammo.get("flare", 0))], AMBER)
+	_text(250, 40, "JET" if craft.jet.mode == "jet" else "HVR", GREEN)
+	if a.flash > 0.0:
+		_text(250, 47, "HIT", RED)
+	var warn: Vector2 = fight.warnings()
+	if warn.x > 0 and blink:
+		_text(160, 76, "MISSILE", RED, true)
+	elif warn.x == 0 and warn.y > 0.5:
+		_text(160, 76, "LOCKED ON", AMBER, true)
+	if fight.splash_clock > 0.0:
+		_text(160, 84, fight.splash, GREEN, true)
+	var eye: Camera3D = craft.cockpit_cam
+	for b in fight.bogeys:
+		if b == fight.target or eye.is_position_behind(b.global_position):
+			continue
+		var q := eye.unproject_position(b.global_position)
+		_line(q + Vector2(-2, 2), q + Vector2(0, -2), AMBER)
+		_line(q + Vector2(0, -2), q + Vector2(2, 2), AMBER)
+		_line(q + Vector2(-2, 2), q + Vector2(2, 2), AMBER)
+	var t = fight.target
+	if t == null or not is_instance_valid(t):
+		return
+	var dist: float = t.global_position.distance_to(craft.global_position)
+	var on := not eye.is_position_behind(t.global_position)
+	var p := eye.unproject_position(t.global_position) if on else Vector2.ZERO
+	if not on or not Rect2(30, 30, 260, 128).has_point(p):
+		var local: Vector3 = eye.global_transform.basis.inverse() * (t.global_position - eye.global_position)
+		var d := Vector2(local.x, -local.y).normalized()
+		var tip := Vector2(160, 96) + Vector2(d.x * 96.0, d.y * 52.0)
+		var side := Vector2(-d.y, d.x)
+		_line(tip + d * 4.0, tip + side * 3.0, MAGENTA)
+		_line(tip + d * 4.0, tip - side * 3.0, MAGENTA)
+		_line(tip + side * 3.0, tip - side * 3.0, MAGENTA)
+		_text(tip.x, tip.y + 6.0, "%d" % int(dist), MAGENTA, true)
+		return
+	var tone: Color = MAGENTA if fight.locked else AMBER
+	var half := clampf(220.0 / maxf(dist, 1.0), 4.0, 14.0)
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			var corner: Vector2 = p + Vector2(sx, sy) * half
+			_line(corner, corner - Vector2(sx * 2.0, 0), tone)
+			_line(corner, corner - Vector2(0, sy * 2.0), tone)
+	_text(p.x + half + 2.0, p.y - half, "%d" % int(dist), tone)
+	_pip_bar(int(p.x - 6.0), int(p.y + half + 2.0), t.hp / float(t.spec["hp"]), tone, 3)
+	if fight.lock > 0.0:
+		var share: float = clampf(fight.lock / float(fight.weapons.WEAPONS["missile"]["lock_time"]), 0.0, 1.0)
+		var r := roundf(lerpf(half * 2.6, half * 1.4, share))
+		for k in 4:
+			var v := Vector2(0, -r).rotated(TAU * float(k) / 4.0)
+			_line(p + v, p + v.rotated(TAU / 4.0), tone)
+		if fight.locked:
+			_text(p.x, p.y + r + 2.0, "LOCK", MAGENTA, true)
+	var lead: Vector3 = fight.lead_point()
+	if lead != Vector3.INF and dist < 900.0 and not eye.is_position_behind(lead):
+		var q := eye.unproject_position(lead)
+		_ring(q, 3.0, GREEN)
+		_px(q.x, q.y, GREEN)
+
+
+## A bar of four three-pixel pips (or `pips` of them), filled to `value`.
+func _pip_bar(x: int, y: int, value: float, c: Color, pips := 4) -> void:
+	var lit := int(ceil(clampf(value, 0.0, 1.0) * float(pips) - 0.01))
+	for i in pips:
+		draw_rect(Rect2(x + i * 4, y + 1, 3, 3), c if i < lit else GREEN_DIM.darkened(0.5))
+
+
 func _ladder(x: float, value: float, left: bool) -> void:
 	var s := -1.0 if left else 1.0
 	_line(Vector2(x, 90), Vector2(x, 150), GREEN)
@@ -373,6 +460,10 @@ func _lamps() -> void:
 		[craft.fold < 0.5, CYAN],                                    # pods in flight position
 		[Game.has_parcel and Game.parcel_clock > 0.0, GREEN],        # express clock running
 	]
+	var fight = craft.world.combat
+	if fight != null and fight.warnings().x > 0 and blink:
+		draw_rect(Rect2(5, 181, 8, 6), RED)                          # missile warning, top left button
+		draw_rect(Rect2(5, 181, 8, 1), RED.lightened(0.4))
 	for i in lamps.size():
 		var tone: Color = lamps[i][1]
 		draw_rect(Rect2(134 + i * 11, 165, 8, 4), tone if lamps[i][0] else tone.darkened(0.78))
@@ -397,21 +488,30 @@ func _radar() -> void:
 	_line(c + Vector2(0, -2), c + Vector2(2, 2), Color.WHITE)
 
 	var world = craft.world
+	var fight = world.combat
+	var reach := COMBAT_RANGE if fight != null and not fight.bogeys.is_empty() else RADAR_RANGE
 	var blips: Array = [[world.APT + Vector3(12.5, 0, 0), CYAN], [Vector3(126, 0, 126), MAGENTA]]
 	if world.target_drop != null and Game.has_parcel:
 		blips.append([world.target_drop.global_position, AMBER])
+	if fight != null:
+		for b in fight.bogeys:
+			blips.append([b.global_position, Color.WHITE if b == fight.target and fmod(clock, 0.5) < 0.25 else HOSTILE])
 	for b in blips:
 		var p: Vector3 = b[0]
 		var dist := Vector2(p.x - craft.global_position.x, p.z - craft.global_position.z).length()
 		var a := deg_to_rad(_bearing_to(p) - 90.0)
-		var at := c + Vector2(cos(a), sin(a)) * minf(dist / RADAR_RANGE, 1.0) * 17.0
+		var at := c + Vector2(cos(a), sin(a)) * minf(dist / reach, 1.0) * 17.0
 		var tone: Color = b[1]
 		if tone == AMBER and fmod(clock, 0.5) < 0.25:
 			tone = Color.WHITE
-		draw_rect(Rect2(floorf(at.x) - 1, floorf(at.y) - 1, 3, 3), tone)
+		if tone == HOSTILE or tone == Color.WHITE and b[0] != Vector3(126, 0, 126):
+			draw_rect(Rect2(floorf(at.x) - 1, floorf(at.y), 3, 1), tone)     # hostiles: a small cross
+			draw_rect(Rect2(floorf(at.x), floorf(at.y) - 1, 1, 3), tone)
+		else:
+			draw_rect(Rect2(floorf(at.x) - 1, floorf(at.y) - 1, 3, 3), tone)
 	# Read-outs down the sides of the screen.
 	_text(26, 183, "RNG", GREEN_DIM)
-	_text(26, 190, "%d" % int(RADAR_RANGE), GREEN)
+	_text(26, 190, "%d" % int(reach), GREEN)
 	_text(84, 183, "HDG", GREEN_DIM)
 	_text(84, 190, "%03d" % craft.heading(), GREEN)
 	if world.target_drop != null and Game.has_parcel:
@@ -498,9 +598,12 @@ func _gauges() -> void:
 
 ## The plate along the bottom: the craft's name and what it is doing.
 func _plate() -> void:
-	var status := "FLIGHT"
-	var tone := CYAN
-	if craft.can_exit():
+	var status := "JET" if craft.jet.mode == "jet" else "FLIGHT"
+	var tone := GREEN if craft.jet.mode == "jet" else CYAN
+	if craft.jet.mode == "down":
+		status = "SYSTEMS DOWN"
+		tone = RED
+	elif craft.can_exit():
 		status = "LANDED - %s OUT" % Game.prompt_key("interact").to_upper()
 		tone = GREEN
 	elif craft.global_position.y >= craft.CEILING - 1.0:
@@ -508,7 +611,7 @@ func _plate() -> void:
 		tone = MAGENTA
 	elif craft.is_on_floor():
 		status = "%s - LIFT OFF" % Game.prompt_key("jump").to_upper()
-	elif absf(craft.speed) < 3.0:
+	elif absf(craft.speed) < 3.0 and craft.jet.mode == "hover":
 		status = "HOVER"
 		tone = AMBER
 	_text(160, 234, status, tone, true)

@@ -13,7 +13,10 @@ const CYAN := Color("4fd6e8")
 const AMBER := Color("f2b441")
 const GREEN := Color("4dffb0")
 const MAGENTA := Color("ff3d9a")
+const RED := Color("ff4b3a")
 const PANEL := Color(0.02, 0.03, 0.06, 0.55)
+const AIM_AHEAD := 400.0    # m ahead of the nose the gun cross sits
+const BLINK := 0.4          # s per warning blink cycle (2.5 a second)
 const TICK := 30.0          # pixels per 10 degrees on the heading tape
 
 var craft = null
@@ -85,15 +88,19 @@ func _readout(pos: Vector2, label: String, value: String, unit: String, colour: 
 
 
 func _status() -> Array:
+	if craft.jet.mode == "down":
+		return ["SYSTEMS DOWN", RED]
 	if craft.can_exit():
 		return ["LANDED   [%s] GET OUT" % Game.prompt_key("interact").to_upper(), GREEN]
 	if craft.global_position.y >= craft.CEILING - 1.0:
 		return ["CEILING", MAGENTA]
 	if craft.is_on_floor():
 		return ["WHEELS DOWN   [%s] LIFT OFF" % Game.prompt_key("jump").to_upper(), CYAN]
+	if craft.jet.mode == "jet":
+		return ["JET   [%s] HOVER" % Game.prompt_key("fly_mode").to_upper(), GREEN]
 	if absf(craft.speed) < 3.0:
-		return ["HOVER", AMBER]
-	return ["FLIGHT", CYAN]
+		return ["HOVER   [%s] JET" % Game.prompt_key("fly_mode").to_upper(), AMBER]
+	return ["HOVER FLIGHT   [%s] JET" % Game.prompt_key("fly_mode").to_upper(), CYAN]
 
 
 func _draw() -> void:
@@ -114,6 +121,135 @@ func _draw() -> void:
 			var a := Vector2(cx + 420.0, cy)
 			draw_colored_polygon(PackedVector2Array([a + Vector2(-9, -d * 8), a + Vector2(9, -d * 8), a + Vector2(0, d * 10)]), GREEN)
 		_text(MONO, Vector2(0.0, size.y - 120.0), status[0], 18, status[1], HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	_combat(cx)
+
+
+# --- combat symbology ----------------------------------------------------------------------
+
+## Where a world point lands on this layer, or null behind the camera.
+func _screen(p: Vector3) -> Variant:
+	var eye: Camera3D = craft.cam
+	if eye.is_position_behind(p):
+		return null
+	var at := eye.unproject_position(p)
+	return at * (size / eye.get_viewport().get_visible_rect().size)
+
+
+func _combat(cx: float) -> void:
+	var fight = craft.world.combat
+	if fight == null:
+		return
+	var a = fight.airframe(craft)
+	var airborne: bool = not craft.is_on_floor()
+	if a.flash > 0.0:   # hit: the frame's edges go red for a moment (edges only, never the whole screen)
+		var edge := Color(RED, a.flash / fight.HIT_FLASH * 0.5)
+		for r in [Rect2(0, 0, size.x, 10 * k), Rect2(0, size.y - 10 * k, size.x, 10 * k), Rect2(0, 0, 10 * k, size.y), Rect2(size.x - 10 * k, 0, 10 * k, size.y)]:
+			draw_rect(r, edge)
+	_arms_panel(a)
+	if not airborne:
+		return
+	var nose: Vector3 = fight.player_nose()
+	var cross: Variant = _screen(craft.global_position + nose * AIM_AHEAD)
+	if cross != null:
+		var c: Vector2 = cross
+		draw_arc(c, 14 * k, 0, TAU, 20, Color(GREEN, 0.9), 2.0)
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			draw_line(c + d * 18 * k, c + d * 28 * k, Color(GREEN, 0.9), 2.0)
+	for b in fight.bogeys:
+		if b != fight.target:
+			var at: Variant = _screen(b.global_position)
+			if at != null:
+				var p: Vector2 = at
+				draw_polyline(PackedVector2Array([p + Vector2(-7, 6) * k, p + Vector2(0, -7) * k, p + Vector2(7, 6) * k, p + Vector2(-7, 6) * k]), Color(AMBER, 0.8), 2.0)
+	_target(fight, cx)
+	var warn: Vector2 = fight.warnings()
+	var blink := fmod(clock, BLINK) < BLINK * 0.6
+	if warn.x > 0 and blink:
+		_text(HEAD, Vector2(0.0, 132.0 * k), "MISSILE", 30, RED, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	elif warn.x == 0 and warn.y > 0.5:
+		_text(HEAD, Vector2(0.0, 132.0 * k), "LOCKED ON", 24, AMBER, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	if fight.splash_clock > 0.0:
+		_text(HEAD, Vector2(0.0, 300.0 * k), fight.splash, 30, GREEN, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+## The selected target: a box with range, kind and health, the lock diamond, the lead pipper,
+## or an arrow at the edge of the screen pointing the way to turn.
+func _target(fight, cx: float) -> void:
+	var t = fight.target
+	if t == null or not is_instance_valid(t):
+		return
+	var dist: float = t.global_position.distance_to(craft.global_position)
+	var at: Variant = _screen(t.global_position)
+	var inside := at != null and Rect2(Vector2.ZERO, size).grow(-30 * k).has_point(at)
+	if not inside:
+		_edge_arrow(t.global_position, cx)
+		return
+	var p: Vector2 = at
+	var half := clampf(900.0 / maxf(dist, 1.0), 14.0, 60.0) * k
+	var tone: Color = MAGENTA if fight.locked else AMBER
+	var leg := half * 0.5
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			var corner := p + Vector2(sx, sy) * half
+			draw_line(corner, corner - Vector2(sx * leg, 0), tone, 2.5)
+			draw_line(corner, corner - Vector2(0, sy * leg), tone, 2.5)
+	_text(MONO, p + Vector2(half + 6 * k, -half + 12 * k), "%dM" % int(dist), 14, tone)
+	_text(MONO, p + Vector2(half + 6 * k, -half + 28 * k), str(t.spec["label"]), 12, Color(tone, 0.8))
+	var bar := Rect2(p + Vector2(-half, half + 6 * k), Vector2(half * 2.0, 5 * k))
+	draw_rect(bar, PANEL)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(t.hp / float(t.spec["hp"]), 0.0, 1.0), bar.size.y)), tone)
+	# Lock: a diamond closing in on the box as the lock builds, solid once locked.
+	if fight.lock > 0.0:
+		var lock_time: float = fight.weapons.WEAPONS["missile"]["lock_time"]
+		var share: float = clampf(fight.lock / lock_time, 0.0, 1.0)
+		var r := lerpf(half * 2.6, half * 1.25, share)
+		var pts := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0), p + Vector2(0, -r)])
+		draw_polyline(pts, tone, 3.0 if fight.locked else 1.5)
+		if fight.locked:
+			_text(HEAD, p + Vector2(-40 * k, -r - 8 * k), "LOCK", 18, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, 80 * k)
+	var lead: Vector3 = fight.lead_point()
+	var pip: Variant = _screen(lead) if lead != Vector3.INF and dist < 900.0 else null
+	if pip != null:
+		var q: Vector2 = pip
+		draw_arc(q, 7 * k, 0, TAU, 12, GREEN, 2.0)
+		draw_rect(Rect2(q - Vector2(1.5, 1.5) * k, Vector2(3, 3) * k), GREEN)
+
+
+func _edge_arrow(p: Vector3, cx: float) -> void:
+	var eye: Camera3D = craft.cam
+	var local: Vector3 = eye.global_transform.basis.inverse() * (p - eye.global_position)
+	var dir := Vector2(local.x, -local.y)
+	if dir.length() < 0.001:
+		dir = Vector2(0, 1)
+	dir = dir.normalized()
+	var centre := Vector2(cx, size.y / 2.0)
+	var tip := centre + Vector2(dir.x * (size.x / 2.0 - 60 * k), dir.y * (size.y / 2.0 - 60 * k))
+	var side := Vector2(-dir.y, dir.x)
+	draw_colored_polygon(PackedVector2Array([tip + dir * 18 * k, tip + side * 12 * k, tip - side * 12 * k]), AMBER)
+	var dist: float = p.distance_to(craft.global_position)
+	_text(MONO, tip - dir * 28 * k + Vector2(-40, 5) * k, "%dM" % int(dist), 14, AMBER, HORIZONTAL_ALIGNMENT_CENTER, 80 * k)
+
+
+## Bottom-left: hull and shield, gun heat, missiles, flares, boost.
+func _arms_panel(a) -> void:
+	var r := Rect2(Vector2(24 * k, size.y - 250 * k), Vector2(230 * k, 120 * k))
+	draw_rect(r, PANEL)
+	draw_rect(Rect2(r.position, Vector2(3, r.size.y)), CYAN)
+	var x := r.position.x + 14 * k
+	var y := r.position.y + 22 * k
+	var m = a.mount
+	_meter(Vector2(x, y), "HULL", a.hull / a.hull_max, RED if a.hull < a.hull_max * 0.3 else GREEN)
+	_meter(Vector2(x, y + 20 * k), "SHLD", a.shield / maxf(a.shield_max, 1.0), CYAN)
+	_meter(Vector2(x, y + 40 * k), "HOT" if m.jammed else "GUN", m.heat, RED if m.jammed else AMBER)
+	_meter(Vector2(x, y + 60 * k), "BST", craft.jet.fuel, MAGENTA if craft.jet.boost_lock else CYAN)
+	_text(MONO, Vector2(x, y + 86 * k), "MSL %d   FLR %d" % [int(m.ammo.get("missile", 0)), int(m.ammo.get("flare", 0))], 15, AMBER)
+
+
+func _meter(pos: Vector2, label: String, value: float, colour: Color) -> void:
+	_text(MONO, pos + Vector2(0, 4 * k), label, 12, Color(colour, 0.8))
+	var bar := Rect2(pos + Vector2(48 * k, -6 * k), Vector2(150 * k, 9 * k))
+	draw_rect(bar, Color(0, 0, 0, 0.5))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(value, 0.0, 1.0), bar.size.y)), colour)
 
 
 # --- shared ------------------------------------------------------------------------

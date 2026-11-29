@@ -33,6 +33,16 @@ var parcel_bonus := 0     # extra paid if the parcel arrives before the express 
 var parcel_clock := 0.0   # seconds left on the express clock
 var paused := false
 
+# Air combat (combat.gd). A sortie is an accepted combat contract: the index of its entry in
+# combat.gd's ENCOUNTERS, or -1 for none.
+var sortie := -1
+var sortie_pay := 0
+var sorties_won := 0
+var kills := 0
+# Flight settings (flight.gd), saved with the game.
+var invert_y := false        # pushing the stick forward lifts the nose
+var flight_assist := true    # JET mode rolls back to wings-level when the stick is let go
+
 
 func _ready() -> void:
 	_setup_input()
@@ -57,13 +67,31 @@ const BINDINGS := {
 	"camera": {"key": KEY_C, "pad": [JOY_BUTTON_Y]},
 	"phone": {"key": KEY_TAB, "pad": [JOY_BUTTON_DPAD_UP, JOY_BUTTON_BACK]},
 	"ui_cancel": {"key": KEY_ESCAPE, "pad": [JOY_BUTTON_START]},
+	# Aircraft only. JET mode flies on these (flight.gd); HOVER keeps the driving actions above.
+	"fly_pitch_down": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0]]},
+	"fly_pitch_up": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},
+	"fly_roll_left": {"key": KEY_A, "pad": [[JOY_AXIS_LEFT_X, -1.0]]},
+	"fly_roll_right": {"key": KEY_D, "pad": [[JOY_AXIS_LEFT_X, 1.0]]},
+	"fly_yaw_left": {"key": KEY_Q, "pad": [JOY_BUTTON_LEFT_SHOULDER]},
+	"fly_yaw_right": {"key": KEY_E, "pad": [JOY_BUTTON_RIGHT_SHOULDER]},
+	"fly_throttle": {"key": KEY_SHIFT, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
+	"fly_brake": {"key": KEY_CTRL, "pad": [[JOY_AXIS_TRIGGER_LEFT, 1.0]]},
+	"fly_boost": {"key": KEY_SPACE, "pad": [JOY_BUTTON_A, JOY_BUTTON_LEFT_STICK]},
+	"fly_mode": {"key": KEY_F, "pad": [JOY_BUTTON_RIGHT_STICK]},
+	# Weapons (combat.gd), in either mode while airborne. "mouse" adds a mouse button.
+	"fire_gun": {"key": KEY_J, "mouse": MOUSE_BUTTON_LEFT, "pad": [JOY_BUTTON_B]},
+	"fire_missile": {"key": KEY_K, "mouse": MOUSE_BUTTON_RIGHT, "pad": [JOY_BUTTON_X]},
+	"flares": {"key": KEY_X, "pad": [JOY_BUTTON_DPAD_DOWN]},
+	"next_target": {"key": KEY_R, "pad": [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]},
 }
 const STICK_DEADZONE := 0.25
 const BUTTON_NAMES := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
 	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_LEFT_STICK: "L-stick click",
 	JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start",
+	JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_RIGHT: "D-pad L/R", JOY_BUTTON_RIGHT_STICK: "R-stick click",
 }
+const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB"}
 const AXIS_NAMES := {
 	JOY_AXIS_LEFT_X: "L-stick", JOY_AXIS_LEFT_Y: "L-stick", JOY_AXIS_RIGHT_X: "R-stick", JOY_AXIS_RIGHT_Y: "R-stick",
 	JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT",
@@ -84,6 +112,10 @@ func _setup_input() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = binding["key"]
 			InputMap.action_add_event(action, ev)
+		if binding.has("mouse"):
+			var click := InputEventMouseButton.new()
+			click.button_index = binding["mouse"]
+			InputMap.action_add_event(action, click)
 		for input in binding["pad"]:
 			if input is Array:
 				var motion := InputEventJoypadMotion.new()
@@ -101,6 +133,8 @@ func _setup_input() -> void:
 func prompt_key(action: String) -> String:
 	var binding: Dictionary = BINDINGS[action]
 	if not using_pad:
+		if binding.has("mouse"):
+			return "%s/%s" % [MOUSE_NAMES[binding["mouse"]], OS.get_keycode_string(binding["key"])]
 		return OS.get_keycode_string(binding["key"])
 	var input = binding["pad"][0]
 	return AXIS_NAMES[input[0]] if input is Array else BUTTON_NAMES[input]
@@ -228,6 +262,8 @@ func sleep(passed_out := false) -> void:
 
 	parcel_bonus = 0
 	parcel_clock = 0.0
+	sortie = -1
+	sortie_pay = 0
 
 	var note := ""
 	if owns_home():
@@ -265,12 +301,50 @@ func reset_game() -> void:
 	parcel_pay = 0
 	parcel_bonus = 0
 	parcel_clock = 0.0
+	sortie = -1
+	sortie_pay = 0
+	sorties_won = 0
+	kills = 0
+
+
+# --- air combat -----------------------------------------------------------------------
+
+func take_sortie(index: int, pay: int) -> void:
+	sortie = index
+	sortie_pay = pay
+	save_game()
+
+
+func win_sortie() -> void:
+	credits += sortie_pay
+	sorties_won += 1
+	message.emit("All targets down. Contract paid. +%d cr" % sortie_pay)
+	sortie = -1
+	sortie_pay = 0
+	save_game()
+
+
+func fail_sortie(reason: String) -> void:
+	sortie = -1
+	sortie_pay = 0
+	message.emit("Contract failed: %s" % reason)
+	save_game()
+
+
+## Takes a fee from the credits; what they cannot cover goes on the debt, but never so far
+## that a repair bill alone gets the player evicted.
+func charge(fee: int) -> void:
+	var paid := mini(fee, credits)
+	credits -= paid
+	debt = maxi(debt, mini(debt + fee - paid, EVICT_DEBT - 1))
 
 
 func save_game() -> void:
 	var data := {
 		"credits": credits, "debt": debt, "day": day, "minutes": minutes,
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
+		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
+		"invert_y": invert_y, "flight_assist": flight_assist,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -294,3 +368,9 @@ func load_game() -> void:
 	energy = float(data.get("energy", energy))
 	deliveries = int(data.get("deliveries", deliveries))
 	lease_paid = int(data.get("lease_paid", lease_paid))
+	sortie = int(data.get("sortie", sortie))
+	sortie_pay = int(data.get("sortie_pay", sortie_pay))
+	sorties_won = int(data.get("sorties_won", sorties_won))
+	kills = int(data.get("kills", kills))
+	invert_y = bool(data.get("invert_y", invert_y))
+	flight_assist = bool(data.get("flight_assist", flight_assist))

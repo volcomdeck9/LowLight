@@ -10,7 +10,15 @@ view (third/first person on foot, outside/cockpit in the hover car). Tab pulls u
 Gamepad (any standard pad, used alongside keyboard and mouse): left stick move/steer, right stick
 look (on foot), RT/LT gas/brake (also forward/back), A or RB jump/handbrake/climb, LB or stick click
 run/descend, X use, Y view, D-pad up or Back phone, Start free mouse. In menus: D-pad (or left-stick
-flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw.
+flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw; on STATUS, Y (I) invert-Y
+and Back (O) JET assist.
+Aircraft (HALCYON, PETREL) fly in two modes; R-stick click or F switches between them in the air.
+| | pad | keys |
+|---|---|---|
+| HOVER (as before) | L-stick steer, RT/LT thrust, A or RB up, LB or L3 down | W/S thrust, A/D turn, Space up, Shift down |
+| JET | L-stick pitch (pull back = nose up) and roll, RT faster, LT slower and airbrake, LB/RB yaw, A or L3 boost, R-stick look | W/S pitch, A/D roll, Q/E yaw, Shift faster, Ctrl slower/airbrake, Space boost |
+| weapons (both modes, airborne) | B gun (hold), X missile, D-pad down flares, D-pad left/right next target | LMB or J gun, RMB or K missile, X flares, R next target |
+Y / C switches view in both. In the air X and (in JET) E do not ask to get out (`main._weapon_hands`).
 
 ## Layout
 - `project.godot` - window is 1280x960; the 3D view renders at 320x240 (see main.gd).
@@ -128,6 +136,28 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   falls away faster than LAUNCH_SPEED (ROAD_LAUNCH on roads); `_land` dips the body. Hover flight is in `_fly`. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
 - `scripts/skid.gd` - shared tyre marks and smoke (two MultiMeshes) for sliding cars.
+- `scripts/flight.gd` - JET mode for the aircraft (`car.jet`): car.gd's `_fly` calls `step` first, which returns
+  false in HOVER (the hover code runs untouched) and flies JET and the disabled fall (DOWN). Full attitude in `att`
+  (nose +Z, +X the left wing); the root keeps only the heading, the shell the rest (so the cockpit camera rolls).
+  Speed along the nose set by the triggers (`min`/`cruise`/`max`, `boost` on a tank), rates from the stick,
+  auto-coordination (`COORD`), assist roll-to-level (`Game.flight_assist`), energy (`GRAVITY_SHARE`,
+  `TURN_BLEED`), stall below `min` * STALL_SHARE, crash over CRASH_SPEED (signal `crashed`, back to HOVER),
+  chase camera with partial roll and free look. Tuning: DEFAULTS, overridden per aircraft by the recipe's "jet".
+- `scripts/weapons.gd` - every weapon and projectile: the `WEAPONS` table (kinds gun, missile, decoy), mounts
+  (`make_mount(owner, muzzle, loadout, team)`: any node can carry one; `fire`, `refill`, `incoming`), tracer
+  rounds (one ray at firing says where they stop on the world), homing missiles with smoke trails, flares that
+  steal missiles, sparks, explosions and falling wreckage. Pools: one MultiMesh each (rounds through
+  `shaders/vfx_streak.gdshader`, lights through vfx_glow, smoke through vfx_puff, missiles and wreckage
+  through `world.mat`), written as whole buffers once a tick. Hits come from combat.gd's `targets` list only.
+- `scripts/combat.gd` - `world.combat`: the player's airframe per aircraft (hull, shield, mount; recipe `armour`,
+  `weapons`, `muzzle`), target pick and cycle, missile lock, lead point and pad aim assist, damage, the disabled
+  fall and tow (fee), rearm/repair on the home pad and upper.gd's pads, `ENCOUNTERS` (contracts: title, brief,
+  where, groups of [kind, count], pay, unlock), the JOBS offer, spawning near the marker, win/flee/fail,
+  `instant` (the test hook), the tower grid machines steer by (`tower_at`), HUD queries (`warnings`, `lead_point`).
+- `scripts/bogey.gd` - one hostile machine: `BOGEYS` (stats, guns, difficulty numbers) and `PARTS` (its
+  low-poly mesh, built once per kind by `make_mesh`), JET-like kinematics, the state machine (patrol, pursue,
+  evade, extend, regroup) and `_avoid_all` (ground and sea with `min_alt`, towers, a ray along the nose, the
+  ceiling, the airspace edge).
 - `scripts/flight_hud.gd` - the flight display for the outside view (heading tape, speed and
   altitude boxes, status line), and the host for the cockpit layer.
 - `scripts/cockpit.gd` - the cockpit view as pixel art at 320 x 240, in its own low-resolution
@@ -136,7 +166,7 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   lamps). Text uses its own 3 x 5 pixel font. Keep it chunky: whole pixels only, no smooth
   lines or scalable fonts.
 - `scripts/vehicles.gd` - the fleet: thirteen recipes, eleven ground vehicles and two aircraft (shape tables, colours, wheels, handling,
-  extra parts, parking spot, `hill` climbable grade and `rough` off-road ability). Add or change vehicles here, not in car.gd. All vehicles are
+  extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. All vehicles are
   original designs with invented names; do not copy real cars or use real brand names.
 - `scripts/computer.gd` - the home computer, a cyberdeck console (STATUS with the lease,
   JOBS with three contracts to pick from, POKER) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
@@ -233,6 +263,16 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   tilted body (`_climb_rate`, `_sag`) but is only tested up to that. Slopes now pull on cars:
   LOOP 9 (the bus) climbs 8.5% at 13.5 of its 14 m/s and stalls from a standstill at about 22 degrees.
 
+## Air combat (how to extend)
+- A weapon: an entry in weapons.gd `WEAPONS` of kind gun, missile or decoy; give it to a craft in its recipe's
+  `weapons` (or a machine's `guns`). A new kind needs a branch in `fire` and its own flying function.
+- A mount on something new (a ground vehicle, the player): `weapons.make_mount(node, muzzle, loadout, team)`,
+  then `weapons.fire(mount, name, aim)`; add the node to combat.gd's `_refresh_targets` if it can be hit.
+- An enemy: an entry in bogey.gd `BOGEYS` and its `PARTS` (keep under ~150 triangles, glow parts for the neon).
+- An encounter: an entry in combat.gd `ENCOUNTERS`; `unlock` is the number of contracts won before it is offered.
+- Keep it opt-in and machines-only: nothing spawns without a contract or the test hook; the world is never in
+  `targets`; rounds stop on geometry. No flashes over large parts of the screen (hit flash is the frame edge only).
+
 ## Conventions
 - Interactable objects are StaticBody3D with two metas: `prompt` (Callable -> String)
   and `action` (Callable). The player raycast finds them.
@@ -259,6 +299,9 @@ saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LO
 Scripted tests that deliver parcels or pay the lease write the save file; delete it afterwards.
 A ground vehicle that ends up in the sea is put back on its last safe road after 1.5 s
 (`island._rescue_vehicle`). Run headless driving tests with `--fixed-fps 60` so each frame is one physics tick.
+`LOWLIGHT_FIGHT=drones|interceptors|gunship|n` starts in JET mode in the air (HALCYON over the sea east of
+the city, or the aircraft LOWLIGHT_DRIVE picks) with that encounter, or a mixed swarm of n, ahead. Scripted
+tests and render scripts for air combat are in /home/claude/atests (pilot.gd autopilot, survive.gd, contract.gd).
 `LOWLIGHT_VFX=off` builds no effects (vfx.gd), for before/after pictures; `LOWLIGHT_VFX="steam,holo"` leaves
 out the named ones (wet, neon, steam, holo, search, strobe, vehicle, screen).
 The Crown's deck is at y = 12 (`LOWLIGHT_CAM="112,12.1,126,0"` stands on it beside the Spire; `LOWLIGHT_ALT=12.3`
