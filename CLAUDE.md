@@ -509,7 +509,12 @@ Sound effects (sfx.gd):
 - One-offs from anywhere: `main.sfx.play(name)` (flat) or `main.sfx.play_at(name, position)` (in the 3D view; the
   pool of players lives under world, so it is heard from the view's camera).
 - Levels: master x sfx on the "SFX" bus, master x ui on "UI". EFFECTS VOLUME is on the SETTINGS screens.
-- Missing: rain, city hum, ground-car engines that sound like cars, tyres, ambience (`Game.audio["ambience"]` unused).
+- Ambience (`AMBIENCE`, `_ambience`): rain and the city hum loop on the "Ambience" bus (master x ambience, RAIN AND CITY
+  VOLUME on SETTINGS), mixed by place: open air, under the Crown's deck (`vfx.sheltered`: rain further off), indoors
+  (`world.indoors`: rain on the glass, city faint), in a vehicle (both lower, the city fading above 40 m). Mix in `amb_mix`.
+- Sources other than Kenney: OpenGameArt CC0 (rain, city hum, car engine). The user's PC keeps the originals in
+  `D:\Lowlight\Animations Lowlught\Sounds`; the built-in browser downloads straight into it.
+- Missing: tyres and drift screech, traffic and other cars' engines, thunder for the lightning, room sounds.
 - Test: /home/claude/stests/walk.gd (headless, `--fixed-fps 60 -s`) walks, runs, jumps and drives the phone, printing
   `sfx.played`. `LOWLIGHT_SFX_LOG=1` prints every sound with any other hook (LOWLIGHT_GUN, LOWLIGHT_FIGHT,
   LOWLIGHT_DRIVE). Headless uses the dummy audio driver: this proves what plays when, not how it sounds.

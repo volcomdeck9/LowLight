@@ -9,6 +9,7 @@ const ROWS := [
 	["music_vol", "MUSIC VOLUME", "slider"],
 	["master", "MASTER VOLUME", "slider"],
 	["sfx", "EFFECTS VOLUME", "slider"],
+	["ambience", "RAIN AND CITY VOLUME", "slider"],
 	["invert_y", "INVERT Y (JET)", "switch"],
 	["assist", "JET ASSIST", "switch"],
 ]
@@ -29,6 +30,7 @@ static func level(id: String) -> float:
 		"music_vol": return float(Game.audio["music"])
 		"master": return float(Game.audio["master"])
 		"sfx": return float(Game.audio["sfx"])
+		"ambience": return float(Game.audio["ambience"])
 	return 0.0
 
 

@@ -9,7 +9,8 @@ extends Node
 ## need not know it exists; anything that wants a one-off can call `play(name)` or `play_at(name, p)`
 ## on the node main.gd names Sfx.
 ##
-## Levels: Game.audio master x sfx on the "SFX" bus (world sounds) and master x ui on "UI" (menus).
+## Levels: Game.audio master x sfx on the "SFX" bus (world sounds), master x ui on "UI" (menus) and master x
+## ambience on "Ambience" (rain and the city hum, `_ambience`).
 ## The first set of files is Kenney's CC0 packs (see audio/sfx/SOURCES.md); swapping a sound is
 ## swapping its file names here.
 
@@ -65,10 +66,18 @@ const SOUNDS := {
 }
 ## Engine loops for the vehicle the player is in: [file, dB at idle, dB at top speed, pitch at idle, at top].
 const ENGINES := {
-	"ground": ["engine_circular_000", -16.0, -8.0, 0.7, 1.35],
+	"ground": ["car_engine_0", -15.0, -6.0, 0.7, 1.9],
 	"hover": ["space_engine_low_000", -14.0, -7.0, 0.8, 1.3],
 	"jet": ["space_engine_large_000", -12.0, -4.0, 0.75, 1.4],
 }
+## Ambience loops on the "Ambience" bus, always running, faded to where the player is (`_ambience`):
+## [file, dB] at full; each place sets a share of each.
+const AMBIENCE := {
+	"rain_out": ["rain_out", -8.0],    # rain in the open
+	"rain_in": ["rain_in", -6.0],      # rain on the glass, heard indoors
+	"city": ["city_hum", 0.0],         # the city's hum (a quiet file, so 0 dB)
+}
+const AMB_FADE := 1.2        # s to settle into a new place's mix
 const STRIDE_WALK := 0.75    # m between footsteps walking; a little longer running (`_stride`)
 const LAND_FALL := 4.0       # m/s of fall at which landing thuds
 
@@ -95,13 +104,15 @@ var _drawn := false
 var _reloading := false
 var _wired := false
 var _hit_clock := 0.0        # limits how many hit sounds a burst makes
+var _amb := {}               # AMBIENCE name -> AudioStreamPlayer
+var amb_mix := {}            # name -> share now (0..1); tests read this
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # menus are heard while the title pauses the game
 	_rng.seed = Time.get_ticks_usec()         # not world generation: it may differ each run
 	log_events = OS.get_environment("LOWLIGHT_SFX_LOG") == "1"
-	for bus in ["SFX", "UI"]:
+	for bus in ["SFX", "UI", "Ambience"]:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
@@ -112,6 +123,20 @@ func _ready() -> void:
 		add_child(p)
 		_ui.append(p)
 	Game.message.connect(func(_t: String) -> void: play("toast"))
+	for k in AMBIENCE:
+		var s := _stream("%sambience/%s.ogg" % [ROOT, AMBIENCE[k][0]])
+		if s == null:
+			continue
+		s = s.duplicate()
+		if s is AudioStreamOggVorbis:
+			(s as AudioStreamOggVorbis).loop = true
+		var p := AudioStreamPlayer.new()
+		p.bus = "Ambience"
+		p.stream = s
+		p.volume_db = -80.0
+		add_child(p)
+		_amb[k] = p
+		amb_mix[k] = 0.0
 
 
 ## Called once main.gd has built the world: the 3D players must live in the 3D view to be heard
@@ -207,10 +232,12 @@ func _process(delta: float) -> void:
 	var master := float(Game.audio["master"])
 	_level("SFX", master * float(Game.audio["sfx"]))
 	_level("UI", master * float(Game.audio["ui"]))
+	_level("Ambience", master * float(Game.audio["ambience"]))
 	if main == null or not _wired:
 		return
 	_hit_clock = maxf(0.0, _hit_clock - delta)
 	_screens()
+	_ambience(delta)
 	if main.title.visible:
 		_engine_off()
 		return
@@ -277,6 +304,34 @@ func _input(event: InputEvent) -> void:
 	if kind == "ui_back":
 		_back_at = Time.get_ticks_msec() / 1000.0
 	play(kind)
+
+
+# --- ambience -------------------------------------------------------------------------------
+
+## The rain and the city's hum, mixed for where the player is: out in the open, under the Crown's
+## deck (dry, the rain further off), indoors (rain on the glass), in a vehicle, or high in the air.
+func _ambience(delta: float) -> void:
+	var p = main.player
+	var at: Vector3 = p.global_position
+	var want := {"rain_out": 1.0, "rain_in": 0.0, "city": 1.0}
+	var vfx = main.world.vfx
+	if main.world.indoors(at):
+		want = {"rain_out": 0.0, "rain_in": 1.0, "city": 0.15}
+	elif vfx != null and vfx.sheltered(at):
+		want = {"rain_out": 0.3, "rain_in": 0.0, "city": 1.0}
+	elif p.vehicle != null:
+		var high := clampf((at.y - 40.0) / 160.0, 0.0, 1.0)   # the city falls away as you climb
+		want = {"rain_out": 0.55, "rain_in": 0.0, "city": 0.6 * (1.0 - high) + 0.1}
+	var k := minf(1.0, delta / AMB_FADE)
+	for name in _amb:
+		var share: float = lerpf(float(amb_mix[name]), float(want[name]), k)
+		amb_mix[name] = share
+		var pl: AudioStreamPlayer = _amb[name]
+		pl.volume_db = float(AMBIENCE[name][1]) + linear_to_db(maxf(share, 0.0001))
+		if share > 0.01 and not pl.playing:
+			pl.play(_rng.randf() * pl.stream.get_length() * 0.9)   # start part-way in, so loops do not line up
+		elif share <= 0.01 and pl.playing:
+			pl.stop()
 
 
 # --- feet -----------------------------------------------------------------------------------

@@ -34,7 +34,8 @@ then work your way up from courier to owning homes and a piece of the city.
 - Sound: music from the user's own tracks (Suno), by place: home, driving (a shuffled station of three),
   combat, and the menu track for screens out on the street. On foot outdoors and flight-only music have no
   tracks yet. Sound effects (stand-ins from Kenney's free CC0 packs): menus, footsteps by surface, the guns,
-  hits, blasts, missiles and flares, car doors and an engine loop for whatever the player drives. No rain or city sound yet. A title screen opens the game; settings live on the phone.
+  hits, blasts, missiles and flares, car doors and an engine loop for whatever the player drives; rain and a city hum
+  (OpenGameArt CC0) mixed for open air, under the deck, indoors and in a vehicle. A title screen opens the game; settings live on the phone.
 - Atmosphere effects (vfx.gd): rain-wet streets that mirror lamps and neon as streaks (dry under the
   Crown's deck, where the rain also stops), steam from vents, noodle bars and rooftop stacks, a few
   failing or colour-shifting neon signs, blinking beacons and aircraft strobes, holograms (a turning
@@ -231,7 +232,7 @@ free.
 ## Next steps, in order
 1. Finish the 256x256 texture repaint (20 building faces, ward walls, stalls and markets, roofs, vehicles,
    signs, terrain, interiors).
-2. Sound effects: first set in (menus, feet, guns, engines); still to come: rain, city hum, real car engines, tyres.
+2. Sound effects: in (menus, feet, guns, engines, rain, city hum); still to come: tyres, traffic, thunder, room sounds.
 3. Tune by hand: jet controls, combat difficulty, gun feel and aim assist.
 4. Guns, next: machines that fight back, ammo to buy, a gripping hand, tips for guns and pest control.
 5. Shop interiors and an inventory: buy goods low, sell high between vendors.
