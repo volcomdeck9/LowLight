@@ -532,6 +532,14 @@ func _apply_debug_camera() -> void:
 			car.global_position.y = float(alt)
 		if OS.get_environment("LOWLIGHT_VIEW") == "chase":
 			car.toggle_camera.call_deferred()
+		# LOWLIGHT_JET=1 starts an aircraft (with LOWLIGHT_ALT) in JET mode; =boost also holds the boost
+		# (pictures of the exhaust).
+		var jet_mode := OS.get_environment("LOWLIGHT_JET")
+		if jet_mode != "" and car.jet != null:
+			(func() -> void:
+				car.jet.to_jet()
+				if jet_mode == "boost":
+					Input.action_press("fly_boost")).call_deferred()
 	var gun := OS.get_environment("LOWLIGHT_GUN")
 	if world.foot.GUNS.has(gun):
 		if not Game.guns["owned"].has(gun):

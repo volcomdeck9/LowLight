@@ -24,6 +24,7 @@ extends RefCounted
 ## jet:     aircraft only: JET mode tuning over flight.gd's DEFAULTS (speeds in m/s: min, cruise,
 ##          max, boost; rates in rad/s: pitch, roll, yaw; boost_time and boost_recharge in s; cam)
 ## armour:  aircraft only: hull and shield points (combat.gd); the shield refills after a lull
+## engines: aircraft only: exhaust nozzles, [x, y, z, radius], blowing back along -z (vfx_jet.gd)
 ## weapons: aircraft only: loadout, weapon name (weapons.gd WEAPONS) -> rounds carried (-1 no
 ##          limit); muzzle is where on the craft they leave from
 
@@ -310,6 +311,7 @@ static func all() -> Array:
 				"yaw": 0.28, "boost_time": 4.5, "boost_recharge": 8.0, "cam": Vector3(0.0, 2.4, -10.5)},
 			"armour": {"hull": 140.0, "shield": 40.0},
 			"weapons": {"cannon": -1, "missile": 6, "flare": 8}, "muzzle": Vector3(0.0, 0.45, 2.8),
+			"engines": [[0.32, 0.60, -2.74, 0.13], [-0.32, 0.60, -2.74, 0.13]],
 		},
 		{
 			# A tilt-wing flyer: a teardrop cabin under a high wing with a lift rotor at each
@@ -358,6 +360,7 @@ static func all() -> Array:
 				"yaw": 0.38, "boost_time": 4.0, "boost_recharge": 7.0, "cam": Vector3(0.0, 2.8, -11.0)},
 			"armour": {"hull": 90.0, "shield": 30.0},
 			"weapons": {"cannon": -1, "missile": 6, "flare": 8}, "muzzle": Vector3(0.0, 0.5, 2.4),
+			"engines": [[0.0, 0.62, -2.49, 0.18]],
 		},
 		{
 			# An open-wheel track car: a narrow dart of a body, a bubble canopy, four big
@@ -456,6 +459,7 @@ static func all() -> Array:
 				"yaw": 0.33, "boost_time": 4.5, "boost_recharge": 7.5, "cam": Vector3(0.0, 2.4, -10.0)},
 			"armour": {"hull": 110.0, "shield": 35.0},
 			"weapons": {"cannon": -1, "missile": 6, "flare": 8}, "muzzle": Vector3(0.0, 0.40, 2.6),
+			"engines": [[0.36, 0.56, -2.54, 0.12], [-0.36, 0.56, -2.54, 0.12]],
 		},
 		{
 			# A heavy hover interceptor: a long armoured slab with big fans, a chin cannon
@@ -514,6 +518,7 @@ static func all() -> Array:
 				"yaw": 0.25, "boost_time": 5.0, "boost_recharge": 8.5, "cam": Vector3(0.0, 2.6, -11.0)},
 			"armour": {"hull": 180.0, "shield": 50.0},
 			"weapons": {"cannon": -1, "missile": 8, "flare": 10}, "muzzle": Vector3(0.0, 0.30, 3.3),
+			"engines": [[0.46, 0.66, -2.94, 0.15], [-0.46, 0.66, -2.94, 0.15]],
 		},
 		{
 			# A hover dart: narrow and very low, small fans ahead, big ones behind, long swept
@@ -567,5 +572,6 @@ static func all() -> Array:
 				"yaw": 0.40, "boost_time": 3.5, "boost_recharge": 6.5, "cam": Vector3(0.0, 2.3, -10.0)},
 			"armour": {"hull": 75.0, "shield": 25.0},
 			"weapons": {"cannon": -1, "missile": 4, "flare": 8}, "muzzle": Vector3(0.0, 0.32, 2.9),
+			"engines": [[0.17, 0.44, -2.64, 0.10], [-0.17, 0.44, -2.64, 0.10]],
 		},
 	]

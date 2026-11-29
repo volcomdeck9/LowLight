@@ -21,6 +21,7 @@ extends Node3D
 
 const Tex := preload("res://scripts/textures.gd")
 const Steam := preload("res://scripts/vfx_steam.gd")
+const Jet := preload("res://scripts/vfx_jet.gd")
 const GLOW_SHADER := preload("res://shaders/vfx_glow.gdshader")
 const HOLO_SHADER := preload("res://shaders/vfx_holo.gdshader")
 const BEAM_SHADER := preload("res://shaders/vfx_beam.gdshader")
@@ -61,6 +62,7 @@ var beacon_mats: Array[ShaderMaterial] = []
 
 var steam: Node3D                 # vfx_steam.gd: vents and the puff pool
 var spray_clock := 0.0
+var jet: Node3D                   # vfx_jet.gd: engine exhaust on the aircraft
 
 var glows: MultiMesh
 var craft_count := 0
@@ -88,6 +90,9 @@ func setup(world) -> void:
 	_build_holo()
 	_build_search()
 	_build_strobe()
+	jet = Jet.new()
+	add_child(jet)
+	jet.setup(w)
 	for e in EFFECTS:
 		enabled[e] = true
 	var off := OS.get_environment("LOWLIGHT_VFX")
@@ -125,6 +130,7 @@ func set_enabled(effect: String, on: bool) -> void:
 			for n in strobe_colours.size():
 				glows.set_instance_color(n, strobe_colours[n] if on else Color(0, 0, 0, 0))
 		"vehicle":
+			jet.set_on(on)
 			for n in THRUSTER_SLOTS:
 				glows.set_instance_transform(thruster_first + n, Steam.HIDDEN)
 		"steam":
@@ -416,6 +422,7 @@ func _process(delta: float) -> void:
 	steam.tick(delta, cam.global_position if cam != null else Vector3.ZERO, cam != null and enabled["steam"])
 	if enabled["vehicle"]:
 		_vehicles(delta)
+		jet.tick(delta, cam.global_position if cam != null else Vector3.ZERO)
 	if enabled["strobe"]:
 		_strobes()
 	if enabled["holo"]:

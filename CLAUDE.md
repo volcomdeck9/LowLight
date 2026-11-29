@@ -411,13 +411,19 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   five holograms (Crown plaza figure, Spire banner, market koi, harbour emblem, ward banner; textures
   `Tex.holo_*`), three searchlights, strobes on the air traffic and tallest towers, thruster glow, and
   the post-pass settings. The puffs themselves (steam, spray, downwash: one MultiMesh ring buffer, vents from its
-  own RNG) are `scripts/vfx_steam.gd`, which weapons.gd also uses for smoke. Tune in its const block; `set_enabled(name, on)` switches one effect;
+  own RNG) are `scripts/vfx_steam.gd`, which weapons.gd also uses for smoke. Engine exhaust (part of "vehicle") is
+  `scripts/vfx_jet.gd`: a plume per nozzle in a recipe's `engines` (outer flame in the craft's glow colour, white-hot
+  core, flare disc; `shaders/vfx_flame.gdshader`), short in HOVER, growing with speed in JET, long with shock diamonds
+  and a violet fringe on boost (the length rides a spring, so lighting the boost overshoots), sputtering when disabled;
+  lift fans blow a short plume down while folded flat in the air. Parked craft draw none. `LOWLIGHT_JET=1` (with
+  `LOWLIGHT_DRIVE` and `LOWLIGHT_ALT`) starts an aircraft in JET mode, `=boost` holds the boost; /home/claude/htests/
+  exhaust_shot.gd frames a craft from behind-quarter (CAR, MODE hover|jet|boost, SIDE, OUT). Tune in its const block; `set_enabled(name, on)` switches one effect;
   `sheltered(p)` says where the deck keeps the rain off. Add an effect: a name in `EFFECTS`, a `_build_`
   function called from `setup`, a branch in `set_enabled`. Add steam vents in `_plan_emitters`.
 - `shaders/vfx_*.gdshader` - the effects' shaders, all sharing `vfx_common.gdshaderinc` (ps1's vertex snap and
   smog, a Bayer dither): `vfx_puff` (puffs moved by the shader from their birth time, screen-door dithered),
   `vfx_glow` (camera-facing lights, blinking per instance, never under 1.6 pixels), `vfx_holo` (additive mask
-  with scanlines, sweep and glitch tear), `vfx_beam` (additive cone).
+  with scanlines, sweep and glitch tear), `vfx_beam` (additive cone), `vfx_flame` (engine plumes, see vfx_jet.gd).
 
 ## Rules for the look (do not break these)
 - Every 3D surface uses `ps1.gdshader` through `world.mat()`. No StandardMaterial3D.
