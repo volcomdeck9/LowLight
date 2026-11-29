@@ -27,6 +27,7 @@ static func make_home(world, spec: Dictionary, origin: Vector3, host) -> Diction
 		"rooms": spec["rooms"],
 		"walls": [],
 		"blocked": [],
+		"windows": [],
 		"mats": {},
 		"light_pos": PackedVector3Array(),
 		"light_col": PackedVector3Array(),
@@ -72,7 +73,19 @@ static func make_prop(home: Dictionary, item: Dictionary, pos: Vector3, yaw_deg:
 		cs.position.y = ch * 0.5
 		body.add_child(cs)
 		node.add_child(body)
-	_live_prop(node, home, item, body)
+	var interact := body
+	if str(item.get("use", "")) == "read" and interact == null:
+		interact = StaticBody3D.new()
+		interact.collision_layer = LAYER_USE
+		interact.collision_mask = 0
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(maxf(float(item["w"]), 0.22), maxf(h, 0.28), maxf(float(item["d"]), 0.16))
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		cs.position.y = shape.size.y * 0.5
+		interact.add_child(cs)
+		node.add_child(interact)
+	_live_prop(node, home, item, interact)
 	home["root"].add_child(node)
 	return node
 
@@ -283,23 +296,71 @@ static func _window(home: Dictionary, room: Dictionary, win: Dictionary) -> void
 	var p2: Vector2 = _at(g, t)
 	var outward: Vector2 = -g["in"]
 	var cy := float(room["y"]) + float(win["y"]) + float(win["h"]) * 0.5
-	var centre := Vector3(p2.x, cy, p2.y) + Vector3(outward.x, 0, outward.y) * 0.22
-	var w := float(win["w"])
-	var h := float(win["h"])
-	var size := Vector3(w, h, 0.04) if g["axis"] == "x" else Vector3(0.04, h, w)
-	_box(home["root"], _mat(home, "city"), centre, size, false)
+	var ww := float(win["w"])
+	var hh := float(win["h"])
+	_city_view(home, g, Vector3(p2.x, cy, p2.y), outward, ww, hh)
 	var frame := 0.07
 	var inner := Vector3(p2.x, cy, p2.y) + Vector3(g["in"].x, 0, g["in"].y) * 0.02
 	if g["axis"] == "x":
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, h * 0.5, 0), Vector3(w + frame, frame, 0.06), false)
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, -h * 0.5, 0), Vector3(w + frame, frame, 0.06), false)
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(-w * 0.5, 0, 0), Vector3(frame, h, 0.06), false)
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(w * 0.5, 0, 0), Vector3(frame, h, 0.06), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, hh * 0.5, 0), Vector3(ww + frame, frame, 0.06), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, -hh * 0.5, 0), Vector3(ww + frame, frame, 0.06), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(-ww * 0.5, 0, 0), Vector3(frame, hh, 0.06), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(ww * 0.5, 0, 0), Vector3(frame, hh, 0.06), false)
 	else:
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, h * 0.5, 0), Vector3(0.06, frame, w + frame), false)
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, -h * 0.5, 0), Vector3(0.06, frame, w + frame), false)
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, 0, -w * 0.5), Vector3(0.06, h, frame), false)
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, 0, w * 0.5), Vector3(0.06, h, frame), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, hh * 0.5, 0), Vector3(0.06, frame, ww + frame), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, -hh * 0.5, 0), Vector3(0.06, frame, ww + frame), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, 0, -ww * 0.5), Vector3(0.06, hh, frame), false)
+		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, 0, ww * 0.5), Vector3(0.06, hh, frame), false)
+
+
+static func _city_view(home: Dictionary, g: Dictionary, at: Vector3, outward: Vector2, ww: float, hh: float) -> void:
+	var out3 := Vector3(outward.x, 0, outward.y)
+	var holder := Node3D.new()
+	holder.name = "view"
+	holder.position = at
+	home["root"].add_child(holder)
+	var layers: Array = []
+	var depths := [0.45, 1.05, 1.8]
+	var keys := ["city_near", "city_mid", "city_far"]
+	var scales := [1.0, 1.35, 1.8]
+	for i in 3:
+		var layer := Node3D.new()
+		layer.name = "layer%d" % i
+		layer.position = out3 * depths[i]
+		var sz := Vector3(ww * scales[i], hh * scales[i], 0.04) if g["axis"] == "x" else Vector3(0.04, hh * scales[i], ww * scales[i])
+		_box(layer, _mat(home, keys[i]), Vector3.ZERO, sz, false)
+		layer.set_meta("base", layer.position)
+		holder.add_child(layer)
+		layers.append(layer)
+	var rain := Node3D.new()
+	rain.name = "rain"
+	for s in 4:
+		var ox := (float(s) - 1.5) * ww * 0.22
+		var drop := Vector3(ox, 0, 0) if g["axis"] == "x" else Vector3(0, 0, ox)
+		var dsz := Vector3(0.03, hh * 0.7, 0.02) if g["axis"] == "x" else Vector3(0.02, hh * 0.7, 0.03)
+		var bar := _box(rain, _mat(home, "rain"), drop + out3 * 0.08, dsz, false)
+		if bar != null:
+			bar.set_meta("ph", float(s) * 0.25)
+	holder.add_child(rain)
+	var blinds := Node3D.new()
+	blinds.name = "blinds"
+	blinds.visible = false
+	for s in 5:
+		var yy := (float(s) - 2.0) * hh * 0.16
+		var bsz := Vector3(ww * 0.92, 0.04, 0.05) if g["axis"] == "x" else Vector3(0.05, 0.04, ww * 0.92)
+		_box(blinds, _mat(home, "dark"), Vector3(0, yy, 0) + out3 * 0.06, bsz, false)
+	holder.add_child(blinds)
+	var use_sz := Vector3(ww * 0.4, 0.28, 0.12) if g["axis"] == "x" else Vector3(0.12, 0.28, ww * 0.4)
+	var use := _box(home["root"], _mat(home, "trim"), at + Vector3(0, -hh * 0.5 - 0.16, 0), use_sz, true, LAYER_USE)
+	var host = home.get("host")
+	var slot: int = home["windows"].size()
+	if use != null and host != null:
+		use.set_meta("prompt", func() -> String: return host.blind_prompt(str(home["id"]), slot))
+		use.set_meta("action", func() -> void: host.toggle_blinds(str(home["id"]), slot))
+	home["windows"].append({
+		"holder": holder, "layers": layers, "rain": rain, "blinds": blinds,
+		"anchor": at, "axis": g["axis"], "open": true,
+	})
 
 
 static func _rail_side(home: Dictionary, room: Dictionary, side: String, t0: float, t1: float) -> void:
@@ -335,10 +396,12 @@ static func _entry_use(home: Dictionary, room: Dictionary, g: Dictionary, t: flo
 	# Keep the doorway clear of catalogue furniture.
 	var bw := 1.35 if g["axis"] == "x" else 0.9
 	var bd := 0.9 if g["axis"] == "x" else 1.35
-	home["blocked"].append({
+	var door_block := {
 		"x": spawn.x, "z": spawn.z, "w": bw, "d": bd,
 		"y": float(room["y"]), "h": 2.1,
-	})
+	}
+	home["blocked"].append(door_block)
+	home["door_block"] = door_block
 
 
 static func _fixtures(home: Dictionary) -> void:
@@ -396,6 +459,12 @@ static func _panels(home: Dictionary) -> void:
 		else:
 			body.set_meta("prompt", func() -> String: return host.home_prompt(id))
 			body.set_meta("action", func() -> void: host.home_use(id))
+	var lamp_at := spawn - right * 0.75
+	lamp_at.y = 1.15
+	var lamp := _box(home["root"], _mat(home, "glow_amber"), lamp_at, Vector3(0.22, 0.36, 0.22), true, LAYER_USE)
+	if lamp != null:
+		lamp.set_meta("prompt", func() -> String: return host.mood_prompt(id))
+		lamp.set_meta("action", func() -> void: host.cycle_mood(id))
 
 
 static func _ramp(home: Dictionary, ramp: Dictionary) -> void:
@@ -650,10 +719,15 @@ static func _mat(home: Dictionary, key: String) -> ShaderMaterial:
 		tex = _tex["glow"]
 		tint = look["trim"]
 		emission = 1.0
-	elif key == "city":
-		tex = _tex["city"]
+	elif key == "city" or key == "city_far" or key == "city_mid" or key == "city_near":
+		tex = _tex[key]
 		tint = look["city"]
 		emission = 1.0
+		uv = Vector2(3, 2)
+	elif key == "rain":
+		tex = _tex["rain"]
+		tint = Color(0.75, 0.85, 1.0)
+		emission = 0.8
 		uv = Vector2(3, 2)
 	elif key == "water":
 		tex = _tex["water"]
@@ -794,31 +868,49 @@ static func _ensure_tex() -> void:
 	_tex["screen_amber"] = Tex.screen(rng, Color(1.0, 0.7, 0.3))
 	_tex["glow"] = Tex.noise(rng, Color(1, 1, 1), 0.0)
 	_tex["water"] = Tex.water(rng)
-	_tex["city"] = _city_tex()
+	_tex["city"] = _city_tex(1)
+	_tex["city_far"] = _city_tex(2)
+	_tex["city_mid"] = _city_tex(3)
+	_tex["city_near"] = _city_tex(4)
+	_tex["rain"] = _rain_tex()
 
 
-static func _city_tex() -> ImageTexture:
+static func _rain_tex() -> ImageTexture:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.05, 0.04, 0.1, 1))
-	for y in 28:
+	img.fill(Color(0.02, 0.03, 0.05, 1))
+	for i in 10:
+		var x := 4 + i * 6
+		for y in 64:
+			if (y + i * 5) % 9 < 4:
+				img.set_pixel(x, y, Color(0.75, 0.85, 1.0, 0))
+	return ImageTexture.create_from_image(img)
+
+
+static func _city_tex(kind := 1) -> ImageTexture:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
 		for x in 64:
-			var t := float(y) / 28.0
-			img.set_pixel(x, y, Color(0.05 + t * 0.08, 0.03 + t * 0.04, 0.1 + t * 0.08, 1))
+			var t := float(y) / 63.0
+			var sky := Color(0.16, 0.08, 0.28).lerp(Color(0.85, 0.35, 0.55), t * t)
+			if y > 40:
+				sky = sky.lerp(Color(0.95, 0.55, 0.35), float(y - 40) / 24.0)
+			img.set_pixel(x, y, sky)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
-	for i in 18:
-		var bx := rng.randi_range(2, 52)
-		var bw := rng.randi_range(4, 10)
-		var bh := rng.randi_range(10, 28)
-		var base := rng.randi_range(30, 48)
-		img.fill_rect(Rect2i(bx, base, bw, 64 - base), Color(0.07, 0.07, 0.1, 1))
-		for wy in range(base + 2, 62, 4):
-			for wx in range(bx + 1, bx + bw - 1, 3):
-				if rng.randf() < 0.35:
-					var lit := Color(rng.randf_range(0.6, 1.0), rng.randf_range(0.4, 0.9), rng.randf_range(0.3, 0.7), 0)
+	rng.seed = 77 + kind * 19
+	for i in 14:
+		var bw := rng.randi_range(5, 11)
+		var bx := rng.randi_range(0, 64 - bw)
+		var top := rng.randi_range(18, 40)
+		img.fill_rect(Rect2i(bx, top, bw, 64 - top), Color(0.12, 0.1, 0.18, 1))
+		for wy in range(top + 2, 62, 3):
+			for wx in range(bx + 1, bx + bw - 1, 2):
+				if rng.randf() < 0.45:
+					var lit := Color(rng.randf_range(0.75, 1.0), rng.randf_range(0.55, 0.95), rng.randf_range(0.35, 0.8), 0)
 					img.set_pixel(wx, wy, lit)
-					if wx + 1 < 64:
-						img.set_pixel(wx + 1, wy, lit)
+	# A brighter band so the horizon still reads after a dark room tint.
+	for x in 64:
+		img.set_pixel(x, 46, Color(1.0, 0.55, 0.75, 0))
+		img.set_pixel(x, 47, Color(0.55, 0.85, 1.0, 0))
 	return ImageTexture.create_from_image(img)
 
 

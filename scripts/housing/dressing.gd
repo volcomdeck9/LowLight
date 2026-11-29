@@ -1,12 +1,14 @@
 extends RefCounted
-## What a show home is dressed with before anyone buys it. Anchors are placed
-## at room-local spots; anything that does not fit is scattered by the housing
-## code. Small pieces with `snap` sit on the nearest table or shelf.
+## Hand-placed show dressing. Coordinates are in the interior's own space.
+## Nothing here is scattered: if a spot does not fit, it is a miss, not a
+## search. `wall` hangs the piece on the nearest wall only if that wall is
+## already under the point. `snap` lifts a small thing onto a table placed
+## earlier in the same list. `title` and `body` are what E reads.
 
 
 static func wants(id: String) -> Array:
 	match id:
-		"capsule": return _pod()
+		"capsule": return _capsule()
 		"unit4c": return _unit()
 		"studio": return _studio()
 		"onebed": return _one()
@@ -27,324 +29,321 @@ static func wants(id: String) -> Array:
 		_: return []
 
 
-static func A(room: int, lx: float, lz: float, id: String, yaw := 0.0) -> Dictionary:
-	return {"room": room, "lx": lx, "lz": lz, "id": id, "yaw": yaw, "snap": false, "wall": false}
+static func F(x: float, z: float, id: String, yaw := 0.0) -> Dictionary:
+	return {"abs": true, "x": x, "z": z, "id": id, "yaw": yaw, "snap": false, "wall": false, "title": "", "body": ""}
 
 
-static func S(room: int, lx: float, lz: float, id: String, yaw := 0.0) -> Dictionary:
-	return {"room": room, "lx": lx, "lz": lz, "id": id, "yaw": yaw, "snap": true, "wall": false}
+static func S(x: float, z: float, id: String) -> Dictionary:
+	var d := F(x, z, id, 0.0)
+	d["snap"] = true
+	return d
 
 
-static func W(id: String) -> Dictionary:
-	return {"id": id, "wall": true, "snap": false, "room": 0, "lx": 0.0, "lz": 0.0, "yaw": 0.0}
+static func R(x: float, z: float, id: String, title: String, body: String, yaw := 0.0) -> Dictionary:
+	var d := F(x, z, id, yaw)
+	d["title"] = title
+	d["body"] = body
+	return d
 
 
-static func _pod() -> Array:
+static func RS(x: float, z: float, id: String, title: String, body: String) -> Dictionary:
+	var d := R(x, z, id, title, body, 0.0)
+	d["snap"] = true
+	return d
+
+
+static func H(x: float, z: float, id: String, title := "", body := "") -> Dictionary:
+	return {"abs": true, "x": x, "z": z, "id": id, "yaw": 0.0, "snap": false, "wall": true, "title": title, "body": body}
+
+
+static func _capsule() -> Array:
 	return [
-		A(0, 0.45, 1.1, "laundry_pile", 20),
-		A(0, -0.4, 0.6, "cable_tangle", -15),
-		A(0, 0.35, -0.2, "damp_stain"),
-		A(0, -0.35, 1.3, "bucket"),
-		S(0, 0.4, 0.2, "noodle_cup"),
-		S(0, 0.15, 0.9, "mug_chipped"),
-		S(0, -0.2, 1.0, "pill_bottle"),
-		S(0, 0.5, 0.4, "ramen_brick"),
-		S(0, -0.45, 0.3, "sock"),
-		S(0, 0.2, 1.4, "beer_bottle"),
-		W("taped_poster"),
-		W("neon_bar_short"),
+		F(0.86, -1.05, "toolbox", 90),
+		F(-0.86, 1.05, "cable_tangle"),
+		F(0.86, 0.45, "laundry_pile", 15),
+		F(0.0, 0.72, "damp_stain"),
+		S(0.86, -1.0, "noodle_cup"),
+		S(0.86, -1.18, "beer_bottle"),
+		RS(0.9, -0.88, "paper_note", "NIGHT SHIFT", "K. Voss. Cup is not yours. Dock 4 if I am not back."),
+		R(-0.86, 0.15, "eviction_slip", "POD 12", "STACK HOUSE. Three nights late. The vent stays on."),
+		R(-0.5, 1.0, "pocket_terminal", "TWO MESSAGES", "MA: you eating?  WORK: dock 4, 22:00. Don't be late again."),
+		H(1.0, -0.4, "band_poster", "RED CIRCUIT", "Played the under-city once. He kept the poster. The rest he sold."),
 	]
 
 
 static func _unit() -> Array:
 	return [
-		A(0, 0.9, 0.4, "sofa_armless", 90),
-		A(0, 0.2, 0.5, "crate_table"),
-		A(0, 1.3, -0.6, "floor_lamp"),
-		A(0, -0.2, 1.6, "laundry_pile", 10),
-		S(0, 0.2, 0.5, "mug_chipped"),
-		S(0, 0.35, 0.35, "noodle_cup"),
-		S(0, 0.05, 0.6, "takeaway_box"),
-		S(0, 1.0, -1.2, "book_stack"),
-		S(0, -1.2, 0.8, "pot_herb"),
-		A(0, -1.3, 1.4, "cable_tangle"),
-		W("poster_sky"),
-		W("neon_bar"),
+		F(1.15, 0.2, "sofa_armless", 90),
+		F(0.35, -0.15, "crate_table"),
+		F(-1.7, 1.3, "laundry_pile", 20),
+		F(1.55, -2.2, "fern_pot"),
+		S(0.35, -0.15, "mug_chipped"),
+		S(0.5, -0.05, "takeaway_box"),
+		R(-1.6, 0.4, "paper_note", "RENT", "If the tube is down, use the stairs. Don't tell the desk."),
+		R(1.5, 1.6, "eviction_slip", "UNIT 4-C", "Notice served. Personal effects after the seventh."),
+		R(-0.4, 1.7, "pocket_terminal", "INBOX", "FROM DEBT: we know the fridge. FROM MA: call."),
+		H(-1.9, -0.4, "poster_sky"),
+		H(0.2, -2.5, "poster_noodle"),
 	]
 
 
 static func _studio() -> Array:
 	return [
-		A(0, 0.8, 0.6, "loveseat", 180),
-		A(0, 0.6, -0.4, "coffee_slab"),
-		A(0, 2.2, 1.2, "shelf_open"),
-		A(0, -1.6, 1.0, "fern_pot"),
-		A(0, 1.8, -1.2, "floor_lamp"),
-		S(0, 0.6, -0.4, "mug_tall"),
-		S(0, 0.85, -0.25, "book_open"),
-		S(0, 0.4, -0.55, "holo_frame"),
-		S(0, 2.2, 1.2, "book_upright"),
-		S(0, 2.15, 1.0, "pot_succulent"),
-		S(0, 2.3, 1.35, "game_controller"),
-		A(0, -2.0, -0.4, "console_deck"),
-		W("poster_circuit"),
+		F(1.7, 0.3, "loveseat", 180),
+		F(1.55, -0.7, "coffee_slab"),
+		F(2.75, 0.15, "shelf_open", 90),
+		F(-2.3, 1.4, "fern_pot"),
+		S(1.55, -0.7, "mug_tall"),
+		S(1.75, -0.55, "book_open"),
+		S(2.75, 0.15, "photo_frame"),
+		R(2.2, 1.2, "paper_note", "ALCOVE", "She slept in the alcove so the window could stay hers."),
+		R(-2.2, 0.2, "pocket_terminal", "STUDIO 9", "LISTING SAVED. Midline. Do not forward to the landlord."),
+		H(2.9, 0.2, "poster_circuit", "CIRCUIT", "She traced it until the lines were the floor plan."),
+		H(0.2, -1.6, "poster_cat"),
 	]
 
 
 static func _one() -> Array:
 	return [
-		A(0, -0.6, 0.3, "sofa_deep", 180),
-		A(0, -0.4, -0.8, "coffee_slab"),
-		A(0, 1.6, 0.8, "bookcase"),
-		A(0, 1.8, -1.2, "fern_pot"),
-		A(1, 0.4, 0.2, "nightstand"),
-		S(0, -0.4, -0.8, "mug_tall"),
-		S(0, -0.15, -0.7, "magazine"),
-		S(0, 1.6, 0.8, "book_upright"),
-		S(0, 1.55, 0.55, "photo_frame"),
-		S(0, 1.7, 1.05, "pot_succulent"),
-		S(1, 0.4, 0.2, "tea_light"),
-		A(2, 0.2, -0.2, "kettle"),
-		W("poster_face"),
+		F(-1.3, 0.6, "sofa_deep", 180),
+		F(-1.1, -0.5, "coffee_slab"),
+		F(1.7, 0.4, "bookcase", 90),
+		F(1.55, -1.3, "fern_pot"),
+		S(-1.1, -0.5, "mug_tall"),
+		S(-0.9, -0.35, "magazine"),
+		S(1.65, 0.4, "book_upright"),
+		R(1.85, 0.1, "paper_note", "2B", "Keys in the bowl. The kitchen door sticks. Don't force it."),
+		RS(-1.45, -0.6, "photo_frame", "TWO PEOPLE", "A balcony that was never theirs. Someone cropped the third face."),
+		H(1.55, -3.4, "poster_face"),
+		H(0.2, -1.4, "poster_moon", "THE MOON", "A print from a stall. The frame was never bought."),
 	]
 
 
 static func _family() -> Array:
 	return [
-		A(0, -1.2, 0.2, "sofa_deep", 90),
-		A(0, 0.4, 0.3, "coffee_slab"),
-		A(0, 2.2, -0.4, "bookcase"),
-		A(0, 2.4, 1.2, "corner_tree"),
-		A(3, 0.4, 0.3, "cushion_square"),
-		S(0, 0.4, 0.3, "mug_chipped"),
-		S(0, 0.65, 0.15, "snack_bag"),
-		S(0, 2.2, -0.4, "book_stack"),
-		S(0, 2.15, -0.15, "fig_mascot"),
-		S(0, 2.3, -0.65, "photo_cluster"),
-		A(2, -0.3, 0.2, "laundry_pile"),
-		A(1, 0.2, 0.4, "pot_herb"),
-		W("poster_kanji"),
-		W("sconce"),
+		F(1.6, -0.9, "sofa_deep", 0),
+		F(1.5, 0.5, "coffee_slab"),
+		F(2.4, -1.6, "bookcase"),
+		F(-2.4, 1.4, "fern_pot"),
+		S(1.5, 0.5, "snack_bag"),
+		S(1.7, 0.35, "mug_chipped"),
+		S(2.35, -1.6, "fig_mascot"),
+		R(2.1, -1.3, "paper_note", "HAB COURT", "Two beds. One of them was never slept in. Leave it made."),
+		R(-2.2, -0.8, "eviction_slip", "COURT 6", "Family rate withdrawn. Vacate before the Friday count."),
+		R(0.8, 1.4, "go_bag", "HALF PACKED", "Clothes for a smaller room. The mascot was put back on the shelf."),
+		H(2.9, 0.6, "poster_heart"),
+		H(-1.6, -2.0, "poster_koi"),
 	]
 
 
 static func _loft() -> Array:
 	return [
-		A(0, -1.8, 0.2, "sofa_armless", 90),
-		A(0, -1.2, -0.8, "crate_table"),
-		A(0, -2.6, -1.4, "arcade", 0),
-		A(0, 0.4, -1.5, "vinyl_stack"),
-		A(0, -3.2, 1.2, "cable_tangle"),
-		S(0, -1.2, -0.8, "noodle_cup"),
-		S(0, -1.0, -0.65, "beer_bottle"),
-		S(0, -1.4, -0.95, "ashtray_tin"),
-		S(0, -2.4, 0.6, "vinyl_sleeve"),
-		W("poster_circuit"),
-		W("neon_zig"),
-		W("taped_poster"),
+		F(-2.2, -1.3, "sofa_armless", 0),
+		F(-2.0, -0.3, "crate_table"),
+		F(-3.2, 1.3, "arcade", 90),
+		F(0.8, -1.6, "vinyl_stack"),
+		S(-2.0, -0.3, "noodle_cup"),
+		S(-1.8, -0.15, "beer_bottle"),
+		S(-2.25, -0.45, "ashtray_tin"),
+		R(-1.4, -1.5, "paper_note", "ABOVE THE SHOP", "The shutter sticks at dawn. Noodles are free if you worked the pass."),
+		R(0.6, -1.2, "pocket_terminal", "SET LIST", "Fri: under-city. Sat: don't. The amp is not yours."),
+		H(-1.0, -2.05, "band_poster", "RED CIRCUIT", "Three dates, one of them a lie. The poster stayed."),
+		H(-3.6, 0.4, "poster_wire"),
 	]
 
 
 static func _dock() -> Array:
 	return [
-		A(0, -2.4, 1.2, "workbench", 90),
-		A(0, -3.2, -1.0, "locker_bank"),
-		A(0, 1.2, 2.2, "crate_stack"),
-		A(0, 2.4, 1.4, "bucket"),
-		A(0, -1.0, 2.6, "cable_tangle"),
-		S(0, -2.4, 1.2, "mug_chipped"),
-		S(0, -2.2, 1.45, "loose_drive"),
-		S(0, -2.6, 1.0, "spray_can"),
-		A(0, 3.2, -0.6, "floor_lamp"),
-		W("neon_l"),
-		W("taped_poster"),
+		F(-3.5, 1.35, "workbench", 180),
+		F(-3.6, -2.6, "locker_bank"),
+		F(3.6, 2.4, "crate_stack"),
+		F(4.0, 0.8, "bucket"),
+		S(-3.5, 1.35, "mug_chipped"),
+		S(-3.2, 1.5, "spray_can"),
+		RS(-3.7, 1.2, "paper_note", "BAY 3", "Crane 2 is dead. Don't sign for a box you didn't watch land."),
+		R(3.2, 1.6, "eviction_slip", "DRYDOCK", "Bay reclaimed. Tools left on the bench become the yard's."),
+		R(-3.8, 0.4, "go_bag", "STILL HERE", "A change of clothes and a drive he was paid not to copy."),
+		H(-4.6, 0.5, "poster_dock"),
+		H(1.2, -3.6, "poster_skull"),
 	]
 
 
 static func _corp() -> Array:
 	return [
-		A(0, -2.2, 0.4, "task_chair", 40),
-		A(0, 1.6, 0.8, "side_table"),
-		A(0, 2.4, -1.4, "fern_pot"),
-		A(0, -1.0, 1.8, "filing"),
-		S(0, 1.6, 0.8, "mug_tall"),
-		S(0, 1.75, 0.65, "notebook"),
-		S(1, 0.3, 0.1, "pen_cup"),
-		S(0, -0.8, 1.6, "holo_frame"),
-		A(0, 0.4, 1.6, "book_stack"),
-		W("poster_sky"),
-		W("strip_light"),
+		F(-2.4, 0.2, "task_chair", 70),
+		F(-1.2, 1.6, "side_table"),
+		F(-2.8, -1.6, "fern_pot"),
+		F(-1.4, -1.2, "filing"),
+		S(-1.2, 1.6, "mug_tall"),
+		F(-0.4, 1.9, "notebook"),
+		R(-1.5, 1.2, "paper_note", "SUITE 18", "The harbour in the brochure is a recording. Don't tell the client."),
+		R(-2.6, 1.8, "pocket_terminal", "KEEL", "FROM HR: smile on the glass. FROM ME: I have not."),
+		H(0.5, -4.2, "poster_tower", "THE KEEL", "The tower on the poster is not this tower. He preferred it."),
+		H(0.4, -2.1, "poster_static"),
+		F(-2.2, 2.4, "book_stack"),
 	]
 
 
 static func _duplex() -> Array:
 	return [
-		A(0, -1.6, 1.4, "sofa_deep", 180),
-		A(0, -1.4, 0.2, "coffee_glass"),
-		A(0, 2.2, 1.6, "bookcase"),
-		A(0, 2.6, 2.8, "floor_lamp"),
-		A(2, -1.2, 0.2, "nightstand"),
-		S(0, -1.4, 0.2, "wine_glass"),
-		S(0, -1.15, 0.35, "book_open"),
-		S(0, 2.2, 1.6, "book_upright"),
-		S(0, 2.15, 1.35, "photo_frame"),
-		S(2, -1.2, 0.2, "tea_light"),
-		W("poster_face"),
-		W("sconce"),
+		F(-2.2, 1.2, "sofa_deep", 90),
+		F(-2.0, -1.3, "coffee_glass"),
+		F(-2.6, -0.8, "bookcase", 0),
+		F(0.4, 2.8, "floor_lamp"),
+		S(-2.0, -1.3, "wine_glass"),
+		S(-2.35, -1.3, "book_open"),
+		S(-2.55, -0.8, "book_upright"),
+		R(-1.4, 1.6, "paper_note", "STACK 7", "Upstairs is yours. The ramp is steeper after midnight."),
+		R(-2.4, 2.6, "pocket_terminal", "TWO FLOORS", "She pays the lower bill. He pretends the upper one is a view."),
+		H(-3.3, 1.0, "poster_face"),
+		H(0.6, -3.5, "poster_moon", "UPSTAIRS", "She hung it where the ramp ends. He never looked up."),
 	]
 
 
 static func _high() -> Array:
 	return [
-		A(0, -2.4, 1.2, "sofa_deep", 90),
-		A(0, -0.6, 1.0, "coffee_glass"),
-		A(0, 2.6, -1.6, "aquarium"),
-		A(0, 3.2, 1.4, "floor_lamp"),
-		A(0, -3.4, 2.2, "statue"),
-		S(0, -0.6, 1.0, "wine_glass"),
-		S(0, -0.35, 1.15, "wine_bottle"),
-		S(0, -0.8, 0.8, "holo_frame_wide"),
-		A(0, 1.4, 2.4, "bar_counter", 180),
-		S(0, 1.2, 2.4, "tumbler"),
-		S(0, 1.6, 2.35, "bottle_row"),
-		W("poster_sky"),
-		W("neon_bar"),
+		F(2.2, 0.4, "sofa_deep", 180),
+		F(2.0, -0.8, "coffee_glass"),
+		F(3.4, -2.6, "aquarium"),
+		F(-0.4, 1.6, "statue"),
+		F(3.6, 1.2, "floor_lamp"),
+		S(2.0, -0.8, "wine_glass"),
+		S(2.2, -0.65, "magazine"),
+		R(1.6, -1.0, "paper_note", "RESIDENCE 40", "The glass wall is not a window. It is a screen of the harbour."),
+		R(3.2, -2.2, "pocket_terminal", "EMPTY ON PURPOSE", "Do not furnish the east wall. The lease photos need the space."),
+		H(0.2, -3.5, "poster_tower", "FOR THE PHOTOS", "Leave the wall empty, the note said. The poster went up anyway."),
+		H(-4.4, 0.4, "poster_wave"),
 	]
 
 
 static func _sky() -> Array:
 	return [
-		A(0, -2.2, 1.4, "chaise_long", 70),
-		A(0, 1.6, 1.2, "coffee_glass"),
-		A(0, 2.4, -1.8, "aquarium"),
-		A(0, -3.2, 0.4, "statue"),
-		A(0, 2.8, 2.2, "floor_lamp"),
-		S(0, 1.6, 1.2, "wine_glass"),
-		S(0, 1.85, 1.05, "wine_bottle"),
-		S(0, 1.4, 1.35, "holo_frame"),
-		A(0, -3.6, 2.0, "bar_back"),
-		S(0, -3.5, 1.7, "tumbler"),
-		A(1, 0.4, 1.2, "slat_bench", 90),
-		W("neon_u"),
-		W("poster_kanji"),
+		F(1.9, -1.6, "coffee_glass"),
+		F(1.8, -2.6, "aquarium"),
+		F(1.9, 2.5, "statue"),
+		F(-4.6, 1.2, "floor_lamp"),
+		S(1.9, -1.6, "wine_glass"),
+		S(2.05, -1.45, "wine_bottle"),
+		R(1.0, 1.9, "paper_note", "SKYHOLD", "The pool is six centimetres. Tell guests it is a tide."),
+		R(-4.2, 0.2, "pocket_terminal", "PAD LOG", "Last landing: not you. Wipe the log before the agent."),
+		R(-4.7, -0.2, "house_shrine", "SMALL ALTAR", "A coin, a fuse, and a name he would not say out loud."),
+		H(-1.0, 3.35, "poster_kanji"),
+		H(1.5, 3.35, "poster_moon"),
 	]
 
 
 static func _den() -> Array:
 	return [
-		A(0, 0.6, 0.4, "gaming_throne", 200),
-		A(0, -0.8, -0.2, "crt_stack"),
-		A(0, 1.4, 1.2, "cable_tangle"),
-		A(0, -1.6, 1.2, "server_rack"),
-		S(0, 0.2, 0.6, "synth_flask"),
-		S(0, 0.45, 0.35, "pill_bottle"),
-		S(0, -0.6, 0.5, "data_chip"),
-		S(0, -0.4, 0.7, "chip_stack"),
-		A(0, 1.6, -0.4, "pizza_box"),
-		W("neon_zig"),
-		W("taped_poster"),
+		F(1.6, -0.6, "gaming_throne", 200),
+		F(0.8, -1.2, "crt_stack", 20),
+		F(2.0, 0.6, "cable_tangle"),
+		F(1.8, -1.5, "pizza_box"),
+		F(2.2, 0.85, "synth_flask"),
+		F(2.2, 0.15, "pill_bottle"),
+		R(0.4, -0.8, "paper_note", "NODE 0", "No windows on purpose. If you can see the mast, you are outside."),
+		R(2.1, -1.0, "pocket_terminal", "UNREAD", "FROM FIXER: burn the drive. FROM ME: I kept a copy in the plant."),
+		R(2.15, -1.45, "go_bag", "STILL PACKED", "Three days by the door. He kept sitting down instead."),
+		H(2.4, -1.6, "taped_poster", "VOID", "Someone wrote a frequency on the tape. It does not scan."),
+		H(-2.5, 0.2, "poster_static"),
 	]
 
 
 static func _vat() -> Array:
 	return [
-		A(0, -1.6, 0.4, "stool_short"),
-		A(0, 1.4, -1.6, "hydro_rack"),
-		A(0, -2.0, -2.2, "fern_pot"),
-		A(0, 2.2, 1.6, "corner_tree"),
-		A(0, 0.4, 1.8, "crate_table"),
-		S(0, 0.4, 1.8, "mug_tall"),
-		S(0, 0.6, 1.65, "pot_herb"),
-		S(0, 0.2, 1.95, "cup_plant"),
-		A(0, -0.8, 2.4, "pot_succulent"),
-		A(0, 2.0, -0.2, "bucket"),
-		W("strip_light"),
+		F(-2.2, 1.2, "stool_short"),
+		F(2.2, -2.4, "hydro_rack"),
+		F(0.5, -2.9, "fern_pot"),
+		F(2.4, 1.4, "crate_table"),
+		S(2.4, 1.4, "mug_tall"),
+		S(2.55, 1.25, "pot_succulent"),
+		R(2.0, 1.7, "paper_note", "VAT HOUSE", "The fern is the only real thing. Don't tell the inspector."),
+		R(-2.0, 2.2, "pocket_terminal", "GROW LOG", "Day 40. Leaves yellow. Day 41. I named it anyway."),
+		H(2.8, 0.2, "poster_koi", "DAY 12", "The koi is a drawing. The fern is not. Don't mix them up."),
+		H(-1.2, -3.3, "poster_rain"),
+		F(0.8, 2.4, "bucket"),
 	]
 
 
 static func _squat() -> Array:
 	return [
-		A(0, 0.6, 0.2, "cot", 15),
-		A(0, -1.2, 0.8, "crate_stack"),
-		A(0, 1.2, 1.0, "laundry_pile", -20),
-		A(0, -0.4, 1.2, "cable_tangle"),
-		A(0, 0.8, -0.8, "damp_stain"),
-		A(0, -1.4, -0.6, "bucket"),
-		S(0, -1.0, 0.6, "noodle_cup"),
-		S(0, -1.3, 0.9, "beer_bottle"),
-		S(0, 0.4, 0.8, "takeaway_box"),
-		S(0, 1.0, 0.4, "spray_can"),
-		S(0, -0.2, 1.3, "pill_bottle"),
-		W("taped_poster"),
-		W("neon_bar_short"),
+		F(1.6, 0.3, "laundry_pile", -10),
+		F(-1.8, 0.9, "cable_tangle"),
+		F(1.7, -0.4, "damp_stain"),
+		F(-1.9, -0.2, "bucket"),
+		F(-1.85, 1.55, "crate_stack"),
+		F(-0.4, 1.7, "noodle_cup"),
+		F(0.3, 1.7, "beer_bottle"),
+		R(1.8, -1.6, "paper_note", "NO LOCK", "If you can read this you already live here. Sweep first."),
+		R(-1.7, 1.4, "eviction_slip", "VOID UNIT", "This notice is for the people before you. They left it as a welcome."),
+		R(1.2, -1.8, "go_bag", "NOT UNPACKED", "A shirt, a drive, and a key that fits nothing on this floor."),
+		H(2.2, -0.6, "taped_poster"),
+		H(-2.2, -1.4, "poster_skull"),
 	]
 
 
 static func _hostel() -> Array:
 	return [
-		A(0, -2.4, 0.15, "bunk_bed", 0),
-		A(0, 0.2, 0.15, "bunk_bed", 0),
-		A(0, 2.4, 0.2, "locker_bank", 90),
-		A(0, -1.0, 0.9, "laundry_pile"),
-		A(0, 1.2, 0.85, "towel_heap"),
-		S(0, -2.2, -0.7, "noodle_cup"),
-		S(0, 0.4, -0.6, "mug_chipped"),
-		S(0, 2.2, -0.5, "pill_bottle"),
-		S(0, 1.0, 0.7, "sock"),
-		A(0, 3.2, -0.4, "bucket"),
-		W("taped_poster"),
-		W("strip_light"),
+		F(-2.8, 0.05, "bunk_bed", 0),
+		F(0.15, -1.15, "side_table"),
+		F(-0.55, 0.15, "locker_bank", 90),
+		F(1.15, -1.15, "laundry_pile"),
+		F(1.7, 0.15, "towel_heap"),
+		S(0.15, -1.15, "noodle_cup"),
+		S(0.28, -1.05, "mug_chipped"),
+		RS(0.02, -1.2, "paper_note", "BUNK 7", "Shoes off. Top bunk is taken even when it looks empty."),
+		R(-1.7, 1.05, "eviction_slip", "HOSTEL", "Locker 7 will be cut on Friday. Claim the drive or lose it."),
+		R(-1.45, 1.25, "pocket_terminal", "SHARED", "FROM BUNK 6: your alarm. FROM BUNK 8: your noodles. Both are lies."),
+		H(-3.6, -0.4, "poster_wire"),
+		H(0.4, -1.4, "poster_mask"),
 	]
 
 
 static func _boat() -> Array:
 	return [
-		A(0, -1.2, 0.2, "slat_bench", 90),
-		A(0, 0.4, 0.15, "crate_table"),
-		A(0, 1.8, -0.6, "paper_lantern"),
-		A(0, -2.2, 0.7, "vinyl_stack"),
-		A(0, 2.2, 0.6, "fern_pot"),
-		S(0, 0.4, 0.15, "beer_bottle"),
-		S(0, 0.55, 0.0, "ashtray_tin"),
-		S(0, 0.25, 0.3, "playing_cards"),
-		A(1, 0.2, 0.4, "bucket"),
-		W("neon_ring"),
-		W("poster_sky"),
+		F(0.6, 0.7, "slat_bench", 90),
+		F(0.5, -0.5, "crate_table"),
+		F(1.6, 0.9, "paper_lantern"),
+		F(1.4, -0.9, "fern_pot"),
+		S(0.5, -0.5, "beer_bottle"),
+		S(0.65, -0.35, "playing_cards"),
+		R(0.2, -0.85, "paper_note", "BERTH 12", "The rope is the address. Knock on the hull, not the door."),
+		R(1.5, 0.2, "pocket_terminal", "TIDE", "High at 02:10. The floor tilts. Sleep with your head to the bow."),
+		R(1.7, -0.4, "go_bag", "STILL ABOARD", "He packed for the city and then the kettle boiled."),
+		H(0.8, -1.35, "poster_ferry"),
+		H(1.8, 1.2, "poster_wave"),
 	]
 
 
 static func _villa() -> Array:
 	return [
-		A(0, -1.8, 0.8, "sofa_deep", 180),
-		A(0, -1.6, -0.6, "coffee_glass"),
-		A(0, 2.4, -1.4, "aquarium"),
-		A(0, 2.8, 1.6, "bonsai"),
-		A(0, -3.0, 1.8, "floor_lamp"),
-		A(0, 0.2, 2.0, "armchair_club", 160),
-		S(0, -1.6, -0.6, "wine_glass"),
-		S(0, -1.35, -0.45, "holo_frame"),
-		S(0, -1.85, -0.75, "book_open"),
-		A(0, -2.8, -1.6, "statue"),
-		W("poster_kanji"),
-		W("sconce"),
+		F(1.2, -0.6, "sofa_deep", 180),
+		F(1.1, -1.8, "coffee_glass"),
+		F(2.2, 1.4, "aquarium"),
+		F(2.4, -2.2, "bonsai"),
+		F(-4.2, 1.6, "floor_lamp"),
+		S(1.1, -1.8, "wine_glass"),
+		S(1.3, -1.65, "book_open"),
+		R(0.6, -1.5, "paper_note", "CLIFF", "The drop is the view. Don't lean out for a photo. The last one did."),
+		R(2.0, 1.8, "pocket_terminal", "HEIGHTS", "Wind warning. The bonsai is tied down. You should be too."),
+		R(-0.2, 1.8, "house_shrine", "FOR THE MAST", "A fuse, a coin, and a leaf from the only real plant."),
+		H(-4.2, 2.85, "poster_tower"),
+		H(-3.6, -2.6, "poster_moon"),
 	]
 
 
 static func _mansion() -> Array:
 	return [
-		A(0, -2.6, 1.4, "sofa_deep", 90),
-		A(0, -0.8, 1.2, "coffee_glass"),
-		A(0, 3.2, -2.0, "aquarium"),
-		A(0, -4.0, -1.2, "statue"),
-		A(0, 3.6, 2.2, "floor_lamp"),
-		A(0, 1.2, 2.6, "chaise_long", -20),
-		A(0, -3.4, 2.4, "bar_back"),
-		S(0, -0.8, 1.2, "wine_glass"),
-		S(0, -0.55, 1.35, "wine_bottle"),
-		S(0, -1.05, 1.0, "holo_frame_wide"),
-		S(0, -3.3, 2.1, "tumbler"),
-		S(0, -3.5, 2.55, "bottle_row"),
-		A(0, 0.4, -2.4, "canopy_bed", 0),
-		W("neon_u"),
-		W("poster_face"),
+		F(2.4, -1.2, "sofa_deep", 90),
+		F(1.2, -2.4, "coffee_glass"),
+		F(-1.6, -3.0, "aquarium"),
+		F(4.2, -2.8, "statue"),
+		F(-4.6, 1.2, "floor_lamp"),
+		F(-4.2, 2.6, "bar_back", 0),
+		S(1.2, -2.4, "wine_glass"),
+		S(1.4, -2.25, "wine_bottle"),
+		R(0.6, -2.6, "paper_note", "EXECUTIVE", "The floor was bought empty. The art is a rental. Act like it isn't."),
+		R(-4.0, 2.2, "pocket_terminal", "CROWN", "Agent at 19:00. Hide the bust. It is not on the inventory."),
+		R(-1.2, 2.8, "house_shrine", "QUIET", "Even this high, someone left a coin for the lift."),
+		H(4.0, -4.0, "poster_dragon"),
+		H(4.8, -0.4, "poster_saint"),
 	]

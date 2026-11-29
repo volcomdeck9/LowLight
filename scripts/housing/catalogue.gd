@@ -68,6 +68,7 @@ static func _build() -> Array:
 	out.append_array(_decor())
 	out.append_array(_bath())
 	out.append_array(preload("res://scripts/housing/smallprops.gd").all())
+	out.append_array(preload("res://scripts/housing/moreprops.gd").all())
 	_finish(out)
 	return out
 
@@ -101,6 +102,7 @@ static func _finish(items: Array) -> void:
 		"neon_bar": "flicker", "neon_bar_short": "flicker", "neon_l": "flicker", "neon_u": "flicker",
 		"neon_pole": "flicker", "neon_ring": "flicker", "neon_zig": "flicker", "sconce": "flicker",
 		"lava_lamp": "lava", "fan_light": "spin", "wall_fan": "spin", "aquarium": "fish",
+		"pirate_radio": "flicker",
 		"kettle": "steam", "noodle_cooker": "steam", "coffee_rig": "steam", "robot_pet": "pet",
 		"arcade": "screen", "wall_screen": "screen", "crt_stack": "screen", "holotable": "screen",
 	}
