@@ -115,7 +115,11 @@ static func _live_prop(node: Node3D, home: Dictionary, item: Dictionary, body: S
 		for mi in node.find_children("*", "MeshInstance3D", true, false):
 			var src = mi.material_override
 			if src is ShaderMaterial:
-				mi.material_override = (src as ShaderMaterial).duplicate()
+				var dup: ShaderMaterial = (src as ShaderMaterial).duplicate()
+				dup.set_shader_parameter("cycle", 0.8)
+				dup.set_shader_parameter("cycle_tint", Vector3(1.0, 0.35, 0.7))
+				dup.set_shader_parameter("pulse_seed", fmod(node.position.x * 0.17, 1.0))
+				mi.material_override = dup
 	var use := str(item.get("use", ""))
 	var host = home.get("host")
 	if use != "" and body != null and host != null:
@@ -672,6 +676,9 @@ static func _mat(home: Dictionary, key: String) -> ShaderMaterial:
 	m.set_shader_parameter("fog_length", 90.0)
 	var amb: Color = look["ambient"]
 	m.set_shader_parameter("ambient", Vector3(amb.r, amb.g, amb.b))
+	if key.begins_with("glow") or key == "trim":
+		m.set_shader_parameter("flicker", 0.55)
+		m.set_shader_parameter("pulse_seed", fmod(float(absi(key.hash() % 997)) / 997.0, 1.0))
 	_bind(home, m)
 	home["mats"][key] = m
 	return m

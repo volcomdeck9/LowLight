@@ -1400,16 +1400,7 @@ func _animate(home: Dictionary, delta: float) -> void:
 			node.position.y = base_y + sin(_anim_t * 2.0 + base_yaw) * 0.015
 			node.rotation.y = base_yaw + sin(_anim_t * 0.6 + base_yaw) * 0.2
 		elif kind == "screen":
-			var phase := int(_anim_t / 2.4) % 3
-			if int(node.get_meta("screen_phase", -1)) == phase:
-				continue
-			node.set_meta("screen_phase", phase)
-			var colors: Array[Color] = [Color(0.4, 1, 0.7), Color(1, 0.45, 0.7), Color(0.45, 0.7, 1)]
-			var tint: Color = colors[phase]
-			for mi in node.find_children("*", "MeshInstance3D", true, false):
-				var src = mi.material_override
-				if src is ShaderMaterial:
-					(src as ShaderMaterial).set_shader_parameter("tint", tint)
+			pass
 
 
 func _push_live_lights(home: Dictionary) -> void:
