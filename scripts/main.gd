@@ -70,6 +70,7 @@ func _ready() -> void:
 	_build_hud()
 	flight_hud = FlightHud.new()
 	add_child(flight_hud)
+	move_child(flight_hud, 1)   # just above the 3D view, under the HUD text
 	computer = Computer.new()
 	add_child(computer)
 	world.computer_used.connect(computer.open)
@@ -180,6 +181,8 @@ func _process(delta: float) -> void:
 	var keys := "WASD move   Shift run   Space jump   E use   C view   Esc free mouse"
 	if flying:
 		keys = "W/S thrust   A/D turn   Space up   Shift down   C view   E get out (stopped on the ground)"
+		if player.vehicle.in_cockpit:
+			keys = "C outside view"
 	elif driving:
 		keys = "WASD drive   S brake   Space handbrake (drift)   E get out"
 	help.text = keys + "      build " + build_id
@@ -197,6 +200,7 @@ func _process(delta: float) -> void:
 # LOWLIGHT_LOOK="x,z" faces the player toward a point; LOWLIGHT_VIEW=first uses first person on foot.
 # LOWLIGHT_CLIP="walk,0.3" freezes the player's body at that moment of a clip.
 # LOWLIGHT_TURN=degrees turns the player's body (0 faces the third-person camera).
+# LOWLIGHT_JOB=1 starts with the first contract on the board accepted.
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
 # LOWLIGHT_DRIVE=n starts in vehicle n (1 = first in vehicles.gd); with it,
 # LOWLIGHT_ALT=metres starts an aircraft in the air and LOWLIGHT_VIEW=chase
@@ -217,6 +221,8 @@ func _apply_debug_camera() -> void:
 				computer.poker.toggle_hold(0)
 				computer.poker.toggle_hold(3)
 				computer.queue_redraw()).call_deferred()
+	if OS.get_environment("LOWLIGHT_JOB") != "":   # start with a contract accepted
+		world.accept_offer.call_deferred(0)
 	var drive := OS.get_environment("LOWLIGHT_DRIVE")
 	if drive != "":
 		var car: Node3D = world.cars[clampi(int(drive) - 1, 0, world.cars.size() - 1)]
