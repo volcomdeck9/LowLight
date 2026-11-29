@@ -308,6 +308,14 @@ func prop_prompt(use: String, label: String) -> String:
 	return "E: Use"
 
 
+## Which tutorial tip (tips.gd) a usable piece of furniture offers.
+func prop_tip(use: String) -> String:
+	match use:
+		"sleep": return "bed"
+		"meal": return "food"
+	return "props"
+
+
 func prop_use(use: String, node: Node3D) -> void:
 	if _seated:
 		_stand()
@@ -417,6 +425,7 @@ func _place_door(home: Dictionary) -> void:
 	var size := Vector3(0.42, 2.4, 1.35) if thin_x else Vector3(1.35, 2.4, 0.42)
 	var body: Node3D = w.box(spot["door"], size, mat, true)
 	var id := str(spec["id"])
+	body.set_meta("tip", "home_door")
 	body.set_meta("prompt", func() -> String:
 		if owns(id):
 			return "E: Enter %s" % str(spec["name"])
@@ -2125,6 +2134,7 @@ func _make_kiosk(which: String, label: String, spot: Dictionary) -> void:
 	var at: Vector3 = spot["door"]
 	at.y = spot["stand"].y + 0.55
 	var body: Node3D = w.box(at, size, mat, true)
+	body.set_meta("tip", "shop")
 	body.set_meta("prompt", func() -> String: return "E: %s" % label)
 	body.set_meta("action", func() -> void: open_shop(which))
 	var lip: Vector3 = at + Vector3(0, 0.7, 0)

@@ -434,6 +434,7 @@ func _noodle(wd: float, dp: float, usable: bool) -> void:
 		reach.shape = shape
 		reach.position = Vector3(0, 0.975, 0)
 		body.add_child(reach)
+		body.set_meta("tip", "food")
 		body.set_meta("prompt", func() -> String: return "E: Eat at the counter (%d cr)" % Game.FOOD_COST)
 		body.set_meta("action", func() -> void: Game.buy_food())
 		body.set_meta("gesture", "eat")

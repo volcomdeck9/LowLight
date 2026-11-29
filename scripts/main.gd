@@ -9,6 +9,7 @@ const Phone := preload("res://scripts/phone.gd")
 const FlightHud := preload("res://scripts/flight_hud.gd")
 const Homes := preload("res://scripts/housing/homes.gd")
 const Music := preload("res://scripts/music.gd")
+const Tips := preload("res://scripts/tips.gd")
 const POST := preload("res://shaders/post.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
 const VIEW_SIZE := Vector2i(960, 720)     # the 3D view; a whole number of screen pixels each on 1440- and 2160-line screens
@@ -42,6 +43,7 @@ var computer: Control
 var phone: Control
 var flight_hud: Control
 var housing: Node
+var tips: Control   # tutorial tip cards (tips.gd), over everything but the computer
 var help: Label
 var post_material: ShaderMaterial
 var flicks := {}   # left-stick axis -> direction (-1 or 1) already sent as a press
@@ -125,6 +127,10 @@ func _ready() -> void:
 	music.name = "Music"
 	music.main = self
 	add_child(music)
+	tips = Tips.new()
+	tips.main = self
+	add_child(tips)
+	phone.tips = tips
 
 
 func _label(size: int, colour: Color) -> Label:
@@ -322,6 +328,11 @@ func _process(delta: float) -> void:
 	toast.modulate.a = clampf(toast_time, 0.0, 1.0)
 
 	_debug_screenshot()
+	if OS.get_environment("LOWLIGHT_TIPS_TEST") != "":
+		frames += 1
+		if frames == 30:
+			tips.audit()
+			get_tree().quit()
 
 
 func _help_line(driving: bool, flying: bool) -> String:
@@ -409,6 +420,8 @@ func _air_help(car) -> String:
 # LOWLIGHT_TURN=degrees turns the player's body (0 faces the third-person camera).
 # LOWLIGHT_SMOKE=1 starts with a lit cigarette in hand (and a pack).
 # LOWLIGHT_PAD=1 starts with pad prompts and help line showing, as if a pad had just been used.
+# LOWLIGHT_TIP=<id> holds that tutorial tip on screen (LOWLIGHT_TIP_DONE=1 shows it learned);
+# LOWLIGHT_TIPS_TEST=1 lists interactables without a tip and quits (tips.gd `audit`).
 # LOWLIGHT_JOB=1 starts with the first contract on the board accepted.
 # LOWLIGHT_PC=1 opens the computer screen at start; LOWLIGHT_PC=poker opens a dealt hand.
 # LOWLIGHT_PHONE=1 pulls the phone up on its home screen at start; LOWLIGHT_PHONE=garage / map open its GARAGE / MAP app.
@@ -441,7 +454,7 @@ func _apply_debug_camera() -> void:
 	var ph := OS.get_environment("LOWLIGHT_PHONE")
 	if ph != "":
 		(func() -> void:
-			phone.open(ph if ph == "garage" or ph == "map" or ph == "cheats" or ph == "arms" else "home")
+			phone.open(ph if ph in ["garage", "map", "cheats", "arms", "tips"] else "home")
 			phone.slide = 1.0).call_deferred()   # already up, for a picture
 	if OS.get_environment("LOWLIGHT_JOB") != "":   # start with a contract accepted
 		world.accept_offer.call_deferred(0)

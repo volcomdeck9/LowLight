@@ -67,6 +67,7 @@ func _clear(centre: Vector3, yaw: float) -> bool:
 func _build(centre: Vector3, yaw: float) -> void:
 	var m: Node3D = w.box(centre, SIZE, material, true)
 	m.rotation.y = yaw
+	m.set_meta("tip", "cigs")
 	m.set_meta("prompt", func() -> String:
 		return "E: Buy cigarettes (%d cr, %d left)" % [Game.CIG_PACK_COST, Game.cigs] if Game.cigs > 0 \
 			else "E: Buy cigarettes (%d cr)" % Game.CIG_PACK_COST)

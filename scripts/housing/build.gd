@@ -141,6 +141,7 @@ static func _live_prop(node: Node3D, home: Dictionary, item: Dictionary, body: S
 	var host = home.get("host")
 	if use != "" and body != null and host != null:
 		var label := str(item["name"])
+		body.set_meta("tip", host.prop_tip(use))
 		body.set_meta("prompt", func() -> String: return host.prop_prompt(use, label))
 		body.set_meta("action", func() -> void: host.prop_use(use, node))
 
@@ -361,6 +362,7 @@ static func _city_view(home: Dictionary, g: Dictionary, at: Vector3, outward: Ve
 	var host = home.get("host")
 	var slot: int = home["windows"].size()
 	if use != null and host != null:
+		use.set_meta("tip", "blinds")
 		use.set_meta("prompt", func() -> String: return host.blind_prompt(str(home["id"]), slot))
 		use.set_meta("action", func() -> void: host.toggle_blinds(str(home["id"]), slot))
 	home["windows"].append({
@@ -397,6 +399,7 @@ static func _entry_use(home: Dictionary, room: Dictionary, g: Dictionary, t: flo
 	var id := str(home["id"])
 	var host = home["host"]
 	if body != null and host != null:
+		body.set_meta("tip", "transit")
 		body.set_meta("prompt", func() -> String: return "E: Leave")
 		body.set_meta("action", func() -> void: host.leave(id))
 	# Keep the doorway clear of catalogue furniture.
@@ -427,6 +430,7 @@ static func _fixtures(home: Dictionary) -> void:
 		_box(node, _mat(home, "trim"), Vector3(0, 0.7, -d * 0.5), Vector3(w, 0.5, 0.05), false)
 		var use := _use_box(node, Vector3(0, 0.4, 0), Vector3(w * 0.8, 0.5, d * 0.7))
 		if host != null and use != null:
+			use.set_meta("tip", "bed")
 			use.set_meta("prompt", func() -> String: return host.bed_prompt(id))
 			use.set_meta("action", func() -> void: host.sleep_here(id))
 		_block_yaw(home, b["at"], w, d, float(b.get("yaw", 0.0)), 0.0, 0.7)
@@ -438,6 +442,7 @@ static func _fixtures(home: Dictionary) -> void:
 		_box(node, _mat(home, "trim"), Vector3(0.22, 0.9, 0.35), Vector3(0.04, 0.25, 0.03), false)
 		var use := _use_box(node, Vector3(0, 0.85, 0), Vector3(0.72, 1.65, 0.68))
 		if host != null and use != null:
+			use.set_meta("tip", "food")
 			use.set_meta("prompt", func() -> String: return host.fridge_prompt(id))
 			use.set_meta("action", func() -> void: host.fridge_use(id))
 		_block_yaw(home, f["at"], 0.75, 0.7, float(f.get("yaw", 0.0)), 0.0, 1.7)
@@ -460,15 +465,18 @@ static func _panels(home: Dictionary) -> void:
 		if body == null:
 			continue
 		if i == 0:
+			body.set_meta("tip", "decorate")
 			body.set_meta("prompt", func() -> String: return host.panel_prompt(id))
 			body.set_meta("action", func() -> void: host.panel_use(id))
 		else:
+			body.set_meta("tip", "decorate")
 			body.set_meta("prompt", func() -> String: return host.home_prompt(id))
 			body.set_meta("action", func() -> void: host.home_use(id))
 	var lamp_at := spawn - right * 0.75
 	lamp_at.y = 1.15
 	var lamp := _box(home["root"], _mat(home, "glow_amber"), lamp_at, Vector3(0.22, 0.36, 0.22), true, LAYER_USE)
 	if lamp != null:
+		lamp.set_meta("tip", "lights")
 		lamp.set_meta("prompt", func() -> String: return host.mood_prompt(id))
 		lamp.set_meta("action", func() -> void: host.cycle_mood(id))
 
