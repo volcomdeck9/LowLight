@@ -1063,3 +1063,113 @@ static func ad_screen(rng: RandomNumberGenerator, a: Color, b: Color) -> ImageTe
 	img.fill_rect(Rect2i(0, 0, 2, S), bezel)
 	img.fill_rect(Rect2i(62, 0, 2, S), bezel)
 	return _finish(img)
+
+
+# --- the Heights (heights.gd) -------------------------------------------------
+
+## Bare rock for cliffs and steep slopes: blotchy grey-brown with dark horizontal
+## strata and cracks. Steep terrain maps it from the side, so the strata lie level.
+static func rock(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var big := _blotch(rng, 4)
+	var fine := _blotch(rng, 16)
+	var dark := Color(0.27, 0.25, 0.27)
+	var light := Color(0.55, 0.50, 0.48)
+	for y in S:
+		var band := 0.5 + 0.5 * sin(float(y) * TAU / 21.0 + sin(float(y) * 0.7) * 0.6)
+		for x in S:
+			var c := dark.lerp(light, big[y * S + x] * 0.55 + fine[y * S + x] * 0.3 + band * 0.15)
+			img.set_pixel(x, y, _noisy(rng, c, 0.025))
+	for n in 5:   # strata: dark ledges across the face
+		var y := rng.randi() % S
+		for x in S:
+			if rng.randf() < 0.85:
+				_dim(img, x, y + (1 if x % 17 < 4 else 0), -0.35)
+	for n in 9:
+		_crack(img, rng, rng.randi_range(6, 16), -0.4)
+	return _finish(img)
+
+
+## Scrub on gentle ground: dark soil with tufts of dry grass and the odd stone.
+static func scrub(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var big := _blotch(rng, 5)
+	var soil := Color(0.24, 0.21, 0.18)
+	var grass := Color(0.31, 0.34, 0.19)
+	for y in S:
+		for x in S:
+			img.set_pixel(x, y, _noisy(rng, soil.lerp(grass, big[y * S + x] * 0.8), 0.03))
+	for n in 140:   # tufts: short upright strokes
+		var x := rng.randi() % S
+		var y := rng.randi() % S
+		var tone := grass.lightened(rng.randf_range(0.0, 0.35)) if rng.randf() < 0.7 else Color(0.32, 0.28, 0.17)
+		for i in rng.randi_range(1, 3):
+			img.set_pixel(x, posmod(y - i, S), tone)
+	for n in 10:    # stones
+		var x := rng.randi() % S
+		var y := rng.randi() % S
+		img.fill_rect(Rect2i(x, y, 2, 2), Color(0.34, 0.32, 0.31))
+		_dim(img, x, y + 2, -0.4)
+	return _finish(img)
+
+
+## Wet ground along the shore: dark sand and mud, rippled, with shell grit.
+static func shore(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var big := _blotch(rng, 4)
+	for y in S:
+		for x in S:
+			var ripple := 0.5 + 0.5 * sin(float(y) * TAU / 8.0 + sin(float(x) * TAU / 64.0) * 2.0)
+			var c := Color(0.12, 0.11, 0.12).lerp(Color(0.30, 0.27, 0.24), big[y * S + x] * 0.6 + ripple * 0.25)
+			img.set_pixel(x, y, _noisy(rng, c, 0.02))
+	for n in 40:
+		img.set_pixel(rng.randi() % S, rng.randi() % S, Color(0.36, 0.34, 0.33))
+	return _finish(img)
+
+
+## Graded track and pad: packed gravel with tyre ruts.
+static func gravel(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var big := _blotch(rng, 6)
+	for y in S:
+		for x in S:
+			var c := Color(0.27, 0.26, 0.25).lerp(Color(0.40, 0.37, 0.34), big[y * S + x])
+			if rng.randf() < 0.12:
+				c = c.lightened(0.2) if rng.randf() < 0.5 else c.darkened(0.3)
+			img.set_pixel(x, y, _noisy(rng, c, 0.03))
+	for x0 in [14, 46]:   # ruts
+		for y in S:
+			for dx in 3:
+				_dim(img, x0 + dx + int(sin(float(y) * 0.2) * 1.5), y, -0.18)
+	return _finish(img)
+
+
+## Hazard stripes: yellow and black diagonals on worn concrete, for kerbs and copings.
+static func hazard(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	for y in S:
+		for x in S:
+			var stripe := ((x + y) / 16) % 2 == 0
+			var c := Color(0.62, 0.48, 0.08) if stripe else Color(0.07, 0.07, 0.08)
+			if rng.randf() < 0.18:
+				c = c.lerp(Color(0.3, 0.3, 0.32), 0.6)    # worn through to the concrete
+			img.set_pixel(x, y, _noisy(rng, c, 0.03))
+	return _finish(img)
+
+
+## Floor of a concrete flood channel: dark, wet slabs with expansion joints and a low-flow
+## drain stripe, so the lighter banks stand out against it.
+static func channel_floor(rng: RandomNumberGenerator) -> ImageTexture:
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var big := _blotch(rng, 5)
+	for y in S:
+		for x in S:
+			var c := Color(0.14, 0.14, 0.17).lerp(Color(0.24, 0.24, 0.27), big[y * S + x])
+			if y % 32 == 0 or x % 32 == 0:
+				c = c.darkened(0.45)           # joints
+			if x >= 29 and x <= 34:
+				c = c.darkened(0.3).lerp(Color(0.08, 0.12, 0.16), 0.5)   # the wet drain line
+			img.set_pixel(x, y, _noisy(rng, c, 0.02))
+	for n in 6:
+		_crack(img, rng, rng.randi_range(8, 18), -0.3)
+	return _finish(img)

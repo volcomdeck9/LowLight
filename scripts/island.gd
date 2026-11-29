@@ -22,7 +22,7 @@ const CORE := Vector2(6.4, 6.0)     # lattice position of the downtown core
 const SPIRE := Vector2i(6, 6)       # the megatower's block
 const ZIGGURAT := Vector2i(-2, 5)   # the stepped arcology's block
 const HOME := Vector2i(9, 5)        # Harbour Tower, with the player's penthouse on top (home.gd)
-const AIRSPACE := 640.0      # how far from the island centre vehicles may go
+const AIRSPACE := 920.0      # how far from the island centre vehicles may go: the Heights (heights.gd) and well beyond
 const SEA_Y := -0.45
 
 var w                        # the world
@@ -116,8 +116,7 @@ func _process(delta: float) -> void:
 	# On foot in the sea (a fall from the landing pad, say): back home, unless a
 	# vehicle is right there to climb back into.
 	var p: Vector3 = player.global_position
-	var cell := Vector2i(floori((p.x - w.block_centre(0)) / w.PITCH + 0.5), floori((p.z - w.block_centre(0)) / w.PITCH + 0.5))
-	if p.y < -6.0 or (p.y < 0.2 and not land.has(cell) and player.is_on_floor()):
+	if p.y < -6.0 or (p.y < 0.2 and not w.on_ground_area(p) and player.is_on_floor()):
 		for car in w.cars:
 			if car.global_position.distance_to(p) < 7.0:
 				return
@@ -132,12 +131,12 @@ func _rescue_vehicle(vehicle, delta: float) -> void:
 	if vehicle.flyer:
 		return
 	var p: Vector3 = vehicle.global_position
-	var on_land: bool = land.has(w.cell_at(p))
+	var on_land: bool = w.on_ground_area(p)
 	if vehicle != safe_vehicle:
 		safe_vehicle = vehicle
 		safe_spot = vehicle.global_transform
 		soaked = 0.0
-	if vehicle.is_on_floor() and ((on_land and p.y < 1.0) or (w.roads != null and w.roads.on_deck(p, 1.6))):
+	if vehicle.is_on_floor() and w.safe_ground(p):
 		safe_spot = vehicle.global_transform
 	if on_land or p.y >= 0.5:
 		soaked = 0.0

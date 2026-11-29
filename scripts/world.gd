@@ -12,6 +12,7 @@ const Facades := preload("res://scripts/facades.gd")
 const Home := preload("res://scripts/home.gd")
 const Roads := preload("res://scripts/roads.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Heights := preload("res://scripts/heights.gd")
 
 const MAX_LIGHTS := 96       # must match MAX_LIGHTS in ps1.gdshader
 const SIGN_LIGHTS := 64      # props and neon signs use the first 64; street lamps the rest
@@ -57,6 +58,7 @@ var skid: Node3D            # shared tyre marks and smoke
 var towers: Array = []      # one Dictionary per building, used by detail.gd
 var island: Node3D          # everything outside the ward (island.gd)
 var roads: Node3D           # the raised expressway and its slip roads (roads.gd)
+var heights: Node3D         # the hilly island to the north-west (heights.gd)
 var stall_pos := Vector3.ZERO
 
 signal computer_used
@@ -87,8 +89,13 @@ func _ready() -> void:
 	roads = Roads.new()
 	add_child(roads)
 	roads.plan(self)    # before the island, which opens its seawall where a road climbs over it
+	heights = Heights.new()
+	add_child(heights)
+	heights.plan(self)  # grades its roads into its ground: after the routes are planned, before anything is built
 	island.build(self)
+	heights.build()
 	roads.build()
+	heights.light()     # once the road lamps are in the light pool
 	var ring_traffic := Traffic.new()
 	ring_traffic.setup(self, "ring")
 	add_child(ring_traffic)
@@ -580,6 +587,42 @@ func _on_land(p: Vector3) -> bool:
 	return island != null and island.land.has(cell_at(p))
 
 
+## Height of the solid land under `p`, roads aside: 0 on the city's land, the ground on the
+## Heights, NAN over water. The one notion of "land" for anything that asks where the sea is.
+func terrain_at(p: Vector3) -> float:
+	if _on_land(p):
+		return 0.0
+	if heights != null:
+		return heights.land_at(p)
+	return NAN
+
+
+## Height of whatever a vehicle or the player could stand on at `p`: a road deck or the
+## land, whichever surface is nearer p.y; NAN over open water.
+func ground_at(p: Vector3) -> float:
+	var land := terrain_at(p)
+	var deck: float = roads.deck_height(p) if roads != null else NAN
+	if is_nan(deck) or (not is_nan(land) and absf(land - p.y) < absf(deck - p.y)):
+		return land
+	return deck
+
+
+## True over land (the city or the Heights), false over the sea.
+func on_ground_area(p: Vector3) -> bool:
+	return not is_nan(terrain_at(p))
+
+
+## True where a vehicle at `p` can safely be left: on a road deck, or on land that is not
+## too steep, within a metre of it.
+func safe_ground(p: Vector3) -> bool:
+	if roads != null and roads.on_deck(p, 1.6):
+		return true
+	var land := terrain_at(p)
+	if is_nan(land) or absf(p.y - land) > 1.0:
+		return false
+	return heights == null or not heights.covers(p) or heights.terrain.slope_at(p) < 0.35
+
+
 ## A street spot a vehicle can be set down on: on land and not under a slip road.
 func _parkable(p: Vector3) -> bool:
 	return _on_land(p) and (roads == null or not roads.blocks_street(p))
@@ -597,6 +640,12 @@ func summon_vehicle(car) -> bool:
 		return false
 	var at: Vector3 = player.global_position
 	var facing: Vector3 = -player.global_transform.basis.z
+	if heights != null and heights.covers(at):
+		var spot: Array = heights.summon_spot(at, facing, car)
+		if spot.is_empty():
+			Game.message.emit("No room on the road here.")
+			return false
+		return _deliver(car, spot[0], spot[1], "the road")
 	var best := Vector3.ZERO
 	var best_dir := Vector3.FORWARD
 	var best_score := INF
@@ -651,9 +700,13 @@ func summon_vehicle(car) -> bool:
 	if not placed:
 		Game.message.emit("No room at the kerb here.")
 		return false
+	return _deliver(car, Vector3(best.x, 0.0, best.z), best_dir, "the street below" if at.y > 6.0 else "the kerb")
 
-	car.global_position = Vector3(best.x, 0.3, best.z)
-	car.rotation = Vector3(0.0, atan2(best_dir.x, best_dir.z), 0.0)
+
+## Sets a summoned vehicle down at `spot` (on the surface), nose along `dir`, at rest.
+func _deliver(car, spot: Vector3, dir: Vector3, where: String) -> bool:
+	car.global_position = spot + Vector3(0.0, 0.3, 0.0)
+	car.rotation = Vector3(0.0, atan2(dir.x, dir.z), 0.0)
 	car.speed = 0.0
 	car.vel = Vector3.ZERO
 	car.velocity = Vector3.ZERO
@@ -667,5 +720,5 @@ func summon_vehicle(car) -> bool:
 	car.reset_physics_interpolation()
 	if island != null and car.has_meta("mats"):
 		island._light_materials(car.get_meta("mats"), car.global_position, 26.0, 48)
-	Game.message.emit("%s delivered to %s." % [car.title, "the street below" if at.y > 6.0 else "the kerb"])
+	Game.message.emit("%s delivered to %s." % [car.title, where])
 	return true

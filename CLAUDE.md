@@ -49,6 +49,33 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   `tilt` per section is the drop toward the right edge; `_at` shears points by it).
   Queries: `deck_height` (follows the tilt), `on_deck`, `blocks_street` (used by `summon_vehicle`),
   `lane_pose(route, s, across, forward)` (where a vehicle sits), `nearest_section`.
+  Roads on terrain: `ground` grades a route into a terrain.gd heightfield (`grade(terrain)`, between
+  `plan()` and the terrain's `finish()`): where the road is on land and at most `fill` above it, the
+  ground is cut or filled to it (`graded` per section) and carries the cars (the surface is drawn but
+  not solid; the sides run into the ground; no pylons); elsewhere it stays a raised deck, and the
+  ground rises flush to the deck where they meet so there is no lip. More options: `widths` (per
+  point), `barriers` ("both", "left", "right", "none"), `barrier_h`, `gaps` (no barriers round
+  points), `surface` (material key), `banks` (a trapezoid channel: floor, solid banks, `rim` coping,
+  `bank` material), `shoulder`. A route can also come from a function (see the Heights' entries).
+- `scripts/terrain.gd` - a reusable heightfield landform: `setup(origin, size, cell, height_fn)`
+  bakes the natural ground once; `stamp(line, half, profile, shoulder, hide, graded)` grades a
+  corridor or pad into it (stamps are collected and blended in `finish()`: a stamp's flat middle
+  beats another's shoulder); `build(world, looks, choose)` makes 40 m mesh chunks (material per
+  triangle from `choose(face normal, mean height, graded)`; steep faces map their texture from the
+  side) and one HeightMapShape3D, split on the same diagonal so `height_at` (and the collision)
+  match the drawn ground exactly; `light(island)` once the light pool is complete. Queries:
+  `height_at`, `natural_at` (before grading), `normal_at`, `slope_at`, `covers`. To add another
+  landform: a new script like heights.gd with its own height function, created in world.gd's
+  `_ready` in the same order: routes planned -> `plan()` (setup, `roads.grade`, own stamps,
+  `finish`) -> island built -> `build()` -> `roads.build()` -> `light()`.
+- `scripts/heights.gd` - the Heights, the hilly island north-west of the city: its height function
+  (ridge, second peak, plateau, valley carved along the channel, reservoir bowl, coast that is a
+  cliff west and north and a beach east and south, FastNoiseLite roughness, rock stacks), its three
+  routes for roads.gd (`road()`: the switchback and causeway, one route from the summit to a merge
+  into the ring; `channel()`; `dam_road()`), graded pads and tracks, the summit lookout, dam,
+  reservoir, village, radio mast, channel markers, two drop points and a terminal. Own RNG and
+  noise seed; structures are merged per material per 48 m square. `land_at(p)` (NAN over water),
+  `summon_spot`, `map_samples` (the phone's map).
 - `scripts/traffic.gd` - scenery traffic on one route (the ring): ~38 vehicles per km as
   MultiMesh instances (car and lorry, body plus lamp meshes), right-hand lanes, per-lane speed
   bands, queueing behind the vehicle ahead and braking for the player's vehicle. Eight invisible
@@ -158,6 +185,8 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   brighter base light (set in `world._spawn_npcs`). Coarse LODs and stepped animation
   were tried and looked broken.
 - The 3D view stays at 320x240. HUD text is drawn at window resolution on top.
+- Terrain (terrain.gd) is the one exception to "about every 2 m": it uses a 4 m grid, and its
+  materials lower `affine` (0.15 to 0.2) so the larger ground triangles do not swim.
 - Raised roads keep grades at 10% or less: car.gd follows the floor's slope and lowers the
   tilted body (`_climb_rate`, `_sag`) but is only tested up to that.
 
@@ -168,6 +197,10 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
 - World generation uses fixed RNG seeds (world, detail, island and facades each have their
   own) so the island is identical every run and adding to one does not reshuffle another.
 - Game state lives only in `Game`. Add new stats there and to save/load.
+- Land and sea: ask `world.terrain_at(p)` (0 on the city's land, the Heights' ground, NAN over
+  water), `world.ground_at(p)` (that or a road deck, whichever is nearer p.y), `world.on_ground_area(p)`
+  and `world.safe_ground(p)` (where a vehicle may be left). Do not test `island.land` for "is this
+  the sea": the Heights are land too.
 
 ## Testing without a screen
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
@@ -180,3 +213,7 @@ saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LO
 Scripted tests that deliver parcels or pay the lease write the save file; delete it afterwards.
 A ground vehicle that ends up in the sea is put back on its last safe road after 1.5 s
 (`island._rescue_vehicle`). Run headless driving tests with `--fixed-fps 60` so each frame is one physics tick.
+The Heights: summit pad (-584, 90, -184); switchback foot (first turn) (-358, 5, -315), legs at x = -380
+to -584 every 34 m between z = -315 and -200; causeway joins the ring's west side near (-258, 14, -22),
+lands at (-312, 5, -138); dam crest x = -600, z -160..-66 at 37 m; channel from (-580, 26.5, -112) to
+the apron (-313, 1.5, -103); village and terminal round (-318, 5, -240); radio mast (-462, 58, -62).
