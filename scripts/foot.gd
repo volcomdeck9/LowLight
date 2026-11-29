@@ -11,6 +11,23 @@ extends Node3D
 ##
 ## GUNS: id -> label, maker (invented), price (cr; 0 is free), blurb, mag (rounds), reload (s),
 ## two_hands, zoom (camera fov while aiming, degrees).
+## SHAPES: id -> the gun as it is drawn. Its frame has the right hand's grip at the origin, the
+## barrel along -Z and up +Y, in metres: paint (body colour), parts ([material, centre, size]
+## boxes; materials are body, trim and glow, the glow in the colour of the gun's rounds),
+## muzzle (where rounds leave), fore (where the left hand goes on a two-handed gun) and view
+## (where the grip sits in front of the first-person camera; while aiming it is drawn further
+## off by as much as the view is magnified, so the gun does not swell to fill a zoomed frame).
+##
+## Each tick (`_physics_process`): the controls (draw, next gun, reload, aim, trigger), the
+## magazine and the shot itself. Each frame: the gun is put in the hand. In third person
+## hero.gd calls `_pose` after the frame's animation and the arms are bent to hold it; in first
+## person `_process` hangs it in front of the camera. Reserve ammunition is not counted: a
+## magazine is weapons.gd's ammo count for the gun on the player's one mount.
+##
+## Menus: nothing is read while the game is paused or `menu_up` (set by main.gd) says a screen
+## has the input, and afterwards not until every gun control has been let go, so the press
+## that closes a menu never draws or fires (`swallow` does the same for the click that takes
+## the mouse back).
 
 const GUNS := {
 	"wren": {"label": "WREN 9", "maker": "OSSEL & DRAY", "price": 0, "blurb": "Courier-issue sidearm. Light, honest, slow.",
@@ -26,14 +43,439 @@ const GUNS := {
 }
 const ORDER := ["wren", "moth", "bellows", "lantern", "needle"]   # shop and cycling order
 
+const SHAPES := {
+	"wren": {"paint": Color(0.46, 0.56, 0.62), "muzzle": Vector3(0, 0.05, -0.19), "fore": Vector3.ZERO, "view": Vector3(0.19, -0.23, -0.5),
+		"parts": [
+			["body", Vector3(0, 0.05, -0.07), Vector3(0.045, 0.055, 0.23)],       # slide
+			["trim", Vector3(0, -0.035, 0.02), Vector3(0.04, 0.12, 0.055)],       # grip
+			["trim", Vector3(0, 0.005, -0.1), Vector3(0.04, 0.035, 0.1)],         # guard block
+			["glow", Vector3(0, 0.082, 0.02), Vector3(0.016, 0.012, 0.04)],       # rear sight
+		]},
+	"moth": {"paint": Color(0.68, 0.56, 0.3), "muzzle": Vector3(0, 0.055, -0.27), "fore": Vector3.ZERO, "view": Vector3(0.19, -0.23, -0.5),
+		"parts": [
+			["body", Vector3(0, 0.055, -0.05), Vector3(0.06, 0.085, 0.3)],        # boxy receiver
+			["trim", Vector3(0, -0.04, 0.04), Vector3(0.045, 0.11, 0.055)],       # grip
+			["trim", Vector3(0, -0.12, -0.09), Vector3(0.04, 0.27, 0.05)],        # the long magazine
+			["trim", Vector3(0, 0.055, -0.235), Vector3(0.03, 0.03, 0.07)],       # barrel stub
+			["glow", Vector3(0, 0.103, -0.03), Vector3(0.024, 0.012, 0.1)],       # top strip
+		]},
+	"bellows": {"paint": Color(0.62, 0.33, 0.26), "muzzle": Vector3(0, 0.05, -0.46), "fore": Vector3(0, -0.03, -0.26), "view": Vector3(0.2, -0.25, -0.5),
+		"parts": [
+			["body", Vector3(0, 0.05, -0.28), Vector3(0.095, 0.095, 0.34)],       # fat barrel
+			["body", Vector3(0, 0.04, -0.02), Vector3(0.065, 0.1, 0.2)],          # receiver
+			["trim", Vector3(0, 0.0, 0.17), Vector3(0.05, 0.11, 0.2)],            # stock
+			["trim", Vector3(0, -0.03, -0.26), Vector3(0.08, 0.05, 0.17)],        # pump
+			["trim", Vector3(0, -0.055, 0.03), Vector3(0.04, 0.09, 0.05)],        # grip
+			["glow", Vector3(0, 0.05, -0.42), Vector3(0.105, 0.105, 0.025)],      # band round the muzzle
+		]},
+	"lantern": {"paint": Color(0.42, 0.56, 0.46), "muzzle": Vector3(0, 0.05, -0.57), "fore": Vector3(0, 0.0, -0.3), "view": Vector3(0.2, -0.25, -0.5),
+		"parts": [
+			["body", Vector3(0, 0.04, -0.05), Vector3(0.055, 0.085, 0.3)],        # receiver
+			["body", Vector3(0, 0.05, -0.32), Vector3(0.045, 0.055, 0.26)],       # shroud
+			["trim", Vector3(0, 0.05, -0.51), Vector3(0.025, 0.025, 0.12)],       # barrel
+			["trim", Vector3(0, 0.02, 0.17), Vector3(0.045, 0.095, 0.16)],        # stock
+			["trim", Vector3(0, -0.055, 0.03), Vector3(0.04, 0.09, 0.05)],        # grip
+			["trim", Vector3(0, -0.07, -0.1), Vector3(0.04, 0.14, 0.07)],         # magazine
+			["glow", Vector3(0, 0.105, -0.08), Vector3(0.04, 0.045, 0.07)],       # the glowing sight block
+		]},
+	"needle": {"paint": Color(0.62, 0.6, 0.74), "muzzle": Vector3(0, 0.04, -0.87), "fore": Vector3(0, -0.01, -0.32), "view": Vector3(0.2, -0.24, -0.5),
+		"parts": [
+			["body", Vector3(0, 0.035, -0.02), Vector3(0.05, 0.075, 0.3)],        # receiver
+			["trim", Vector3(0, 0.068, -0.5), Vector3(0.024, 0.02, 0.7)],         # upper rail
+			["trim", Vector3(0, 0.012, -0.5), Vector3(0.024, 0.02, 0.7)],         # lower rail
+			["glow", Vector3(0, 0.04, -0.46), Vector3(0.01, 0.024, 0.58)],        # strip between the rails
+			["body", Vector3(0, 0.04, -0.83), Vector3(0.034, 0.085, 0.04)],       # clamp at the tip
+			["trim", Vector3(0, 0.03, 0.2), Vector3(0.035, 0.055, 0.2)],          # stock
+			["trim", Vector3(0, -0.055, 0.03), Vector3(0.04, 0.09, 0.05)],        # grip
+			["body", Vector3(0, 0.105, -0.05), Vector3(0.034, 0.034, 0.18)],      # sight tube
+		]},
+}
+
+const Bogey := preload("res://scripts/bogey.gd")   # for its mesh helpers
+const Tex := preload("res://scripts/textures.gd")
+
+const AIM_EASE := 0.15                 # s for the camera to pull in and out
+const POSE_EASE := 0.12                # s for the gun to come up from low ready, and back
+const RAISED_AFTER_SHOT := 0.6         # s the gun stays up after a shot without aiming
+const LOW_READY := deg_to_rad(40.0)    # how far below the line of sight the gun rests
+const LOWEST := -1.45                  # rad: the gun never points further down than this
+const NEAR_AIM := 1.5                  # m: an aim point nearer the muzzle than this is ignored (fire where the camera looks)
+const ASSIST_CONE := 0.05              # rad: pad only, a machine this close to the line of fire pulls the shot
+const ASSIST_SHARE := 0.6              # how far the shot bends toward it (1 = dead on)
+const FLASH_SIZE := 0.09               # m: the muzzle flash, one small light
+const FLASH_TICKS := 2                 # physics ticks it shows
+const KICK := deg_to_rad(5.0)          # the gun jumps this far on a shot
+const KICK_FADE := 14.0                # and settles at this rate, 1/s
+const CHEST := Vector3(0.0, 1.35, 0.0) # in the player's frame: rounds are checked for a wall from here to the muzzle
+const HAND := 0.08                     # m from the wrist bone to the middle of the palm
+const ACTIONS := ["gun_draw", "gun_next", "gun_fire", "gun_aim", "gun_reload"]
+
 var w                 # the world
 var drawn := false    # the carried gun is out
+var aiming := false   # the aim control is held
+var aim := 0.0        # 0..1, eased: the camera's pull-in (player.gd reads it)
+var raise := 0.0      # 0..1, eased: low ready -> on the line of sight
+var reloading := 0.0  # s left of a reload, 0 when not reloading
+var mount             # weapons.gd Mount on the player, made on the first draw
+var menu_up := Callable()   # main.gd: true while a screen has the input
+var hold_aim := false       # test hooks (LOWLIGHT_AIM / LOWLIGHT_FIRE): as if the control were held
+var hold_fire := false
+var materials: Array = []   # every gun material, for island.gd's re-lighting of the player
+var muzzle_local := Vector3(0.2, 1.3, -0.7)   # the muzzle in the player's frame: where rounds leave
+var flash_local := Vector3(0.2, 1.3, -0.7)    # the muzzle as drawn (first person draws a zoomed gun further off)
+var busy_usec := 0          # script time in the tick, for profiling
+var shots_fired := 0        # trigger pulls that fired, for tests
+
+var _gun: Node3D             # the gun in the hand
+var _mesh: MeshInstance3D
+var _meshes := {}            # id -> ArrayMesh
+var _shown := ""             # the id `_mesh` is showing
+var _placed := false         # the gun has been put somewhere since it was drawn
+var _stale := false          # a menu had the input: wait for the gun controls to be let go
+var _trigger := false        # the fire control is held (and the game has the input)
+var _cool := 0.0             # s until the next round; runs below zero by the part of a tick left over, so the rate is exact
+var _since_shot := 99.0
+var _flash := 0
+var _kick := 0.0
 
 
 func setup(world) -> void:
 	w = world
+	var rng := RandomNumberGenerator.new()   # its own: nothing here touches the world's numbers
+	rng.seed = 5150
+	var trim: ShaderMaterial = w.mat(Tex.noise(rng, Color(0.27, 0.28, 0.35), 0.04))
+	_lift(trim)
+	for id in ORDER:
+		var body: ShaderMaterial = w.mat(Tex.noise(rng, SHAPES[id]["paint"], 0.05))
+		_lift(body)
+		var glow: ShaderMaterial = w.mat(Tex.noise(rng, w.combat.weapons.WEAPONS[id]["colour"], 0.0), Vector2.ONE, Color.WHITE, 1.0)
+		materials.append(glow)
+		_meshes[id] = _make_mesh(SHAPES[id]["parts"], {"body": body, "trim": trim, "glow": glow})
+	_gun = Node3D.new()
+	_gun.visible = false
+	add_child(_gun)
+	_mesh = MeshInstance3D.new()
+	_gun.add_child(_mesh)
+
+
+## Lifted ambient, as the machines have: a gun must read in the hand at night at 320 x 240.
+func _lift(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("ambient", Vector3(0.62, 0.59, 0.68))
+	materials.append(m)
+
+
+## One mesh for a gun, a surface per material, from its table of boxes.
+func _make_mesh(parts: Array, mats: Dictionary) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for key in mats:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for part in parts:
+			if part[0] == key:
+				Bogey._box(st, part[1], part[2])
+		st.generate_normals()
+		st.commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mats[key])
+	return mesh
+
+
+# --- what the rest of the game asks -----------------------------------------------------------
+
+## The gun in hand ("" for none), if it is one this build knows.
+func held() -> String:
+	var id := str(Game.guns["held"])
+	return id if GUNS.has(id) else ""
 
 
 ## HUD line while a gun is out ("WREN 9  12/12"), else "".
 func hint() -> String:
-	return ""
+	var id := held()
+	if not drawn or id == "" or mount == null:
+		return ""
+	if reloading > 0.0:
+		return "%s  RELOADING" % GUNS[id]["label"]
+	return "%s  %d/%d" % [GUNS[id]["label"], int(mount.ammo[id]), int(GUNS[id]["mag"])]
+
+
+## The camera's field of view while aiming the gun in hand.
+func zoom() -> float:
+	var id := held()
+	return float(GUNS[id]["zoom"]) if id != "" else 70.0
+
+
+## True while he must not run: aiming, the trigger held, or a round just fired.
+func steady() -> bool:
+	return drawn and (aiming or _trigger or _since_shot < 0.3)
+
+
+## Forgets the gun controls until they are let go (main.gd: the click that takes the mouse back).
+func swallow() -> void:
+	_stale = true
+
+
+func holster() -> void:
+	drawn = false
+	aiming = false
+	_trigger = false
+	reloading = 0.0
+	_gun.visible = false
+	if w.player != null and w.player.hero != null:
+		w.player.hero.poser = Callable()
+
+
+## Takes the gun out. False (with a word on the HUD) where that is not allowed.
+func draw() -> bool:
+	var p = w.player
+	if p == null or p.vehicle != null or bool(p.get_meta("seated", false)):
+		return false
+	var owned: Array = Game.guns["owned"]
+	if held() == "":
+		for id in ORDER:
+			if owned.has(id):
+				Game.hold_gun(id)
+				break
+	if held() == "":
+		Game.message.emit("No gun. Get one on the phone: ARMS.")
+		return false
+	if w.indoors(p.global_position):
+		Game.message.emit("Not in here.")
+		return false
+	if mount == null:
+		var loadout := {}
+		for id in GUNS:
+			loadout[id] = int(GUNS[id]["mag"])   # every gun keeps its own magazine
+		mount = w.combat.weapons.make_mount(p, muzzle_local, loadout, 0)
+	drawn = true
+	raise = 0.0
+	_placed = false
+	_since_shot = 99.0
+	if p.hero != null:
+		p.hero.poser = _pose
+	return true
+
+
+## The next gun owned, in shop order. A reload under way is abandoned.
+func next_gun() -> void:
+	var owned: Array = Game.guns["owned"]
+	var at := ORDER.find(held())
+	for step in range(1, ORDER.size()):
+		var id: String = ORDER[(at + step) % ORDER.size()]
+		if owned.has(id):
+			Game.hold_gun(id)
+			reloading = 0.0
+			_cool = minf(_cool, 0.3)
+			raise = 0.0
+			return
+
+
+func reload() -> void:
+	var id := held()
+	if reloading > 0.0 or id == "" or int(mount.ammo[id]) >= int(GUNS[id]["mag"]):
+		return
+	reloading = float(GUNS[id]["reload"])
+
+
+# --- every tick -------------------------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	var started := Time.get_ticks_usec()
+	_tick(delta)
+	busy_usec += Time.get_ticks_usec() - started
+
+
+func _tick(delta: float) -> void:
+	var p = w.player
+	if p == null:
+		return
+	if Game.paused or (menu_up.is_valid() and menu_up.call()):
+		_stale = true
+		return
+	var live := true   # the gun controls are the game's to read
+	if _stale:
+		live = false
+		_stale = ACTIONS.any(func(a: String) -> bool: return Input.is_action_pressed(a))
+	if drawn and (p.vehicle != null or bool(p.get_meta("seated", false)) or held() == "" or w.indoors(p.global_position)):
+		holster()   # in a vehicle, sitting down, indoors
+	if live and Input.is_action_just_pressed("gun_draw"):
+		if drawn:
+			holster()
+		else:
+			draw()
+	aiming = drawn and ((live and Input.is_action_pressed("gun_aim")) or hold_aim)
+	aim = move_toward(aim, 1.0 if aiming else 0.0, delta / AIM_EASE)
+	_since_shot += delta
+	_kick = maxf(0.0, _kick - _kick * KICK_FADE * delta - 0.2 * delta)
+	_cool -= delta
+	if not drawn:
+		_trigger = false
+		_cool = maxf(_cool, 0.0)
+		return
+	if live and Input.is_action_just_pressed("gun_next"):
+		next_gun()
+	if live and Input.is_action_just_pressed("gun_reload"):
+		reload()
+	_trigger = (live and Input.is_action_pressed("gun_fire")) or hold_fire
+	if not _trigger:
+		_cool = maxf(_cool, 0.0)
+	var id := held()
+	if reloading > 0.0:
+		reloading -= delta
+		if reloading <= 0.00001:
+			reloading = 0.0
+			mount.ammo[id] = int(GUNS[id]["mag"])
+	if _trigger and reloading <= 0.0:
+		if int(mount.ammo[id]) == 0:
+			reload()   # an empty magazine reloads on the next pull
+		elif _cool <= 0.00001:
+			_shoot(id, delta)
+	var up := aiming or _since_shot < RAISED_AFTER_SHOT
+	raise = move_toward(raise, 1.0 if up else 0.0, delta / POSE_EASE)
+	if _flash > 0:
+		_flash -= 1
+		var c: Color = w.combat.weapons.WEAPONS[id]["colour"]
+		w.combat.weapons.glow_now(p.global_transform * flash_local, FLASH_SIZE, Color(c.r, c.g, c.b, 1.2))
+
+
+## One pull of the trigger: from the muzzle toward what the crosshair is on.
+func _shoot(id: String, delta: float) -> void:
+	var p = w.player
+	var weapons = w.combat.weapons
+	var spec: Dictionary = weapons.WEAPONS[id]
+	if not p.third:
+		muzzle_local = p.global_transform.affine_inverse() * (_view_transform(id, false) * (SHAPES[id]["muzzle"] as Vector3))
+	var space := get_world_3d().direct_space_state
+	var cam: Camera3D = p.cam
+	var look := -cam.global_transform.basis.z
+	var muzzle: Vector3 = p.global_transform * muzzle_local
+	# A gun poked into a wall fires from this side of it, never from inside or beyond.
+	var chest: Vector3 = p.global_transform * CHEST
+	var query := PhysicsRayQueryParameters3D.create(chest, muzzle)
+	query.exclude = [p.get_rid()]
+	var hit := space.intersect_ray(query)
+	if not hit.is_empty():
+		muzzle = (hit.position as Vector3).move_toward(chest, 0.06)
+	# What the crosshair is on: a ray through the middle of the screen, starting level with
+	# the muzzle so nothing between the camera and the player counts.
+	var from := cam.global_position + look * maxf(0.0, (muzzle - cam.global_position).dot(look))
+	var point: Vector3 = from + look * float(spec["range"])
+	query = PhysicsRayQueryParameters3D.create(from, point)
+	query.exclude = [p.get_rid()]
+	hit = space.intersect_ray(query)
+	if not hit.is_empty():
+		point = hit.position
+	# Machines are hit by their radius, not a body, so the crosshair finds them the same way.
+	for s in w.strays.list:
+		if is_instance_valid(s) and s.alive:
+			var along := ((s.global_position as Vector3) - from).dot(look)
+			var wide: float = (from + look * along).distance_to(s.global_position)
+			if along > 0.0 and wide < float(s.radius) and along < (point - from).dot(look):
+				point = from + look * maxf(0.0, along - sqrt(float(s.radius) * float(s.radius) - wide * wide))
+	var dir := look
+	if (point - muzzle).dot(look) > NEAR_AIM:
+		dir = (point - muzzle).normalized()
+	if Game.using_pad:
+		dir = _assist(muzzle, dir, spec, space)
+	mount.muzzle = p.global_transform.affine_inverse() * muzzle
+	mount.wait[id] = 0.0   # the rate is kept here (`_cool`), to the fraction of a tick
+	if not weapons.fire(mount, id, dir):
+		return
+	_cool = maxf(_cool, -delta) + 1.0 / float(spec["rate"])
+	_since_shot = 0.0
+	_flash = FLASH_TICKS
+	_kick = 1.0
+	shots_fired += 1
+
+
+## Pad aim assist: a live machine within ASSIST_CONE of the line of fire, in range and in plain
+## sight, pulls the shot ASSIST_SHARE of the way onto it (led by its speed).
+func _assist(muzzle: Vector3, dir: Vector3, spec: Dictionary, space: PhysicsDirectSpaceState3D) -> Vector3:
+	var best := dir
+	var least := ASSIST_CONE
+	for s in w.strays.list:
+		if not is_instance_valid(s) or not s.alive:
+			continue
+		var to: Vector3 = s.global_position - muzzle
+		var dist := to.length()
+		if dist > float(spec["range"]) or dist < NEAR_AIM:
+			continue
+		to += (s.velocity as Vector3) * (dist / float(spec["speed"]))
+		var off := dir.angle_to(to)
+		if off >= least:
+			continue
+		var query := PhysicsRayQueryParameters3D.create(muzzle, muzzle + to.normalized() * maxf(0.0, dist - float(s.radius)))
+		query.exclude = [w.player.get_rid()]
+		if not space.intersect_ray(query).is_empty():
+			continue   # something solid is in the way
+		least = off
+		best = dir.slerp(to.normalized(), ASSIST_SHARE)
+	return best
+
+
+# --- the gun in the hand ----------------------------------------------------------------------
+
+## How far the gun is pitched: on the line of sight when raised, LOW_READY below it at rest.
+func _gun_pitch() -> float:
+	var sight: float = w.player.pitch
+	return lerpf(maxf(sight - LOW_READY, LOWEST), sight, raise) + _kick * KICK
+
+
+## Third person. hero.gd calls this each frame after the clip is applied: the right hand goes
+## where the grip is, the gun is hung on it along the line of fire, and the left hand goes to
+## the fore-end of a two-handed gun. One-handed guns leave the left arm to the clip.
+func _pose(hero) -> void:
+	var p = w.player
+	var id := held()
+	if not drawn or id == "" or not p.third or not hero.arms.has("Right"):
+		return
+	var frame: Basis = p.global_transform.basis   # he faces where the camera looks
+	var aimed := frame * Basis(Vector3.RIGHT, _gun_pitch())
+	var along := -aimed.z
+	var from: Vector3 = hero.shoulder("Right")
+	var grip: Vector3
+	var two: bool = GUNS[id]["two_hands"]
+	if two:
+		# Stock at the shoulder: the grip a little ahead of it and in toward the chest, elbow down.
+		# At rest it is carried lower and out to the side, where the camera behind him can see it.
+		grip = from + along * 0.22 + aimed.y * 0.03 + frame.x * (0.14 * (1.0 - raise) - 0.03) - frame.y * 0.1 * (1.0 - raise)
+	else:
+		# One hand, the arm nearly straight along the line of fire.
+		grip = from + along * 0.41 + aimed.y * 0.03 + frame.x * (0.06 + 0.08 * (1.0 - raise))
+	var wrist: Vector3 = hero.reach("Right", grip - along * HAND, -frame.y * 0.8 + frame.x * 0.6)
+	_show(id, Transform3D(aimed, wrist + along * HAND))
+	if two and hero.arms.has("Left"):
+		var fore: Vector3 = _gun.global_transform * (SHAPES[id]["fore"] as Vector3)
+		hero.reach("Left", fore, -frame.y * 0.8 - frame.x * 0.6)
+
+
+## First person: where the gun hangs in front of the camera, lower right, coming up and in as it is raised.
+## `as_drawn` false gives it without the push away for zoom: that is where its rounds leave.
+func _view_transform(id: String, as_drawn := true) -> Transform3D:
+	var at: Vector3 = SHAPES[id]["view"]
+	if as_drawn:
+		at.z *= lerpf(1.0, tan(deg_to_rad(35.0)) / tan(deg_to_rad(zoom() * 0.5)), aim)
+	var tilt := (raise - 1.0) * LOW_READY * 0.6 + _kick * KICK
+	return w.player.cam.global_transform * Transform3D(Basis(Vector3.RIGHT, tilt), at + Vector3(0, 0, _kick * 0.02))
+
+
+func _show(id: String, at: Transform3D) -> void:
+	if _shown != id:
+		_shown = id
+		_mesh.mesh = _meshes[id]
+	_gun.global_transform = at
+	_gun.visible = true
+	_placed = true
+	flash_local = w.player.global_transform.affine_inverse() * (at * (SHAPES[id]["muzzle"] as Vector3))
+	if w.player.third:
+		muzzle_local = flash_local
+
+
+func _process(_delta: float) -> void:
+	var p = w.player
+	var id := held()
+	if p == null or not drawn or id == "" or p.vehicle != null:
+		_gun.visible = false
+		return
+	if not p.third:
+		_show(id, _view_transform(id))
+	elif not _placed:
+		_gun.visible = false   # until the body has been posed once
