@@ -233,16 +233,25 @@ func sleep(passed_out := false) -> void:
 	parcel_bonus = 0
 	parcel_clock = 0.0
 
+	var due := -1
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		var housing := tree.root.find_child("Housing", true, false)
+		if housing != null and housing.has_method("lodging_due"):
+			due = int(housing.lodging_due(passed_out))
+	var service := due >= 0
+	if due < 0:
+		due = 0 if owns_home() else RENT
 	var note := ""
-	if owns_home():
-		note = "No rent due. The place is yours."
-	elif credits >= RENT:
-		credits -= RENT
-		note = "Rent paid. -%d cr" % RENT
+	if due <= 0:
+		note = "No rent due. The place is yours." if owns_home() and not service else "No charge for the night."
+	elif credits >= due:
+		credits -= due
+		note = ("Service charge. -%d cr" if service else "Rent paid. -%d cr") % due
 	else:
-		debt += RENT - credits
+		debt += due - credits
 		credits = 0
-		note = "Rent short. Debt is now %d cr" % debt
+		note = "Short for the night. Debt is now %d cr" % debt
 	if debt > 0 and credits > 0:
 		var pay := mini(credits, debt)
 		credits -= pay

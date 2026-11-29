@@ -96,11 +96,25 @@ save. Sleep still charges the penthouse rent until that lease is paid off.
 Setting a home makes you wake there when you pass out, and when you load.
 
 The home computer's HOMES module and the phone's HOMES app open the same
-listings board. Inside a home you own, a plate by the door starts decorate
-mode: a catalogue of furniture (well over a hundred pieces, each its own
-shape), a ghost that turns green when the piece fits and red when it clips a
-wall, another piece, or a doorway. Pieces snap to a quarter-metre grid, to
-walls, and onto tables. Sell a piece back for half. Keyboard and pad both work.
+listings board. E buys the place empty. F (or the second plate by the door)
+buys it furnished, at a premium of about 40% of the furniture's price. A
+furnished home keeps the show dressing; an empty one is stripped. Inside a
+home you own, a plate by the door starts decorate mode. Pieces snap to a
+quarter-metre grid, to walls, and onto tables and shelves. The ghost is green
+when the piece fits. Sell a piece back for half. Chairs and sofas can be sat
+on, screens can be watched, catalogue beds sleep, and a fridge or food printer
+sells a cheap meal.
+
+Every listing is dressed before you buy it, in the taste of its tier: clutter
+and taped posters at the bottom, books and plants in the middle, art and
+glass at the top. Small things (mugs, chips, bottles, figures, pets) are their
+own catalogue category and prefer a surface. Neon flickers, fans spin, fish
+move, screens change, and those lights are pushed into the room, capped so one
+interior does not spend the whole light budget.
+
+Sleeping in a home you own charges that home's nightly service fee, not the
+penthouse rent. The penthouse lease is unchanged until you pay it off, and
+passing out in the street with a home set wakes you there on the same fee.
 
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.

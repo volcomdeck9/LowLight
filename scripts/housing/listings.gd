@@ -12,7 +12,7 @@ extends RefCounted
 
 
 static func all() -> Array:
-	return [
+	var out: Array = [
 		_capsule(),
 		_unit(),
 		_studio(),
@@ -26,7 +26,21 @@ static func all() -> Array:
 		_skyhold(),
 		_den(),
 		_vat(),
+		_squat(),
+		_hostel(),
+		_houseboat(),
+		_villa(),
+		_mansion(),
 	]
+	var fee := {
+		"capsule": 4, "unit4c": 5, "studio": 8, "onebed": 8, "family": 10,
+		"loft": 8, "dock": 12, "corp": 14, "duplex": 16, "highrise": 18,
+		"skyhold": 24, "den": 6, "vat": 8, "squat": 2, "hostel": 3,
+		"houseboat": 10, "villa": 20, "mansion": 28,
+	}
+	for spec in out:
+		spec["service"] = int(fee.get(str(spec["id"]), 8))
+	return out
 
 
 static func _look(wall: String, wall_tint: Color, floor: String, floor_tint: Color, trim: Color, city: Color, ambient: Color) -> Dictionary:
@@ -432,5 +446,124 @@ static func _vat() -> Dictionary:
 			_D(Vector3(1.6, 0.6, -1.2), Vector3(1.6, 0.12, 0.4), "plant"),
 			_D(Vector3(-1.8, 0.35, 1.4), Vector3(1.6, 0.4, 0.55), "plastic"),
 			_D(Vector3(-1.8, 0.6, 1.4), Vector3(1.4, 0.12, 0.4), "glow_green"),
+		],
+	}
+
+
+static func _squat() -> Dictionary:
+	return {
+		"id": "squat",
+		"name": "The Squat",
+		"where": "An empty lot behind Tallow Ward",
+		"blurb": "The lock is gone and the stain is not. Someone lived here last week.",
+		"price": 90,
+		"door": {"zone": "ward", "n": 8, "face": "n", "along": 2.0},
+		"look": _look("concrete", Color(0.55, 0.5, 0.46), "concrete", Color(0.4, 0.36, 0.32), Color(0.4, 1.0, 0.35), Color(0.35, 0.4, 0.3), Color(0.2, 0.2, 0.18)),
+		"rooms": [{"x": 0.0, "z": 0.0, "w": 5.2, "d": 4.6, "y": 0.0, "h": 2.45}],
+		"entry": {"room": 0, "side": "s", "along": 1.2},
+		"windows": [_W(0, "e", 0.4, 0.7, 1.3, 0.45)],
+		"lights": [_L(-1.2, 2.0, 0.4, Color(0.5, 1.0, 0.4), 0.35), _L(1.0, 1.6, -1.2, Color(1.0, 0.45, 0.2), 0.25)],
+		"bed": {"at": Vector3(-1.2, 0, -1.2), "yaw": 10, "w": 1.2, "d": 1.9},
+		"dress": [
+			_D(Vector3(1.6, 1.3, -1.8), Vector3(0.9, 0.5, 0.08), "rust"),
+			_D(Vector3(0, 2.3, 0), Vector3(2.4, 0.06, 0.08), "trim"),
+		],
+	}
+
+
+static func _hostel() -> Dictionary:
+	return {
+		"id": "hostel",
+		"name": "Bunk 7",
+		"where": "Capsule hostel, Stack House",
+		"blurb": "Three bunks, one locker, and a rule about shoes. The rent is the point.",
+		"price": 160,
+		"door": {"zone": "ward", "n": 9, "face": "e", "along": -1.5},
+		"look": _look("plaster", Color(0.7, 0.68, 0.62), "tile", Color(0.6, 0.58, 0.52), Color(0.3, 0.85, 1.0), Color(0.4, 0.55, 0.7), Color(0.28, 0.28, 0.26)),
+		"rooms": [{"x": 0.0, "z": 0.0, "w": 8.2, "d": 3.4, "y": 0.0, "h": 2.55}],
+		"entry": {"room": 0, "side": "s", "along": 2.4},
+		"windows": [_W(0, "n", -2.0, 0.8, 1.2, 0.5), _W(0, "n", 1.6, 0.8, 1.2, 0.5)],
+		"lights": [_L(-2, 2.1, 0, Color(0.6, 0.85, 1.0), 0.4), _L(2, 2.1, 0, Color(1.0, 0.75, 0.4), 0.35)],
+		"bed": {"at": Vector3(3.2, 0, -0.2), "yaw": 0, "w": 0.9, "d": 1.9},
+		"dress": [_D(Vector3(0, 2.4, -1.55), Vector3(6.0, 0.05, 0.06), "trim")],
+	}
+
+
+static func _houseboat() -> Dictionary:
+	return {
+		"id": "houseboat",
+		"name": "Berth 12",
+		"where": "A houseboat on the docks",
+		"blurb": "Narrow as a corridor, with a deck that is mostly rope and a lantern.",
+		"price": 2400,
+		"door": {"zone": "dock", "n": 2, "face": "e", "along": -2.0},
+		"look": _look("wood", Color(0.75, 0.62, 0.45), "wood_dark", Color(0.7, 0.55, 0.4), Color(1.0, 0.65, 0.25), Color(0.85, 0.55, 0.3), Color(0.32, 0.26, 0.2)),
+		"rooms": [
+			{"x": -0.8, "z": 0.0, "w": 6.4, "d": 3.2, "y": 0.0, "h": 2.35, "join": "e"},
+			{"x": 3.6, "z": 0.0, "w": 2.4, "d": 3.2, "y": 0.0, "h": 2.2, "open": true, "join": "w"},
+		],
+		"entry": {"room": 0, "side": "w", "along": 0.0},
+		"windows": [_W(0, "n", 0.0, 1.6, 0.9, 0.7), _W(0, "s", -0.6, 1.4, 0.9, 0.7)],
+		"lights": [_L(-1.5, 1.9, 0, Color(1.0, 0.7, 0.35), 0.55), _L(3.2, 1.5, 0, Color(1.0, 0.55, 0.2), 0.4)],
+		"bed": {"at": Vector3(-2.6, 0, -0.3), "yaw": 90, "w": 1.3, "d": 1.9},
+		"dress": [
+			_D(Vector3(-0.8, 2.2, 0), Vector3(4.0, 0.05, 0.06), "trim"),
+		],
+	}
+
+
+static func _villa() -> Dictionary:
+	return {
+		"id": "villa",
+		"name": "Cliff Villa",
+		"where": "Above the Heights shore",
+		"blurb": "Stone, a long window, and a balcony that pretends the drop is a view.",
+		"price": 9400,
+		"door": {"kind": "heights", "n": 1},
+		"look": _look("plaster", Color(0.82, 0.78, 0.7), "stone", Color(0.75, 0.72, 0.66), Color(1.0, 0.72, 0.35), Color(0.7, 0.55, 0.4), Color(0.36, 0.32, 0.28)),
+		"rooms": [
+			{"x": -0.8, "z": 0.0, "w": 8.0, "d": 6.2, "y": 0.0, "h": 3.2, "join": "e"},
+			{"x": 4.8, "z": 0.0, "w": 3.2, "d": 6.2, "y": 0.0, "h": 2.6, "open": true, "join": "w"},
+		],
+		"entry": {"room": 0, "side": "s", "along": -1.6},
+		"windows": [_W(0, "n", 0.0, 3.2, 0.7, 1.6), _W(0, "w", 0.0, 1.6, 0.8, 1.3)],
+		"lights": [
+			_L(-1.5, 2.6, 0.4, Color(1.0, 0.82, 0.55), 0.6),
+			_L(1.2, 2.4, -1.6, Color(1.0, 0.6, 0.3), 0.4),
+			_L(4.8, 1.8, 0, Color(0.5, 0.8, 1.0), 0.35),
+		],
+		"bed": {"at": Vector3(-3.2, 0, -1.6), "yaw": 0, "w": 1.8, "d": 2.15},
+		"fridge": {"at": Vector3(-3.4, 0, 2.0), "yaw": 270},
+		"dress": [_D(Vector3(-0.8, 3.05, -2.9), Vector3(4.5, 0.05, 0.08), "trim")],
+	}
+
+
+static func _mansion() -> Dictionary:
+	return {
+		"id": "mansion",
+		"name": "Executive Sky",
+		"where": "Above the Crown deck",
+		"blurb": "A whole floor bought to be empty, then filled with things that glow on purpose.",
+		"price": 18000,
+		"door": {"kind": "deck"},
+		"look": _look("plaster", Color(0.45, 0.42, 0.55), "stone", Color(0.72, 0.7, 0.78), Color(0.75, 0.45, 1.0), Color(0.55, 0.4, 0.9), Color(0.28, 0.24, 0.36)),
+		"rooms": [{"x": 0.0, "z": 0.0, "w": 11.0, "d": 8.4, "y": 0.0, "h": 3.8}],
+		"entry": {"room": 0, "side": "s", "along": -3.0},
+		"windows": [
+			_W(0, "e", -2.4, 2.4, 0.5, 2.4),
+			_W(0, "e", 1.2, 2.2, 0.5, 2.4),
+			_W(0, "n", 0.0, 3.4, 0.6, 2.2),
+		],
+		"lights": [
+			_L(-2, 3.0, 0.5, Color(0.7, 0.5, 1.0), 0.65),
+			_L(2.5, 2.8, -1.5, Color(0.4, 0.85, 1.0), 0.5),
+			_L(0, 2.6, 2.4, Color(1.0, 0.7, 0.4), 0.4),
+		],
+		"bed": {"at": Vector3(-3.6, 0, -2.4), "yaw": 0, "w": 2.0, "d": 2.2},
+		"fridge": {"at": Vector3(4.4, 0, 3.2), "yaw": 180},
+		"pool": {"x": 2.2, "z": 1.6, "w": 3.4, "d": 2.2},
+		"dress": [
+			_D(Vector3(0, 3.55, -4.0), Vector3(6.0, 0.06, 0.08), "trim"),
+			_D(Vector3(-5.3, 1.8, 0), Vector3(0.05, 1.2, 2.4), "trim"),
 		],
 	}

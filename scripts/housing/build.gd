@@ -59,8 +59,9 @@ static func make_prop(home: Dictionary, item: Dictionary, pos: Vector3, yaw_deg:
 		var mat := _part_mat(home, key, item)
 		_box(node, mat, Vector3(part[0], part[1], part[2]), Vector3(part[3], part[4], part[5]), false)
 	var h := float(item["h"])
+	var body: StaticBody3D = null
 	if h >= 0.35 and not item.get("flat", false):
-		var body := StaticBody3D.new()
+		body = StaticBody3D.new()
 		body.collision_layer = LAYER_WORLD
 		body.collision_mask = 1
 		var shape := BoxShape3D.new()
@@ -71,8 +72,56 @@ static func make_prop(home: Dictionary, item: Dictionary, pos: Vector3, yaw_deg:
 		cs.position.y = ch * 0.5
 		body.add_child(cs)
 		node.add_child(body)
+	_live_prop(node, home, item, body)
 	home["root"].add_child(node)
 	return node
+
+
+static func _live_prop(node: Node3D, home: Dictionary, item: Dictionary, body: StaticBody3D) -> void:
+	var anim := str(item.get("anim", ""))
+	var glow := str(item.get("glow", ""))
+	node.set_meta("anim", anim)
+	node.set_meta("glow", glow)
+	node.set_meta("glow_h", float(item["h"]) * 0.55)
+	node.set_meta("base_y", node.position.y)
+	node.set_meta("base_yaw", node.rotation.y)
+	var mat := _mat(home, "glow_cyan")
+	if anim == "spin":
+		var rotor := Node3D.new()
+		rotor.name = "rotor"
+		rotor.position.y = float(item["h"]) * 0.82
+		_box(rotor, _mat(home, "metal"), Vector3.ZERO, Vector3(float(item["w"]) * 0.7, 0.03, 0.06), false)
+		_box(rotor, _mat(home, "metal"), Vector3.ZERO, Vector3(0.06, 0.03, float(item["w"]) * 0.7), false)
+		node.add_child(rotor)
+	elif anim == "fish":
+		for i in 3:
+			var fish := _box(node, mat, Vector3(0.1 * i - 0.1, 0.28, 0), Vector3(0.08, 0.03, 0.04), false)
+			if fish != null:
+				fish.name = "fish%d" % i
+				fish.set_meta("ph", float(i) * 1.7)
+	elif anim == "lava":
+		for i in 2:
+			var blob := _box(node, _mat(home, "glow_pink"), Vector3(0, 0.18 + float(i) * 0.12, 0), Vector3(0.05, 0.05, 0.05), false)
+			if blob != null:
+				blob.name = "blob%d" % i
+				blob.set_meta("ph", float(i))
+	elif anim == "steam":
+		for i in 3:
+			var puff := _box(node, _mat(home, "glow_warm"), Vector3(0, float(item["h"]), 0), Vector3(0.04, 0.04, 0.04), false)
+			if puff != null:
+				puff.name = "puff%d" % i
+				puff.set_meta("ph", float(i) * 0.33)
+	elif anim == "screen":
+		for mi in node.find_children("*", "MeshInstance3D", true, false):
+			var src = mi.material_override
+			if src is ShaderMaterial:
+				mi.material_override = (src as ShaderMaterial).duplicate()
+	var use := str(item.get("use", ""))
+	var host = home.get("host")
+	if use != "" and body != null and host != null:
+		var label := str(item["name"])
+		body.set_meta("prompt", func() -> String: return host.prop_prompt(use, label))
+		body.set_meta("action", func() -> void: host.prop_use(use, node))
 
 
 static func ghost_from(prop: Node3D) -> Node3D:
@@ -674,6 +723,7 @@ static func _glow_tint(key: String) -> Color:
 		"glow_green": return Color(0.35, 1.0, 0.5)
 		"glow_violet": return Color(0.65, 0.4, 1.0)
 		"glow_warm": return Color(1.0, 0.82, 0.55)
+		"glow_wine": return Color(0.7, 0.15, 0.25)
 		_: return Color(1, 1, 1)
 
 

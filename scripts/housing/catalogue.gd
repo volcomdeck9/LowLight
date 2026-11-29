@@ -49,6 +49,7 @@ static func _item(id: String, name: String, cat: String, price: int, w: float, d
 		"id": id, "name": name, "cat": cat, "price": price,
 		"w": w, "d": d, "h": h, "place": place, "parts": parts,
 		"surface": surface, "flat": flat, "word": word, "poster": poster,
+		"surfaces": [], "anim": "", "use": "", "glow": "",
 	}
 
 
@@ -66,7 +67,63 @@ static func _build() -> Array:
 	out.append_array(_plants())
 	out.append_array(_decor())
 	out.append_array(_bath())
+	out.append_array(preload("res://scripts/housing/smallprops.gd").all())
+	_finish(out)
 	return out
+
+
+## Tags that are easier to keep in one table than on every builder.
+static func _finish(items: Array) -> void:
+	var sit := {
+		"sofa_deep": 1, "sofa_armless": 1, "loveseat": 1, "chaise_long": 1, "sectional_corner": 1,
+		"armchair_club": 1, "lounge_recline": 1, "gaming_throne": 1, "task_chair": 1,
+		"stool_short": 1, "stool_bar": 1, "cushion_round": 1, "cushion_square": 1,
+		"cube_seat": 1, "diner_booth": 1, "slat_bench": 1, "pouffe": 1, "conversation_pit": 1,
+	}
+	var sleep := {
+		"pod_bed": 1, "bunk_bed": 1, "platform_bed": 1, "futon": 1, "waterbed": 1,
+		"double_bed": 1, "canopy_bed": 1, "cot": 1, "capsule_bunk": 1, "round_bed": 1,
+	}
+	var meal := {"fridge_tall": 1, "fridge_mini": 1, "synth_printer": 1, "noodle_cooker": 1}
+	var watch := {
+		"arcade": 1, "wall_screen": 1, "crt_stack": 1, "floor_terminal": 1,
+		"holotable": 1, "holo_projector": 1,
+	}
+	var glow := {
+		"neon_bar": "pink", "neon_bar_short": "cyan", "neon_l": "amber", "neon_u": "violet",
+		"neon_pole": "pink", "neon_ring": "cyan", "neon_zig": "green", "floor_lamp": "warm",
+		"lava_lamp": "pink", "holo_lamp": "violet", "strip_light": "warm", "desk_lamp": "warm",
+		"paper_lantern": "amber", "sconce": "warm", "aquarium": "cyan", "arcade": "pink",
+		"wall_screen": "cyan", "crt_stack": "green", "holotable": "cyan", "holo_projector": "violet",
+		"server_rack": "green",
+	}
+	var anim := {
+		"neon_bar": "flicker", "neon_bar_short": "flicker", "neon_l": "flicker", "neon_u": "flicker",
+		"neon_pole": "flicker", "neon_ring": "flicker", "neon_zig": "flicker", "sconce": "flicker",
+		"lava_lamp": "lava", "fan_light": "spin", "wall_fan": "spin", "aquarium": "fish",
+		"kettle": "steam", "noodle_cooker": "steam", "coffee_rig": "steam", "robot_pet": "pet",
+		"arcade": "screen", "wall_screen": "screen", "crt_stack": "screen", "holotable": "screen",
+	}
+	for it in items:
+		var id := str(it["id"])
+		if sit.has(id):
+			it["use"] = "sit"
+		elif sleep.has(id):
+			it["use"] = "sleep"
+		elif meal.has(id):
+			it["use"] = "meal"
+		elif watch.has(id):
+			it["use"] = "screen"
+		if glow.has(id):
+			it["glow"] = glow[id]
+		if anim.has(id):
+			it["anim"] = anim[id]
+		if id == "shelf_open":
+			it["surfaces"] = [0.35, 0.8, 1.25]
+		elif id == "bookcase":
+			it["surfaces"] = [0.4, 0.85, 1.3, 1.7]
+		elif id == "pallet_rack":
+			it["surfaces"] = [0.45, 0.9, 1.3]
 
 
 # --- seating -----------------------------------------------------------------

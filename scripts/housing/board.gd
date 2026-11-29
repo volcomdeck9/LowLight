@@ -25,7 +25,7 @@ var homes
 const CAT_LABEL := {
 	"seating": "SEATING", "beds": "BEDS", "tables": "TABLES", "desks": "DESKS",
 	"storage": "STORAGE", "kitchen": "KITCHEN", "tech": "TECH", "lights": "LIGHTS",
-	"signs": "SIGNS", "plants": "PLANTS", "decor": "DECOR", "bath": "BATH",
+	"signs": "SIGNS", "plants": "PLANTS", "decor": "DECOR", "small": "SMALL", "bath": "BATH",
 }
 
 
@@ -74,7 +74,7 @@ func _listings() -> void:
 		elif homes.owns(id):
 			mark = "  OWNED"
 		_text(HEAD, r.position + Vector2(16, 27), str(spec["name"]) + mark, 18, INK if on else FG)
-		_text(MONO, r.position + Vector2(330, 26), "%d" % int(spec["price"]), 16, AMBER if not homes.owns(id) else GREEN)
+		_text(MONO, r.position + Vector2(300, 26), "%d" % int(spec["price"]), 16, AMBER if not homes.owns(id) else GREEN)
 	var id: String = list[homes.list_i]
 	var spec: Dictionary = homes.places[id]["spec"]
 	var box := Rect2(650, 176, 520, 560)
@@ -82,19 +82,22 @@ func _listings() -> void:
 	_text(MONO, box.position + Vector2(24, 36), "LISTING", 13, CYAN2)
 	_text(HEAD, box.position + Vector2(24, 78), str(spec["name"]), 28, FG)
 	_text(MONO, box.position + Vector2(24, 112), str(spec["where"]), 15, CYAN)
-	_text(HEAD, box.position + Vector2(24, 168), "%d CR" % int(spec["price"]), 32, AMBER if not homes.owns(id) else GREEN)
-	var state := "FOR SALE"
+	_text(HEAD, box.position + Vector2(24, 160), "%d CR EMPTY" % int(spec["price"]), 26, AMBER if not homes.owns(id) else GREEN)
+	if not homes.owns(id):
+		_text(HEAD, box.position + Vector2(24, 196), "%d CR FURNISHED" % homes.ask_price(id, true), 22, CYAN)
+		_text(MONO, box.position + Vector2(24, 224), "SERVICE %d CR A NIGHT" % int(spec.get("service", 0)), 13, MUTE)
+	var state := "FOR SALE, DRESSED"
 	if homes.home_id == id:
 		state = "YOUR HOME"
 	elif homes.owns(id):
 		state = "OWNED"
-	_text(MONO, box.position + Vector2(24, 200), state, 14, GREEN if homes.owns(id) else MUTE)
-	_wrap(box.position + Vector2(24, 250), str(spec["blurb"]), 470)
+	_text(MONO, box.position + Vector2(24, 252), state, 14, GREEN if homes.owns(id) else MUTE)
+	_wrap(box.position + Vector2(24, 290), str(spec["blurb"]), 470)
 	if homes.note != "":
 		_text(MONO, Vector2(96, 760), homes.note, 16, MAGENTA)
-	var keys := "[W]/[S] SELECT    [E] BUY    [ENTER] VISIT    [H] SET AS HOME    [ESC] CLOSE"
+	var keys := "[W]/[S] SELECT    [E] EMPTY    [F] FURNISHED    [ENTER] VISIT    [H] HOME    [ESC] CLOSE"
 	if Game.using_pad:
-		keys = "[D-PAD] SELECT    [A] BUY    [X] VISIT    [Y] SET AS HOME    [B] CLOSE"
+		keys = "[D-PAD] SELECT    [A] EMPTY    [LB] FURNISHED    [X] VISIT    [Y] HOME    [B] CLOSE"
 	_text(MONO, Vector2(70, 850), keys, 15, CYAN, HORIZONTAL_ALIGNMENT_CENTER, 1140)
 
 
