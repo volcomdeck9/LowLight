@@ -151,7 +151,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/player.gd` - player controller with a third-person camera (default) and a
   first-person one, interaction raycast, getting in and out of vehicles.
 - `scripts/hero.gd` - the player's stand-in body (`models/hero.scn`): idle, walk, run and
-  jump clips, turned to face the way he moves, plus the gesture clips below (`has`, `once`). Drawn like the
+  jump clips, turned to face the way he moves, plus the gesture clips below (`has`, `once`). Feet on the floor
+  (`_plant`, a SkeletonModifier3D run before the arm posing): each clip's height (`ground`) eases over the pose
+  blend instead of snapping (the imported clips sit ~0.8 m lower in the rig than idle/walk/run/jump), while on
+  the floor no foot goes under it, coming down the feet meet the floor first (`floor_gap` from player.gd), and
+  during a change between clips of different heights the feet alone set the height. player.gd sets `grounded`
+  and lets the jump clip play its landing out when he stands still. Test: /home/claude/jtests/trans.gd
+  (per-phase lowest foot and biggest one-tick hip step). Drawn like the
   street characters. Carries the cigarette (`show_cig`, moved to the RightHand bone each frame; drawn about
   twice life size so it reads at a distance).
 - Gestures (player.gd): `perform(clip, then, lock, spot, from, time)` plays one; with no such clip in hero.scn

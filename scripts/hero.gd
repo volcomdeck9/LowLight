@@ -26,10 +26,32 @@ var clip := ""
 var hold := false      # test hook: freeze on a chosen pose (LOWLIGHT_CLIP)
 var poser := Callable()   # called with this body after the clip is applied each frame (foot.gd poses the arms)
 var arms := {}         # "Right" / "Left" -> [upper arm, forearm, hand] bone numbers
+var grounded := false  # set by player.gd each tick: standing on the floor (not seated, lying or in the air)
+var floor_gap := INF   # set by player.gd while falling: metres from his feet down to the floor (INF: none near)
+var feet: Array[int] = []   # foot and toe bones, for keeping the soles out of the floor
+# Height of the model under the body. Each clip has its own (`ground`); on a clip change it
+# eases from the old one to the new over the same time as the pose blend, so the body does not
+# pop (the imported clips sit about 0.8 m lower in the rig than idle, walk and run). On the floor
+# `_plant` also lifts it so no foot goes through the floor, and lets it back down at FEET_SETTLE.
+var base_from := 0.0
+var base_to := 0.0
+var base_left := 0.0
+var base_time := 0.0
+var lift := 0.0        # how far `_plant` has the model raised above the clip height
+var follow_left := 0.0 # seconds left of a clip change, in which the feet decide the height on the floor
+const FEET_SETTLE := 0.6   # m/s: how fast a lift eases back down
 
 
 ## Runs after the AnimationPlayer has written the frame's pose, so what it sets is not
 ## overwritten and does not leak into the clips.
+## Runs first after the animation: keeps the feet on the floor (`_plant`), so the arms are
+## posed from where the body ends up.
+class FeetPlant extends SkeletonModifier3D:
+	var body
+
+	func _process_modification() -> void:
+		body._plant(get_process_delta_time())
+
 class ArmPose extends SkeletonModifier3D:
 	var body
 
@@ -99,6 +121,13 @@ func _find_arms() -> void:
 				chain[2] = b
 		if chain.min() >= 0:
 			arms[side] = chain
+	for b in skeleton.get_bone_count():
+		var bone := skeleton.get_bone_name(b)
+		if bone.ends_with("Foot") or bone.ends_with("ToeBase") or bone.ends_with("Toe_End"):
+			feet.append(b)
+	var plant := FeetPlant.new()
+	plant.body = self
+	skeleton.add_child(plant)
 	var pose := ArmPose.new()
 	pose.body = self
 	skeleton.add_child(pose)
@@ -228,7 +257,7 @@ func play(name: String, rate: float) -> void:
 		return
 	clip = name
 	anim.play(name, 0.18)
-	model.position.y = -float(ground[name]) * scale_factor
+	_ease_base(name, 0.18)
 
 
 ## Test hook: show one moment of a clip and stay there.
@@ -238,7 +267,7 @@ func pose(name: String, at: float) -> void:
 	anim.play(name)
 	anim.seek(at, true)
 	anim.pause()
-	model.position.y = -float(ground[name]) * scale_factor
+	_ease_base(name, 0.0)
 
 
 ## Plays a moving clip at the rate that matches a speed over the ground, so the
@@ -256,7 +285,7 @@ func once(name: String, from := 0.0, rate := 1.0) -> void:
 	anim.speed_scale = rate   # below 0 plays it backwards from `from`
 	anim.play(name, 0.15)
 	anim.seek(from)
-	model.position.y = -float(ground[name]) * scale_factor
+	_ease_base(name, 0.15)
 
 
 ## Starts the jump clip from its first frame. It does not loop; the player
@@ -268,4 +297,63 @@ func jump() -> void:
 	anim.speed_scale = 1.0
 	anim.play("jump", 0.08)
 	anim.seek(0.0)
-	model.position.y = -float(ground["jump"]) * scale_factor
+	_ease_base("jump", 0.08)
+
+
+## True while a one-shot clip (the jump, a gesture) still has frames to play.
+func playing(name: String) -> bool:
+	return clip == name and anim.current_animation == name and anim.is_playing() \
+		and anim.current_animation_position < anim.current_animation_length - 0.02
+
+
+## Starts the model's height easing to the new clip's over `blend` seconds (the pose blend's time).
+func _ease_base(name: String, blend: float) -> void:
+	base_from = _base()
+	base_to = -float(ground[name]) * scale_factor
+	base_time = blend / maxf(absf(anim.speed_scale), 0.05)   # the blend runs at the clip's rate
+	base_left = base_time
+	# The pose does not blend evenly (it holds near the old clip, then drops), so for a while
+	# longer than the blend the feet set the height while he stands on the floor.
+	# Only where the two clips stand at different heights (the imported clips against idle, walk,
+	# run and jump); between those four the eased height is right and a run keeps its stride.
+	follow_left = base_time * 2.0 + 0.05 if absf(base_to - base_from) > 0.05 else 0.0
+	if blend <= 0.0:
+		base_from = base_to
+		lift = 0.0
+		model.position.y = base_to
+
+
+## The clip height now, part way through its ease.
+func _base() -> float:
+	if base_left <= 0.0 or base_time <= 0.0:
+		return base_to
+	var t := 1.0 - base_left / base_time
+	return lerpf(base_from, base_to, t)
+
+
+## Each frame after the animation: the model's height is the eased clip height, raised where a
+## foot would go through the floor (the jump's legs reaching down to land, a pose that snaps in
+## lower than its clip height). Coming down near the floor the feet meet the floor before the body
+## does, so the landing is taken in the legs instead of a pop. A raise is at once; it settles back
+## to the clip height at FEET_SETTLE, never below it. During a change between clips that stand at
+## different heights (`follow_left`) the feet alone set the height while he is on the floor.
+func _plant(delta: float) -> void:
+	if hold:
+		return
+	base_left = maxf(0.0, base_left - delta)
+	follow_left = maxf(0.0, follow_left - delta)
+	var base := _base()
+	var need := -INF
+	var gap := 0.0 if grounded else floor_gap
+	if gap < 1.0 and not feet.is_empty():
+		var low := INF
+		for b in feet:
+			low = minf(low, (to_model * skeleton.get_bone_global_pose(b).origin).y)
+		# A sole on the floor: model height + low * scale = SOLE * scale - gap.
+		need = (SOLE - low) * scale_factor - gap
+	if grounded and follow_left > 0.0 and need > -INF:
+		model.position.y = need   # mid clip change on the floor: soles on the floor, up or down
+		lift = maxf(0.0, need - base)
+		return
+	lift = maxf(maxf(0.0, need - base), lift - FEET_SETTLE * delta)
+	model.position.y = base + lift

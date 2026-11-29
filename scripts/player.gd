@@ -112,6 +112,8 @@ func _physics_process(delta: float) -> void:
 		rotation.y = vehicle.rotation.y + PI
 		return
 	_smoke_tick(delta)
+	if hero != null:
+		hero.grounded = false   # set again below once he is known to be standing on the floor
 	if bool(get_meta("seated", false)):
 		velocity = Vector3.ZERO
 		if hero != null:
@@ -186,8 +188,10 @@ func _physics_process(delta: float) -> void:
 		var gun: Dictionary = foot.body(hero, moving, running, input) if armed else {"clip": ""}
 		if gun["clip"] == "":
 			gun_state = ""
-		if hero.clip == "jump" and not is_on_floor():
-			pass   # in the air: let the jump play out
+		hero.grounded = is_on_floor() and act_back == Vector3.INF
+		hero.floor_gap = _floor_gap() if not is_on_floor() and velocity.y < 0.0 else INF
+		if hero.clip == "jump" and (not is_on_floor() or (not moving and not armed and hero.playing("jump"))):
+			pass   # in the air, or landed and standing: let the jump play out (its last 0.3 s is the landing)
 		elif act != "":
 			pass   # a gesture is playing
 		elif gun["clip"] != "":
@@ -210,6 +214,16 @@ func _physics_process(delta: float) -> void:
 					perform(have[gesture_rng.randi() % have.size()])
 	_place_camera()
 	_update_focus()
+
+
+## Coming down: metres from the feet to the floor below (INF if none within a metre). The body
+## uses it to put the feet down as they reach the floor (hero.gd `_plant`).
+func _floor_gap() -> float:
+	var from := global_position + Vector3(0, 0.3, 0)
+	var ray := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, 1.3, 0))
+	ray.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return INF if hit.is_empty() else maxf(0.0, global_position.y - hit["position"].y)
 
 
 ## The clip for standing still: smoking, leaning on a rail, or plain idle.
