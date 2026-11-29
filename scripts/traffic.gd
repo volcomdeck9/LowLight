@@ -26,6 +26,8 @@ const FOLLOW := 0.9                # speed allowed per metre of gap beyond STOP_
 const SEE := 80.0                  # how far ahead a vehicle notices the player's
 const LANE_CLEAR := 2.4            # the player blocks a lane when its centre is this near the lane's
 const PLAYER_HALF_LENGTH := 2.3
+const WEDGE_TIME := 2.0            # s held still beside the player's vehicle before it gives up waiting
+const ALONGSIDE := 1.0             # m: a bumper gap to the player under this is beside it, not queueing behind
 const RELIGHT := 0.25              # seconds between refreshes of the lamps' light on the bodies
 const SEED := 4151
 
@@ -73,6 +75,8 @@ var lead := PackedInt32Array()     # the vehicle ahead in the same lane
 var s := PackedFloat32Array()      # distance along the route
 var speed := PackedFloat32Array()
 var cruise := PackedFloat32Array()
+var held := PackedFloat32Array()   # seconds stopped beside the player's vehicle
+var passing := PackedByteArray()   # 1: wedged beside the player, so it ignores them (and is not solid) until clear
 
 var bodies: Array[StaticBody3D] = []
 var shapes: Array[BoxShape3D] = []
@@ -115,8 +119,9 @@ func _populate(rng: RandomNumberGenerator) -> void:
 	count = per_lane * lanes.size()
 	for arr in [kind, slot, lane, lead]:
 		arr.resize(count)
-	for arr in [dir, s, speed, cruise]:
+	for arr in [dir, s, speed, cruise, held]:
 		arr.resize(count)
+	passing.resize(count)
 	var spacing := total / float(per_lane)
 	var kind_counts: Array[int] = [0, 0]
 	for j in lanes.size():
@@ -302,16 +307,35 @@ func _drive(i: int, delta: float) -> void:
 	var d := dir[i]
 	var gap := fposmod((s[l] - s[i]) * d, total) - 0.5 * (_length(i) + _length(l))
 	var allowed := speed[l] + (gap - STOP_GAP) * FOLLOW
+	var beside := false
+	var blocked := false
 	if block and absf(block_across - lanes[lane[i]]) * float(_half_at(i)) < LANE_CLEAR:
-		var ahead := fposmod((block_s - s[i]) * d, total)
-		if ahead < SEE:
-			var gap_p := ahead - 0.5 * _length(i) - PLAYER_HALF_LENGTH
+		# Signed distance to the player's vehicle along the way this one drives.
+		var ahead := fposmod((block_s - s[i]) * d + 0.5 * total, total) - 0.5 * total
+		var gap_p := absf(ahead) - 0.5 * _length(i) - PLAYER_HALF_LENGTH
+		beside = gap_p < ALONGSIDE
+		blocked = ahead > 0.0 and ahead < SEE
+		if blocked and passing[i] == 0:
 			allowed = minf(allowed, block_speed * d + (gap_p - STOP_GAP) * FOLLOW)
+	_unwedge(i, beside, blocked, delta)
 	var target := clampf(allowed, 0.0, cruise[i])
 	speed[i] += clampf(target - speed[i], -BRAKE * delta, ACCEL * delta)
 	if gap < 1.5:
 		speed[i] = minf(speed[i], speed[l])      # never ride up into the one in front
 	s[i] = fposmod(s[i] + d * speed[i] * delta, total)
+
+
+## A vehicle the player has pulled up beside (or into the side of) would wait for them
+## for ever: after WEDGE_TIME stopped there, held up by them (`blocked`), it drives on
+## through them without its collision box until they no longer overlap.
+func _unwedge(i: int, beside: bool, blocked: bool, delta: float) -> void:
+	if not beside:
+		held[i] = 0.0
+		passing[i] = 0
+		return
+	held[i] = held[i] + delta if blocked and speed[i] < 0.5 else 0.0
+	if held[i] > WEDGE_TIME:
+		passing[i] = 1
 
 
 func _length(i: int) -> float:
@@ -328,6 +352,8 @@ func _half_at(i: int) -> float:
 func _place_bodies(focus: Vector3) -> void:
 	var found := 0
 	for i in count:
+		if passing[i] == 1:
+			continue
 		var pose := roads.lane_pose(route, s[i], lanes[lane[i]], dir[i] > 0.0) as Transform3D
 		var d := pose.origin.distance_squared_to(focus)
 		if d > COLLIDE_RANGE * COLLIDE_RANGE:

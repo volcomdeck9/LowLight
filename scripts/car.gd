@@ -15,6 +15,36 @@ const SLIP_START := 4.5    # sideways speed (m/s) at which gripping tyres break 
 const SLIP_END := 1.2      # sideways speed below which sliding tyres hook up again
 const GRAVITY := 18.0
 const CANOPY_POINTS := 13
+
+# Hills. A slope pulls the car downhill along its momentum; the tyres can only drive it up
+# so steep a grade (`hill` per recipe), and stop it from creeping when it is left standing.
+const GRADE_PULL := 0.6    # share of GRAVITY that pulls along a slope: 10.8 m/s^2 times the sine of it
+const SPIN_BAND := 0.08    # grade (rise over run) beyond `hill` over which the tyres' drive fades to none
+const UPHILL_TOP := 0.5    # uphill, top speed falls by this times the share of `accel` the slope takes
+const OVERSPEED := 0.15    # downhill a car may run this far over max_speed (a fraction of it)
+const SPEED_BLEED := 4.0   # m/s^2: speed over the top speed allowed here bleeds off this fast
+const DOWNHILL_FREE := 1.0 # m/s^2 of downhill pull at which coasting stops slowing the car
+const ROLL_BACK := 3.0     # m/s: fastest a car rolls back down a hill it cannot climb, throttle held
+const HOLD_SPEED := 0.5    # m/s: slower than this with no throttle, the brakes hold the car on a slope
+const HOLD_GRADE := 0.84   # grade (40 degrees) beyond which nothing holds: a parked car slides
+const BANK_SLIDE := 8.0    # m/s of sideways slide down a slope per unit of grade beyond `hill`
+const WALL_RIDE := 16.0    # m/s: at this pace and over, a car rides a bank without sliding down it
+const ROUGH_TOP := 0.65    # share of max_speed kept off the road by a car with `rough` 0
+const ROUGH_DRAG := 1.0    # m/s^2 of rolling resistance off the road with `rough` 0
+const GROUND_CHECK := 0.25 # seconds between looks at what is under the car (road or open ground)
+# Jumps. Snapping keeps the wheels down over small crests; where the ground falls away
+# faster than LAUNCH_SPEED the car flies on its momentum and lands on its springs.
+const SNAP := 0.5          # m: floor snap on level ground (more on a slope, see _physics_process)
+const LAUNCH_SPEED := 4.5  # m/s: open ground falling away from the wheels faster than this is a jump
+const ROAD_LAUNCH := 9.0   # m/s: the same on a road, which keeps a car planted over its crests and bank rims
+const AIR_YAW := 0.2       # share of the steering that still turns the car in the air
+const AIR_NOSE := 0.3      # rad/s: the body's nose drops this fast through a jump...
+const AIR_PITCH := 0.3     # rad: ...down to this
+const SQUASH := 0.012      # m the body dips per m/s of landing speed (into the ground)...
+const SQUASH_MAX := 0.25   # m: ...up to this, twice that for a hard landing
+const SETTLE := 0.3        # s after a landing in which the car stays planted (no bounce)
+const HARD_LANDING := 12.0 # m/s into the ground: a heavy landing, which costs speed
+const HARD_KEEP := 0.75    # share of the speed kept through a hard landing
 const CEILING := 320.0     # aircraft cannot climb above this; the Spire's beacon is at 273 m
 
 var world
@@ -44,6 +74,13 @@ var drift_points := 0.0
 var grip := 30.0           # sideways grip in m/s^2 while the tyres hold
 var slide_grip := 14.0     # sideways grip once they have let go (at 36 km/h); lower = wider slides
 var can_drift := true
+var hill := 0.42           # steepest grade (rise over run) the tyres climb from a standstill
+var rough := 0.3           # how well it copes off the road: 0 road car ... 1 no worse than on the road
+var boost := 0.0           # m/s over max_speed earned running downhill, bleeding away off the slope
+var off_road := false      # on open ground rather than a road or graded track (looked at every GROUND_CHECK)
+var _ground_clock := 0.0
+var _air := false          # flying: off the ground by a jump or a drop, not by a small crest
+var _settle_clock := 0.0   # counts down SETTLE after a landing
 var rear_tyres: Array[Vector3] = []
 var fx_clock := 0.0
 var view_yaw := 0.0        # where the chase camera is looking from
@@ -74,6 +111,8 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	grip = spec.get("grip", 30.0)
 	slide_grip = spec.get("slide", 14.0)
 	can_drift = spec.get("drift", true) and not flyer
+	hill = spec.get("hill", 0.42)
+	rough = spec.get("rough", 0.3)
 	_top_ratio = spec.get("top_ratio", 0.8)
 
 	var body: Array = spec["body"]
@@ -271,7 +310,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			else:
 				rear_tyres.append(Vector3(float(wh[1]) * s, 0.0, wh[0]))
 
-	floor_snap_length = 0.5   # holds the wheels to the road over the crest of a ramp
+	floor_snap_length = SNAP  # holds the wheels to the road over the crest of a ramp
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(half_width * 2.0, minf(height, 1.2), _length * 0.96)
 	var cs := CollisionShape3D.new()
@@ -572,52 +611,86 @@ func _physics_process(delta: float) -> void:
 		yaw = -yaw
 	if sliding:
 		yaw *= 1.5 if handbrake else 1.25  # the handbrake whips the tail round
+	# Flying (`_air`) the car keeps its momentum: no drive, no brakes, no grip, a little yaw.
+	# Off the floor for a tick or two without a jump (a seam in the road) it drives on.
+	var grounded := is_on_floor() and not _air
+	if _air:
+		yaw *= AIR_YAW
 	rotate_y(yaw * delta)
 	forward = global_transform.basis.z
 	var left := global_transform.basis.x
 	along = planar.dot(forward)
 	var side := planar.dot(left)
 
-	if throttle > 0.0:
-		along += (accel if along >= 0.0 else BRAKE) * delta
-	elif throttle < 0.0:
-		along -= (BRAKE if along > 0.0 else accel * 0.6) * delta
-	else:
-		along = move_toward(along, 0.0, COAST * delta)
-	if handbrake:
-		along = move_toward(along, 0.0, (HANDBRAKE if can_drift else BRAKE * 1.5) * delta)
-	along = clampf(along, -REVERSE_SPEED, max_speed)
+	if not _air:
+		_ground_clock -= delta
+		if _ground_clock <= 0.0:
+			_ground_clock = GROUND_CHECK
+			off_road = _on_open_ground()
+		var n := get_floor_normal() if grounded else Vector3.UP
+		var pull := _grade_pull(n)
+		var down := pull.dot(forward)                         # m/s^2 along the nose, + downhill
+		var up := -n.dot(forward) / maxf(n.y, 0.5)            # grade ahead, + uphill
+		var tilt := Vector2(n.x, n.z).length() / maxf(n.y, 0.01)
+		# The level collision box rests on one end on a slope, so where the slope eases its
+		# origin drops further than on the flat: let the snap reach that far.
+		floor_snap_length = SNAP + maxf(_box_front, _box_back) * minf(tilt, 1.0)
+		if down * along <= 0.0:
+			boost = move_toward(boost, 0.0, SPEED_BLEED * delta)   # kept only while the slope still pulls it on
+		var start := along
+		if throttle > 0.0:
+			along += (accel if along >= 0.0 else BRAKE) * _traction(up) * delta   # spinning tyres neither drive nor brake
+		elif throttle < 0.0:
+			along -= (BRAKE if along > 0.0 else accel * 0.6 * _traction(-up)) * delta
+		else:
+			along = move_toward(along, 0.0, COAST * _coast_share(down * signf(along)) * delta)
+		if handbrake:
+			along = move_toward(along, 0.0, (HANDBRAKE if can_drift else BRAKE * 1.5) * delta)
+		if off_road:
+			along = move_toward(along, 0.0, ROUGH_DRAG * (1.0 - rough) * delta)
+		along = clampf(along, -REVERSE_SPEED, _speed_cap(start, maxf(-down, 0.0), delta))
+		var holding := _holds(throttle, handbrake, along, tilt)
+		if not holding:
+			along = _roll(along, down, throttle, delta)
 
-	# The handbrake breaks the tyres loose; so does being thrown sideways hard
-	# enough. They hook up again once the slide has nearly stopped.
-	if can_drift and is_on_floor():
-		if (handbrake and pace > 5.0) or absf(side) > SLIP_START:
-			sliding = true
-		elif absf(side) < SLIP_END and not handbrake:
+		# The handbrake breaks the tyres loose; so does being thrown sideways hard
+		# enough. They hook up again once the slide has nearly stopped.
+		if can_drift and grounded:
+			if (handbrake and pace > 5.0) or absf(side) > SLIP_START:
+				sliding = true
+			elif absf(side) < SLIP_END and not handbrake:
+				sliding = false
+		else:
 			sliding = false
+		# Sliding grip scales with speed, so a drift holds a similar angle (and still
+		# makes the corner) whether it is taken slowly or fast.
+		var hold := slide_grip * clampf(pace / 10.0, 0.7, 1.8) if sliding else grip
+		if sliding and handbrake:
+			hold *= 0.6
+		var drift_down := 0.0 if holding else _side_slip(n, left, pace)
+		side = move_toward(side, drift_down, hold * delta)
 	else:
 		sliding = false
-	# Sliding grip scales with speed, so a drift holds a similar angle (and still
-	# makes the corner) whether it is taken slowly or fast.
-	var hold := slide_grip * clampf(pace / 10.0, 0.7, 1.8) if sliding else grip
-	if sliding and handbrake:
-		hold *= 0.6
-	side = move_toward(side, 0.0, hold * delta)
 
 	planar = forward * along + left * side
 	velocity.x = planar.x
 	velocity.z = planar.z
-	var grounded := is_on_floor()
 	if grounded:
 		velocity.y = _climb_rate(planar)
 	else:
 		velocity.y -= GRAVITY * delta
+	var start_y := global_position.y
+	var start_vy := velocity.y
 	move_and_slide()
-	if grounded and not is_on_floor():
-		apply_floor_snap()  # over a crest at speed: stay on the road instead of hopping
 	vel = Vector3(velocity.x, 0.0, velocity.z)
 	if vel.length() < planar.length() - 0.05:
 		vel *= 0.9  # scraping or hitting a wall costs speed
+	if grounded:
+		_keep_or_launch(start_y, start_vy, delta)
+	elif not is_on_floor():
+		_take_off()
+	elif _air:
+		_land(start_vy, planar)
 	speed = vel.dot(forward)
 	pace = vel.length()
 
@@ -665,9 +738,132 @@ func _climb_rate(planar: Vector3) -> float:
 	return -(n.x * planar.x + n.z * planar.z) / maxf(n.y, 0.5)
 
 
+# --- hills and jumps -----------------------------------------------------------
+
+## Gravity's pull along the floor with normal n, as a level acceleration (m/s^2) pointing
+## downhill; zero on the flat.
+func _grade_pull(n: Vector3) -> Vector3:
+	return Vector3(n.x, 0.0, n.z) * (GRADE_PULL * GRAVITY)
+
+
+## Share of the engine's drive the tyres can put down on a grade (+ uphill): all of it up
+## to `hill`, fading to none over SPIN_BAND beyond (they spin).
+func _traction(grade: float) -> float:
+	return clampf((hill + SPIN_BAND - grade) / SPIN_BAND, 0.0, 1.0)
+
+
+## Share of the usual coasting drag left when the slope pulls the car on at `downhill`
+## m/s^2: rolling down a hill, it gathers speed instead of slowing.
+func _coast_share(downhill: float) -> float:
+	return clampf(1.0 - downhill / DOWNHILL_FREE, 0.0, 1.0)
+
+
+## The highest forward speed allowed this tick: max_speed, less uphill (by the share of the
+## engine the slope `uphill` m/s^2 takes) and off the road, plus what a downhill run earned.
+## Above a lower limit the car slows to it at SPEED_BLEED rather than at once.
+func _speed_cap(start: float, uphill: float, delta: float) -> float:
+	var top := max_speed * (1.0 - UPHILL_TOP * clampf(uphill / accel, 0.0, 1.0))
+	if off_road:
+		top *= lerpf(ROUGH_TOP, 1.0, rough)
+	top += boost
+	if top >= max_speed:
+		return top
+	return maxf(top, minf(start, max_speed) - SPEED_BLEED * delta)
+
+
+## True when the brakes keep a slow car standing on its slope: a parked car, a driver
+## off the throttle on a grade the tyres hold, or the handbrake; never past HOLD_GRADE.
+func _holds(throttle: float, handbrake: bool, along: float, tilt: float) -> bool:
+	if tilt >= HOLD_GRADE:
+		return false
+	if handbrake:
+		return true
+	return is_zero_approx(throttle) and absf(along) < HOLD_SPEED and (driver == null or tilt <= hill)
+
+
+## Adds the slope's pull (`down` m/s^2 along the nose) to the forward speed. Speed gained
+## past max_speed downhill is kept as `boost` up to OVERSPEED; a car that cannot climb rolls
+## back no faster than ROLL_BACK while the throttle is held.
+func _roll(along: float, down: float, throttle: float, delta: float) -> float:
+	var rolled := along + down * delta
+	if throttle > 0.0:
+		rolled = maxf(rolled, minf(along, -ROLL_BACK))
+	if rolled > max_speed:
+		rolled = minf(rolled, max_speed * (1.0 + OVERSPEED))
+		boost = maxf(boost, rolled - max_speed)
+	return rolled
+
+
+## Sideways speed the tyres settle to across a slope (+ toward `left`): none where they hold
+## the grade, otherwise a slide downhill that speed cancels (riding a bank).
+func _side_slip(n: Vector3, left: Vector3, pace: float) -> float:
+	var across := n.dot(left) / maxf(n.y, 0.01)          # + when the ground falls away to the left
+	var beyond := maxf(absf(across) - hill, 0.0)
+	return signf(across) * beyond * BANK_SLIDE * clampf(1.0 - pace / WALL_RIDE, 0.0, 1.0)
+
+
+## After a move that started on the ground: stay planted over a small crest, or take off
+## where the ground falls away from the car's own vertical speed faster than LAUNCH_SPEED
+## (ROAD_LAUNCH on a road): a sharp crest at speed. Beyond the snap's reach (a drop) it flies anyway.
+func _keep_or_launch(start_y: float, start_vy: float, delta: float) -> void:
+	if not is_on_floor():
+		apply_floor_snap()
+		if not is_on_floor():
+			return          # a drop, or a seam in the road: the next tick tells
+	_settle_clock -= delta
+	var free_y := start_y + start_vy * delta              # where the car would be without the snap
+	var launch := LAUNCH_SPEED if off_road else ROAD_LAUNCH
+	if _settle_clock <= 0.0 and start_vy - _climb_rate(vel) > launch and global_position.y < free_y:
+		global_position.y = free_y
+		_take_off()
+
+
+func _take_off() -> void:
+	_air = true
+	floor_snap_length = 0.0   # nothing pulls it back to the ground but gravity
+
+
+## Touchdown with vertical speed `vy`: the springs take the part of the velocity into the
+## ground (the body dips), the speed carries on, and the tyres grip again (and stay down for
+## SETTLE). A heavy landing costs speed and dips further.
+func _land(vy: float, planar: Vector3) -> void:
+	_air = false
+	floor_snap_length = SNAP
+	_settle_clock = SETTLE
+	var impact := maxf(-Vector3(planar.x, vy, planar.z).dot(get_floor_normal()), 0.0)
+	var hard := impact > HARD_LANDING
+	vel = planar * (HARD_KEEP if hard else 1.0)
+	shell.position.y -= minf(SQUASH * impact, SQUASH_MAX) * (2.0 if hard else 1.0)
+
+
+## True on the Heights' open ground: on the terrain, off any road deck, and not on ground
+## a road, channel or graded track or pad covers.
+func _on_open_ground() -> bool:
+	var h = world.heights
+	var p := global_position
+	if h == null or not h.covers(p):
+		return false
+	var ground = h.terrain
+	if absf(float(ground.height_at(p)) - p.y) > 0.6 or world.roads.on_deck(p):
+		return false
+	var cell: float = ground.cell
+	var i := clampi(floori((p.x - float(ground.origin.x)) / cell), 0, int(ground.nx) - 1)
+	var j := clampi(floori((p.z - float(ground.origin.z)) / cell), 0, int(ground.nz) - 1)
+	var row: int = int(ground.nx) + 1
+	var hidden: PackedByteArray = ground.hidden
+	var paint: PackedByteArray = ground.paint
+	for v in [j * row + i, j * row + i + 1, (j + 1) * row + i, (j + 1) * row + i + 1]:
+		if hidden[v] == 1 or paint[v] == 1:
+			return false
+	return true
+
+
 ## Pitches the body to the slope it is on and returns the roll the surface asks
-## for (a banked deck). In the air the body keeps the pitch it left the road with.
+## for (a banked deck). In the air the nose drops gently from the pitch it left the road with.
 func _settle(forward: Vector3, left: Vector3, delta: float) -> float:
+	if _air:
+		shell.rotation.x = move_toward(shell.rotation.x, AIR_PITCH, AIR_NOSE * delta)
+		return 0.0
 	if not is_on_floor():
 		return 0.0
 	var n := get_floor_normal()
@@ -728,6 +924,9 @@ func _fly(delta: float) -> void:
 	var forward := global_transform.basis.z
 	if rolling:
 		vy = _climb_rate(forward * speed) - 0.5  # follow the slope and keep contact with the ground
+		var n := get_floor_normal()
+		if not _holds(throttle, false, speed, Vector2(n.x, n.z).length() / maxf(n.y, 0.01)):
+			speed += _grade_pull(n).dot(forward) * delta   # it rolls with the slope like a car (but can always lift off)
 
 	velocity = Vector3(forward.x * speed, vy, forward.z * speed)
 	move_and_slide()
