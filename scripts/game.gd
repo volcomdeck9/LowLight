@@ -24,7 +24,12 @@ var minutes := WAKE_MINUTE
 var hunger := 100.0
 var energy := 100.0
 var deliveries := 0
-var best_drift := 0   # best single drift this session (not saved)
+var best_drift := 0
+var poker_wins := 0
+var drops := {}
+## Housing writes these after a night in a furnished home. 1 is ordinary hunger.
+var comfort_hunger := 1.0
+var comfort_pay := 0.0
 
 var lease_paid := 0
 ## Bought homes. Owned ids, the one you wake in, and each home's furniture.
@@ -114,7 +119,7 @@ func _process(delta: float) -> void:
 	if paused:
 		return
 	minutes += delta * MINUTES_PER_SECOND
-	hunger = maxf(0.0, hunger - delta * 0.12)
+	hunger = maxf(0.0, hunger - delta * 0.12 * comfort_hunger)
 	energy = maxf(0.0, energy - delta * 0.10)
 	if has_parcel and parcel_clock > 0.0:
 		parcel_clock = maxf(0.0, parcel_clock - delta)
@@ -153,7 +158,16 @@ func to_next_rank() -> int:
 
 
 func pay_scale() -> float:
-	return 1.0 + 0.15 * rank()
+	return 1.0 + 0.15 * rank() + comfort_pay
+
+
+func note_poker(won: bool) -> void:
+	if won:
+		poker_wins += 1
+
+
+func note_drop(drop_name: String) -> void:
+	drops[drop_name] = int(drops.get(drop_name, 0)) + 1
 
 
 func owns_home() -> bool:
@@ -274,6 +288,11 @@ func reset_game() -> void:
 	hunger = 100.0
 	energy = 100.0
 	deliveries = 0
+	best_drift = 0
+	poker_wins = 0
+	drops = {}
+	comfort_hunger = 1.0
+	comfort_pay = 0.0
 	lease_paid = 0
 	has_parcel = false
 	parcel_pay = 0
@@ -286,6 +305,7 @@ func save_game() -> void:
 	var data := {
 		"credits": credits, "debt": debt, "day": day, "minutes": minutes,
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
+		"best_drift": best_drift, "poker_wins": poker_wins, "drops": drops,
 		"housing": housing,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -310,6 +330,10 @@ func load_game() -> void:
 	energy = float(data.get("energy", energy))
 	deliveries = int(data.get("deliveries", deliveries))
 	lease_paid = int(data.get("lease_paid", lease_paid))
+	best_drift = int(data.get("best_drift", best_drift))
+	poker_wins = int(data.get("poker_wins", poker_wins))
+	var raw_drops = data.get("drops", {})
+	drops = raw_drops if typeof(raw_drops) == TYPE_DICTIONARY else {}
 	var saved = data.get("housing", {})
 	if typeof(saved) == TYPE_DICTIONARY:
 		housing = saved

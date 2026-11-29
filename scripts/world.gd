@@ -555,6 +555,7 @@ func _drop_use(drop: Node3D) -> void:
 	if not (Game.has_parcel and drop == target_drop):
 		Game.message.emit("Nothing for this box.")
 		return
+	Game.note_drop(str(drop.name))
 	Game.deliver_parcel()
 	target_drop = null
 	marker.visible = false

@@ -154,6 +154,8 @@ func _poker_key(key: int) -> void:
 				poker.draw()
 				var win: int = BETS[bet_index] * poker.multiplier()
 				Game.credits += win
+				if win > 0:
+					Game.note_poker(true)
 				note = "%s   +%d CR" % [poker.outcome_name(), win] if win > 0 else "NO WIN"
 		"result":
 			if deal_key:

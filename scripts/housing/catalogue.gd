@@ -69,6 +69,8 @@ static func _build() -> Array:
 	out.append_array(_bath())
 	out.append_array(preload("res://scripts/housing/smallprops.gd").all())
 	out.append_array(preload("res://scripts/housing/moreprops.gd").all())
+	out.append_array(preload("res://scripts/housing/extras.gd").all())
+	out.append_array(preload("res://scripts/housing/trophies.gd").all())
 	_finish(out)
 	return out
 
@@ -120,6 +122,8 @@ static func _finish(items: Array) -> void:
 			it["glow"] = glow[id]
 		if anim.has(id):
 			it["anim"] = anim[id]
+		if id == "aquarium":
+			it["use"] = "fish"
 		if id == "shelf_open":
 			it["surfaces"] = [0.35, 0.8, 1.25]
 		elif id == "bookcase":

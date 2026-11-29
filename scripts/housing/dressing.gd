@@ -68,6 +68,7 @@ static func _capsule() -> Array:
 		R(-0.86, 0.15, "eviction_slip", "POD 12", "STACK HOUSE. Three nights late. The vent stays on."),
 		R(-0.5, 1.0, "pocket_terminal", "TWO MESSAGES", "MA: you eating?  WORK: dock 4, 22:00. Don't be late again."),
 		H(1.0, -0.4, "band_poster", "RED CIRCUIT", "Played the under-city once. He kept the poster. The rest he sold."),
+		F(-0.15, -2.05, "paper_lantern"),
 	]
 
 
@@ -244,6 +245,7 @@ static func _den() -> Array:
 		R(2.1, -1.0, "pocket_terminal", "UNREAD", "FROM FIXER: burn the drive. FROM ME: I kept a copy in the plant."),
 		R(2.15, -1.45, "go_bag", "STILL PACKED", "Three days by the door. He kept sitting down instead."),
 		H(2.4, -1.6, "taped_poster", "VOID", "Someone wrote a frequency on the tape. It does not scan."),
+		F(-2.2, -1.5, "paper_lantern"),
 		H(-2.5, 0.2, "poster_static"),
 	]
 
@@ -277,6 +279,7 @@ static func _squat() -> Array:
 		R(-1.7, 1.4, "eviction_slip", "VOID UNIT", "This notice is for the people before you. They left it as a welcome."),
 		R(1.2, -1.8, "go_bag", "NOT UNPACKED", "A shirt, a drive, and a key that fits nothing on this floor."),
 		H(2.2, -0.6, "taped_poster"),
+		F(0.15, 0.15, "paper_lantern"),
 		H(-2.2, -1.4, "poster_skull"),
 	]
 

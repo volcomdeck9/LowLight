@@ -48,6 +48,8 @@ func _draw() -> void:
 		_shop()
 	elif homes.ui == "read":
 		_read()
+	elif homes.ui == "finish":
+		_finish()
 	else:
 		_catalogue()
 
@@ -110,7 +112,7 @@ func _shop() -> void:
 	var title := "CURIO STALL" if homes.shop_which == "market" else "CROWN CURIOS"
 	_panel(Rect2(180, 90, 920, 760), PANEL, LINE2)
 	_text(HEAD, Vector2(214, 140), title, 28, FG)
-	_text(MONO, Vector2(214, 170), "%d CR ON HAND" % Game.credits, 14, CYAN)
+	_text(MONO, Vector2(214, 170), "%d CR    CATALOGUE PRICE" % Game.credits, 14, CYAN)
 	if goods.is_empty():
 		_text(MONO, Vector2(214, 240), "NOTHING LEFT ON THE TABLE", 16, MUTE)
 	var top := maxi(0, homes.shop_i - 8)
@@ -144,6 +146,9 @@ func _catalogue() -> void:
 	for c in homes.CATS:
 		cat_count += homes.items(c).size()
 	_text(MONO, Vector2(100, 146), "%d PIECES    %d CR" % [cat_count, Game.credits], 14, CYAN)
+	if homes.inside_id != "":
+		var hid: String = homes.inside_id
+		_text(MONO, Vector2(520, 146), "COMFORT %d / %d  %s" % [homes.comfort_score(hid), homes.tier_need(hid), homes.comfort_label(hid)], 14, AMBER)
 	for i in homes.CATS.size():
 		var c: String = homes.CATS[i]
 		var on: bool = c == homes.cat_name
@@ -182,10 +187,30 @@ func _catalogue() -> void:
 		_text(MONO, box.position + Vector2(18, 300), "HEIGHT %.2f M" % float(it["h"]), 14, MUTE)
 	if homes.note != "":
 		_text(MONO, Vector2(96, 760), homes.note, 16, MAGENTA)
-	var keys := "[A]/[D] CATEGORY    [W]/[S] ITEM    [E] PLACE    [ESC] BACK"
+	var keys := "[A]/[D] CATEGORY    [W]/[S] ITEM    [E] PLACE    [G] SURFACES    [ESC] BACK"
 	if Game.using_pad:
 		keys = "[LB]/[RB] CATEGORY    [D-PAD] ITEM    [A] PLACE    [B] BACK"
 	_text(MONO, Vector2(70, 850), keys, 15, CYAN, HORIZONTAL_ALIGNMENT_CENTER, 1140)
+
+
+func _finish() -> void:
+	var kind: String = homes.finish_kind
+	var list: Array = preload("res://scripts/housing/finishes.gd").of_kind(kind)
+	_panel(Rect2(160, 120, 960, 700), PANEL, LINE2)
+	_text(HEAD, Vector2(190, 170), "S U R F A C E S", 28, FG)
+	var side: String = homes.finish_side if kind == "wall" else kind
+	_text(MONO, Vector2(190, 204), "ROOM %d    %s    %d CR" % [homes.finish_room, side.to_upper(), Game.credits], 14, CYAN)
+	var top := maxi(0, homes.finish_i - 8)
+	for i in range(top, mini(list.size(), top + 10)):
+		var it: Dictionary = list[i]
+		var r := Rect2(190, 230 + (i - top) * 46, 700, 40)
+		var on: bool = i == homes.finish_i
+		draw_rect(r, Color(CYAN, 0.16) if on else Color(1, 1, 1, 0.03))
+		_text(HEAD, r.position + Vector2(16, 27), str(it["name"]), 16, FG)
+		_text(MONO, r.position + Vector2(560, 26), "%d" % int(it["price"]), 15, AMBER)
+	_text(MONO, Vector2(160, 770), "[A]/[D] KIND    [Q]/[R] ROOM    [Z] WALL    [E] APPLY    [ESC] BACK", 15, CYAN, HORIZONTAL_ALIGNMENT_CENTER, 960)
+	if homes.note != "":
+		_text(MONO, Vector2(190, 730), homes.note, 16, MAGENTA)
 
 
 func _place_bar() -> void:
@@ -199,7 +224,12 @@ func _place_bar() -> void:
 		fit = ""
 	_text(MONO, bar.position + Vector2(24, 56), fit, 14, GREEN if homes.ghost_ok else BAD)
 	if not item.is_empty() and homes.held_from < 0:
-		_text(MONO, bar.position + Vector2(220, 56), "%d CR" % int(item["price"]), 14, AMBER)
+		var listed := int(item["price"])
+		var paid := int(homes.tokens.get(str(item["id"]), 0)) > 0
+		var price_line := "LIST %d" % listed if paid else "%d CR" % listed
+		_text(MONO, bar.position + Vector2(220, 56), price_line, 14, AMBER)
+	if homes.held_tint != "":
+		_text(MONO, bar.position + Vector2(360, 56), homes.held_tint.to_upper(), 14, MAGENTA)
 	_text(MONO, bar.position + Vector2(420, 44), "HAND %d CR" % Game.credits, 16, AMBER)
 	if homes.note != "":
 		_text(MONO, bar.position + Vector2(680, 44), homes.note, 16, MAGENTA)

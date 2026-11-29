@@ -134,17 +134,32 @@ screens change, and those lights are pushed into the room, capped so one
 interior does not spend the whole light budget.
 
 Windows are a stacked view of the city, shifted a little as you move, with
-rain on the glass. The sill plate opens and closes the blinds. A lamp plate by
-the door cycles the room through neon, warm, blackout, and party. Blackout
-kills the built-in lights and leaves anything you placed. There is no audio
-yet; if a node named Ambience appears and has `room(id, mood, service)`,
-entering and changing the lights will call it.
+rain on the glass. Which picture you get depends on the door: a low street,
+the docks, the Crown, the Heights hillside, or a sky-high deck. The sill plate
+opens and closes the blinds. A lamp plate by the door cycles the room through
+neon, warm, blackout, and party. Blackout kills the built-in lights and leaves
+anything you placed, and the dark show homes keep a lantern or a screen so a
+visit is not pitch black. There is no audio yet; if a node named Ambience
+appears and has `room(id, mood, service)`, entering and changing the lights
+will call it.
 
-Two stalls sell furniture as well as the catalogue. A curio stall in a night
-market and Crown Curios on the deck each stock ordinary pieces plus a few
-single copies: a real fern, a signed poster, a pre-collapse radio, a jade
-bonsai, a gold pressing. Buying one puts a token on the catalogue. Placing it
-spends the token and no more credits. When the copy is gone, it is gone.
+In decorate mode, G buys a finish for one surface of one room: concrete, tile,
+chrome, graffiti, padding, wood, holo, carpet, grating, marble, on the floor,
+a wall, or the ceiling. T tints the piece you are placing (neon, upholstery,
+metal) without adding a catalogue entry. The board shows a comfort score
+against what that lease ought to look like. Sleeping in a home that meets it
+slows hunger the next day and adds a little to delivery fees. A bare luxury
+flat does not.
+
+A robot pet or a cat, once placed, walks the room, sits on chairs, and comes
+over when you walk in. E on an aquarium changes the fish.
+
+Twenty-two trophies stay locked until you earn them: delivery receipts and
+rank plaques, poker chips, drift cups, and souvenirs from the Spire, the
+docks, the Crown, the arcology, and the Heights. They place for free.
+
+Two stalls sell furniture at the same price as the catalogue. Buying there
+pays for one placement. Selling a rare puts that single copy back on the stall.
 
 Sleeping bills the home you are in, if you own it. If you are in the street
 or back in the penthouse but a purchased home is set as home, that home's

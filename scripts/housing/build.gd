@@ -50,7 +50,7 @@ static func make_home(world, spec: Dictionary, origin: Vector3, host) -> Diction
 	return home
 
 
-static func make_prop(home: Dictionary, item: Dictionary, pos: Vector3, yaw_deg: float) -> Node3D:
+static func make_prop(home: Dictionary, item: Dictionary, pos: Vector3, yaw_deg: float, tint_name := "") -> Node3D:
 	var node := Node3D.new()
 	node.name = str(item["id"])
 	node.position = pos
@@ -58,7 +58,11 @@ static func make_prop(home: Dictionary, item: Dictionary, pos: Vector3, yaw_deg:
 	for part in item["parts"]:
 		var key := str(part[6])
 		var mat := _part_mat(home, key, item)
+		if tint_name != "" and not key.begins_with("poster") and not key.begins_with("word") and not key.begins_with("glow") and key != "screen":
+			mat = _tinted(home, mat, key, tint_name)
 		_box(node, mat, Vector3(part[0], part[1], part[2]), Vector3(part[3], part[4], part[5]), false)
+	if tint_name != "":
+		node.set_meta("tint", tint_name)
 	var h := float(item["h"])
 	var body: StaticBody3D = null
 	if h >= 0.35 and not item.get("flat", false):
@@ -170,12 +174,12 @@ static func _shell(home: Dictionary) -> void:
 	for i in rooms.size():
 		var room: Dictionary = rooms[i]
 		var floor_y := float(room["y"])
-		_box(home["root"], _mat(home, "floor"), Vector3(room["x"], floor_y - 0.08, room["z"]),
+		_skin(home, "%d:floor" % i, _mat(home, "floor"), Vector3(room["x"], floor_y - 0.08, room["z"]),
 			Vector3(room["w"], 0.16, room["d"]), true)
 		var platform: bool = room.get("platform", false)
 		var outside: bool = room.get("open", false)
 		if not platform and not outside:
-			_box(home["root"], _mat(home, "wall"), Vector3(room["x"], floor_y + float(room["h"]) + 0.08, room["z"]),
+			_skin(home, "%d:ceil" % i, _mat(home, "wall"), Vector3(room["x"], floor_y + float(room["h"]) + 0.08, room["z"]),
 				Vector3(room["w"], 0.16, room["d"]), true)
 		for side in ["n", "s", "e", "w"]:
 			if platform:
@@ -279,7 +283,8 @@ static func _wall_piece(home: Dictionary, g: Dictionary, t0: float, t1: float, l
 	var along := t1 - t0
 	var tall := y1 - y0
 	var size := Vector3(along, tall, THICK) if g["axis"] == "x" else Vector3(THICK, tall, along)
-	_box(home["root"], _mat(home, "wall"), pos, size, true)
+	var slot := "%d:%s" % [_room_index(home, room), str(g["side"])]
+	_skin(home, slot, _mat(home, "wall"), pos, size, true)
 	if y1 > float(room["h"]) - 0.2:
 		var trim_p := pos + Vector3(g["in"].x, 0, g["in"].y) * 0.02
 		trim_p.y = float(room["y"]) + float(room["h"]) - 0.06
@@ -321,7 +326,8 @@ static func _city_view(home: Dictionary, g: Dictionary, at: Vector3, outward: Ve
 	home["root"].add_child(holder)
 	var layers: Array = []
 	var depths := [0.45, 1.05, 1.8]
-	var keys := ["city_near", "city_mid", "city_far"]
+	var vista := vista_of(home["spec"])
+	var keys := ["city_%s_near" % vista, "city_%s_mid" % vista, "city_%s_far" % vista]
 	var scales := [1.0, 1.35, 1.8]
 	for i in 3:
 		var layer := Node3D.new()
@@ -334,10 +340,10 @@ static func _city_view(home: Dictionary, g: Dictionary, at: Vector3, outward: Ve
 		layers.append(layer)
 	var rain := Node3D.new()
 	rain.name = "rain"
-	for s in 4:
-		var ox := (float(s) - 1.5) * ww * 0.22
+	for s in 12:
+		var ox := (float(s) - 5.5) * ww * 0.08
 		var drop := Vector3(ox, 0, 0) if g["axis"] == "x" else Vector3(0, 0, ox)
-		var dsz := Vector3(0.03, hh * 0.7, 0.02) if g["axis"] == "x" else Vector3(0.02, hh * 0.7, 0.03)
+		var dsz := Vector3(0.045, hh * 0.92, 0.03) if g["axis"] == "x" else Vector3(0.03, hh * 0.92, 0.045)
 		var bar := _box(rain, _mat(home, "rain"), drop + out3 * 0.08, dsz, false)
 		if bar != null:
 			bar.set_meta("ph", float(s) * 0.25)
@@ -719,15 +725,15 @@ static func _mat(home: Dictionary, key: String) -> ShaderMaterial:
 		tex = _tex["glow"]
 		tint = look["trim"]
 		emission = 1.0
-	elif key == "city" or key == "city_far" or key == "city_mid" or key == "city_near":
-		tex = _tex[key]
+	elif key.begins_with("city"):
+		tex = _tex[key] if _tex.has(key) else _tex["city"]
 		tint = look["city"]
 		emission = 1.0
 		uv = Vector2(3, 2)
 	elif key == "rain":
 		tex = _tex["rain"]
-		tint = Color(0.75, 0.85, 1.0)
-		emission = 0.8
+		tint = Color(0.9, 0.95, 1.0)
+		emission = 1.0
 		uv = Vector2(3, 2)
 	elif key == "water":
 		tex = _tex["water"]
@@ -868,49 +874,152 @@ static func _ensure_tex() -> void:
 	_tex["screen_amber"] = Tex.screen(rng, Color(1.0, 0.7, 0.3))
 	_tex["glow"] = Tex.noise(rng, Color(1, 1, 1), 0.0)
 	_tex["water"] = Tex.water(rng)
-	_tex["city"] = _city_tex(1)
-	_tex["city_far"] = _city_tex(2)
-	_tex["city_mid"] = _city_tex(3)
-	_tex["city_near"] = _city_tex(4)
+	_tex["graff"] = _graff_tex(rng)
+	for vista in ["street", "dock", "crown", "heights", "sky"]:
+		_tex["city_%s_near" % vista] = _city_tex(vista, 0)
+		_tex["city_%s_mid" % vista] = _city_tex(vista, 1)
+		_tex["city_%s_far" % vista] = _city_tex(vista, 2)
+	_tex["city"] = _tex["city_street_mid"]
+	_tex["city_far"] = _tex["city_street_far"]
+	_tex["city_mid"] = _tex["city_street_mid"]
+	_tex["city_near"] = _tex["city_street_near"]
 	_tex["rain"] = _rain_tex()
 
 
 static func _rain_tex() -> ImageTexture:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0.02, 0.03, 0.05, 1))
-	for i in 10:
-		var x := 4 + i * 6
+	img.fill(Color(0.02, 0.04, 0.08, 1))
+	for i in 18:
+		var x := 2 + (i * 3) % 60
 		for y in 64:
-			if (y + i * 5) % 9 < 4:
-				img.set_pixel(x, y, Color(0.75, 0.85, 1.0, 0))
+			if (y + i * 7) % 6 < 3:
+				img.set_pixel(x, y, Color(0.85, 0.95, 1.0, 0))
+				if x + 1 < 64:
+					img.set_pixel(x + 1, y, Color(0.7, 0.85, 1.0, 0))
 	return ImageTexture.create_from_image(img)
 
 
-static func _city_tex(kind := 1) -> ImageTexture:
+static func vista_of(spec: Dictionary) -> String:
+	var door: Dictionary = spec.get("door", {})
+	var kind := str(door.get("kind", "zone"))
+	var price := int(spec.get("price", 0))
+	if kind == "heights":
+		return "heights"
+	if kind == "deck":
+		return "sky" if price >= 12000 else "crown"
+	var zone := str(door.get("zone", "ward"))
+	if zone == "dock":
+		return "dock"
+	if zone == "core":
+		return "sky" if price >= 10000 else "crown"
+	return "street"
+
+
+static func _graff_tex(rng: RandomNumberGenerator) -> ImageTexture:
 	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.35, 0.34, 0.32, 1))
+	for i in 8:
+		var c := Color(rng.randf_range(0.2, 1.0), rng.randf_range(0.1, 0.6), rng.randf_range(0.3, 0.9), 1)
+		img.fill_rect(Rect2i(rng.randi_range(0, 40), rng.randi_range(4, 40), rng.randi_range(8, 28), rng.randi_range(4, 16)), c)
+	return ImageTexture.create_from_image(img)
+
+
+static func _skin(home: Dictionary, slot: String, mat: Material, pos: Vector3, size: Vector3, collide: bool) -> void:
+	var node := _box(home["root"], mat, pos, size, collide)
+	if node == null:
+		return
+	if not home.has("skin"):
+		home["skin"] = {}
+	if not (home["skin"] as Dictionary).has(slot):
+		home["skin"][slot] = []
+	if node is MeshInstance3D:
+		home["skin"][slot].append(node)
+	else:
+		for child in node.get_children():
+			if child is MeshInstance3D:
+				home["skin"][slot].append(child)
+
+
+static func _tinted(home: Dictionary, base: ShaderMaterial, key: String, tint_name: String) -> ShaderMaterial:
+	var cache := key + "@" + tint_name
+	if home["mats"].has(cache):
+		return home["mats"][cache]
+	var m: ShaderMaterial = base.duplicate()
+	var col := _tint_color(tint_name)
+	var cur = m.get_shader_parameter("tint")
+	var tint := Color(col.r, col.g, col.b)
+	if cur is Color:
+		tint = Color((cur as Color).r * col.r, (cur as Color).g * col.g, (cur as Color).b * col.b)
+	m.set_shader_parameter("tint", tint)
+	_bind(home, m)
+	home["mats"][cache] = m
+	return m
+
+
+static func _tint_color(name: String) -> Color:
+	match name:
+		"pink": return Color(1.0, 0.45, 0.7)
+		"cyan": return Color(0.4, 0.9, 1.0)
+		"amber": return Color(1.0, 0.72, 0.35)
+		"wine": return Color(0.75, 0.28, 0.4)
+		"ink": return Color(0.35, 0.4, 0.6)
+		"sand": return Color(0.9, 0.78, 0.55)
+		"chrome": return Color(0.78, 0.82, 0.88)
+		_: return Color.WHITE
+
+
+static func _city_tex(vista: String, layer: int) -> ImageTexture:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	var top := Color(0.1, 0.06, 0.2)
+	var horizon := Color(0.85, 0.4, 0.55)
+	var block := Color(0.12, 0.1, 0.16)
+	var water_y := -1
+	match vista:
+		"dock":
+			top = Color(0.05, 0.08, 0.14)
+			horizon = Color(0.15, 0.35, 0.4)
+			block = Color(0.1, 0.12, 0.14)
+			water_y = 36
+		"crown":
+			top = Color(0.12, 0.05, 0.22)
+			horizon = Color(0.7, 0.2, 0.55)
+			block = Color(0.08, 0.07, 0.14)
+		"heights":
+			top = Color(0.08, 0.1, 0.22)
+			horizon = Color(0.35, 0.28, 0.4)
+			block = Color(0.16, 0.14, 0.18)
+		"sky":
+			top = Color(0.05, 0.04, 0.16)
+			horizon = Color(0.95, 0.45, 0.55)
+			block = Color(0.06, 0.05, 0.12)
+		_:
+			top = Color(0.14, 0.08, 0.16)
+			horizon = Color(0.9, 0.5, 0.3)
+			block = Color(0.14, 0.1, 0.12)
 	for y in 64:
 		for x in 64:
 			var t := float(y) / 63.0
-			var sky := Color(0.16, 0.08, 0.28).lerp(Color(0.85, 0.35, 0.55), t * t)
-			if y > 40:
-				sky = sky.lerp(Color(0.95, 0.55, 0.35), float(y - 40) / 24.0)
-			img.set_pixel(x, y, sky)
+			img.set_pixel(x, y, top.lerp(horizon, t * t))
+	if water_y > 0:
+		img.fill_rect(Rect2i(0, water_y, 64, 64 - water_y), Color(0.05, 0.12, 0.18, 1))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 77 + kind * 19
-	for i in 14:
-		var bw := rng.randi_range(5, 11)
-		var bx := rng.randi_range(0, 64 - bw)
-		var top := rng.randi_range(18, 40)
-		img.fill_rect(Rect2i(bx, top, bw, 64 - top), Color(0.12, 0.1, 0.18, 1))
-		for wy in range(top + 2, 62, 3):
+	rng.seed = vista.hash() + layer * 41
+	var towers := 8 if vista == "sky" else (16 if vista == "street" else 11)
+	var min_top := 8 if vista == "sky" else (28 if vista == "heights" else 16)
+	for i in towers:
+		var bw := rng.randi_range(4, 14 if layer == 0 else 9)
+		var bx := rng.randi_range(0, maxi(1, 64 - bw))
+		var roof := rng.randi_range(min_top, 46)
+		if vista == "heights":
+			roof = int(lerp(50, 28, float(bx) / 64.0)) + rng.randi_range(-4, 4)
+		img.fill_rect(Rect2i(bx, roof, bw, 64 - roof), block)
+		for wy in range(roof + 2, 62, 3 + layer):
 			for wx in range(bx + 1, bx + bw - 1, 2):
-				if rng.randf() < 0.45:
-					var lit := Color(rng.randf_range(0.75, 1.0), rng.randf_range(0.55, 0.95), rng.randf_range(0.35, 0.8), 0)
+				if rng.randf() < (0.55 if layer == 0 else 0.3):
+					var lit := Color(rng.randf_range(0.8, 1.0), rng.randf_range(0.5, 0.95), rng.randf_range(0.3, 0.75), 0)
 					img.set_pixel(wx, wy, lit)
-	# A brighter band so the horizon still reads after a dark room tint.
 	for x in 64:
-		img.set_pixel(x, 46, Color(1.0, 0.55, 0.75, 0))
-		img.set_pixel(x, 47, Color(0.55, 0.85, 1.0, 0))
+		img.set_pixel(x, 48, Color(horizon.r, horizon.g, horizon.b, 0))
 	return ImageTexture.create_from_image(img)
 
 
