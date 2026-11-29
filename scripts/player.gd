@@ -36,9 +36,8 @@ var world = null
 ##   sit_idle (seated), typing (computer up), phone (phone up), lie_down (before sleeping),
 ##   fridge, eat, interact (terminals, drops, machines): from an object's "gesture" meta,
 ##   rail_lean (standing still at something waist-high), idle_look / idle_stretch / idle_chill
-##   (now and then when standing still), hard_landing (after a long drop), walk_rain (walking
-##   outdoors), smoke (smoking, standing still), turn_left / turn_right (setting off from standing
-##   in a direction well behind the body's shoulder).
+##   (now and then when standing still), hard_landing (after a long drop), smoke (smoking, standing still),
+##   turn_left / turn_right (setting off from standing in a direction well behind the body's shoulder).
 const TURN_FROM := deg_to_rad(100.0)   # setting off this far round from facing steps round first
 const TURN_TIME := 0.45
 const FIDGETS := ["idle_look", "idle_stretch", "idle_chill"]
@@ -198,10 +197,9 @@ func _physics_process(delta: float) -> void:
 				hero.once(gun["clip"], gun["from"], gun["rate"])   # draw, holster, reload, aim, fire, idle: from the top
 			gun_state = gun["state"]
 		elif moving:
-			var walk := "walk"
-			if hero.has("walk_rain") and world != null and not world.indoors(global_position):
-				walk = "walk_rain"
-			hero.move("run" if running else walk, sp)
+			# The plain walk everywhere. walk_rain (hunched, head down) was tried outdoors and dropped:
+			# it read as miserable, and flipping clips under every awning made the body jump.
+			hero.move("run" if running else "walk", sp)
 		else:
 			hero.play("idle" if armed else _standing(), 1.0)
 			if still > next_fidget:

@@ -161,8 +161,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   (seated), typing / phone (held while the computer / phone is up, `hold_pose` from main.gd), lie_down (bed),
   fridge, eat (counters), interact (terminals, drops, cigarette machines), rail_lean (standing still at
   something waist-high, `_at_rail`), idle_look / idle_stretch / idle_chill (now and then when still), hard_landing
-  (landing faster than HARD_FALL), walk_rain (walking outdoors), smoke, turn_left / turn_right (setting off
-  more than TURN_FROM behind). sit_ledge is imported but used by nothing yet. Weapon clips (Mixamo, Y Bot):
+  (landing faster than HARD_FALL), smoke, turn_left / turn_right (setting off
+  more than TURN_FROM behind). sit_ledge and walk_rain are imported but used by nothing (walk_rain, hunched with the head down, was dropped
+  as the outdoor walk on 29 Nov: it looked miserable and switching clips under awnings made the body jump). Weapon clips (Mixamo, Y Bot):
   pistol_idle / aim / fire / walk / run / draw / holster / reload and the same eight for rifle_, played under the
   posed arms by foot.gd `body()` (pistol_holster, "Lower Pistol", does not move the hand and is unused). Clips come from
   tools/import_anims.gd; sources: ActionForge (CC0) and Mixamo, on the Y Bot.
