@@ -19,6 +19,15 @@ way up from courier to owning a piece of the ward.
 - Debt of 200 cr gets you evicted and the run restarts.
 
 ## Also built
+- Sound, all of it synthesised in code at startup (no audio files): engines that rev through the gears and
+  differ by vehicle (supercar howl, V8 burble, diesel knock, electric hum, motorcycle buzz, buggy rasp), tyre
+  roar and squeal in drifts, rain on the roof, landings and knocks; hover turbines, jet roar, boost, airbrake
+  and stall buffet; cannon, missiles, flares, locks and warnings, hits, explosions near and far, the hostile
+  machines' engines; a city that sounds like rain, wind higher up, the drone of downtown, the sea, neon buzz,
+  steam, market crowds (no words), noodle griddles, holograms, the dam, thunder after the lightning; footsteps
+  on wet pavement, floors and metal decks; interface sounds for the phone, computer, poker and courier work;
+  and a quiet generative dark-synth score that shifts between calm, driving, flight, combat, home and menus.
+  Volume and music levels on the computer's STATUS screen.
 - Atmosphere effects (vfx.gd): rain-wet streets that mirror lamps and neon as streaks (dry under the
   Crown's deck, where the rain also stops), steam from vents, noodle bars and rooftop stacks, a few
   failing or colour-shifting neon signs, blinking beacons and aircraft strobes, holograms (a turning

@@ -19,6 +19,8 @@ extends Node3D
 ## "hit": Callable(damage, at, kind, mount)}. Rounds stop with a spark on anything solid in the
 ## world and damage nothing there: the city, its traffic and its people are never targets.
 
+signal exploded(at: Vector3, scale: float)   # audio.gd listens: every blast, wherever it is
+
 const Tex := preload("res://scripts/textures.gd")
 const Steam := preload("res://scripts/vfx_steam.gd")
 const GLOW_SHADER := preload("res://shaders/vfx_glow.gdshader")
@@ -352,6 +354,7 @@ func spark(at: Vector3, colour := Color(1.0, 0.8, 0.45)) -> void:
 ## A machine blowing up: a short swelling fireball, smoke, and `pieces` burning chunks that
 ## fall and are gone within DEBRIS_LIFE. `scale` is about the craft's radius in metres.
 func explode(at: Vector3, drift: Vector3, scale: float, pieces: int) -> void:
+	exploded.emit(at, scale)
 	for i in 3:
 		var g := Glow.new()
 		g.pos = at + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * scale * 0.4
