@@ -1,5 +1,5 @@
 extends Control
-## Entry point. Renders the 3D world at 320x240 inside a SubViewport, scales it
+## Entry point. Renders the 3D world at 960x720 inside a SubViewport, scales it
 ## up with hard pixels, and draws a sharp HUD on top.
 
 const World := preload("res://scripts/world.gd")
@@ -10,7 +10,8 @@ const FlightHud := preload("res://scripts/flight_hud.gd")
 const Homes := preload("res://scripts/housing/homes.gd")
 const POST := preload("res://shaders/post.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
-const PIXEL_SCALE := 4  # 1280x960 / 4 = 320x240
+const VIEW_SIZE := Vector2i(960, 720)     # the 3D view; a whole number of screen pixels each on 1440- and 2160-line screens
+const WINDOW_SIZE := Vector2(1280, 960)   # project.godot's window, which the HUD is laid out in
 const LOOK_RATE := 900.0     # right stick at full tilt turns like a mouse moving this many pixels a second
 const FLICK_ON := 0.7        # a left-stick push past this is one d-pad press in a menu
 const FLICK_OFF := 0.4       # and it must fall back below this before it can press again
@@ -48,8 +49,13 @@ var flicks := {}   # left-stick axis -> direction (-1 or 1) already sent as a pr
 func _ready() -> void:
 	var container := SubViewportContainer.new()
 	container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	container.stretch = true
-	container.stretch_shrink = PIXEL_SCALE
+	# LOWLIGHT_RES="w,h" overrides the 3D view's size, for comparison pictures.
+	var view_size := VIEW_SIZE
+	var res := OS.get_environment("LOWLIGHT_RES")
+	if res != "":
+		view_size = Vector2i(int(res.get_slice(",", 0)), int(res.get_slice(",", 1)))
+	container.stretch = false
+	container.scale = WINDOW_SIZE / Vector2(view_size)
 	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var post := ShaderMaterial.new()
@@ -60,6 +66,7 @@ func _ready() -> void:
 
 	var view := SubViewport.new()
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	view.size = view_size
 	container.add_child(view)
 
 	var sky_material := ShaderMaterial.new()
@@ -358,7 +365,8 @@ func _air_help(car) -> String:
 
 # --- development aids -----------------------------------------------------
 # LOWLIGHT_CAM="x,y,z,yaw_degrees" places the player.
-# LOWLIGHT_SHOT="/path/out.png" saves a frame after 60 frames, then quits.
+# LOWLIGHT_SHOT="/path/out.png" saves a frame after 60 frames (LOWLIGHT_FRAMES=n to change that), then quits.
+# LOWLIGHT_RES="w,h" sets the 3D view's size (default 960,720); LOWLIGHT_TEX=64 uses the old 64x64 textures.
 # LOWLIGHT_DRIFT=1 (with LOWLIGHT_DRIVE) performs a handbrake turn first and saves after about two seconds.
 # LOWLIGHT_LOOK="x,z" faces the player toward a point; LOWLIGHT_VIEW=first uses first person on foot.
 # LOWLIGHT_CLIP="walk,0.3" freezes the player's body at that moment of a clip.
@@ -452,7 +460,8 @@ func _debug_screenshot() -> void:
 	if path == "":
 		return
 	frames += 1
-	var done := frames == 60
+	var want := OS.get_environment("LOWLIGHT_FRAMES")   # frames to wait before the picture (default 60)
+	var done := frames == (int(want) if want != "" else 60)
 	if OS.get_environment("LOWLIGHT_DRIFT") != "":
 		# Scripted handbrake turn for a picture: accelerate, flick, power out.
 		# Timed in game seconds, because a software renderer draws few frames.

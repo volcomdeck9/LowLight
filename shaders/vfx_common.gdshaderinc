@@ -23,7 +23,8 @@ float vfx_fog(vec3 p, vec3 eye) {
 	return 1.0 - exp(-max(length(p - eye) - VFX_FOG_START, 0.0) * thickness / VFX_FOG_LENGTH);
 }
 
-// Ordered-dither threshold (0..1) for a 3D pixel: screen-door transparency without sorting.
+// Ordered-dither threshold (0..1): screen-door transparency without sorting. `frag` is in
+// chunky cells (see vfx_cell), not the view's own pixels, so the pattern stays visible.
 float vfx_bayer(vec2 frag) {
 	int x = int(mod(frag.x, 4.0));
 	int y = int(mod(frag.y, 4.0));
@@ -34,4 +35,9 @@ float vfx_bayer(vec2 frag) {
 
 float vfx_hash(float n) {
 	return fract(sin(n * 12.9898 + 4.1) * 43758.5453);
+}
+
+// FRAGCOORD on the 240-row chunky grid that post.gdshader's rain and dither use.
+vec2 vfx_cell(vec2 frag, vec2 viewport) {
+	return floor(frag * 240.0 / viewport.y);
 }
