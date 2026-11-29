@@ -56,6 +56,7 @@ var fall := 0.0              # the speed of the last fall, read on landing
 var smoking := 0.0           # seconds of cigarette left
 var puff_clock := 0.0
 var turn_to := NAN           # heading the body turns to during a turn-in-place
+var gun_state := ""          # the body clip state last started for the gun (foot.body)
 var gesture_rng := RandomNumberGenerator.new()   # its own, so nothing else's numbers move
 
 
@@ -183,10 +184,19 @@ func _physics_process(delta: float) -> void:
 			# The body turns to face the way it is going.
 			hero.rotation.y = lerp_angle(hero.rotation.y, atan2(input.x, input.y), minf(1.0, 10.0 * delta))
 		still = 0.0 if moving or not is_on_floor() else still + delta
+		var gun: Dictionary = foot.body(hero, moving, running, input) if armed else {"clip": ""}
+		if gun["clip"] == "":
+			gun_state = ""
 		if hero.clip == "jump" and not is_on_floor():
 			pass   # in the air: let the jump play out
 		elif act != "":
 			pass   # a gesture is playing
+		elif gun["clip"] != "":
+			if gun["move"]:
+				hero.move(gun["clip"], sp)
+			elif gun["state"] != gun_state:
+				hero.once(gun["clip"], gun["from"], gun["rate"])   # draw, holster, reload, aim, fire, idle: from the top
+			gun_state = gun["state"]
 		elif moving:
 			var walk := "walk"
 			if hero.has("walk_rain") and world != null and not world.indoors(global_position):

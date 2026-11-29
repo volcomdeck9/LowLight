@@ -332,6 +332,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	add_child(cam)
 
 	var verb := "Fly" if flyer else ("Ride" if lean > 0.0 else "Drive")
+	set_meta("tip", "aircraft" if flyer else "vehicle")
 	set_meta("prompt", func() -> String: return "E: %s the %s" % [verb, title])
 	set_meta("action", func() -> void: world.player.enter_vehicle(self))
 

@@ -958,6 +958,7 @@ func _drops() -> void:
 		var pos := Vector3(at.x, 0.6, at.y)
 		var drop: Node3D = w.box(pos, Vector3(0.8, 1.2, 0.8), drop_mat, true)
 		drop.name = spot[0]
+		drop.set_meta("tip", "drop")
 		drop.set_meta("prompt", w._drop_prompt.bind(drop))
 		drop.set_meta("action", w._drop_use.bind(drop))
 		drop.set_meta("gesture", "interact")

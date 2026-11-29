@@ -113,6 +113,22 @@ way up from courier to owning a piece of the ward.
   missiles and decoy flares. Unmanned machines (TICK drones, VANE interceptors, the CARAPACE gunship)
   only appear for a combat contract taken on the home computer, or the test hook.
 
+- Tutorial tips: the first time you can use something (a terminal, a car, an aircraft off the ground, JET mode,
+  the phone), a card slides in with what it is for and its controls for the keyboard or the pad; on a pad a small
+  controller map lights the buttons. Use the control or read it for a few seconds and it is logged for good. The
+  phone's TIPS app lists the logged tips, shows any again, switches new tips off or resets them.
+
+## Interface
+Reference points for the HUD and tips. Breath of the Wild and Ghost of Tsushima: the control appears at the thing,
+when it can be used, not in a front-loaded tutorial. Death Stranding: tips are logged and can be read again later.
+Signalis: retro-tech panels, but low-resolution text tires the eye, so LOWLIGHT keeps the world at 320 x 240 and
+draws text sharp at window resolution. Metal Gear Solid's codec: framed panels and a CRT finish carry the period.
+Cyberpunk 2077: angular frames suit the genre, but a HUD that shows everything at once is noise; ours shows one card
+at a time and only when it applies. Xbox accessibility guidance: say what a control does as well as which button.
+A button letter alone is hard to find on a pad, so pad cards also show where the button is. Our own rules: the
+computer and phone palette (Exosuit Command Deck), chamfered panels, one accent per state (amber new, green
+learned, cyan replayed), no flashes, never more than one card.
+
 ## Air combat
 The city stays a life sim: nothing shoots unless the player asks for it. A combat contract on JOBS
 names a fight off the coast (a drone swarm, a pair of interceptors, a gunship with escorts, unlocked

@@ -984,6 +984,7 @@ func _courier_points() -> void:
 		var pos: Vector3 = place[1]
 		var drop: Node3D = w.box(pos, Vector3(0.8, 1.2, 0.8), drop_mat, true)
 		drop.name = place[0]
+		drop.set_meta("tip", "drop")
 		drop.set_meta("prompt", w._drop_prompt.bind(drop))
 		drop.set_meta("action", w._drop_use.bind(drop))
 		drop.set_meta("gesture", "interact")
@@ -993,6 +994,7 @@ func _courier_points() -> void:
 	for pos in terminals:
 		var terminal: Node3D = w.box(pos, Vector3(1.0, 1.6, 1.0),
 			w.mat(Tex.panel(rng, Color(0.22, 0.22, 0.27), amber), w.face_uv(1, 1)), true)
+		terminal.set_meta("tip", "terminal")
 		terminal.set_meta("prompt", w.job_prompt)
 		terminal.set_meta("action", w.take_job.bind(pos))
 		terminal.set_meta("gesture", "interact")

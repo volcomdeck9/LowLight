@@ -33,10 +33,15 @@ const GREEN := Color("4dffb0")
 const INK := Color("04050b")
 
 const BODY := Vector2(330, 640)             # the handset, in its own units
-const SCREEN := Rect2(13, 40, 304, 566)     # the glass, inside the bezel
+const SCREEN := Rect2(11, 11, 308, 618)     # the glass, inside a thin bezel
+const BODY_R := 46.0                        # corner radius of the frame
+const GLASS_R := 36.0                       # ... and of the glass
+const METAL := Color("2b303b")              # titanium frame, shadow side
+const METAL_HI := Color("6a7384")           # ... where it catches the light
+const BEZEL := Color("030408")
 const MARGIN := Vector2(40, 64)             # gap to the window's right and bottom edges
 const SLIDE_TIME := 0.2
-const ROWS := 7                             # garage rows on screen at once
+const ROWS := 8                             # garage rows on screen at once
 const ROW_H := 48.0
 ## The map's world window (metres): the island, the expressway ring and the Heights to the north-west.
 const MAP_X0 := -705.0
@@ -50,7 +55,8 @@ const ZONE_TINT := {"ward": Color("1d5f6b"), "core": Color("5a2a66"), "mid": Col
 const COMPASS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ## Home screen tiles: [app, label, live].
 const APPS := [["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOMES", true], ["arms", "ARMS", true],
-	["settings", "SETTINGS", true], ["cheats", "CHEATS", true], ["mail", "MESSAGES", false], ["bank", "BANK", false]]
+	["settings", "SETTINGS", true], ["tips", "TIPS", true], ["cheats", "CHEATS", true], ["mail", "MESSAGES", false],
+	["bank", "BANK", false]]
 ## The CHEATS app, for testing: [id, label, kind]. "do" rows act once, "switch" rows flip a
 ## `Game.cheats` entry of the same id, "targets" steps through TARGETS (combat.gd's `queue`).
 const CHEATS := [
@@ -64,12 +70,16 @@ const TARGETS := ["", "drones", "interceptors", "gunship"]
 const CHEAT_H := 32.0                       # cheat row height
 const ARM_H := 59.0                         # ARMS: a gun's row height...
 const ARM_LAST_H := 44.0                    # ...and the practice row's
+const TIP_ROWS := 13                        # TIPS app rows on screen at once
 
 var world: Node3D          # set by main.gd
 var player: Node3D         # set by main.gd
+var tips: Control          # set by main.gd: the tutorial tips (tips.gd), listed by the TIPS app
+var tip_pick := 0          # selected row in the TIPS app (the tips, then SHOW TIPS and RESET)
+var tip_top := 0           # first TIPS row shown
 var is_open := false
 var slide := 0.0           # 0 = away below the screen, 1 = fully up
-var app := "home"          # "home", "garage", "map", "arms", "settings" or "cheats"
+var app := "home"          # "home", "garage", "map", "arms", "settings", "tips" or "cheats"
 var arm := 0               # selected row in ARMS: a gun of Foot.ORDER, then the practice row
 var cheat := 0             # selected row in CHEATS
 var setting := 0           # selected row in SETTINGS: settings.gd's ROWS, then QUIT TO TITLE
@@ -215,6 +225,21 @@ func handle_input(event: InputEvent) -> void:
 		elif use or left or right:
 			var r: Array = Settings.ROWS[setting]
 			Settings.change(str(r[0]), str(r[2]), -1 if left else (1 if right else 0))
+	elif app == "tips":
+		var count: int = (tips.TIPS.size() if tips != null else 0) + 2
+		if back:
+			app = "home"
+			note = ""
+		elif up:
+			tip_pick = (tip_pick + count - 1) % count
+			note = ""
+		elif down:
+			tip_pick = (tip_pick + 1) % count
+			note = ""
+		elif use and tips != null:
+			_tip_row(tip_pick)
+		tip_top = clampi(tip_top, tip_pick - TIP_ROWS + 1, tip_pick)
+		tip_top = clampi(tip_top, 0, maxi(0, count - TIP_ROWS))
 	elif app == "cheats":
 		if back:
 			app = "home"
@@ -274,6 +299,28 @@ func _arm_use() -> void:
 		note = "%s IN HAND" % str(gun["label"])
 	else:
 		note = "NOT ENOUGH CREDITS"
+
+
+# --- tips ----------------------------------------------------------------------
+
+## The TIPS app's rows: a learned tip comes back on screen beside the phone; the last two rows
+## switch new tips on or off and forget every learned one.
+func _tip_row(i: int) -> void:
+	var n: int = tips.TIPS.size()
+	if i < n:
+		var id := str(tips.TIPS[i]["id"])
+		if tips.learned(id):
+			tips.replay(id)
+			note = ""
+		else:
+			note = "NOT FOUND YET"
+	elif i == n:
+		Game.tips_on = not Game.tips_on
+		Game.save_game()
+		note = "NEW TIPS " + ("ON" if Game.tips_on else "OFF")
+	else:
+		tips.reset_all()
+		note = "ALL TIPS WILL SHOW AGAIN"
 
 
 # --- cheats ---------------------------------------------------------------------
@@ -434,6 +481,16 @@ func _arms_glyph(c: Vector2, colour: Color) -> void:
 	draw_rect(Rect2(c + Vector2(9, -13), Vector2(3, 3)), colour)
 
 
+func _tips_glyph(c: Vector2, colour: Color) -> void:
+	draw_colored_polygon(_chamfer(Rect2(c + Vector2(-15, -11), Vector2(30, 22)), 6.0), Color(colour, 0.12))
+	var pts := _chamfer(Rect2(c + Vector2(-15, -11), Vector2(30, 22)), 6.0)
+	pts.append(pts[0])
+	draw_polyline(pts, colour, 2.0)
+	draw_rect(Rect2(c + Vector2(-15, -11), Vector2(3, 16)), AMBER)
+	draw_line(c + Vector2(-8, -4), c + Vector2(9, -4), colour, 2.0)
+	draw_line(c + Vector2(-8, 3), c + Vector2(4, 3), colour, 2.0)
+
+
 func _bank_glyph(c: Vector2, colour: Color) -> void:
 	draw_polyline(PackedVector2Array([c + Vector2(0, -13), c + Vector2(12, 0), c + Vector2(0, 13), c + Vector2(-12, 0), c + Vector2(0, -13)]), colour, 2.0)
 	draw_line(c + Vector2(-5, 0), c + Vector2(5, 0), colour, 2.0)
@@ -448,42 +505,7 @@ func _draw() -> void:
 	var away := Vector2(home.x, size.y + 12.0 * s)
 	draw_set_transform(away.lerp(home, eased).round(), 0.0, Vector2(s, s))
 
-	# Soft shadow, side keys, then the shell.
-	draw_colored_polygon(_chamfer(Rect2(Vector2(-7, 9), BODY + Vector2(14, 6)), 30.0), Color(0, 0, 0, 0.35))
-	draw_rect(Rect2(BODY.x - 1, 150, 5, 58), LINE2)       # power key
-	draw_rect(Rect2(BODY.x + 1, 154, 2, 50), MAGENTA)
-	draw_rect(Rect2(-4, 130, 5, 34), LINE2)               # volume keys
-	draw_rect(Rect2(-4, 172, 5, 34), LINE2)
-	var shell := Rect2(Vector2.ZERO, BODY)
-	_module(shell, 26.0, PANEL, LINE2, 2.0)
-	_module(shell.grow(-4.0), 23.0, Color("070a14"), LINE, 1.0)
-	# A cyan edge light down the left side and along the cut corner.
-	draw_line(Vector2(1.5, 60), Vector2(1.5, 380), Color(CYAN, 0.55), 1.5)
-	draw_line(Vector2(BODY.x - 25, 1.5), Vector2(BODY.x - 1.5, 25), Color(CYAN, 0.8), 1.5)
-	draw_line(Vector2(1.5, BODY.y - 25), Vector2(25, BODY.y - 1.5), Color(MAGENTA, 0.8), 1.5)
-
-	# Top bezel: speaker slot, lens, maker's mark.
-	draw_rect(Rect2(BODY.x / 2.0 - 26, 19, 52, 4), LINE2)
-	draw_rect(Rect2(BODY.x / 2.0 - 26, 19, 14, 4), CYAN2)
-	draw_circle(Vector2(BODY.x / 2.0 + 44, 21), 4.5, LINE2)
-	draw_circle(Vector2(BODY.x / 2.0 + 44, 21), 2.0, Color(MAGENTA, 0.9))
-	_t(MONO, Vector2(22, 26), "SLIVER", 10, MUTE)
-	# Chin: three touch marks.
-	for i in 3:
-		draw_rect(Rect2(BODY.x / 2.0 - 27 + 22 * i, BODY.y - 21, 10, 3), CYAN2 if i == 1 else LINE2)
-	_t(MONO, Vector2(BODY.x - 100, BODY.y - 14), "MK-II", 9, LINE2, HORIZONTAL_ALIGNMENT_RIGHT, 70)
-
-	# The glass.
-	_module(SCREEN, 14.0, BG, LINE2, 1.0)
-	var g := SCREEN.position.x + 16.0
-	while g < SCREEN.end.x:
-		draw_line(Vector2(g, SCREEN.position.y + 1), Vector2(g, SCREEN.end.y - 1), Color(CYAN, 0.035))
-		g += 16.0
-	g = SCREEN.position.y + 16.0
-	while g < SCREEN.end.y:
-		draw_line(Vector2(SCREEN.position.x + 1, g), Vector2(SCREEN.end.x - 1, g), Color(CYAN, 0.035))
-		g += 16.0
-
+	_draw_shell()
 	_draw_status()
 	if app == "garage":
 		_draw_garage()
@@ -495,30 +517,147 @@ func _draw() -> void:
 		_draw_settings()
 	elif app == "cheats":
 		_draw_cheats()
+	elif app == "tips":
+		_draw_tips()
 	else:
 		_draw_home()
 
-	# Scanlines and a diagonal sheen across the glass.
-	g = SCREEN.position.y + 2.0
-	while g < SCREEN.end.y:
-		draw_line(Vector2(SCREEN.position.x + 1, g), Vector2(SCREEN.end.x - 1, g), Color(0, 0, 0, 0.2))
-		g += 3.0
-	draw_colored_polygon(PackedVector2Array([
-		SCREEN.position + Vector2(150, 1), SCREEN.position + Vector2(SCREEN.size.x - 14, 1),
-		SCREEN.position + Vector2(SCREEN.size.x - 1, 14), SCREEN.position + Vector2(SCREEN.size.x - 1, 150)]),
-		Color(1, 1, 1, 0.025))
+	_draw_glass_top()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+# --- the handset's body ----------------------------------------------------------
+
+## Points round a rectangle with rounded corners, clockwise from the top-left arc, `steps` + 1 a corner.
+func _rounded(r: Rect2, rad: float, steps := 10) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var centres := [r.position + Vector2(rad, rad), Vector2(r.end.x - rad, r.position.y + rad),
+		r.end - Vector2(rad, rad), Vector2(r.position.x + rad, r.end.y - rad)]
+	for c in 4:
+		var a0 := PI + PI / 2.0 * float(c)
+		for i in steps + 1:
+			var a := a0 + PI / 2.0 * float(i) / float(steps)
+			pts.append(centres[c] + Vector2(cos(a), sin(a)) * rad)
+	return pts
+
+
+## Fills a shape with brushed metal: a left-to-right sheen peaking at `peak` (0..1 across `r`),
+## a little darker toward the bottom.
+func _metal(pts: PackedVector2Array, r: Rect2, dark: Color, light: Color, peak := 0.22) -> void:
+	var cols := PackedColorArray()
+	for v in pts:
+		var u := clampf((v.x - r.position.x) / maxf(1.0, r.size.x), 0.0, 1.0)
+		var k := 1.0 - clampf(absf(u - peak) / 0.55, 0.0, 1.0)
+		var shade := dark.lerp(light, k * k)
+		var down := clampf((v.y - r.position.y) / maxf(1.0, r.size.y), 0.0, 1.0)
+		cols.append(shade.lerp(dark.darkened(0.35), down * 0.4))
+	draw_polygon(pts, cols)
+
+
+func _outline(pts: PackedVector2Array, colour: Color, width := 1.0) -> void:
+	var closed := pts.duplicate()
+	closed.append(pts[0])
+	draw_polyline(closed, colour, width, true)
+
+
+## A side key: a short metal pill standing proud of the frame by `out` (negative: the left side).
+func _side_key(y: float, length: float, out: float) -> void:
+	var x := BODY.x - 3.0 if out > 0.0 else -absf(out)
+	var r := Rect2(Vector2(x, y), Vector2(absf(out) + 3.0, length))
+	var pts := _rounded(r, 2.0, 3)
+	_metal(pts, Rect2(Vector2(x - 2.0, y), Vector2(8, length)), METAL, METAL_HI, 0.5)
+	_outline(pts, Color(0, 0, 0, 0.5))
+
+
+## Shadow, keys, titanium frame, bezel and the glass with its wallpaper. The apps draw over it.
+func _draw_shell() -> void:
+	var body := Rect2(Vector2.ZERO, BODY)
+	# A soft shadow in three passes, down and to the right.
+	for i in 3:
+		var grow := 6.0 - 2.0 * float(i)
+		var shadow := Rect2(body.position + Vector2(4, 7), body.size).grow(grow)
+		draw_colored_polygon(_rounded(shadow, BODY_R + grow, 6), Color(0, 0, 0, 0.13))
+	# Keys: an action key and the volume rocker on the left, the power key on the right.
+	_side_key(112.0, 26.0, -3.0)
+	_side_key(158.0, 48.0, -3.0)
+	_side_key(214.0, 48.0, -3.0)
+	_side_key(176.0, 78.0, 3.0)
+	# The frame: brushed titanium, a bright inner chamfer, neon from the street on its edges.
+	var frame := _rounded(body, BODY_R)
+	_metal(frame, body, METAL, METAL_HI)
+	_outline(_rounded(body.grow(-2.0), BODY_R - 2.0), Color(1, 1, 1, 0.12), 1.0)
+	_outline(frame, Color(0, 0, 0, 0.6), 1.5)
+	draw_line(Vector2(1.5, 120), Vector2(1.5, 420), Color(CYAN, 0.45), 1.0, true)
+	draw_line(Vector2(BODY.x - 1.5, 300), Vector2(BODY.x - 1.5, 560), Color(MAGENTA, 0.4), 1.0, true)
+	# Antenna breaks across the frame, as real handsets have.
+	for y: float in [74.0, BODY.y - 74.0]:
+		draw_rect(Rect2(0, y, 5, 3), Color(0.08, 0.09, 0.11))
+		draw_rect(Rect2(BODY.x - 5, y, 5, 3), Color(0.08, 0.09, 0.11))
+	# Bezel: a thin black band round the glass.
+	draw_colored_polygon(_rounded(body.grow(-5.0), BODY_R - 5.0), BEZEL)
+	# The glass and its wallpaper: night blue at the top, a violet glow toward the bottom.
+	var glass := _rounded(SCREEN, GLASS_R)
+	var cols := PackedColorArray()
+	for v in glass:
+		var u := clampf((v.y - SCREEN.position.y) / SCREEN.size.y, 0.0, 1.0)
+		cols.append(Color("05070f").lerp(Color("0d0a1f"), u).lerp(Color("1d0c26"), u * u))
+	draw_polygon(glass, cols)
+	# A faint aurora ribbon low on the wallpaper, under the apps.
+	var wave := PackedVector2Array()
+	var wave_cols := PackedColorArray()
+	for i in 13:
+		wave.append(Vector2(SCREEN.position.x + SCREEN.size.x * float(i) / 12.0,
+			SCREEN.position.y + 400.0 + sin(float(i) * 0.7) * 26.0))
+		wave_cols.append(Color(CYAN, 0.05))
+	for i in 13:
+		wave.append(Vector2(SCREEN.end.x - SCREEN.size.x * float(i) / 12.0,
+			SCREEN.position.y + 470.0 + sin(float(12 - i) * 0.7 + 1.3) * 30.0))
+		wave_cols.append(Color(MAGENTA, 0.08))
+	draw_polygon(wave, wave_cols)
+
+
+## Over the apps: the glass's rounded corners, the camera, the home bar, light scanlines, glare.
+func _draw_glass_top() -> void:
+	# Mask anything an app drew into the rounded corners of the glass.
+	var glass := _rounded(SCREEN, GLASS_R)
+	var corners := [SCREEN.position, Vector2(SCREEN.end.x, SCREEN.position.y), SCREEN.end,
+		Vector2(SCREEN.position.x, SCREEN.end.y)]
+	for c in 4:
+		var arc := PackedVector2Array([corners[c]])
+		for i in 11:
+			arc.append(glass[c * 11 + i])
+		draw_colored_polygon(arc, BEZEL)
+	_outline(glass, Color(0, 0, 0, 0.9), 1.5)
+	# Camera capsule, with the lens and a glint.
+	var cap := Rect2(Vector2(BODY.x / 2.0 - 34.0, SCREEN.position.y + 8.0), Vector2(68, 19))
+	draw_colored_polygon(_rounded(cap, 9.5, 6), Color(0, 0, 0))
+	var lens := Vector2(cap.end.x - 11.0, cap.position.y + 9.5)
+	draw_circle(lens, 5.0, Color("0c1424"))
+	draw_circle(lens, 2.6, Color("16243f"))
+	draw_circle(lens + Vector2(-1.2, -1.2), 0.9, Color(CYAN, 0.7))
+	draw_circle(Vector2(cap.position.x + 12.0, lens.y), 1.4, Color(0.15, 0.17, 0.2))
+	# Home bar.
+	draw_colored_polygon(_rounded(Rect2(Vector2(BODY.x / 2.0 - 52.0, SCREEN.end.y - 9.0), Vector2(104, 4)), 2.0, 3),
+		Color(FG, 0.55))
+	# Fine scanlines, lighter than before so the glass reads as glass, then the glare.
+	var g := SCREEN.position.y + 2.0
+	while g < SCREEN.end.y:
+		draw_line(Vector2(SCREEN.position.x + 4, g), Vector2(SCREEN.end.x - 4, g), Color(0, 0, 0, 0.09))
+		g += 3.0
+	var o := SCREEN.position
+	draw_polygon(PackedVector2Array([o + Vector2(40, 2), o + Vector2(SCREEN.size.x - 30, 2),
+		o + Vector2(SCREEN.size.x - 2, 34), o + Vector2(SCREEN.size.x - 2, 230)]),
+		PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.045), Color(1, 1, 1, 0.0)]))
+	draw_line(o + Vector2(GLASS_R, 1.5), o + Vector2(SCREEN.size.x - GLASS_R, 1.5), Color(1, 1, 1, 0.14), 1.0, true)
 
 
 ## The strip along the top of the glass: clock, credits, signal and battery.
 func _draw_status() -> void:
-	var p := SCREEN.position
-	draw_rect(Rect2(p + Vector2(1, 1), Vector2(SCREEN.size.x - 15, 26)), Color(CYAN, 0.07))
-	draw_line(p + Vector2(1, 27), p + Vector2(SCREEN.size.x - 1, 27), LINE2)
-	_t(MONO, p + Vector2(12, 19), Game.clock_text(), 13, FG)
-	_t(MONO, p + Vector2(62, 19), "%d CR" % Game.credits, 13, AMBER)
+	var p := SCREEN.position + Vector2(0, 4)
+	_t(HEAD, p + Vector2(30, 19), Game.clock_text(), 14, FG)
+	_t(MONO, p + Vector2(76, 19), "%d CR" % Game.credits, 11, AMBER)
 	# Signal: four bars, three lit.
-	var sx := p.x + SCREEN.size.x - 88.0
+	var sx := p.x + SCREEN.size.x - 96.0
 	for i in 4:
 		var h := 4.0 + 3.0 * float(i)
 		draw_rect(Rect2(sx + 5.0 * float(i), p.y + 20.0 - h, 3, h), CYAN if i < 3 else LINE2)
@@ -531,7 +670,7 @@ func _draw_status() -> void:
 
 
 func _hints(text: String) -> void:
-	var y := SCREEN.end.y - 30.0
+	var y := SCREEN.end.y - 42.0   # above the home bar
 	draw_line(Vector2(SCREEN.position.x + 14, y), Vector2(SCREEN.end.x - 1, y), LINE)
 	_t(MONO, Vector2(SCREEN.position.x, y + 19), text, 10, CYAN2, HORIZONTAL_ALIGNMENT_CENTER, SCREEN.size.x)
 
@@ -546,8 +685,8 @@ func _draw_home() -> void:
 
 	_t(MONO, p + Vector2(18, 152), "A P P S", 10, CYAN2)
 	var rows := (APPS.size() + 1) / 2
-	var tile_h := 112.0 if rows <= 2 else (78.0 if rows == 3 else 62.0)   # four rows still clear the footer
-	var row_gap := 12.0 if rows <= 2 else 6.0
+	var tile_h := 112.0 if rows <= 2 else (78.0 if rows == 3 else (62.0 if rows == 4 else 50.0))   # five rows still clear the footer
+	var row_gap := 12.0 if rows <= 2 else (6.0 if rows <= 4 else 5.0)
 	var tw := (w - 36.0 - 12.0) / 2.0
 	for i in APPS.size():
 		var live: bool = APPS[i][2]
@@ -560,18 +699,29 @@ func _draw_home() -> void:
 			fill = CYAN_BG if live else Color(PANEL2, 0.9)
 		_module(r, 12.0, fill, edge, 2.0 if chosen else 1.0)
 		var ink := (CYAN if live else LINE2)
+		var compact := tile_h < 60.0   # five rows: glyph on the left, name beside it
 		var c := r.position + Vector2(r.size.x / 2.0, 42.0 if tile_h > 90.0 else (28.0 if tile_h > 70.0 else 21.0))
+		if compact:
+			c = r.position + Vector2(26.0, tile_h / 2.0)
 		match str(APPS[i][0]):
-			"garage": _car_glyph(c + Vector2(-27, 14), 54.0, ink, CYAN_BG if chosen else BG)
+			"garage":
+				if compact:
+					_car_glyph(c + Vector2(-17, 9), 34.0, ink, CYAN_BG if chosen else BG)
+				else:
+					_car_glyph(c + Vector2(-27, 14), 54.0, ink, CYAN_BG if chosen else BG)
 			"map": _map_glyph(c, ink)
 			"mail": _mail_glyph(c, ink)
 			"homes": _home_glyph(c, ink)
 			"arms": _arms_glyph(c, ink)
 			"cheats": _cheat_glyph(c, ink)
+			"tips": _tips_glyph(c, ink)
 			"settings": _settings_glyph(c, ink)
 			_: _bank_glyph(c, ink)
 		var label_y := 86.0 if tile_h > 90.0 else (tile_h - 22.0 if tile_h > 70.0 else tile_h - 8.0)
-		_t(HEAD, r.position + Vector2(0, label_y), str(APPS[i][1]), 15, FG if live else MUTE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		if compact:
+			_t(HEAD, r.position + Vector2(48, tile_h / 2.0 + 5.0), str(APPS[i][1]), 13, FG if live else MUTE)
+		else:
+			_t(HEAD, r.position + Vector2(0, label_y), str(APPS[i][1]), 15, FG if live else MUTE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		if tile_h > 90.0:
 			if live:
 				var count: int = world.cars.size() if world != null else 0
@@ -582,9 +732,12 @@ func _draw_home() -> void:
 		if chosen:
 			draw_rect(Rect2(r.position + Vector2(0, 0), Vector2(3, 22)), edge)
 
-	if note != "":
-		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 86), note, 12, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
-	_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 60), "TOWERNET  //  3 BARS", 10, LINE2, HORIZONTAL_ALIGNMENT_CENTER, w)
+	if rows <= 3:
+		if note != "":
+			_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 86), note, 12, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
+		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 60), "TOWERNET  //  3 BARS", 10, LINE2, HORIZONTAL_ALIGNMENT_CENTER, w)
+	elif note != "":   # four rows of tiles fill the glass: the note goes in the last row's empty half
+		_t(MONO, Vector2(SCREEN.position.x + w / 2.0, SCREEN.end.y - 76), note, 10, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w / 2.0)
 	_hints("[D-PAD] SELECT  [A] OPEN  [B] CLOSE" if Game.using_pad else "[WASD] SELECT  [E] OPEN  [TAB] CLOSE")
 
 
@@ -707,6 +860,56 @@ func _draw_arms() -> void:
 	_hints("[D-PAD] SELECT  [A] %s  [B] BACK" % verb if Game.using_pad else "[W/S] SELECT  [E] %s  [ESC] BACK" % verb)
 
 
+func _draw_tips() -> void:
+	var p := SCREEN.position + Vector2(0, 28)
+	var w := SCREEN.size.x
+	var list_tips: Array = tips.TIPS if tips != null else []
+	var known := 0
+	for t: Dictionary in list_tips:
+		if Game.tips.has(t["id"]):
+			known += 1
+	_tips_glyph(p + Vector2(32, 26), CYAN)
+	_t(HEAD, p + Vector2(60, 34), "TIPS", 22, FG)
+	_t(MONO, p + Vector2(0, 32), "%d / %d FOUND" % [known, list_tips.size()], 11, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, w - 18.0)
+	draw_line(p + Vector2(1, 48), p + Vector2(w - 1, 48), LINE2)
+	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), MAGENTA)
+	var list := p + Vector2(12, 56)
+	var count := list_tips.size() + 2
+	for n in TIP_ROWS:
+		var i := tip_top + n
+		if i >= count:
+			break
+		var chosen := i == tip_pick
+		var r := Rect2(list + Vector2(0, CHEAT_H * float(n)), Vector2(w - 34.0, CHEAT_H - 4.0))
+		if chosen:
+			_module(r, 8.0, CYAN_BG, CYAN, 1.5)
+			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 8.0)), CYAN)
+		else:
+			draw_line(Vector2(r.position.x + 6, r.end.y + 2.0), Vector2(r.end.x, r.end.y + 2.0), LINE)
+		if i < list_tips.size():
+			var t: Dictionary = list_tips[i]
+			var have := Game.tips.has(t["id"])
+			_t(MONO, r.position + Vector2(13, 20), "%02d" % (i + 1), 10, CYAN2 if have else LINE2)
+			_t(HEAD, r.position + Vector2(38, 21), str(t["title"]).to_upper() if have else "- - -", 14,
+				(FG if chosen else Color(FG, 0.8)) if have else MUTE)
+			_t(MONO, r.position + Vector2(0, 20), str(t["tag"]) if have else "LOCKED", 9, (GREEN if have else Color(MUTE, 0.6)),
+				HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+		elif i == list_tips.size():
+			_t(HEAD, r.position + Vector2(13, 21), "SHOW NEW TIPS", 15, FG if chosen else Color(FG, 0.8))
+			_pill(r.position + Vector2(r.size.x - 44.0, 8.0), "ON" if Game.tips_on else "OFF", GREEN if Game.tips_on else MUTE, Game.tips_on, 9)
+		else:
+			_t(HEAD, r.position + Vector2(13, 21), "RESET ALL TIPS", 15, MAGENTA if chosen else Color(MAGENTA, 0.75))
+	var track := Rect2(p.x + w - 15.0, list.y, 3, CHEAT_H * TIP_ROWS - 4.0)
+	draw_rect(track, LINE)
+	if count > TIP_ROWS:
+		var span := track.size.y * float(TIP_ROWS) / float(count)
+		var at := (track.size.y - span) * float(tip_top) / float(count - TIP_ROWS)
+		draw_rect(Rect2(track.position + Vector2(0, at), Vector2(3, span)), CYAN)
+	if note != "":
+		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 50), note, 11, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
+	_hints("[D-PAD] SELECT  [A] SHOW  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] SHOW  [ESC] BACK")
+
+
 func _draw_settings() -> void:
 	var p := SCREEN.position + Vector2(0, 28)
 	var w := SCREEN.size.x
@@ -773,7 +976,7 @@ func _draw_cheats() -> void:
 		if state != "":
 			_t(MONO, r.position + Vector2(0, 19), state, 12, GREEN if lit else MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
 	if note != "":
-		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 40.0), note, 10, AMBER, HORIZONTAL_ALIGNMENT_CENTER, w)
+		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 56.0), note, 10, AMBER, HORIZONTAL_ALIGNMENT_CENTER, w)
 	_hints("[D-PAD] SELECT  [A] USE  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] USE  [ESC] BACK")
 
 
@@ -1007,5 +1210,5 @@ func _draw_map() -> void:
 		if has_waypoint and waypoint_name == dn:
 			_pill(Vector2(r.end.x - 52, r.position.y), "WAYPOINT", MAGENTA, false, 8)
 	if note != "":
-		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 38), note, 11, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
+		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 56), note, 11, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
 	_hints("[D-PAD] SELECT  [A] WAYPOINT  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] WAYPOINT  [ESC] BACK")

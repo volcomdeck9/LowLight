@@ -766,6 +766,7 @@ func _lifts() -> void:
 ## One lift booth, which sends the player to `to`, facing `facing`.
 func _booth(pos: Vector3, size: Vector3, m: ShaderMaterial, text: String, to: Vector3, facing: Vector3) -> void:
 	var booth: Node3D = w.box(pos, size, m, true)
+	booth.set_meta("tip", "transit")
 	booth.set_meta("prompt", func() -> String: return text)
 	booth.set_meta("action", func() -> void: w.teleport(to, atan2(-facing.x, -facing.z)))
 	isl._box("neon1", pos + Vector3(0, size.y / 2.0 + 0.05, 0), size + Vector3(0.1, 0.1 - size.y, 0.1), 0.0)
@@ -976,6 +977,7 @@ func _drops() -> void:
 		var pos: Vector3 = place[1]
 		var drop: Node3D = w.box(pos, Vector3(0.8, 1.2, 0.8), m, true)
 		drop.name = place[0]
+		drop.set_meta("tip", "drop")
 		drop.set_meta("prompt", w._drop_prompt.bind(drop))
 		drop.set_meta("action", w._drop_use.bind(drop))
 		drop.set_meta("gesture", "interact")

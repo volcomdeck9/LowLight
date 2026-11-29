@@ -97,6 +97,14 @@ const Tex := preload("res://scripts/textures.gd")
 const AIM_EASE := 0.15                 # s for the camera to pull in and out
 const POSE_EASE := 0.12                # s for the gun to come up from low ready, and back
 const RAISED_AFTER_SHOT := 0.6         # s the gun stays up after a shot without aiming
+## Body clips under the posed arms (hero.scn, tools/import_anims.gd): one set for one-handed guns ("pistol_"),
+## one for two-handed ("rifle_"). Draw and holster play the stretch of a clip where the hand travels, squeezed
+## into SHIFT_TIME; the arms are left to the clip then and the gun is hidden until the hand is back on it.
+const SHIFT_TIME := 0.6
+const SHIFTS := {   # kind -> draw / holster: [clip, from s, to s] (to < from plays it backwards)
+	"pistol": {"draw": ["pistol_draw", 1.2, 2.1], "holster": ["pistol_draw", 2.1, 1.2]},
+	"rifle": {"draw": ["rifle_draw", 0.3, 1.8], "holster": ["rifle_holster", 0.3, 2.1]},
+}
 const LOW_READY := deg_to_rad(40.0)    # how far below the line of sight the gun rests
 const LOWEST := -1.45                  # rad: the gun never points further down than this
 const NEAR_AIM := 1.5                  # m: an aim point nearer the muzzle than this is ignored (fire where the camera looks)
@@ -116,6 +124,8 @@ var aiming := false   # the aim control is held
 var aim := 0.0        # 0..1, eased: the camera's pull-in (player.gd reads it)
 var raise := 0.0      # 0..1, eased: low ready -> on the line of sight
 var reloading := 0.0  # s left of a reload, 0 when not reloading
+var shift := 0.0      # s left of a draw or holster movement
+var shift_kind := ""  # "draw" or "holster"
 var mount             # weapons.gd Mount on the player, made on the first draw
 var menu_up := Callable()   # main.gd: true while a screen has the input
 var hold_aim := false       # test hooks (LOWLIGHT_AIM / LOWLIGHT_FIRE): as if the control were held
@@ -197,6 +207,33 @@ func hint() -> String:
 	return "%s  %d/%d" % [GUNS[id]["label"], int(mount.ammo[id]), int(GUNS[id]["mag"])]
 
 
+## What the body should play under the arms while a gun is out (player.gd): {"state", "clip", "from",
+## "rate", "move"}. "state" changes when the clip must start over; "move" means play it as a walk or run
+## (hero.move matches it to the ground speed). An empty "clip" leaves the body to the ordinary clips.
+func body(hero, moving: bool, running: bool, input: Vector2) -> Dictionary:
+	var id := held()
+	if id == "" or hero == null:
+		return {"clip": ""}
+	var kind := "rifle" if GUNS[id]["two_hands"] else "pistol"
+	var b := {"state": "", "clip": "", "from": 0.0, "rate": 1.0, "move": false}
+	if shift > 0.0:
+		var s: Array = SHIFTS[kind][shift_kind]
+		b = {"state": shift_kind, "clip": s[0], "from": s[1], "rate": (float(s[2]) - float(s[1])) / SHIFT_TIME, "move": false}
+	elif reloading > 0.0:
+		var c := kind + "_reload"
+		b = {"state": "reload", "clip": c, "from": 0.0, "rate": hero.length(c) / float(GUNS[id]["reload"]), "move": false}
+	elif moving:
+		if input.y < -0.5 and absf(input.x) < 0.5:   # forward: the gun walk; sideways and back keep the plain one
+			var c := kind + ("_run" if running else "_walk")
+			b = {"state": c, "clip": c, "from": 0.0, "rate": 1.0, "move": true}
+	else:
+		var c := kind + ("_aim" if aiming else "_fire" if _since_shot < 0.4 else "_idle")
+		b = {"state": c, "clip": c, "from": 0.0, "rate": 1.0, "move": false}
+	if b["clip"] != "" and not hero.has(b["clip"]):
+		b["clip"] = ""
+	return b
+
+
 ## The camera's field of view while aiming the gun in hand.
 func zoom() -> float:
 	var id := held()
@@ -214,6 +251,8 @@ func swallow() -> void:
 
 
 func holster() -> void:
+	shift = 0.0
+	shift_kind = ""
 	drawn = false
 	aiming = false
 	_trigger = false
@@ -249,6 +288,8 @@ func draw() -> bool:
 	raise = 0.0
 	_placed = false
 	_since_shot = 99.0
+	shift = SHIFT_TIME
+	shift_kind = "draw"
 	if p.hero != null:
 		p.hero.poser = _pose
 	return true
@@ -297,11 +338,20 @@ func _tick(delta: float) -> void:
 	if drawn and (p.vehicle != null or bool(p.get_meta("seated", false)) or held() == "" or w.indoors(p.global_position)):
 		holster()   # in a vehicle, sitting down, indoors
 	if live and Input.is_action_just_pressed("gun_draw"):
-		if drawn:
-			holster()
-		else:
+		if drawn and shift_kind != "holster":
+			shift = SHIFT_TIME   # put away: the hand takes it down first
+			shift_kind = "holster"
+		elif not drawn:
 			draw()
-	aiming = drawn and ((live and Input.is_action_pressed("gun_aim")) or hold_aim)
+	if shift > 0.0:
+		shift -= delta
+		if shift <= 0.0:
+			shift = 0.0
+			if shift_kind == "holster":
+				holster()
+				return
+			shift_kind = ""
+	aiming = drawn and shift <= 0.0 and ((live and Input.is_action_pressed("gun_aim")) or hold_aim)
 	aim = move_toward(aim, 1.0 if aiming else 0.0, delta / AIM_EASE)
 	_since_shot += delta
 	_kick = maxf(0.0, _kick - _kick * KICK_FADE * delta - 0.2 * delta)
@@ -314,7 +364,7 @@ func _tick(delta: float) -> void:
 		next_gun()
 	if live and Input.is_action_just_pressed("gun_reload"):
 		reload()
-	_trigger = (live and Input.is_action_pressed("gun_fire")) or hold_fire
+	_trigger = ((live and Input.is_action_pressed("gun_fire")) or hold_fire) and shift <= 0.0
 	if not _trigger:
 		_cool = maxf(_cool, 0.0)
 	var id := held()
@@ -427,6 +477,10 @@ func _pose(hero) -> void:
 	var id := held()
 	if not drawn or id == "" or not p.third or not hero.arms.has("Right"):
 		return
+	if shift > 0.0:
+		_gun.visible = false   # the hand is on its way: the arms are the clip's
+		_placed = false
+		return
 	var frame: Basis = p.global_transform.basis   # he faces where the camera looks
 	var aimed := frame * Basis(Vector3.RIGHT, _gun_pitch())
 	var along := -aimed.z
@@ -442,7 +496,7 @@ func _pose(hero) -> void:
 		grip = from + along * 0.41 + aimed.y * 0.03 + frame.x * (0.06 + 0.08 * (1.0 - raise))
 	var wrist: Vector3 = hero.reach("Right", grip - along * HAND, -frame.y * 0.8 + frame.x * 0.6)
 	_show(id, Transform3D(aimed, wrist + along * HAND))
-	if two and hero.arms.has("Left"):
+	if two and hero.arms.has("Left") and reloading <= 0.0:   # reloading, the left hand is the clip's
 		var fore: Vector3 = _gun.global_transform * (SHAPES[id]["fore"] as Vector3)
 		hero.reach("Left", fore, -frame.y * 0.8 - frame.x * 0.6)
 
