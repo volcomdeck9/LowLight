@@ -37,6 +37,10 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   the airspace limit. Scenery is merged per material
   per chunk (3 x 3 blocks) with one collision body per chunk. Add districts, landmarks and
   large scenery here.
+  Downtown's towers record their parts as they are built (`island.towers`, `_mark`: tiers, slabs, the
+  Spire, and fixtures such as fins and screens); upper.gd fits its decks and pads round them. Keep the
+  random numbers `_core_tower` draws unchanged, or the whole city reshuffles (`_discard` builds a plaza
+  block's tower into scratch and throws it away for that reason).
 - `scripts/roads.gd` - raised and sloped roads from a route table (`all()`): the expressway
   ring offshore at 14 m with its harbour bridge, and four slip roads up from coastal streets.
   A route is control points (Vector3) plus width, lanes, pylon and lamp spacing and options:
@@ -49,6 +53,18 @@ flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw
   `tilt` per section is the drop toward the right edge; `_at` shears points by it).
   Queries: `deck_height` (follows the tilt), `on_deck`, `blocks_street` (used by `summon_vehicle`),
   `lane_pose(route, s, across, forward)` (where a vehicle sits), `nearest_section`.
+- `scripts/upper.gd` - the Crown's upper level: a second street level at y = 12 (`DECK`) between the
+  downtown towers, the covered under-city beneath it, and landing pads on the towers. The plane is cut
+  into 14 m tiles (crossings, streets, blocks; `tile_of`); the network is the raised tiles, from the
+  `STREETS` table (`[axis, line, from, to]`: raise another street segment by adding or lengthening an
+  entry; its crossings come with it) and `PLAZAS` (blocks turned into a deck-level plaza on a podium).
+  Each raised tile is decked up to the tower walls (from `island.towers`), its open edges get railings,
+  edges at a ramp mouth (`RAMPS`, the last cross-section of a roads.gd route) are left open. Lifts
+  between the street and the deck are in `LIFTS`; pads are picked automatically from the tower tiers
+  near the heights in `PAD_HEIGHTS` (add a height to add a pad; the first two get a lift to the deck,
+  `PAD_DROPS` of the rest are drop points). It draws through `island._box` and the stall kit into
+  light patches of its own (`island.sink`, `_patch_batch`), because downtown chunks hold more lights
+  than a chunk's materials can take. Queries: `raised`, `on_deck`, `deck_lane`.
 - `scripts/traffic.gd` - scenery traffic on one route (the ring): ~38 vehicles per km as
   MultiMesh instances (car and lorry, body plus lamp meshes), right-hand lanes, per-lane speed
   bands, queueing behind the vehicle ahead and braking for the player's vehicle. Eight invisible
@@ -180,3 +196,7 @@ saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LO
 Scripted tests that deliver parcels or pay the lease write the save file; delete it afterwards.
 A ground vehicle that ends up in the sea is put back on its last safe road after 1.5 s
 (`island._rescue_vehicle`). Run headless driving tests with `--fixed-fps 60` so each frame is one physics tick.
+The Crown's deck is at y = 12 (`LOWLIGHT_CAM="112,12.1,126,0"` stands on it beside the Spire; `LOWLIGHT_ALT=12.3`
+puts a ground car on it). Its ramps: "crown north ramp" from the street at (112, -75) up x = 112 to the deck at
+(112, 77), and "crown west ramp" from (-47, 168) along z = 168 to (105, 168). Ground lifts stand at (116.6, 162.1),
+(191.4, 145.9) and (88.6, 117.9); the feature plaza is the block at (126, 154).
