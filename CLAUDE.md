@@ -143,7 +143,15 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   usable food counter (`counters`). `dress()` puts props on the pavement of some ordinary
   blocks (`dressed`). Own RNG; materials are keyed `stall_...`.
 - `scripts/facades.gd` - the 23 building face textures, each tagged with the districts it
-  suits. The ward uses the `mid` ones. Add new faces here and list them in `all()`.
+  suits. The ward uses the `mid` ones. Add new faces here and list them in `all()`. These are the old 64 px
+  painters; every one now hands over at its end to a 512 px repaint (brick, tenement, neon_frames in
+  textures_hd.gd; all the others in facades_hd.gd).
+- `scripts/facades_hd.gd` - the 512 px repaints of curtain, fins, corporate, braced, screens, deco, megablock, hotel,
+  brutalist, patchwork, industrial, datacentre and warehouse, on textures_hd.gd's kit (`Hd._slab`, `Hd._window`, ...)
+  plus its own (`_office` lit interiors, `_glass` dark glass with a running sheen, `_lit_set`, `_glyphs`, `_digit`).
+  Same rules as textures_hd.gd. Called through its own `FHd.cached` (files `fhd_*` in user://texcache/fhd/, keyed on
+  this script and textures_hd.gd, pruned by stamp; a memory cache, since `all()` runs twice). Cold start paints
+  them (about 5 s of the ~14 s cold load); warm starts read them.
 - `scripts/detail.gd` - the detail pass, run after the district is built: kerbs, road
   markings, street lamps, shopfronts and awnings, facade units and pipes, blade signs,
   rooftops, street furniture, lanterns, footbridges, alley junk. Uses
@@ -358,7 +366,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   random numbers the city shares; the street's machines are vending.gd), vehicle skins). These are the original
   64x64 painters; one that has been repainted hands over to textures_hd.gd in its last lines.
 - `scripts/textures_hd.gd` - the 512x512 painters (256 until 29 Nov; layouts are in "u", k = t / 64) (so far: road, paving, the street grate and manhole pieces,
-  and the brick, tenement and neon-frame building faces) and their kit (`_noise`, `_slab`, `_window`, `_crack`,
+  and the brick, tenement and neon-frame building faces; the other building faces are in facades_hd.gd) and their kit (`_noise`, `_slab`, `_window`, `_crack`,
   `_run`). To repaint a texture: add a painter here with its own RNG (`_rng(name)`), laid out in "u" (one old
   pixel = 4 new ones) so the tile covers the same ground, and return it from the end of the old painter. Leave
   the old painter's body alone: it still runs, because the random numbers it draws are shared with the city.
