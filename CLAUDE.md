@@ -207,7 +207,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   where, groups of [kind, count], pay, unlock), the JOBS offer, spawning near the marker, win/flee/fail,
   `instant` (the test hook), the tower grid machines steer by (`tower_at`), HUD queries (`warnings`, `lead_point`).
 - `scripts/foot.gd` - `world.foot`: guns carried on foot. `GUNS` (label, invented maker, price, mag, reload, two_hands, zoom) and
-  `SHAPES` (each gun's boxes, under 100 triangles); ballistics are under the same id in weapons.gd `WEAPONS`. One mount on
+  `SHAPES` (each gun's boxes, now only the fallback, and its first-person `view`). Each gun is drawn from `models/weapons/<id>.res`:
+  Kenney's Blaster Kit (CC0; sources and licence in `models/weapons/src/`, not imported: .gdignore), baked by
+  `tools/bake_weapons.gd` (`godot --headless --path . -s res://tools/bake_weapons.gd`) into foot.gd's frame (grip at the
+  origin, barrel -Z), with `muzzle` / `fore` metas and one shared 256 px `colormap.res` repainted from the kit's pastels to
+  gunmetal and dark polymer (`_restyle`). 450-770 triangles each: over the ~100 prop guideline, accepted for held guns; ballistics are under the same id in weapons.gd `WEAPONS`. One mount on
   the player (team 0, a magazine per gun; reserve ammo is unlimited). Draw/holster, next gun, aim, trigger (its own exact
   rate timer, `_cool`), reload, pad aim assist (`ASSIST_CONE`, `ASSIST_SHARE`), a small muzzle flash, the gun in the hand
   (third person) or in front of the camera (first person). Input is polled; `menu_up` (set by main.gd) and `swallow()` keep

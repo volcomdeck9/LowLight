@@ -17,6 +17,9 @@ extends Node3D
 ## muzzle (where rounds leave), fore (where the left hand goes on a two-handed gun) and view
 ## (where the grip sits in front of the first-person camera; while aiming it is drawn further
 ## off by as much as the view is magnified, so the gun does not swell to fill a zoomed frame).
+## The boxes are the fallback: each gun is drawn from its model in models/weapons/<id>.res (Kenney's
+## Blaster Kit, CC0, baked into this frame by tools/bake_weapons.gd), whose `muzzle` and `fore` metas
+## replace the table's. `paint`, `parts`, `muzzle` and `fore` here are used only if a model is missing.
 ##
 ## Each tick (`_physics_process`): the controls (draw, next gun, reload, aim, trigger), the
 ## magazine and the shot itself. Each frame: the gun is put in the hand. In third person
@@ -93,6 +96,7 @@ const SHAPES := {
 
 const Bogey := preload("res://scripts/bogey.gd")   # for its mesh helpers
 const Tex := preload("res://scripts/textures.gd")
+const MODELS := "res://models/weapons/"   # <id>.res and the shared colormap.res (tools/bake_weapons.gd)
 
 const AIM_EASE := 0.15                 # s for the camera to pull in and out
 const POSE_EASE := 0.12                # s for the gun to come up from low ready, and back
@@ -139,6 +143,7 @@ var shots_fired := 0        # trigger pulls that fired, for tests
 var _gun: Node3D             # the gun in the hand
 var _mesh: MeshInstance3D
 var _meshes := {}            # id -> ArrayMesh
+var _spots := {}             # id -> {"muzzle", "fore", "view"}: from the model, or SHAPES for the box fallback
 var _shown := ""             # the id `_mesh` is showing
 var _placed := false         # the gun has been put somewhere since it was drawn
 var _stale := false          # a menu had the input: wait for the gun controls to be let go
@@ -155,12 +160,28 @@ func setup(world) -> void:
 	rng.seed = 5150
 	var trim: ShaderMaterial = w.mat(Tex.noise(rng, Color(0.27, 0.28, 0.35), 0.04))
 	_lift(trim)
+	var kit: ShaderMaterial = null
+	if ResourceLoader.exists(MODELS + "colormap.res"):
+		kit = w.mat(load(MODELS + "colormap.res"))
+		_lift(kit)
 	for id in ORDER:
 		var body: ShaderMaterial = w.mat(Tex.noise(rng, SHAPES[id]["paint"], 0.05))
-		_lift(body)
 		var glow: ShaderMaterial = w.mat(Tex.noise(rng, w.combat.weapons.WEAPONS[id]["colour"], 0.0), Vector2.ONE, Color.WHITE, 1.0)
-		materials.append(glow)
-		_meshes[id] = _make_mesh(SHAPES[id]["parts"], {"body": body, "trim": trim, "glow": glow})
+		var path: String = MODELS + id + ".res"
+		if kit != null and ResourceLoader.exists(path):
+			var model: ArrayMesh = load(path)
+			for s in model.get_surface_count():
+				model.surface_set_material(s, kit)
+			_meshes[id] = model
+			# First person: a stock reaching back past the grip would fill the view, so the gun hangs further off.
+			var back := maxf(0.0, model.get_aabb().end.z - 0.1)
+			_spots[id] = {"muzzle": model.get_meta("muzzle"), "fore": model.get_meta("fore"),
+				"view": (SHAPES[id]["view"] as Vector3) - Vector3(0, 0, back)}
+		else:
+			_lift(body)
+			materials.append(glow)
+			_meshes[id] = _make_mesh(SHAPES[id]["parts"], {"body": body, "trim": trim, "glow": glow})
+			_spots[id] = {"muzzle": SHAPES[id]["muzzle"], "fore": SHAPES[id]["fore"], "view": SHAPES[id]["view"]}
 	_gun = Node3D.new()
 	_gun.visible = false
 	add_child(_gun)
@@ -392,7 +413,7 @@ func _shoot(id: String, delta: float) -> void:
 	var weapons = w.combat.weapons
 	var spec: Dictionary = weapons.WEAPONS[id]
 	if not p.third:
-		muzzle_local = p.global_transform.affine_inverse() * (_view_transform(id, false) * (SHAPES[id]["muzzle"] as Vector3))
+		muzzle_local = p.global_transform.affine_inverse() * (_view_transform(id, false) * (_spots[id]["muzzle"] as Vector3))
 	var space := get_world_3d().direct_space_state
 	var cam: Camera3D = p.cam
 	var look := -cam.global_transform.basis.z
@@ -497,14 +518,14 @@ func _pose(hero) -> void:
 	var wrist: Vector3 = hero.reach("Right", grip - along * HAND, -frame.y * 0.8 + frame.x * 0.6)
 	_show(id, Transform3D(aimed, wrist + along * HAND))
 	if two and hero.arms.has("Left") and reloading <= 0.0:   # reloading, the left hand is the clip's
-		var fore: Vector3 = _gun.global_transform * (SHAPES[id]["fore"] as Vector3)
+		var fore: Vector3 = _gun.global_transform * (_spots[id]["fore"] as Vector3)
 		hero.reach("Left", fore, -frame.y * 0.8 - frame.x * 0.6)
 
 
 ## First person: where the gun hangs in front of the camera, lower right, coming up and in as it is raised.
 ## `as_drawn` false gives it without the push away for zoom: that is where its rounds leave.
 func _view_transform(id: String, as_drawn := true) -> Transform3D:
-	var at: Vector3 = SHAPES[id]["view"]
+	var at: Vector3 = _spots[id]["view"]
 	if as_drawn:
 		at.z *= lerpf(1.0, tan(deg_to_rad(35.0)) / tan(deg_to_rad(zoom() * 0.5)), aim)
 	var tilt := (raise - 1.0) * LOW_READY * 0.6 + _kick * KICK
@@ -518,7 +539,7 @@ func _show(id: String, at: Transform3D) -> void:
 	_gun.global_transform = at
 	_gun.visible = true
 	_placed = true
-	flash_local = w.player.global_transform.affine_inverse() * (at * (SHAPES[id]["muzzle"] as Vector3))
+	flash_local = w.player.global_transform.affine_inverse() * (at * (_spots[id]["muzzle"] as Vector3))
 	if w.player.third:
 		muzzle_local = flash_local
 
