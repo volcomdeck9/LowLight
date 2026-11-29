@@ -14,6 +14,7 @@ const Roads := preload("res://scripts/roads.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Heights := preload("res://scripts/heights.gd")
 const Vfx := preload("res://scripts/vfx.gd")
+const Combat := preload("res://scripts/combat.gd")
 
 const MAX_LIGHTS := 96       # must match MAX_LIGHTS in ps1.gdshader
 const SIGN_LIGHTS := 64      # props and neon signs use the first 64; street lamps the rest
@@ -61,6 +62,7 @@ var island: Node3D          # everything outside the ward (island.gd)
 var roads: Node3D           # the raised expressway and its slip roads (roads.gd)
 var heights: Node3D         # the hilly island to the north-west (heights.gd)
 var vfx: Node3D             # visual effects (vfx.gd); null with LOWLIGHT_VFX=off
+var combat: Node3D          # air combat: weapons, hostile machines, the combat contract (combat.gd)
 var stall_pos := Vector3.ZERO
 
 signal computer_used
@@ -104,6 +106,9 @@ func _ready() -> void:
 	_spawn_roommate()
 	_place_figure(load("res://models/droid.res"), APT + Vector3(-5.2, 0.0, 4.1), PI / 2.0, 1.85)
 	make_offers()
+	combat = Combat.new()
+	add_child(combat)
+	combat.setup(self)
 	if NPCS_ENABLED:
 		_spawn_npcs()
 	_push_lights()
@@ -529,6 +534,11 @@ func accept_offer(i: int) -> bool:
 	_start(offers[i])
 	make_offers()
 	return true
+
+
+## The combat contract on the JOBS screen (combat.gd keeps it and runs the fight).
+func accept_sortie() -> bool:
+	return combat.accept_offer()
 
 
 func _start(job: Dictionary) -> void:

@@ -21,6 +21,11 @@ extends RefCounted
 ## rough:   how it copes off the road, 0 (road car: slower, more drag) to 1 (no worse than on
 ##          the road); default 0.3
 ## spot:    where it is parked, [x, z, yaw]
+## jet:     aircraft only: JET mode tuning over flight.gd's DEFAULTS (speeds in m/s: min, cruise,
+##          max, boost; rates in rad/s: pitch, roll, yaw; boost_time and boost_recharge in s; cam)
+## armour:  aircraft only: hull and shield points (combat.gd); the shield refills after a lull
+## weapons: aircraft only: loadout, weapon name (weapons.gd WEAPONS) -> rounds carried (-1 no
+##          limit); muzzle is where on the craft they leave from
 
 
 static func all() -> Array:
@@ -300,6 +305,11 @@ static func all() -> Array:
 				["glow", Vector3(0.0, 0.205, 0.0), Vector3(1.1, 0.02, 3.2)],       # belly glow
 			],
 			"spot": [2.3, -5.5, 0.0],
+			# Heavier and better armoured than PETREL: slower to roll and pull, takes more hits.
+			"jet": {"min": 30.0, "cruise": 48.0, "max": 72.0, "boost": 98.0, "pitch": 1.1, "roll": 2.3,
+				"yaw": 0.28, "boost_time": 4.5, "boost_recharge": 8.0, "cam": Vector3(0.0, 2.4, -10.5)},
+			"armour": {"hull": 140.0, "shield": 40.0},
+			"weapons": {"cannon": -1, "missile": 6, "flare": 8}, "muzzle": Vector3(0.0, 0.45, 2.8),
 		},
 		{
 			# A tilt-wing flyer: a teardrop cabin under a high wing with a lift rotor at each
@@ -343,6 +353,11 @@ static func all() -> Array:
 				["glow", Vector3(0.0, 0.225, 0.0), Vector3(0.9, 0.02, 2.6)],       # belly glow
 			],
 			"spot": [2.6, 20.5, 0.0],
+			# Nimble: quick in roll and pitch, faster, but lightly built.
+			"jet": {"min": 26.0, "cruise": 52.0, "max": 84.0, "boost": 112.0, "pitch": 1.5, "roll": 3.3,
+				"yaw": 0.38, "boost_time": 4.0, "boost_recharge": 7.0, "cam": Vector3(0.0, 2.8, -11.0)},
+			"armour": {"hull": 90.0, "shield": 30.0},
+			"weapons": {"cannon": -1, "missile": 6, "flare": 8}, "muzzle": Vector3(0.0, 0.5, 2.4),
 		},
 		{
 			# An open-wheel track car: a narrow dart of a body, a bubble canopy, four big

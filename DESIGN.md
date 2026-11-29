@@ -100,6 +100,22 @@ way up from courier to owning a piece of the ward.
   warm lamps slung low and neon on the tower bases. Eight landing pads hang off the towers between
   28 m and 145 m; two have lifts down to the deck, four are air-only drop points, and two more drop
   points are on the deck.
+- Air combat, opt-in: the two aircraft have a second flight mode, JET (arcade jet-fighter flight for a
+  pad: bank and pull, triggers for speed, bumpers for rudder, a boost), and carry a cannon, homing
+  missiles and decoy flares. Unmanned machines (TICK drones, VANE interceptors, the CARAPACE gunship)
+  only appear for a combat contract taken on the home computer, or the test hook.
+
+## Air combat
+The city stays a life sim: nothing shoots unless the player asks for it. A combat contract on JOBS
+names a fight off the coast (a drone swarm, a pair of interceptors, a gunship with escorts, unlocked
+in turn by contracts won) and pays more than courier work, with repair bills as the risk. Fly an
+aircraft to the marker, switch to JET, clear the sky. Targets are always machines; rounds stop
+harmlessly on the city and never touch traffic or people. Losing is never game over: the craft is
+disabled, falls, and is towed to the penthouse pad and patched up for a fee, and the contract
+fails. Landing on any pad rearms for free and mends the hull for credits. Feel goals: readable
+fights at 320 x 240 (big target boxes, a lead pipper, one clear warning at a time), energy that
+matters lightly (climbs and hard pulls bleed speed, dives build it), enemies that fly by the same
+rules as the player and miss like people do.
 
 ## Next steps, in order
 1. Sound: footsteps, city hum, terminal beeps, one music loop.
@@ -113,7 +129,8 @@ way up from courier to owning a piece of the ward.
 
 ## Open questions
 - Final title.
-- Is there combat or crime, or is it purely economic?
+- Is there combat or crime, or is it purely economic? (Air combat against machines is in, opt-in;
+  nothing on foot.)
 - Fixed story arc, or open-ended sandbox with goals?
 - Does the day/night cycle change the light, or is the island always dark?
 - First person or third person as the main view?
