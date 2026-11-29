@@ -1,6 +1,6 @@
 extends Node3D
 ## The player's stand-in body, seen in the third-person view (idle, walk, run,
-## jump). Built from models/hero.scn (tools/bake_hero.gd): a full-detail model with colours baked
+## jump). Built from models/hero.scn (tools/swap_hero.gd): a full-detail model with colours baked
 ## into its vertices, drawn like the street characters: no vertex wobble,
 ## smooth animation and a strong base light.
 ##
@@ -36,7 +36,7 @@ var neck := -1
 const SHRUNK := 0.001
 # Height of the model under the body. Each clip has its own (`ground`); on a clip change it
 # eases from the old one to the new over the same time as the pose blend, so the body does not
-# pop (the imported clips sit about 0.8 m lower in the rig than idle, walk and run). On the floor
+# pop (since the 29 Nov body swap every clip is stored standing on the floor, so the heights are close). On the floor
 # `_plant` also lifts it so no foot goes through the floor, and lets it back down at FEET_SETTLE.
 var base_from := 0.0
 var base_to := 0.0

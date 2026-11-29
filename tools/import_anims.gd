@@ -14,7 +14,7 @@ extends SceneTree
 ##   the hero does not have are dropped.
 ## - Only rotations are taken from the file. Bone lengths stay the hero's own (a position
 ##   track holding each bone's rest offset is written), except the hips, whose movement is
-##   carried over, converted into this rig's space (Z-up, centimetres) and scaled by the
+##   carried over, converted into this rig's space and scaled by the
 ##   ratio of the two characters' hip heights.
 ## - A clip whose last pose matches its first is a loop; its travel over the ground is taken
 ##   out (the hips' sway is kept) and recorded as the "speed" meta, as bake_hero.gd does, so

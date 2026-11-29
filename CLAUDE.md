@@ -178,7 +178,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/hero.gd` - the player's stand-in body (`models/hero.scn`): idle, walk, run and
   jump clips, turned to face the way he moves, plus the gesture clips below (`has`, `once`). Feet on the floor
   (`_plant`, a SkeletonModifier3D run before the arm posing): each clip's height (`ground`) eases over the pose
-  blend instead of snapping (the imported clips sit ~0.8 m lower in the rig than idle/walk/run/jump), while on
+  blend instead of snapping (since the 29 Nov swap every clip is stored standing on the floor), while on
   the floor no foot goes under it, coming down the feet meet the floor first (`floor_gap` from player.gd), and
   during a change between clips of different heights the feet alone set the height. player.gd sets `grounded`
   and lets the jump clip play its landing out when he stands still. Test: /home/claude/jtests/trans.gd
@@ -368,7 +368,17 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `tools/paint_character.gd` - bakes vertex colours and outfit/hair masks (in UV2) onto the
   character from the two reference views in `tools/ref/`, writes `character_painted.res`.
   Rerun it after changing the FBX or the reference images.
-- `tools/bake_hero.gd` - builds `models/hero.scn` from the rigged source GLB (not in the
+- `tools/swap_hero.gd` - builds `models/hero.scn` (the current body, since 29 Nov: a Meshy model in a black
+  jacket) from `models/hero_src/hero.fbx` (rigged, Mixamo bone names) and the front picture
+  `tools/ref/hero2_front.png`, keeping every clip the old hero.scn had. Raises the skeleton so the soles sit at y = 0
+  (Meshy puts the origin at the hips), moves the mesh into rest space, paints vertex colours by laying the picture
+  over the model bone by bone (`JOINTS`: each joint's pixel on the picture; sides and back take plain colours from
+  `SWATCH`), retargets each clip by every bone's turn from rest in scene space (both rigs rest in an A pose), scales
+  the hips, `speed` and `travel` by hip height, and stores each clip standing on the floor. Reads the clips from
+  hero.scn itself, so to rerun it from scratch restore the pre-swap hero.scn from git first. To put on another body:
+  replace the FBX and picture, re-mark `JOINTS` on the new picture. New clips still go in with import_anims.gd (same
+  bone axis convention, Y along the bone).
+- `tools/bake_hero.gd` - (the body before 29 Nov) built `models/hero.scn` from the rigged source GLB (not in the
   repo): projects `tools/ref/hero_front.png` onto the model as vertex colours and keeps
   an idle pose, walk and run loops and a jump (run and jump are converted from separate
   Mixamo FBX files). The rig is Z-up, so root motion is removed in scene space; each
