@@ -43,6 +43,7 @@ var housing: Node
 var help: Label
 var post_material: ShaderMaterial
 var flicks := {}   # left-stick axis -> direction (-1 or 1) already sent as a press
+var cross: Label   # the crosshair
 
 
 func _ready() -> void:
@@ -109,6 +110,8 @@ func _ready() -> void:
 	housing.name = "Housing"
 	world.add_child(housing)
 	housing.setup(player, self)
+	# The guns on foot poll their controls; this tells them when a screen has the input instead.
+	world.foot.menu_up = func() -> bool: return computer.visible or phone.is_open or housing.blocking()
 
 
 func _label(size: int, colour: Color) -> Label:
@@ -139,7 +142,7 @@ func _build_hud() -> void:
 	prompt.offset_bottom = -160
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	var cross := _label(24, Color(1, 1, 1, 0.7))
+	cross = _label(24, Color(1, 1, 1, 0.7))
 	cross.text = "+"
 	cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cross.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -232,6 +235,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		if event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			world.foot.swallow()   # this click only takes the mouse back; it does not fire or aim
 	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event.is_action_pressed("jump"):
@@ -273,6 +277,11 @@ func _process(delta: float) -> void:
 	var pest: String = world.strays.hint(player)
 	if pest != "":
 		lines.append(pest)
+	var gun: String = world.foot.hint()
+	if gun != "":
+		lines.append(gun)
+	# The crosshair takes the colour of the gun's rounds while it is out.
+	cross.label_settings.font_color = Color(1.0, 0.85, 0.45, 0.95) if world.foot.drawn else Color(1, 1, 1, 0.7)
 	var way: String = phone.waypoint_hint(player)
 	if way != "":
 		lines.append(way)
@@ -316,6 +325,13 @@ func _help_line(driving: bool, flying: bool) -> String:
 		if driving:
 			return "L-stick steer   RT gas   LT brake   %s handbrake (drift)   %s view   %s get out" % [
 				k.call("jump"), k.call("camera"), k.call("interact")]
+		if world.foot.drawn:
+			return "L-stick move  R-stick look  %s  %s run  %s jump  %s use" % [
+				_gun_help(), k.call("sprint"), k.call("jump"), k.call("interact")]
+		if not Game.guns["owned"].is_empty():
+			return "L-stick move  R-stick look  %s run  %s jump  %s use  %s view  %s phone  %s gun  %s free mouse" % [
+				k.call("sprint"), k.call("jump"), k.call("interact"), k.call("camera"), k.call("phone"),
+				k.call("gun_draw"), k.call("ui_cancel")]
 		return "L-stick move   R-stick look   %s run   %s jump   %s use   %s view   %s phone   Start free mouse" % [
 			k.call("sprint"), k.call("jump"), k.call("interact"), k.call("camera"), k.call("phone")]
 	if phone.is_open:
@@ -328,7 +344,18 @@ func _help_line(driving: bool, flying: bool) -> String:
 		return "W/S thrust   A/D turn   Space up   Shift down   C view   E get out (stopped on the ground)"
 	if driving:
 		return "WASD drive   S brake   Space handbrake (drift)   E get out"
+	if world.foot.drawn:
+		return "WASD move  %s  %s run  %s jump  %s use" % [_gun_help(), k.call("sprint"), k.call("jump"), k.call("interact")]
+	if not Game.guns["owned"].is_empty():
+		return "WASD move   Shift run   Space jump   E use   C view   Tab phone   %s gun   Esc free mouse" % k.call("gun_draw")
 	return "WASD move   Shift run   Space jump   E use   C view   Tab phone   Esc free mouse"
+
+
+## The gun controls for the help line while a gun is out, named for the device in use.
+func _gun_help() -> String:
+	var k := Game.prompt_key
+	return "%s fire  %s aim  %s reload  %s next gun  %s holster" % [k.call("gun_fire"), k.call("gun_aim"),
+		k.call("gun_reload"), k.call("gun_next"), k.call("gun_draw")]
 
 
 ## The controls in the air, for HOVER or JET mode and the device in use.
@@ -360,6 +387,10 @@ func _air_help(car) -> String:
 # LOWLIGHT_PHONE=1 pulls the phone up on its home screen at start; LOWLIGHT_PHONE=garage / map open its GARAGE / MAP app.
 # LOWLIGHT_FIGHT=drones|interceptors|gunship|n starts in the air in JET mode (HALCYON over the sea east of
 # the city unless LOWLIGHT_DRIVE picks the aircraft) with that encounter, or a mixed swarm of n, ahead.
+# LOWLIGHT_GUN=<id> (wren, moth, bellows, lantern, needle) gives that gun for this run only (in memory, nothing
+# is saved by the hook) and starts with it drawn. LOWLIGHT_AIM=1 holds the aim control and LOWLIGHT_FIRE=1 the
+# trigger, for pictures. LOWLIGHT_SIDE=degrees swings the third-person camera round the player (90 = from his
+# right, 180 = from the front) to check the pose.
 # LOWLIGHT_DRIVE=n starts in vehicle n (1 = first in vehicles.gd); with it,
 # LOWLIGHT_ALT=metres starts an aircraft in the air and LOWLIGHT_VIEW=chase
 # starts it in the chase view.
@@ -411,6 +442,14 @@ func _apply_debug_camera() -> void:
 			car.global_position.y = float(alt)
 		if OS.get_environment("LOWLIGHT_VIEW") == "chase":
 			car.toggle_camera.call_deferred()
+	var gun := OS.get_environment("LOWLIGHT_GUN")
+	if world.foot.GUNS.has(gun):
+		if not Game.guns["owned"].has(gun):
+			Game.guns["owned"].append(gun)
+		Game.guns["held"] = gun
+		world.foot.draw.call_deferred()
+	world.foot.hold_aim = OS.get_environment("LOWLIGHT_AIM") != ""
+	world.foot.hold_fire = OS.get_environment("LOWLIGHT_FIRE") != ""
 	var spec := OS.get_environment("LOWLIGHT_CAM")
 	if spec == "":
 		return
@@ -435,6 +474,11 @@ func _debug_screenshot() -> void:
 	var turn := OS.get_environment("LOWLIGHT_TURN")   # degrees: turns the player's body in third person
 	if turn != "" and player.hero != null:
 		player.hero.rotation.y = deg_to_rad(float(turn))
+	var side := OS.get_environment("LOWLIGHT_SIDE")   # degrees: looks at the player from another side (pictures of the pose)
+	if side != "" and player.third and player.vehicle == null:
+		var round_him := Basis(Vector3.UP, deg_to_rad(float(side)))
+		player.cam.position = Vector3(0.0, 1.25, 0.0) + round_him * Vector3(0.0, 0.1, 2.4)
+		player.cam.rotation = Vector3(0.0, deg_to_rad(float(side)), 0.0)
 	var path := OS.get_environment("LOWLIGHT_SHOT")
 	if path == "":
 		return
