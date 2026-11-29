@@ -207,7 +207,7 @@ free.
 ## Open questions
 - Final title.
 - Is there combat or crime, or is it purely economic? (Air combat against machines is in, opt-in;
-  nothing on foot.)
+  on foot there are guns that only hit harmless street machines. Nothing hurts the player or the city.)
 - Fixed story arc, or open-ended sandbox with goals?
 - Does the day/night cycle change the light, or is the island always dark?
 - First person or third person as the main view?
