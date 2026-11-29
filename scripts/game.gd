@@ -54,8 +54,8 @@ var kills := 0
 # Flight settings (flight.gd), saved with the game.
 var invert_y := false        # pushing the stick forward lifts the nose
 var flight_assist := true    # JET mode rolls back to wings-level when the stick is let go
-# Sound levels per bus, 0..1, saved with the game. Nothing plays sound at present (the
-# synthesised test audio was removed); kept so saves hold their levels for the audio to come.
+# Sound levels per bus, 0..1, saved with the game. "master" and "music" drive music.gd; the
+# others wait for sound effects. No screen sets them yet.
 const AUDIO_DEFAULTS := {"master": 0.8, "music": 0.5, "sfx": 1.0, "ambience": 1.0, "ui": 1.0}
 var audio := AUDIO_DEFAULTS.duplicate()
 ## Test cheats, switched on the phone's CHEATS app and saved: `ammo` (the player's aircraft

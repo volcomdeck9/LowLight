@@ -25,8 +25,9 @@ way up from courier to owning a piece of the ward.
 - Test kit: a CHEATS app on the phone (credits, debt, food and energy, deliveries, combat jobs, warp to the map
   waypoint; switches for infinite ammo, infinite boost, an invincible aircraft and no hunger or fatigue; practice
   targets that appear once you are flying). Switches are saved.
-- Sound: none at present. A synthesised test soundtrack was built and removed; the game's audio will come
-  from the user's own audio files.
+- Sound: music from the user's own tracks (Suno), by place: home, driving (a shuffled station of three),
+  combat, and the menu track for screens out on the street. On foot outdoors and flight-only music have no
+  tracks yet; there are no sound effects yet.
 - Atmosphere effects (vfx.gd): rain-wet streets that mirror lamps and neon as streaks (dry under the
   Crown's deck, where the rain also stops), steam from vents, noodle bars and rooftop stacks, a few
   failing or colour-shifting neon signs, blinking beacons and aircraft strobes, holograms (a turning

@@ -8,6 +8,7 @@ const Computer := preload("res://scripts/computer.gd")
 const Phone := preload("res://scripts/phone.gd")
 const FlightHud := preload("res://scripts/flight_hud.gd")
 const Homes := preload("res://scripts/housing/homes.gd")
+const Music := preload("res://scripts/music.gd")
 const POST := preload("res://shaders/post.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
 const VIEW_SIZE := Vector2i(960, 720)     # the 3D view; a whole number of screen pixels each on 1440- and 2160-line screens
@@ -45,6 +46,7 @@ var help: Label
 var post_material: ShaderMaterial
 var flicks := {}   # left-stick axis -> direction (-1 or 1) already sent as a press
 var cross: Label   # the crosshair
+var music: Node    # music.gd: the user's tracks by mood
 
 
 func _ready() -> void:
@@ -119,6 +121,10 @@ func _ready() -> void:
 	housing.setup(player, self)
 	# The guns on foot poll their controls; this tells them when a screen has the input instead.
 	world.foot.menu_up = func() -> bool: return computer.visible or phone.is_open or housing.blocking()
+	music = Music.new()
+	music.name = "Music"
+	music.main = self
+	add_child(music)
 
 
 func _label(size: int, colour: Color) -> Label:

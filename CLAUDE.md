@@ -28,6 +28,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scenes/main.tscn` - one Control node. Everything else is built in code.
 - `scripts/main.gd` - SubViewport setup, HUD, input routing, debug hooks. `_pad_key` is the one place a pad button becomes the
   key a menu (computer, phone) expects; `Game.using_pad` follows the last device used (`_note_device`).
+- `scripts/music.gd` - the music player: the user's tracks in `audio/music/<mood>/`, chosen by place (see Sound).
 - `scripts/game.gd` - autoload `Game`: clock, credits, hunger, energy, rent, courier rank and
   fees, the express clock, the lease buy-out (the goal), save file, and the input table
   `BINDINGS` (key and pad inputs per action). `Game.prompt_key(action)` names the control for
@@ -384,10 +385,22 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   LOOP 9 (the bus) climbs 8.5% at 13.5 of its 14 m/s and stalls from a standstill at about 22 degrees.
 
 ## Sound
-There is no audio in the game at present. The synthesised test audio (audio.gd, synth*.gd, soundscape.gd,
-machines.gd, music.gd) was removed in favour of the user's own audio files, which are not in yet. What is left
-for the next audio system: `Game.audio` (levels per bus, saved, no screen sets them now) and weapons.gd's
-`exploded` signal. The old rule that all sound is synthesised in code no longer applies; audio files are allowed.
+Music is in (`scripts/music.gd`, a child of main.gd named Music); there are no sound effects yet.
+- Tracks are the user's own files in `audio/music/<mood>/` (mp3 or ogg). Adding a file to a mood's folder is all
+  it takes; a new folder is a new mood, but it only plays once `mood_for` returns its name.
+- Moods, most important first: `combat` (combat.gd or strays.gd `live`), `home` (`world.indoors`), `drive` (in a
+  vehicle; aircraft ask for `flight`, which falls back to `drive` via FALLBACK until that folder exists), `menu`
+  (phone, computer or housing board up while on the street; indoors and in vehicles the place's music keeps
+  playing), `street` (on foot outdoors, silent until a `street` folder exists).
+- Several files in a mood shuffle (never the same twice running); one file replays. Mood changes wait SETTLE
+  (1.5 s, combat at once) and crossfade (2.5 s, 0.8 s into combat); a mood re-entered within 90 s resumes its
+  track where it was. Its own RNG, seeded from the clock: it draws nothing from world generation.
+- Level: `Game.audio` master x music (0.8 x 0.5 by default, saved) on the "Music" bus, made in code. No screen sets
+  it yet. The tracks sit between -16.4 and -14.2 LUFS as supplied; they are not normalised.
+- Test: /home/claude/mtests/music.gd prints mood, track, position and fades twice a second (MOVE_AT/BACK_AT
+  teleport to the street and back, SEEK_END jumps near each track's end). Headless runs use the dummy audio
+  driver, so this proves the logic, not what it sounds like.
+What else is there for sound effects: `Game.audio`'s sfx/ambience/ui levels and weapons.gd's `exploded` signal.
 Nothing sampled or copied from a game, film or song unless the user supplies it.
 
 ## Air combat (how to extend)
