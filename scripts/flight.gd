@@ -242,6 +242,9 @@ func _drop_nose(angle: float) -> void:
 
 
 func _boost(want: bool, delta: float) -> void:
+	if Game.cheats["boost"]:
+		fuel = 1.0
+		boost_lock = false
 	boosting = want and fuel > 0.0 and not boost_lock
 	if boosting:
 		fuel = maxf(0.0, fuel - delta / float(tune["boost_time"]))

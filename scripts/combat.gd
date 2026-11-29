@@ -27,6 +27,7 @@ const SPAWN_RANGE := 700.0     # m from a contract's marker at which its machine
 const FLEE_RANGE := 1100.0     # m from it at which a fight in progress counts as abandoned (reachable inside the airspace)
 const SPAWN_SPREAD := 90.0     # m between machines at the start
 const SIM_AHEAD := 520.0       # m ahead of the player an instant fight starts
+const QUEUE_ALT := 60.0        # m: queued practice targets wait until the player flies this high
 const PICK_RANGE := 1400.0     # m: farther machines are not picked as targets
 const ASSIST_CONE := 0.07      # rad: the gun's rounds bend toward a target this close to the pipper
 const ASSIST_SHARE := 0.6      # how far they bend (pad only)
@@ -60,6 +61,7 @@ var bogeys: Array = []
 var anchor := Vector3.ZERO     # centre of the fight in progress
 var live := false              # an encounter's machines are in the air
 var from_contract := false
+var queued := ""               # practice targets asked for on the phone, waiting for the player to fly (`queue`)
 var target: Node3D             # the player's selected target
 var lock := 0.0                # seconds the target has sat in the missile cone
 var locked := false
@@ -194,6 +196,7 @@ func _tick(delta: float) -> void:
 		if car.jet.boosting:
 			weapons.glow_now(car.global_transform * Vector3(0, 0.6, -3.0), 0.9, Color(0.5, 0.8, 1.0, 1.2))
 	_contract()
+	_spawn_queued()
 
 
 func _refresh_targets(car) -> void:
@@ -286,6 +289,9 @@ func lead_point() -> Vector3:
 
 
 func _player_hit(a: Airframe, damage: float, at: Vector3, _how: String) -> void:
+	if Game.cheats["armour"]:
+		weapons.spark(at, Color(0.5, 0.8, 1.0))
+		return
 	a.calm = 0.0
 	a.flash = HIT_FLASH
 	var soak := minf(a.shield, damage)
@@ -297,7 +303,7 @@ func _player_hit(a: Airframe, damage: float, at: Vector3, _how: String) -> void:
 
 
 func _crash(a: Airframe, impact: float) -> void:
-	if a.down:
+	if a.down or Game.cheats["armour"]:
 		return
 	var damage: float = (impact - float(a.car.jet.CRASH_SPEED)) * CRASH_DAMAGE
 	a.hull -= damage
@@ -399,6 +405,39 @@ func spawn(groups: Array, centre: Vector3, facing: Vector3) -> void:
 			bogeys.append(b)
 			n += 1
 	target = null
+
+
+## Every aircraft the player has flown: full hull and shield, full racks, cool guns (the
+## phone's cheats call this when one is switched on).
+func service_all() -> void:
+	for car in _frames:
+		var a: Airframe = _frames[car]
+		if a.down:
+			continue
+		a.hull = a.hull_max
+		a.shield = a.shield_max
+		weapons.refill(a.mount)
+
+
+## Practice targets on request (the phone's cheats): `what` is a SIMS name, or "" for none.
+## They appear ahead of the player's aircraft once it is flying above QUEUE_ALT, in whichever
+## mode it is in; "" also clears a practice fight in progress (never a contract's).
+func queue(what: String) -> void:
+	queued = what
+	if what == "" and live and not from_contract:
+		end_encounter()
+
+
+func _spawn_queued() -> void:
+	var car = player_craft()
+	if queued == "" or live or car == null or Game.sortie >= 0 or car.global_position.y < QUEUE_ALT:
+		return
+	var nose := player_nose()
+	nose = Vector3(nose.x, 0.0, nose.z).normalized()
+	from_contract = false
+	spawn(ENCOUNTERS[SIMS[queued]]["groups"], car.global_position + nose * SIM_AHEAD, -nose)
+	Game.message.emit("Practice targets ahead: %s." % queued)
+	queued = ""
 
 
 ## The test and fun hook: an encounter (a SIMS name, or a number for a mixed swarm of that many)

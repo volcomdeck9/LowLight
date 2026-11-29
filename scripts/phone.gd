@@ -45,13 +45,26 @@ const ARRIVE_VEHICLE := 20.0                # ... and this close in a vehicle
 const ZONE_TINT := {"ward": Color("1d5f6b"), "core": Color("5a2a66"), "mid": Color("26354f"), "dock": Color("5a4a22")}
 const COMPASS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ## Home screen tiles: [app, label, live].
-const APPS := [["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOMES", true], ["mail", "MESSAGES", false], ["bank", "BANK", false]]
+const APPS := [["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOMES", true], ["mail", "MESSAGES", false], ["bank", "BANK", false],
+	["cheats", "CHEATS", true]]
+## The CHEATS app, for testing: [id, label, kind]. "do" rows act once, "switch" rows flip a
+## `Game.cheats` entry of the same id, "targets" steps through TARGETS (combat.gd's `queue`).
+const CHEATS := [
+	["cr1", "+1,000 CR", "do"], ["cr10", "+10,000 CR", "do"], ["debt", "CLEAR DEBT", "do"],
+	["vitals", "FILL FOOD + ENERGY", "do"], ["rank", "+5 DELIVERIES", "do"],
+	["jobs", "UNLOCK COMBAT JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"],
+	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
+	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
+	["targets", "PRACTICE TARGETS", "targets"]]
+const TARGETS := ["", "drones", "interceptors", "gunship"]
+const CHEAT_H := 34.0                       # cheat row height
 
 var world: Node3D          # set by main.gd
 var player: Node3D         # set by main.gd
 var is_open := false
 var slide := 0.0           # 0 = away below the screen, 1 = fully up
-var app := "home"          # "home", "garage" or "map"
+var app := "home"          # "home", "garage", "map" or "cheats"
+var cheat := 0             # selected row in CHEATS
 var tile := 0              # selected tile on the home screen
 var pick := 0              # selected vehicle in the garage
 var top := 0               # first garage row shown
@@ -150,6 +163,18 @@ func handle_input(event: InputEvent) -> void:
 				has_waypoint = true
 				waypoint = d["pos"]
 				waypoint_name = d["name"]
+	elif app == "cheats":
+		if back:
+			app = "home"
+			note = ""
+		elif up:
+			cheat = (cheat + CHEATS.size() - 1) % CHEATS.size()
+			note = ""
+		elif down:
+			cheat = (cheat + 1) % CHEATS.size()
+			note = ""
+		elif use:
+			_cheat(str(CHEATS[cheat][0]), str(CHEATS[cheat][2]))
 	else:
 		var count: int = world.cars.size() if world != null else 0
 		if back:
@@ -171,6 +196,64 @@ func handle_input(event: InputEvent) -> void:
 		top = clampi(top, pick - ROWS + 1, pick)
 		top = clampi(top, 0, maxi(0, count - ROWS))
 	queue_redraw()
+
+
+# --- cheats ---------------------------------------------------------------------
+
+func _cheat(id: String, kind: String) -> void:
+	var combat = world.combat if world != null else null
+	note = ""
+	if kind == "switch":
+		Game.cheats[id] = not Game.cheats[id]
+		if Game.cheats[id] and combat != null and (id == "ammo" or id == "armour"):
+			combat.service_all()
+	elif kind == "targets":
+		if combat != null:
+			combat.queue(TARGETS[(TARGETS.find(combat.queued) + 1) % TARGETS.size()])
+			note = "THEY APPEAR ONCE YOU FLY ABOVE %d M" % int(combat.QUEUE_ALT) if combat.queued != "" else "TARGETS CLEARED"
+	else:
+		match id:
+			"cr1": Game.credits += 1000
+			"cr10": Game.credits += 10000
+			"debt": Game.debt = 0
+			"vitals":
+				Game.hunger = 100.0
+				Game.energy = 100.0
+			"rank": Game.deliveries += 5
+			"jobs":
+				if combat != null:
+					for e in combat.ENCOUNTERS:
+						Game.sorties_won = maxi(Game.sorties_won, int(e["unlock"]))
+					if Game.sortie < 0:
+						combat.make_offer()
+			"warp":
+				if not has_waypoint:
+					note = "SET A WAYPOINT IN MAP FIRST"
+				else:
+					_warp()
+					return
+		if note == "":
+			note = "DONE"
+	Game.save_game()
+
+
+## Stands the player at the waypoint: on its own spot if it has a height (the penthouse, the
+## summit pad, a drop on a deck), else on the ground there. Block centres (the Spire, a market)
+## are buildings or stalls, so those put him on the street corner beside the block.
+func _warp() -> void:
+	var at := waypoint
+	if waypoint_name == "SPIRE" or waypoint_name == "NEAREST MARKET":
+		for corner: Vector3 in [Vector3(14, 0, 14), Vector3(-14, 0, 14), Vector3(14, 0, -14), Vector3(-14, 0, -14)]:
+			if not is_nan(world.terrain_at(waypoint + corner)):   # a coastal block has corners in the sea
+				at = waypoint + corner
+				break
+	if at.y < 0.5:
+		var ground: float = world.ground_at(at)
+		at.y = 0.0 if is_nan(ground) else ground
+	player.global_position = at + Vector3(0, 1.2, 0)
+	player.velocity = Vector3.ZERO
+	has_waypoint = false
+	close()
 
 
 # --- drawing helpers -----------------------------------------------------------
@@ -243,6 +326,11 @@ func _home_glyph(c: Vector2, colour: Color) -> void:
 	draw_rect(Rect2(c + Vector2(-3, 8), Vector2(6, 8)), colour)
 
 
+func _cheat_glyph(c: Vector2, colour: Color) -> void:
+	draw_polyline(PackedVector2Array([c + Vector2(4, -14), c + Vector2(-8, 2), c + Vector2(0, 2),
+		c + Vector2(-4, 14), c + Vector2(8, -2), c + Vector2(0, -2), c + Vector2(4, -14)]), colour, 2.0)
+
+
 func _bank_glyph(c: Vector2, colour: Color) -> void:
 	draw_polyline(PackedVector2Array([c + Vector2(0, -13), c + Vector2(12, 0), c + Vector2(0, 13), c + Vector2(-12, 0), c + Vector2(0, -13)]), colour, 2.0)
 	draw_line(c + Vector2(-5, 0), c + Vector2(5, 0), colour, 2.0)
@@ -298,6 +386,8 @@ func _draw() -> void:
 		_draw_garage()
 	elif app == "map":
 		_draw_map()
+	elif app == "cheats":
+		_draw_cheats()
 	else:
 		_draw_home()
 
@@ -369,6 +459,7 @@ func _draw_home() -> void:
 			"map": _map_glyph(c, ink)
 			"mail": _mail_glyph(c, ink)
 			"homes": _home_glyph(c, ink)
+			"cheats": _cheat_glyph(c, ink)
 			_: _bank_glyph(c, ink)
 		var label_y := 86.0 if tile_h > 90.0 else tile_h - 22.0
 		_t(HEAD, r.position + Vector2(0, label_y), str(APPS[i][1]), 15, FG if live else MUTE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
@@ -444,6 +535,41 @@ func _draw_garage() -> void:
 	if note != "":
 		_t(MONO, Vector2(SCREEN.position.x, btn.position.y - 8.0), note, 11, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
 	_hints("[D-PAD] SELECT  [A] SUMMON  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] SUMMON  [ESC] BACK")
+
+
+func _draw_cheats() -> void:
+	var p := SCREEN.position + Vector2(0, 28)
+	var w := SCREEN.size.x
+	_cheat_glyph(p + Vector2(32, 26), MAGENTA)
+	_t(HEAD, p + Vector2(60, 34), "CHEATS", 22, FG)
+	_t(MONO, p + Vector2(0, 32), "TEST KIT", 11, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, w - 18.0)
+	draw_line(p + Vector2(1, 48), p + Vector2(w - 1, 48), LINE2)
+	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), MAGENTA)
+	var list := p + Vector2(12, 56)
+	var queued: String = world.combat.queued if world != null and world.combat != null else ""
+	for i in CHEATS.size():
+		var chosen := i == cheat
+		var r := Rect2(list + Vector2(0, CHEAT_H * float(i)), Vector2(w - 24.0, CHEAT_H - 4.0))
+		if chosen:
+			_module(r, 8.0, CYAN_BG, CYAN, 1.5)
+			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 8.0)), CYAN)
+		else:
+			draw_line(Vector2(r.position.x + 6, r.end.y + 2.0), Vector2(r.end.x, r.end.y + 2.0), LINE)
+		_t(HEAD, r.position + Vector2(13, 21), str(CHEATS[i][1]), 15, FG if chosen else Color(FG, 0.8))
+		var state := ""
+		var lit := false
+		match str(CHEATS[i][2]):
+			"switch":
+				lit = Game.cheats[CHEATS[i][0]]
+				state = "ON" if lit else "OFF"
+			"targets":
+				lit = queued != ""
+				state = queued.to_upper() if lit else "NONE"
+		if state != "":
+			_t(MONO, r.position + Vector2(0, 20), state, 12, GREEN if lit else MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+	if note != "":
+		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 40.0), note, 10, AMBER, HORIZONTAL_ALIGNMENT_CENTER, w)
+	_hints("[D-PAD] SELECT  [A] USE  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] USE  [ESC] BACK")
 
 
 # --- the map --------------------------------------------------------------------

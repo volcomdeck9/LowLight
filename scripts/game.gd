@@ -55,6 +55,11 @@ var flight_assist := true    # JET mode rolls back to wings-level when the stick
 # synthesised test audio was removed); kept so saves hold their levels for the audio to come.
 const AUDIO_DEFAULTS := {"master": 0.8, "music": 0.5, "sfx": 1.0, "ambience": 1.0, "ui": 1.0}
 var audio := AUDIO_DEFAULTS.duplicate()
+## Test cheats, switched on the phone's CHEATS app and saved: `ammo` (the player's aircraft
+## never run out or jam), `boost` (the JET boost tank stays full), `armour` (the player's
+## aircraft take no damage), `needs` (hunger and energy stand still).
+const CHEAT_DEFAULTS := {"ammo": false, "boost": false, "armour": false, "needs": false}
+var cheats := CHEAT_DEFAULTS.duplicate()
 
 
 func _ready() -> void:
@@ -157,8 +162,9 @@ func _process(delta: float) -> void:
 	if paused:
 		return
 	minutes += delta * MINUTES_PER_SECOND
-	hunger = maxf(0.0, hunger - delta * 0.12 * comfort_hunger)
-	energy = maxf(0.0, energy - delta * 0.10)
+	if not cheats["needs"]:
+		hunger = maxf(0.0, hunger - delta * 0.12 * comfort_hunger)
+		energy = maxf(0.0, energy - delta * 0.10)
 	if has_parcel and parcel_clock > 0.0:
 		parcel_clock = maxf(0.0, parcel_clock - delta)
 		if parcel_clock == 0.0:
@@ -384,7 +390,7 @@ func save_game() -> void:
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
 		"best_drift": best_drift, "poker_wins": poker_wins, "drops": drops,
-		"housing": housing, "audio": audio,
+		"housing": housing, "audio": audio, "cheats": cheats,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -422,6 +428,10 @@ func load_game() -> void:
 	if typeof(levels) == TYPE_DICTIONARY:
 		for k in AUDIO_DEFAULTS:
 			audio[k] = clampf(float(levels.get(k, AUDIO_DEFAULTS[k])), 0.0, 1.0)
+	var switches = data.get("cheats", {})
+	if typeof(switches) == TYPE_DICTIONARY:
+		for k in CHEAT_DEFAULTS:
+			cheats[k] = bool(switches.get(k, false))
 	var saved = data.get("housing", {})
 	if typeof(saved) == TYPE_DICTIONARY:
 		housing = saved

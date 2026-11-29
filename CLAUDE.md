@@ -196,6 +196,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   The MAP app draws the island top-down (districts, expressway and ramp feet from `roads.routes`, landmarks,
   drops, vehicles, the player) and sets a waypoint (`phone.waypoint_hint`, shown on the HUD), cleared on
   arrival by `_check_arrival` (15 m on foot, 20 m in a vehicle, level distance).
+  The CHEATS app is the test kit (`CHEATS` table, `_cheat`): credits, debt, food and energy, deliveries, combat
+  jobs, WARP TO WAYPOINT (`_warp`, to the MAP's waypoint), the saved switches in `Game.cheats` (`ammo` read in
+  weapons.gd `fire`, `boost` in flight.gd `_boost`, `armour` in combat.gd `_player_hit` / `_crash`, `needs` in
+  game.gd `_process`) and PRACTICE TARGETS (`combat.queue`: machines appear ahead once the player flies above
+  `QUEUE_ALT`). Add a cheat: a row in `CHEATS` and a branch in `_cheat`; a switch also needs a `CHEAT_DEFAULTS` entry.
 - `scripts/poker.gd` - five-card draw (Jacks or Better) rules and hand scoring.
 - `scripts/npc.gd` - street characters, currently switched off (`NPCS_ENABLED` in world.gd; the
   code, model and animations are all still here). One is always present: the girl in the
@@ -316,7 +321,7 @@ Nothing sampled or copied from a game, film or song unless the user supplies it.
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames and quits. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
 `LOWLIGHT_PAD=1` shows pad prompts and help line from the start,
-`LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` / `map` for its GARAGE / MAP app),
+`LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` / `map` / `cheats` for its GARAGE / MAP / CHEATS app),
 `LOWLIGHT_DRIVE=n` starts in vehicle n (add `LOWLIGHT_ALT=30` to start the hover car in the air,
 `LOWLIGHT_VIEW=chase` for its outside view, `LOWLIGHT_JOB=1` to start with a contract; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_TURN=degrees` turns the player's body
 (0 faces the camera) and `LOWLIGHT_CLIP="walk,0.3"` freezes it at one moment of a clip. Camera yaw + 90 is the compass heading; the Spire is at about (126, 126) and the penthouse floor at (209, 60, 98).

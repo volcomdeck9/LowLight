@@ -19,6 +19,9 @@ way up from courier to owning a piece of the ward.
 - Debt of 200 cr gets you evicted and the run restarts.
 
 ## Also built
+- Test kit: a CHEATS app on the phone (credits, debt, food and energy, deliveries, combat jobs, warp to the map
+  waypoint; switches for infinite ammo, infinite boost, an invincible aircraft and no hunger or fatigue; practice
+  targets that appear once you are flying). Switches are saved.
 - Sound: none at present. A synthesised test soundtrack was built and removed; the game's audio will come
   from the user's own audio files.
 - Atmosphere effects (vfx.gd): rain-wet streets that mirror lamps and neon as streaks (dry under the

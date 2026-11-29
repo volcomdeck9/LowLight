@@ -245,12 +245,14 @@ func fire(m: Mount, name: String, aim: Vector3, target: Node3D = null) -> bool:
 	if not m.has(name) or float(m.wait.get(name, 0.0)) > 0.0:
 		return false
 	var spec: Dictionary = WEAPONS[name]
+	var free: bool = m.team == 0 and Game.cheats["ammo"]   # the player's, with the ammo cheat on
 	match spec["kind"]:
 		"gun":
 			if m.jammed:
 				return false
 			_round(m, spec, aim)
-			m.heat += float(spec["heat"])
+			if not free:
+				m.heat += float(spec["heat"])
 			if m.heat >= 1.0:
 				m.jammed = true
 		"missile":
@@ -258,7 +260,7 @@ func fire(m: Mount, name: String, aim: Vector3, target: Node3D = null) -> bool:
 		"decoy":
 			_flares(m, spec)
 	m.wait[name] = 1.0 / float(spec["rate"])
-	if int(m.ammo[name]) > 0:
+	if int(m.ammo[name]) > 0 and not free:
 		m.ammo[name] = int(m.ammo[name]) - 1
 	return true
 
