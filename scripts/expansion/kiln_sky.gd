@@ -90,7 +90,7 @@ static func _median(d, r: Rect2, along_v: bool, line: float) -> void:
 		if absf(s - 0.5) < 0.1:
 			continue
 		var p := Vector2(line, lerpf(bed.position.y, bed.end.y, s)) if along_v else Vector2(lerpf(bed.position.x, bed.end.x, s), line)
-		tree(d, Vector3(p.x, y + 0.3, p.y), 0.6)   # small: the crown stays over the median
+		tree(d, Vector3(p.x, y + 0.3, p.y), 0.6, 4.4)   # small, pruned high: the crown clears the lanes' headroom
 	var mc := r.get_center()
 	var foot := Vector3(line, y + 0.3, mc.y) if along_v else Vector3(mc.x, y + 0.3, line)
 	var f: Vector3 = d.wp(foot)
@@ -137,14 +137,16 @@ static func _walk(d, t: Vector2i, r: Rect2, along_v: bool, line: float) -> void:
 ## hash of where it stands: no random numbers are drawn. About 200 triangles. `s` is the scale.
 ## The crown is opaque: crossed cards need an alpha cut-out in ps1.gdshader, which it does not have yet (alpha there
 ## means "self-lit").
-static func tree(d, foot: Vector3, s: float) -> void:
+## `lift` raises the crown on a longer, pruned trunk (the median trees: their leaves overhang the lanes, so the crown
+## stays above the carriageway headroom).
+static func tree(d, foot: Vector3, s: float, lift := 0.0) -> void:
 	var f: Vector3 = d.wp(foot)
 	var h := absi(hash(Vector3i(roundi(f.x * 10.0), roundi(f.y * 10.0), roundi(f.z * 10.0))))
 	var turn := float(h % 360) * PI / 180.0
-	Props.cyl(d, "kd_bark", f, 0.17 * s, 2.5 * s, 6, d.MIDT, 0.0, 3.0, "", 0.0, 0.1 * s)
+	Props.cyl(d, "kd_bark", f, 0.17 * s, 2.5 * s + lift, 6, d.MIDT, 0.0, 3.0, "", 0.0, 0.1 * s)
 	for k in 2:
 		var a := turn + PI * float(k) + 0.5
-		var from := f + Vector3(0.0, 2.1 * s, 0.0)
+		var from := f + Vector3(0.0, 2.1 * s + lift, 0.0)
 		Props.beam(d, "kd_bark", from, from + Vector3(cos(a) * 0.75 * s, 0.85 * s, sin(a) * 0.75 * s), 0.08 * s, d.NEAR)
 	var clumps := [[Vector3(0.0, 3.45, 0.0), 1.3], [Vector3(0.85, 3.0, 0.15), 0.95], [Vector3(-0.75, 3.1, 0.4), 0.95],
 		[Vector3(0.0, 3.05, -0.85), 0.9]]
@@ -153,7 +155,7 @@ static func tree(d, foot: Vector3, s: float) -> void:
 		var jx := float((h >> (i * 3)) % 7) / 7.0 - 0.5
 		var jz := float((h >> (i * 3 + 9)) % 7) / 7.0 - 0.5
 		o = Vector3(o.x + jx * 0.4, o.y + jz * 0.25, o.z + jz * 0.4).rotated(Vector3.UP, turn)
-		_clump(d, f + o * s, float(clumps[i][1]) * s * (0.9 + 0.2 * float((h >> (i + 4)) % 5) / 4.0), h + i * 7919)
+		_clump(d, f + o * s + Vector3(0.0, lift, 0.0), float(clumps[i][1]) * s * (0.9 + 0.2 * float((h >> (i + 4)) % 5) / 4.0), h + i * 7919)
 
 
 ## One clump of leaves: a lumpy, slightly flattened ball of 7 sides and 3 rings (42 triangles), each vertex pushed in or
