@@ -20,6 +20,7 @@ const HOVER_DRIFT_GRIP := 2.0    # how fast the line of travel follows the nose 
 const HOVER_DRIFT_MAX := deg_to_rad(70.0)   # the nose never gets further than this off the line
 const HOVER_GRIP_BACK := 5.0     # and once let go, until it lines up again
 const HOVER_DRIFT_DRAG := 14.0   # m/s per s of speed lost when sliding fully sideways
+const POWER_FADE := 0.45  # share of `accel` gone at top speed: pull fades toward the top (squared), not a wall
 const HANDBRAKE := 5.0     # how hard the handbrake slows a car that can drift
 const SLIP_START := 4.5    # sideways speed (m/s) at which gripping tyres break loose
 const SPIN_SHED := 5.0     # sliding, the tail's swing can only be slowed or reversed this fast (x the car's turn rate, per s)
@@ -786,7 +787,7 @@ func _physics_process(delta: float) -> void:
 			boost = move_toward(boost, 0.0, SPEED_BLEED * delta)   # kept only while the slope still pulls it on
 		var start := along
 		if throttle > 0.0:
-			along += (accel if along >= 0.0 else BRAKE) * _traction(up) * delta   # spinning tyres neither drive nor brake
+			along += (_drive(along) if along >= 0.0 else BRAKE) * _traction(up) * delta   # spinning tyres neither drive nor brake
 		elif throttle < 0.0:
 			along -= (BRAKE if along > 0.0 else accel * 0.6 * _traction(-up)) * delta
 		else:
@@ -910,6 +911,13 @@ func _traction(grade: float) -> float:
 ## m/s^2: rolling down a hill, it gathers speed instead of slowing.
 func _coast_share(downhill: float) -> float:
 	return clampf(1.0 - downhill / DOWNHILL_FREE, 0.0, 1.0)
+
+
+## Forward drive in m/s^2 at this speed: the recipe's `accel` off the line, fading by POWER_FADE (on the
+## square of the share of top speed) as the car nears max_speed.
+func _drive(along: float) -> float:
+	var share := clampf(along / maxf(max_speed, 1.0), 0.0, 1.0)
+	return accel * (1.0 - POWER_FADE * share * share)
 
 
 ## The highest forward speed allowed this tick: max_speed, less uphill (by the share of the
@@ -1050,7 +1058,7 @@ func _fly(delta: float) -> void:
 	if driver != null:
 		throttle = Input.get_axis("move_back", "move_forward")
 		steer = Input.get_axis("move_right", "move_left")
-		lift = Input.get_axis("hover_down", "jump")
+		lift = Input.get_axis("hover_down", "hover_up")
 	var grounded := is_on_floor()
 
 	if throttle > 0.0:

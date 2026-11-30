@@ -139,33 +139,32 @@ const TIPS := [
 		"rows": [[["interact"], "board"]], "done": ["interact"]},
 	{"id": "hover", "tag": "HOVER", "title": "Lifting off",
 		"body": "Hover flight: climb, thrust and turn like a car in the air. Land and stop to get out.",
-		"rows": [[["jump"], "up"], [["hover_down"], "down"], [["move_forward", "move_back"], "thrust"],
+		"rows": [[["hover_up"], "up"], [["hover_down"], "down"], [["move_forward", "move_back"], "thrust"],
 			[["move_left", "move_right"], "turn"], [["camera"], "cockpit"]],
-		"done": ["jump"], "delay": 0.5},
-	{"id": "hover_drift", "tag": "HOVER", "title": "Hover drift",
+		"done": ["hover_up"], "delay": 0.5},
+	{"id": "hover_drift2", "tag": "HOVER", "title": "Hover drift",
 		"body": "Hold at speed: the nose swings round while the car slides on. Long slides score.",
 		"rows": [[["hover_drift"], "hold: drift"], [["move_left", "move_right"], "swing the nose"]],
 		"done": ["hover_drift"], "after": "hover", "delay": 1.0},
 	{"id": "airborne", "tag": "HOVER", "title": "Jet mode",
 		"body": "In the air, switch to JET for fast flight: bank and pull like a fighter.",
 		"rows": [[["fly_mode"], "jet / hover"]], "done": ["fly_mode"], "after": "hover", "delay": 2.0},
-	{"id": "jet2", "tag": "JET", "title": "Flying fast",
+	{"id": "jet3", "tag": "JET", "title": "Flying fast",
 		"body": "Speed comes from the throttle; climbs bleed it, dives build it. Too slow and it stalls.",
-		"rows": [[["fly_pitch_down", "fly_pitch_up"], "pitch"], [["fly_throttle", "fly_brake"], "faster / slower"],
-			[["fly_roll_left", "fly_roll_right"], "roll"], [["fly_yaw_left", "fly_yaw_right"], "yaw"],
+		"rows": [[["fly_pitch_down", "fly_pitch_up", "fly_roll_left", "fly_roll_right"], "pitch and roll"],
+			[["fly_yaw_left", "fly_yaw_right"], "yaw"], [["fly_throttle"], "faster"], [["fly_brake"], "slower"],
 			[["fly_boost"], "boost"]],
-		"done": ["fly_boost", "fly_throttle", "fly_roll_left", "fly_roll_right"], "delay": 0.8},
+		"done": ["fly_boost", "fly_throttle"], "delay": 0.8},
 	{"id": "deck_grips", "tag": "JET", "title": "Back grips",
-		"body": "The grips behind the Deck roll and yaw too, so your thumbs can stay on the sticks.",
+		"body": "The grips behind the Deck roll and yaw, so the left stick can stay on pitch.",
 		"rows": [[[{"key": "fly_roll_left", "pad": JOY_BUTTON_PADDLE2}, {"key": "fly_roll_right", "pad": JOY_BUTTON_PADDLE1}], "roll"],
 			[[{"key": "fly_yaw_left", "pad": JOY_BUTTON_PADDLE4}, {"key": "fly_yaw_right", "pad": JOY_BUTTON_PADDLE3}], "yaw"]],
-		"done": ["fly_roll_left", "fly_roll_right", "fly_yaw_left", "fly_yaw_right"], "after": "jet2"},
-	{"id": "weapons2", "tag": "COMBAT", "title": "Weapons",
+		"done": ["fly_roll_left", "fly_roll_right", "fly_yaw_left", "fly_yaw_right"], "after": "jet3"},
+	{"id": "weapons3", "tag": "COMBAT", "title": "Weapons",
 		"body": "Only machines can be hit. Lead the target with the pipper; flares pull missiles off you.",
-		"rows": [[["fire_gun"], "gun"], [["fire_missile"], "missile"],
-			[[{"key": "fire_gun", "pad": "jet_gun"}, {"key": "fire_missile", "pad": "jet_missile"}], "the same in JET"],
-			[["flares"], "flares"], [["next_target"], "next target"]],
-		"done": ["fire_gun", "fire_missile", "jet_gun", "jet_missile"]},
+		"rows": [[["fire_gun"], "gun"], [["fire_missile"], "missile"], [["flares"], "flares"],
+			[["next_target"], "next target"]],
+		"done": ["fire_gun", "fire_missile"]},
 	{"id": "home_door", "tag": "HOMES", "title": "Homes for sale",
 		"body": "Look around inside before you buy. A home you own can be where you wake.",
 		"rows": [[["interact"], "view or enter"]], "done": ["interact"]},
@@ -270,13 +269,13 @@ func _wanted() -> Array:
 		return want
 	if car.flyer:
 		if car.jet.mode == "hover" and car.kmh() > 35:
-			want.append("hover_drift")
+			want.append("hover_drift2")
 		if car.is_on_floor():
 			want.append("hover")
 		else:
 			if main.world.combat != null and (main.world.combat.live or Game.sortie >= 0):
-				want.append("weapons2")
-			want.append("jet2" if car.jet.mode == "jet" else "airborne")
+				want.append("weapons3")
+			want.append("jet3" if car.jet.mode == "jet" else "airborne")
 			if car.jet.mode == "jet" and Game.deck_grips():
 				want.append("deck_grips")
 	else:

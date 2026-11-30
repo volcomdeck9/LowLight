@@ -610,7 +610,7 @@ func _plate() -> void:
 		status = "CEILING"
 		tone = MAGENTA
 	elif craft.is_on_floor():
-		status = "%s - LIFT OFF" % Game.prompt_key("jump").to_upper()
+		status = "%s - LIFT OFF" % Game.prompt_key("hover_up").to_upper()
 	elif absf(craft.speed) < 3.0 and craft.jet.mode == "hover":
 		status = "HOVER"
 		tone = AMBER

@@ -262,8 +262,7 @@ func _cycle() -> void:
 
 func _trigger(car, a: Airframe) -> void:
 	var nose := player_nose()
-	var jet: bool = car.jet != null and car.jet.mode == "jet"   # JET mode: the triggers fire as well
-	if Input.is_action_pressed("fire_gun") or (jet and Input.is_action_pressed("jet_gun")):
+	if Input.is_action_pressed("fire_gun"):
 		var aim := nose
 		var lead := lead_point()
 		if Game.using_pad and lead != Vector3.INF:
@@ -271,7 +270,7 @@ func _trigger(car, a: Airframe) -> void:
 			if nose.angle_to(to_lead) < ASSIST_CONE:
 				aim = nose.slerp(to_lead, ASSIST_SHARE)
 		weapons.fire(a.mount, "cannon", aim)
-	if Input.is_action_just_pressed("fire_missile") or (jet and Input.is_action_just_pressed("jet_missile")):
+	if Input.is_action_just_pressed("fire_missile"):
 		if weapons.fire(a.mount, "missile", nose, target if locked else null):
 			pass
 		elif not a.mount.has("missile"):

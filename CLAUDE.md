@@ -19,8 +19,8 @@ Back (O) JET assist.
 Aircraft (HALCYON, PETREL, ARCLIGHT, HALBERD, SCYTHE) fly in two modes; R-stick click or F switches between them in the air.
 | | pad | keys |
 |---|---|---|
-| HOVER (as before) | L-stick steer, RT/LT thrust, A or RB up, LB down, hold L3 drift | W/S thrust, A/D turn, Space up, Shift down, hold Ctrl drift |
-| JET (twin-stick, the user's layout) | R-stick pitch (pull back = nose up; sideways also rolls), L-stick forward faster / back slower and airbrake, sideways yaw, LB/RB roll, A or L3 boost, RT gun, LT missile; no free look | W/S pitch, A/D roll, Q/E yaw, Shift faster, Ctrl slower/airbrake, Space boost |
+| HOVER | L-stick steer, RT/LT thrust, A up, LB down, hold RB (or L3) drift, on the ground or in the air | W/S thrust, A/D turn, Space up, Shift down, hold Left Ctrl drift |
+| JET (the layout before the twin-stick trial; the user asked for it back on 30 Nov) | L-stick pitch (pull back = nose up) and roll, RT faster, LT slower and airbrake, LB/RB yaw, A or L3 boost, R-stick look | W/S pitch, A/D roll, Q/E yaw, Shift faster, Ctrl slower/airbrake, Space boost |
 | weapons (both modes, airborne) | B gun (hold), X missile, D-pad down flares, D-pad left/right next target | LMB or J gun, RMB or K missile, X flares, R next target |
 On foot with a gun (bought on the phone's ARMS app; outdoors only): D-pad left / Q draws and holsters, RT / LMB or J fires,
 LT / RMB or K aims, B / R reloads, D-pad right / F picks the next gun. While a gun is out the triggers no longer walk
@@ -446,7 +446,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `godot --headless --path . -s res://tools/bake_vending.gd`.
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
   from cross-section tables (shapes from car_shape.gd, textures from vehicle_tex.gd), shared neon trim, chase camera. Ground cars keep momentum
-  (`vel`) separate from heading; sideways grip drops when the tyres let go (handbrake or a
+  (`vel`) separate from heading; forward drive is `_drive`: the recipe's `accel` off the line, fading by POWER_FADE
+  (0.45, on the square of the share of top speed) toward max_speed (30 Nov: speeds raised, see vehicles.gd); sideways grip drops when the tyres let go (handbrake or a
   hard throw), which is the drift. Sliding, the nose's swing (`spin`) has momentum: it grows at once but is
   slowed or reversed only at SPIN_SHED, and tyres that hook up while it still swings toward the line of travel whip it
   on (SNAP_KICK for SNAP_TIME: the snapback, which can throw the car into a slide the other way). Gripping, steering is
@@ -458,7 +459,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   held over HOVER_DRIFT_MIN, ground or air): `_hover_drift` swings the nose harder while the car moves along `travel`,
   which follows the nose at HOVER_DRIFT_GRIP (HOVER_GRIP_BACK once let go), at most HOVER_DRIFT_MAX off it; sliding
   costs speed; scored like the cars (`_hover_score`) but kept in its own best (`Game.best_hover_drift`; Left Ctrl only), rear-pod marks on the ground (`_hover_marks`). Not drifting,
-  the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`. Its textures
+  the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`; HOVER up is `hover_up` (Space, A), not `jump`, so RB is free for the drift. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
 - `scripts/cabin.gd` - road cars' 3D cabins (30 Nov 2026): `auto(spec)` works each one out from the recipe's glasshouse
   and body (eye 0.55 of the way from the glass's base to the roof, 1.36 m behind the windscreen's base; seat, floor, inner
@@ -502,7 +503,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   auto-coordination (`COORD`), assist roll-to-level (`Game.flight_assist`), energy (`GRAVITY_SHARE`,
   `TURN_BLEED`), stall below `min` * STALL_SHARE, crash over CRASH_SPEED (signal `crashed`, back to HOVER),
   chase camera with partial roll (`_cam_bank`: the tilt eases back to level past 90 degrees, so a full roll does not
-  flip it; free look is gone since the right stick became the pitch). Tuning: DEFAULTS, overridden per aircraft by the recipe's "jet".
+  flip it; R-stick free look). Tuning: DEFAULTS, overridden per aircraft by the recipe's "jet".
 - `scripts/weapons.gd` - every weapon and projectile: the `WEAPONS` table (kinds gun, missile, decoy), mounts
   (`make_mount(owner, muzzle, loadout, team)`: any node can carry one; `fire`, `refill`, `incoming`), tracer
   rounds (one ray at firing says where they stop on the world), homing missiles with smoke trails, flares that
@@ -561,7 +562,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   lines or scalable fonts.
 - `scripts/vehicles.gd` - the fleet: sixteen recipes, eleven ground vehicles and five aircraft (shape tables, colours, wheels (`rim`,
   `tread`, `flares`), greenhouse (`roof`, `greenhouse`, `rear_louvres`), handling,
-  extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. All vehicles are
+  extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. Speeds (30 Nov 2026, the user found tops underwhelming and wanted more spread; m/s, x3.6 for km/h):
+  LANCE 50, VESPER GT 46, KESTREL 44, BASTION 40, MERIDIAN 34, DUNE RAT 33, RIDGE 30, BRUNT 29, CARRIER 26, PIP 25,
+  LOOP 9 21; hover cars in the air 40-54, on their pods 18-30. Each road car has its own `grip` (26 loose to 34 planted)
+  and `slide`, so the BASTION, DUNE RAT and the work vehicles step out sooner and the LANCE, PIP and VESPER hold on. All vehicles are
   original designs with invented names; do not copy real cars or use real brand names. The last three (ARCLIGHT,
   HALBERD, SCYTHE, parked along the street west of the ward's centre at z = -2.4) are `facet` craft: car.gd builds
   them hard-edged (`_half_ring(..., facet)`: light chamfers, chined sill, shoulder crease, spine; `_canopy_ring`;

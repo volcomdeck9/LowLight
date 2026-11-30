@@ -100,7 +100,7 @@ func _status() -> Array:
 	if craft.global_position.y >= craft.CEILING - 1.0:
 		return ["CEILING", MAGENTA]
 	if craft.is_on_floor():
-		return ["WHEELS DOWN   [%s] LIFT OFF" % Game.prompt_key("jump").to_upper(), CYAN]
+		return ["WHEELS DOWN   [%s] LIFT OFF" % Game.prompt_key("hover_up").to_upper(), CYAN]
 	if craft.jet.mode == "jet":
 		return ["JET   [%s] HOVER" % Game.prompt_key("fly_mode").to_upper(), GREEN]
 	if absf(craft.speed) < 3.0:
