@@ -27,6 +27,7 @@ var hunger := 100.0
 var energy := 100.0
 var deliveries := 0
 var best_drift := 0
+var best_hover_drift := 0   # hover-car drifts (car.gd `_hover_score`), kept apart: they score far higher
 var poker_wins := 0
 var drops := {}
 var cigs := 0                  # cigarettes carried; the smoke control lights one (player.gd)
@@ -72,6 +73,8 @@ var guns := {"owned": [], "held": ""}
 var pest := -1
 var pest_pay := 0
 var pests_won := 0
+var hulls := {}      # aircraft name -> hull left (combat.gd `_note`); missing means undamaged
+var pest_down := 0   # machines of the open pest contract already shot down (a reload does not bring them back)
 var strays_down := 0
 ## Tutorial tips (tips.gd): ids the player has learned (used the control, or read the card long
 ## enough), and whether new tips pop up at all. Saved; kept through an eviction restart.
@@ -109,7 +112,7 @@ const BINDINGS := {
 	"music_toggle": {"key": KEY_M, "pad": [], "pad_name": "Hold Back"},
 	# Aircraft only. JET mode flies on these (flight.gd); HOVER keeps the driving actions above.
 	"hover_down": {"key": KEY_SHIFT, "pad": [JOY_BUTTON_LEFT_SHOULDER]},   # HOVER mode; L3 is the drift there
-	"hover_drift": {"key": KEY_CTRL, "pad": [JOY_BUTTON_LEFT_STICK]},
+	"hover_drift": {"key": KEY_CTRL, "location": KEY_LOCATION_LEFT, "pad": [JOY_BUTTON_LEFT_STICK]},   # Left Ctrl only
 	# JET on a pad is twin-stick (the user's layout, 29 Nov): right stick pitch (and roll), left stick throttle
 	# (forward faster, back slower and airbrake) and yaw, LB/RB roll, RT gun, LT missile.
 	"fly_pitch_down": {"key": KEY_W, "pad": [[JOY_AXIS_RIGHT_Y, -1.0]]},
@@ -177,6 +180,7 @@ func _setup_input() -> void:
 		if binding.has("key"):
 			var ev := InputEventKey.new()
 			ev.physical_keycode = binding["key"]
+			ev.location = binding.get("location", KEY_LOCATION_UNSPECIFIED)
 			InputMap.action_add_event(action, ev)
 		if binding.has("mouse"):
 			var click := InputEventMouseButton.new()
@@ -379,6 +383,7 @@ func sleep(passed_out := false) -> void:
 	sortie_pay = 0
 	pest = -1
 	pest_pay = 0
+	pest_down = 0
 
 	var due := -1
 	var tree := Engine.get_main_loop() as SceneTree
@@ -422,6 +427,7 @@ func reset_game() -> void:
 	energy = 100.0
 	deliveries = 0
 	best_drift = 0
+	best_hover_drift = 0
 	poker_wins = 0
 	drops = {}
 	comfort_hunger = 1.0
@@ -438,9 +444,11 @@ func reset_game() -> void:
 	guns = {"owned": [], "held": ""}
 	pest = -1
 	pest_pay = 0
+	pest_down = 0
 	pests_won = 0
 	strays_down = 0
 	housing = {"owned": [], "home": "", "layouts": {}}
+	hulls = {}
 
 
 # --- air combat -----------------------------------------------------------------------
@@ -496,6 +504,7 @@ func hold_gun(id: String) -> bool:
 func take_pest(index: int, pay: int) -> void:
 	pest = index
 	pest_pay = pay
+	pest_down = 0
 	save_game()
 
 
@@ -505,6 +514,7 @@ func win_pest() -> void:
 	message.emit("Site clear. Contract paid. +%d cr" % pest_pay)
 	pest = -1
 	pest_pay = 0
+	pest_down = 0
 	save_game()
 
 
@@ -529,9 +539,9 @@ func save_game() -> void:
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
-		"best_drift": best_drift, "poker_wins": poker_wins, "drops": drops,
+		"best_drift": best_drift, "best_hover_drift": best_hover_drift, "poker_wins": poker_wins, "drops": drops,
 		"housing": housing, "audio": audio, "music_on": music_on, "cheats": cheats, "cigs": cigs,
-		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pests_won": pests_won, "strays_down": strays_down,
+		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pest_down": pest_down, "hulls": hulls, "pests_won": pests_won, "strays_down": strays_down,
 		"tips": tips, "tips_on": tips_on,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -563,6 +573,7 @@ func load_game() -> void:
 	invert_y = bool(data.get("invert_y", invert_y))
 	flight_assist = bool(data.get("flight_assist", flight_assist))
 	best_drift = int(data.get("best_drift", best_drift))
+	best_hover_drift = int(data.get("best_hover_drift", best_hover_drift))
 	poker_wins = int(data.get("poker_wins", poker_wins))
 	cigs = maxi(0, int(data.get("cigs", cigs)))
 	var raw_drops = data.get("drops", {})
@@ -587,6 +598,8 @@ func load_game() -> void:
 		guns = {"owned": owned, "held": held if owned.has(held) else ""}
 	pest = int(data.get("pest", pest))
 	pest_pay = int(data.get("pest_pay", pest_pay))
+	pest_down = int(data.get("pest_down", 0))
+	hulls = data.get("hulls", {}) if data.get("hulls", {}) is Dictionary else {}
 	pests_won = int(data.get("pests_won", pests_won))
 	strays_down = int(data.get("strays_down", strays_down))
 	var learned = data.get("tips", {})

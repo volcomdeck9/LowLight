@@ -1141,8 +1141,9 @@ func _hover_score(drifting: bool, delta: float) -> void:
 		drift_points += slip * absf(speed) * delta * 2.0
 	elif drift_points > 0.0:
 		if drift_points >= 150.0:
-			Game.best_drift = maxi(Game.best_drift, int(drift_points))
-			Game.message.emit("DRIFT  +%d" % int(drift_points))
+			# Hover drifts score far higher than tyres can; they keep their own best.
+			Game.best_hover_drift = maxi(Game.best_hover_drift, int(drift_points))
+			Game.message.emit("HOVER DRIFT  +%d" % int(drift_points))
 		drift_points = 0.0
 
 

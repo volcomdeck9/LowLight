@@ -353,7 +353,8 @@ func _process(delta: float) -> void:
 		if back_down >= BACK_HOLD:
 			back_down = -2.0
 			Game.toggle_music()
-	player.hold_pose("phone" if phone.is_open else "typing" if computer.visible else "")
+	if player.vehicle == null:
+		player.hold_pose("phone" if phone.is_open else "typing" if computer.visible else "")
 	# It rains everywhere outdoors; the penthouse room and the street under the Crown's deck are dry.
 	var p := player.global_position
 	var dry: bool = world.indoors(p) or (world.vfx != null and world.vfx.sheltered(p))

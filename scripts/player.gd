@@ -374,8 +374,11 @@ func _place_camera() -> void:
 		return
 	# Over the right shoulder, pulled in if a wall is in the way.
 	var pivot := Vector3(0.0, 1.5, 0.0)
+	# A gun that zooms tighter than 45 degrees (NEEDLE) would push him off the side of the frame: the shoulder
+	# and height offsets shrink with the view, so he sits where he does at 45.
+	var narrow := minf(1.0, tan(deg_to_rad(cam.fov * 0.5)) / tan(deg_to_rad(22.5)))
 	var arm := Basis(Vector3.UP, free_yaw) * Basis(Vector3.RIGHT, pitch) * (Vector3(SHOULDER, 0.2, BOOM) if aim <= 0.0
-		else Vector3(lerpf(SHOULDER, AIM_SHOULDER, aim), 0.2, lerpf(BOOM, AIM_BOOM, aim)))
+		else Vector3(lerpf(SHOULDER, AIM_SHOULDER * narrow, aim), 0.2 * lerpf(1.0, narrow, aim), lerpf(BOOM, AIM_BOOM, aim)))
 	var from := global_position + pivot
 	var to := from + global_transform.basis * arm
 	var query := PhysicsRayQueryParameters3D.create(from, to)

@@ -6,7 +6,7 @@ treatment. It began as a PS1-style game; file and shader names still say so.
 Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the game design.
 
 ## Run
-Open the folder in Godot and press F5. The title screen (CONTINUE, SETTINGS, QUIT) comes up over the city first;
+Open the folder in Godot and press F5. The title screen (CONTINUE, NEW GAME, SETTINGS, QUIT) comes up over the city first;
 in play all settings are on the phone's SETTINGS app. M (pad: hold Back) turns the music off or on anywhere. Controls: WASD, Shift, Space, E, Esc, G smoke (pad D-pad down, on foot); C switches
 view (third/first person on foot, outside/cockpit in the hover car). Hold Alt (pad: hold R-stick click) on foot for free
 look: the camera moves, he keeps his heading and walking direction; let go and it eases back behind him (off with a gun out). Tab pulls up the phone
@@ -33,7 +33,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/main.gd` - SubViewport setup, HUD, input routing, debug hooks. `_pad_key` is the one place a pad button becomes the
   key a menu (computer, phone) expects; `Game.using_pad` follows the last device used (`_note_device`).
 - `scripts/title.gd` - the title screen over the live city at start (skipped under LOWLIGHT_SHOT or headless unless
-  LOWLIGHT_TITLE=1): CONTINUE, SETTINGS, QUIT. Pauses the game; main.gd forwards keys (pads as keys, Start = Enter).
+  LOWLIGHT_TITLE=1): CONTINUE, NEW GAME (asks twice; `Game.reset_game`, save, reload the scene, `skip_once` skips the
+  title once; settings, cheats and learned tips are kept), SETTINGS, QUIT. Pauses the game; main.gd forwards keys (pads as keys, Start = Enter).
 - `scripts/settings.gd` - the settings rows (music switch, music and master volume, invert Y, JET assist) shared by the
   title screen and the phone; add a setting here and both show it. Each change saves.
 - `scripts/music.gd` - the music player: the user's tracks in `audio/music/<mood>/`, chosen by place (see Sound).
@@ -456,7 +457,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   falls away faster than LAUNCH_SPEED (ROAD_LAUNCH on roads); `_land` dips the body. Hover flight is in `_fly`. Hover drift (`hover_drift`
   held over HOVER_DRIFT_MIN, ground or air): `_hover_drift` swings the nose harder while the car moves along `travel`,
   which follows the nose at HOVER_DRIFT_GRIP (HOVER_GRIP_BACK once let go), at most HOVER_DRIFT_MAX off it; sliding
-  costs speed; scored like the cars (`_hover_score`), rear-pod marks on the ground (`_hover_marks`). Not drifting,
+  costs speed; scored like the cars (`_hover_score`) but kept in its own best (`Game.best_hover_drift`; Left Ctrl only), rear-pod marks on the ground (`_hover_marks`). Not drifting,
   the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
 - `scripts/car_shape.gd` - the 80s wedge look (30 Nov 2026) for every vehicle: bodies lofted straight between
@@ -492,7 +493,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   steal missiles, sparks, explosions and falling wreckage. Pools: one MultiMesh each (rounds through
   `shaders/vfx_streak.gdshader`, lights through vfx_glow, smoke through vfx_puff, missiles and wreckage
   through `world.mat`), written as whole buffers once a tick. Hits come from combat.gd's `targets` list only.
-- `scripts/combat.gd` - `world.combat`: the player's airframe per aircraft (hull, shield, mount; recipe `armour`,
+- `scripts/combat.gd` - `world.combat`: the player's airframe per aircraft (hull saved in `Game.hulls` by name via `_note`, shield, mount; recipe `armour`,
   `weapons`, `muzzle`), target pick and cycle, missile lock, lead point and pad aim assist, damage, the disabled
   fall and tow (fee), rearm/repair on the home pad and upper.gd's pads, `ENCOUNTERS` (contracts: title, brief,
   where, groups of [kind, count], pay, unlock), the JOBS offer, spawning near the marker, win/flee/fail,
@@ -524,7 +525,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/strays.gd` - `world.strays`: the street machines the guns are for, and the pest-control contract. `STRAYS` (gnat,
   magpie, ox: hp, radius, speeds), `PARTS` (meshes), `SITES` (title, brief, where, leash, groups, pay, unlock by
   `Game.pests_won`), `PRACTICE`. One offer at a time like combat.gd (`offer`, `make_offer`, `accept_offer`, beam, `hint`);
-  machines come out within 70 m of the site; the last one down pays (`Game.win_pest`); it lapses overnight. `practice()`
+  machines come out within 70 m of the site; the last one down pays (`Game.win_pest`); it lapses overnight.
+  Each contract machine shot down counts in `Game.pest_down` (saved), and `_release` leaves that many out, so a reload
+  mid-fight does not bring the whole group back. Rounds from the guns on foot (mount `street`) hit only targets marked
+  `street` (these), never an air-combat machine. `practice()`
   is the phone's PRACTICE DRONES row. Own RNG, at most 16 live. combat.gd lists `list` as team-1 targets.
 - `scripts/stray.gd` - one street machine: harmless (no guns, no body), wanders in ray-tested hops inside a leash round its
   home, darts away when hit (`flinch`), neighbours scatter.
@@ -576,8 +580,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   (destinations: FLATS STRAIGHT, PERIMETER LOOP, KNOT SUMP, EAST QUAY; KILN LOOP, KILN SUMP, KILN NIGHT MARKET,
   KILN EAST QUAY; Kiln's decks add their own). The destination list scrolls with the
   focus. The scale bar switches to 500 m when 100 m is under 24 pixels.
-  The CHEATS app is the test kit (`CHEATS` table, `_cheat`): credits, debt, food and energy, deliveries, combat
-  jobs, WARP TO WAYPOINT (`_warp`, to the MAP's waypoint), the saved switches in `Game.cheats` (`ammo` read in
+  The CHEATS app is the test kit (`CHEATS` table, `_cheat`): credits, debt, food and energy, deliveries, UNLOCK ALL
+  JOBS (every combat tier and pest site), WARP TO WAYPOINT (`_warp`, to the MAP's waypoint, at `_clear_spot`: the
+  nearest place round it with a floor and room for him, so never on a drop box; at the controls the vehicle goes too), the saved switches in `Game.cheats` (`ammo` read in
   weapons.gd `fire`, `boost` in flight.gd `_boost`, `armour` in combat.gd `_player_hit` / `_crash`, `needs` in
   game.gd `_process`) and PRACTICE TARGETS (`combat.queue`: machines appear ahead once the player flies above
   `QUEUE_ALT`). Add a cheat: a row in `CHEATS` and a branch in `_cheat`; a switch also needs a `CHEAT_DEFAULTS` entry.
@@ -808,7 +813,8 @@ Music is in (`scripts/music.gd`, a child of main.gd named Music); sound effects 
 Sound effects (sfx.gd):
 - Files in `audio/sfx/<group>/` (ogg), Kenney's CC0 packs for now (`audio/sfx/SOURCES.md` says where each came from).
   `SOUNDS`: name -> [group, file stems (`name_*` = _000.._004), dB, pitch wander, bus]; a different file each time.
-  `ENGINES`: the loop for the vehicle the player is in (ground, hover, jet), volume and pitch rising with speed.
+  `ENGINES`: the loop for the vehicle the player is in (ground, hover, jet), volume and pitch rising with speed;
+  `ENGINE_VOICE` gives each ground kind its own pitch and level from the one car file (bike high, bus low).
 - It mostly listens, so other scripts need no edits: it polls the screens (phone, computer, title, housing board, tips)
   for open/close sounds, hears menu keys in its own `_input` (it is main's child, so it sees them first), counts the
   player's walked distance for footsteps (concrete outside, wood in the penthouse, carpet in a bought home; a thud on

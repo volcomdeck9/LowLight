@@ -114,7 +114,7 @@ func airframe(car) -> Airframe:
 	a.car = car
 	var armour: Dictionary = car.spec.get("armour", {"hull": 100.0, "shield": 0.0})
 	a.hull_max = armour["hull"]
-	a.hull = a.hull_max
+	a.hull = clampf(float(Game.hulls.get(str(car.spec["name"]), a.hull_max)), 1.0, a.hull_max)   # damage is saved
 	a.shield_max = armour["shield"]
 	a.shield = a.shield_max
 	a.mount = weapons.make_mount(car, car.spec.get("muzzle", Vector3(0, 0.5, 2.5)), car.spec.get("weapons", {}), 0)
@@ -211,7 +211,7 @@ func _refresh_targets(car) -> void:
 		list.append({"node": b, "team": 1, "radius": b.radius, "hit": b.take_hit})
 	if w.strays != null:   # street-level machines, for the guns carried on foot
 		for s in w.strays.list:
-			list.append({"node": s, "team": 1, "radius": s.radius, "hit": s.take_hit})
+			list.append({"node": s, "team": 1, "radius": s.radius, "hit": s.take_hit, "street": true})
 	weapons.targets = list
 
 
@@ -303,6 +303,7 @@ func _player_hit(a: Airframe, damage: float, at: Vector3, _how: String) -> void:
 	var soak := minf(a.shield, damage)
 	a.shield -= soak
 	a.hull -= damage - soak
+	_note(a)
 	weapons.spark(at, Color(0.5, 0.8, 1.0) if soak > 0.0 else Color(1.0, 0.6, 0.3))
 	if a.hull <= 0.0 and not a.down:
 		_disable(a)
@@ -313,11 +314,17 @@ func _crash(a: Airframe, impact: float) -> void:
 		return
 	var damage: float = (impact - float(a.car.jet.CRASH_SPEED)) * CRASH_DAMAGE
 	a.hull -= damage
+	_note(a)
 	a.flash = HIT_FLASH
 	a.calm = 0.0
 	Game.message.emit("Hard impact. Hull %d%%" % int(maxf(a.hull, 0.0) / a.hull_max * 100.0))
 	if a.hull <= 0.0:
 		_disable(a)
+
+
+## Keeps an aircraft's hull in the save (`Game.hulls`, by vehicle name), so damage outlasts a reload.
+func _note(a: Airframe) -> void:
+	Game.hulls[str(a.car.spec["name"])] = maxf(a.hull, 0.0)
 
 
 func _disable(a: Airframe) -> void:
@@ -343,6 +350,7 @@ func _tow(a: Airframe) -> void:
 	var fee := TOW_FEE + int(a.hull_max) * REPAIR
 	Game.charge(fee)
 	a.hull = a.hull_max
+	_note(a)
 	a.shield = a.shield_max
 	weapons.refill(a.mount)
 	if live:
@@ -374,6 +382,8 @@ func _landed(a: Airframe) -> void:
 		var mend := mini(hurt, Game.credits / maxi(REPAIR, 1))
 		Game.credits -= mend * REPAIR
 		a.hull += mend
+		_note(a)
+		Game.save_game()
 		Game.message.emit("Rearmed. Hull mended %d. -%d cr" % [mend, mend * REPAIR])
 	else:
 		Game.message.emit("Rearmed.")
