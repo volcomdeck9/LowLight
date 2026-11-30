@@ -62,18 +62,56 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   Spire, and fixtures such as fins and screens); upper.gd fits its decks and pads round them. Keep the
   random numbers `_core_tower` draws unchanged, or the whole city reshuffles (`_discard` builds a plaza
   block's tower into scratch and throws it away for that reason).
-- `scripts/roads.gd` - raised and sloped roads from a route table (`all()`): the expressway
-  ring offshore at 14 m with its harbour bridge, and four slip roads up from coastal streets.
-  A route is control points (Vector3) plus width, lanes, pylon and lamp spacing and options:
-  `climb` spreads the height into one eased grade, `merge` runs the end alongside an earlier
-  route and tapers it away (barriers between decks at the same level are left out
-  automatically), `towers` adds cable-stayed towers. Add a road by adding an entry.
-  `plan()` (before the island, which opens its seawall where a road climbs over it) does the
-  geometry; `build()` makes one mesh per material and one trimesh body per 24 sections.
-  `bank` (degrees) tilts a route into its bends (smoothed, forced flat near towers and merges;
-  `tilt` per section is the drop toward the right edge; `_at` shears points by it).
+- `scripts/roads.gd` - raised and sloped roads from a route table (`all()`, then `Highways.routes()`
+  appended): the expressway ring offshore at 14 m (since 30 Nov 2026 a 3+3 highway, 25 m: plan.gd
+  HW_WIDTH / HW_LANES, `lane_w` 3.5, `median` 1.0; a rounded polygon, `RING_POINTS`, corner radii
+  115-260 m, tightest bend about 100 m, bank 7 degrees; the harbour bridge is the straight through its
+  two towers), its harbour bridge and the slip roads up from coastal streets. A route is control points
+  (Vector3) plus width, lanes, pylon and lamp spacing and options: `climb` spreads the height into one
+  eased grade, `merge` runs the end alongside an earlier route and tapers it away, `diverge` is its
+  mirror (the start grows out of an earlier route's edge and peels away: how branches leave as exits),
+  `taper` (metres alongside, default MERGE_LENGTH 60), `grade` (heights from the control points' y,
+  NAN = no say, straight in distance between them and rounded over VCURVE 40 m; alongside a
+  merge/diverge run, and while still running within 1 m of that route, it takes that route's height
+  exactly), `lane_w` + `median` (lanes laid out from the middle: two solid lines either side of the
+  median, dashed between lanes, solid edge lines; a line that no longer fits where the deck narrows
+  just ends: lane drops and tapers read right), `flat_ends` ([start, end]: no bank where another route
+  carries on end to end), `towers` adds cable-stayed towers. Barriers between decks at the same level
+  are left out automatically. A route's own control points next to a merge/diverge run are moved onto
+  where the run really starts or ends (`_settle`), so give them roughly, not exactly.
+  The old slip roads and the Heights causeway (`legacy`): planned against the old 11 m ring
+  (`LEGACY_RING`, never built) exactly as before, then cut where they first come within SPLICE_MARGIN of
+  the new ring (less SPLICE_LEAD sections) and given a redrawn tail into a merge beside it (`_splice`;
+  a cubic in height from the old height and grade). Every section up to the cut is the old one, so the
+  island, its seawall openings and the Heights' graded ground do not move (cuts are all at 10 m or
+  higher, over water). Do not edit LEGACY_RING.
+  Supports are planned in `plan()` (`_plan_pylons`): one column under a deck up to 14 m wide, two
+  (BENT_HALF) under wider ones, with a crosshead; where a lower deck runs under the spot the bent
+  straddles it (legs step out along the crosshead to stand STRADDLE_CLEAR beyond that deck's barrier,
+  up to STRADDLE_REACH beyond the edge; otherwise the bent is left out).
   Queries: `deck_height` (follows the tilt), `on_deck`, `blocks_street` (used by `summon_vehicle`),
-  `lane_pose(route, s, across, forward)` (where a vehicle sits), `nearest_section`.
+  `lane_pose(route, s, across, forward)` (where a vehicle sits), `nearest_section`, `pylon_spots()`
+  ([Vector2 xz, radius] for every column and tower leg, ready after plan(); the districts keep clear of
+  them), `lane_offsets(spec)` (static: each lane's middle in metres from the centre line, left first).
+- `scripts/expansion/highways.gd` - the new highways, plain roads.gd route entries (`routes()`):
+  - "east bridge" (3+3, 25 m): diverges from the ring's east side going north (taper 90 m, z 190 to
+    100), an 80 m quarter turn out over the water at 14 m (plan.MIDLINE), lands on the Saltflats near
+    x = 420 and climbs (3%) to 18 over the Knot's centre, ends at (620, 18, 79).
+  - "arterial south stub" (3+3): carries straight on from the bridge (collinear join), a 75 m sweep to
+    the south and down (8.6% at most) to the "flats south" portal (690, 0, 300), facing south.
+  - "north spur stub" (22 m, 3+3 at 3.3 m): from the "flats north" portal (600, 0, -300) up (9%) to 27
+    by z = 22, south over the centre, narrowing to 12 m by (590, 27, 110).
+  - "knot loop" (12 m): carries straight on from the spur: a 270-degree loop (centre (540, 130), radius
+    50) down to about 8 under the centre heading east, then down to the "flats knot east" portal
+    (720, 0, 90), facing east.
+  - "knot flyover" (12 m): diverges from the bridge's north edge at x = 455..500, a 56 m left sweep to
+    north, merges into the spur's west side at z = -58..-108. Bridge to spur and back.
+  - "flats west ramp" (9 m): diverges from the bridge's south edge in its quarter turn (x 330..378),
+    down (9.2%) to the "flats west" portal (470, 0, 160), facing south.
+  Over the Knot's centre, about (590, 75), four levels stack: ground 0, the loop's run east at 8-9,
+  the bridge/arterial at 18, the spur at 27 (least headroom anywhere 7.8 m). Each ramp's last span runs
+  along its portal's heading and its last 22 m (LANDING) are level at -0.08, so it meets the street
+  flush. `THROUGH` names the routes the arterial traffic runs along.
 - `scripts/upper.gd` - the Crown's upper level: a second street level at y = 12 (`DECK`) between the
   downtown towers, the covered under-city beneath it, and landing pads on the towers. The plane is cut
   into 14 m tiles (crossings, streets, blocks; `tile_of`); the network is the raised tiles, from the
@@ -130,13 +168,69 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   reservoir, village, radio mast, channel markers, two drop points and a terminal. Own RNG and
   noise seed; structures are merged per material per 48 m square. `land_at(p)` (NAN over water),
   `summon_spot`, `map_samples` (the phone's map).
-- `scripts/traffic.gd` - scenery traffic on one route (the ring): ~38 vehicles per km as
-  MultiMesh instances (car and lorry, body plus lamp meshes), right-hand lanes, per-lane speed
-  bands, queueing behind the vehicle ahead and braking for the player's vehicle. Eight invisible
-  StaticBody3D boxes follow the vehicles nearest the player so the car has something to hit.
-  One held up beside the player's car for WEDGE_TIME drives on through it without its box (`_unwedge`).
-  Add traffic to another route (it needs `lanes`) with `Traffic.new()` + `setup(world, "name")`
-  in world.gd; tune counts, speeds and colours in the const block at the top.
+- `scripts/expansion/` - the world expansion (30 Nov 2026, after the first playtest; the user chose new land over
+  stretching the city's grid). `plan.gd` holds the shared numbers every piece reads: footprints of the new districts,
+  highway widths (HW_WIDTH 25, 3+3 lanes), the stacked levels (SUMP 0, MIDLINE 14, SKYLINE 30: the lower a level, the
+  poorer it is), CLEAR headroom 5.5 m, MAX_GRADE 0.10, AIRSPACE (1500; island.gd uses it), the Knot, and `PORTALS`
+  (where a highway ramp foot meets a district street: position and heading). `outlands.gd` is the one registry world.gd
+  talks to (`world.outlands`): `plan` / `build` / `light` in world.gd's `_ready` order, and `land_at`, `deck_at`,
+  `covers`, `safe_at`, which world.gd's `terrain_at`, `ground_at` and `safe_ground` consult after the city and the
+  Heights. A new district is a script listed in `outlands._make()` with that interface and its own RNG.
+  Pieces: 1 (30 Nov) the 3+3 ring, east bridge, the Knot and the Saltflats; 2 Kiln Stack (three tiers) and the north
+  spur on to it; 3 Southshore, the Downs, the arterial and the south spur; 4 wide avenues through downtown.
+- `scripts/expansion/saltflats.gd` - the Saltflats (expansion piece 1): flat reclaimed industrial land east of the
+  harbour, ground at y = 0 inside plan.gd's squircle (centre (720, 0), half 300 x 340), ringed by a concrete seawall
+  (parapet 1 m, a low quay edge with bollards on the east side, an invisible 6 m wall above it). Roads are centreline
+  polylines (`roads`), 20 m wide: 2+2 lanes of 3.5 m (`CARRIAGE` 7 m half width) and a raised kerb strip
+  (`KERB` 10 m half width). One smoothed distance field over all of them (`field(p)`, a smooth union with `FILLET`,
+  so junction kerbs come out rounded) cuts each 4 m cell of the land into carriageway (island "road", y 0), kerb strip
+  ("paving", y 0.12) and yard (`fl_yard`, y 0.04) with kerb faces along the cuts: no surface lies on another, so
+  nothing z-fights, and vfx.gd's wet streets pick up the road and paving by texture. The network: the PERIMETER
+  LOOP (a rounded rectangle 34 m in from the seawall, corners of radius `LOOP_R` 130 m on the centreline: built for
+  long drifts), the FLATS STRAIGHT (x = 720, 612 m, loop to loop), superblock roads (`GRID_ROADS`: x = 600 south of
+  z = -120, x = 840, z = -120, z = 120 west of the Straight; the 480/960 and ±240 lines are left out because they
+  would run 26-66 m beside the loop, and x = 600 north of -120 because the north spur comes down over it), and a
+  street through each plan.PORTALS point (`PORTAL_STREETS`; north and south end at barriers on the seawall:
+  bridgeheads for pieces 2 and 3). Markings (edge lines, dashed lanes, double amber centre) stop at junctions; sodium
+  lamps every 46 m alternating sides (half as many, dimmer, in the Sump), none where a highway deck passes under 13 m.
+  Collision: per 120 m area (`AREA`, the superblock pitch), one StaticBody3D with run-length ground boxes, the wall,
+  lamp posts and every solid prop. Batches per material per area per visibility tier (`FAR` always drawn, `MID`
+  700 m, `NEAR` 380 m; no fade, since the custom shader would need an alpha pass for it). Materials outside the Sump
+  get a brighter `AMBIENT` (open land, few lamps), the Sump keeps the city's. Two drop points (SALTFLATS QUAY,
+  KNOT SUMP) and a terminal (FLATS TERMINAL, by the Straight at z = -60). Own RNG (`SEED` 90217); it draws nothing
+  from the world's, the island's or the stalls'. Queries (outlands.gd's interface): `land_at` (0 inside, NAN
+  outside), `deck_at` (NAN: no decks), `covers`, `safe_at`, and its own `field`, `other`, `on_road`, `edge` (metres
+  outside the seawall line), `summon_spot` (world.gd's `summon_vehicle` asks it when the player is on the
+  Saltflats: the right-hand outside lane of the nearest road, clear of junctions, cars and low decks), `map_shapes`,
+  `map_bounds`, `map_marks`. `LOWLIGHT_FLATS_STATS=1` prints build time, triangles per tier and structure counts.
+- `scripts/expansion/flats_props.gd` - the Saltflats' buildings, in zones of use (`ZONES`, rectangles of land
+  between the roads): sheds and warehouses in rows with service yards between (loading docks with plinth, roller
+  shutters, canopy and lamps; flat, sawtooth or gabled roofs; now and then a lit sign on the roof), the tank farm
+  (NE: 19 tanks with ladders, cages, handrails, pipe runs, fence, floodlight masts), container stacks (east), four
+  gantry cranes on the east quay (`CRANES`), a datacentre (two halls, rooftop chillers), the power plant (turbine
+  hall, three chimneys with red and white bands and red lights, pipe bridge, transformer yard), fenced yards and long
+  empty stretches, and the Knot Sump inside plan.KNOT_R round the Knot: corrugated shacks on a jittered 7 m grid in
+  clusters (`FastNoiseLite`), two high in places with ladders, tin roofs, tarp lean-tos, laundry over the lanes,
+  braziers (orange, dim), puddles, and a scrap market of stall-kit stalls and heaps along z = 120 (stalls.gd drawn
+  into the district's batches by lending it `island.sink` and the district's RNG; its lights are thinned to a third).
+  A structure goes up only where `_ok` finds its footprint clear: off roads and kerbs, inside the seawall, out of the
+  Knot's circle (Sump excepted), clear of `roads.pylon_spots()` (used when the highway has it) and of decks lower
+  than the structure. Each structure takes its details from an RNG seeded from its position, and the layout draws
+  its numbers whether a structure is built or not, so one left out (a new pylon) moves nothing else. Static helpers
+  any flats script can draw with: `box`, `part`, `post`, `cyl`, `beam`, `pipe`, `sheet`, `panel`.
+- `scripts/expansion/flats_tex.gd` - the Saltflats' 512 px textures (`yard` concrete hardstanding, `corrugated`
+  sheet, `tank` plate), painted on textures_hd.gd's kit and cached in user://texcache/flats/ (keyed on this script
+  and textures_hd.gd); `LOWLIGHT_TEX=64` gives plain stand-ins.
+- `scripts/traffic.gd` - scenery traffic on raised roads: PER_LANE_KM vehicles per lane-km as MultiMesh
+  instances (car and lorry, body plus lamp meshes), lanes from roads.gd `lane_offsets` (3 + 3 on the
+  highways), right-hand traffic, speed bands rising from the outer lane in (LANE_SPEED: outer, middle,
+  inner; lorries only in the outer lane), queueing behind the vehicle ahead and braking for the
+  player's vehicle. Eight invisible StaticBody3D boxes follow the vehicles nearest the player. One held
+  up beside the player's car for WEDGE_TIME drives on through it without its box (`_unwedge`).
+  `setup(world, "name")` for one route, or `setup(world, [names])` for routes joined end to end; an
+  open chain's vehicles run its length and come round out of sight (hidden in the first HIDE_START
+  100 m, where the bridge's diverge still tapers, the last HIDE_END and an unseen GAP). world.gd runs
+  two: the ring (about 90 vehicles) and `Highways.THROUGH`, the east bridge and arterial (about 48).
 - `scripts/stalls.gd` - street life outside the ward: a kit of small structures (bodega, noodle
   bar, market stall, kiosk, vending row, booth or info pillar, food cart, crate heap, sign tower,
   sign gate, nobori banner, lantern string), built in a local frame (`_face`, `_b`) into the
@@ -324,6 +418,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   The MAP app draws the island top-down (districts, expressway and ramp feet from `roads.routes`, landmarks,
   drops, vehicles, the player) and sets a waypoint (`phone.waypoint_hint`, shown on the HUD), cleared on
   arrival by `_check_arrival` (15 m on foot, 20 m in a vehicle, level distance).
+  everything is kept in world metres and drawn through `_to_map` with the window `_view`
+  (clipped to the map: `_map_line`, `_clip`, `Geometry2D.intersect_polygons`). The window is the old home window
+  while the player and the chosen place are in it; otherwise it widens (eased) to hold both, and the whole of any
+  district (`map_bounds`) either stands in. Districts add `map_shapes` (polygons, lines, labels) and `map_marks`
+  (destinations: FLATS STRAIGHT, PERIMETER LOOP, KNOT SUMP, EAST QUAY). The destination list scrolls with the
+  focus. The scale bar switches to 500 m when 100 m is under 24 pixels.
   The CHEATS app is the test kit (`CHEATS` table, `_cheat`): credits, debt, food and energy, deliveries, combat
   jobs, WARP TO WAYPOINT (`_warp`, to the MAP's waypoint), the saved switches in `Game.cheats` (`ammo` read in
   weapons.gd `fire`, `boost` in flight.gd `_boost`, `armour` in combat.gd `_player_hit` / `_crash`, `needs` in
@@ -344,9 +444,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   up (`blocking()`), main.gd sends it all input (`input`) and shows its `help_line()`. State is `Game.housing`
   (`owned`, `home`, `layouts`, plus what `_write` adds: shop tokens, stock, moods, finishes) and is saved with the game;
   housing is its only writer. `Game.sleep` asks it for the night's bill (`lodging_due`; -1 means the penthouse rules apply).
-  - `homes.gd` - the engine (2,700 lines): buying (`buy`, `ask_price`), choosing which one you wake in (`make_home`), street doors
-    (`_place_door`: a listing's door names a zone and an index, and the spot is found at run time on a clear pavement,
-    the Crown deck or the Heights shore, so city changes do not strand doors), `enter` / `leave` (a teleport: the
+  - `homes.gd` - the engine (2,700 lines): buying (`buy`, `ask_price`), choosing which one you wake in (`make_home`), street doors (`_place_door`, `_wall_door`): a listing's door names a zone, an index, a face and an offset (or the Crown deck, or the Heights), and the door is found at run time in a real building wall: in the city, a ground-floor bay from groundfloor.gd's record (`gf.bays`, the ward's in the world meta "gf_ward_bays"), best first those that already show a single door (stairs, closed, glass; ours covers it), never a noodle bar, an awning against it, the named block first and then the zone's nearest; failing that, a wall found by rays (`_cell_wall_spot`); on the deck a tower wall beside a raised street with the player's spot on the walkway (`_deck_wall`); at the Heights a village house on stilts, one door to a house, with steps up to its floor (`_heights_wall`). `_wall_spot` proves the wall (solid, flat, tall, nothing hung in front), keeps the spot between the wall and the kerb, out of carriageways and clear of lamp posts (solid or not: the ward's are read back by groundfloor.gd into "gf_ward_posts"), and snaps the door to the wall's face. `_build_door` builds it in a pivot facing out: the leaf let 0.03 m into the wall, the doors.gd frame standing 0.19 m out (as far as the ground floor's piers), lit bar, canopy under the fascia, solid steps where the floor is over 0.25 m above the ground. No random numbers. The furniture stalls are still found against the old free-standing door spots (`_pavement_spot`), so they have not moved. Check: /home/claude/drtests/doors.gd. `enter` / `leave` (a teleport: the
     interiors stand in a row at `ORIGIN`, far outside the island), decorate mode (`ui` is one of listings, catalogue,
     place, finish, shop, read; the ghost, quarter-metre grid `STEP`, wall snap, stacking on `surface` tops, `fits`
     and the reason shown when a piece does not), comfort (`comfort_score` against `tier_need`, applied to
@@ -664,3 +762,24 @@ Tips: `LOWLIGHT_TIP=<id>` holds that card on screen for a picture (`LOWLIGHT_TIP
 `LOWLIGHT_PAD=1` it shows pad glyphs and the controller map), `LOWLIGHT_PHONE=tips` opens the TIPS app,
 `LOWLIGHT_TIPS_TEST=1` runs the audit and quits. The scripted tip test is /home/claude/tests/tips_test.gd (run
 headless with `--fixed-fps 60 -s`); it deletes the save file.
+The highways: ring north side `LOWLIGHT_DRIVE=1 LOWLIGHT_ALT=14.5 LOWLIGHT_CAM="-40,15,-236.5,90"`; east
+bridge eastbound `LOWLIGHT_CAM="430,15,8.5,96"` (same DRIVE/ALT); the Knot's centre about (590, 75):
+spur deck `LOWLIGHT_CAM="597,27.3,40,180"` on foot, bridge deck under the spur (590, 18.2, 66), the
+loop's run under both (590, 8.5, 82). Ramp feet: the four plan.gd PORTALS. Tests outside the repo:
+/home/claude/hwtests/check.gd (plans roads.gd alone, headless `-s`: grade, crest launch speed, headroom
+between every pair of decks over each other, portal feet, splice points; prints CHECK OK),
+drive.gd (headless `--fixed-fps 60 -s`, PATH_TRIP=ring|arterial|knot|loop|west: an autopilot drives car 1
+along routes and fails if it drops under a deck or leaves the floor), eye.sh / eye.gd (a picture from
+any eye point: EYE="x,y,z" AT="x,y,z"; the top-down overview is EYE="560,420,150" AT="560,0,60"),
+map.gd + look.py (top-down PNG of decks over the land, edge-to-land distances).
+The Saltflats: loop corners centred on (856, ±176) and (584, ±176) at radius 130 (the SE apex is about (948, 268));
+`LOWLIGHT_CAM="981,1.5,150,0" LOWLIGHT_LOOK="955,250"` is a driver's eye into the SE corner,
+`LOWLIGHT_CAM="725,1.5,-280,0" LOWLIGHT_LOOK="725,100"` looks down the Flats Straight; the Knot Sump lanes run along
+x = 555 and z = 42 (`LOWLIGHT_CAM="555,1.7,62,0" LOWLIGHT_LOOK="556,-20"`); tank farm round (900, -220); cranes at
+x 999-1015, z -160, -75, 100, 175; drops at (1007, 34) and (591, 96), terminal (729, -60). A free camera for pictures
+(no player body in the frame): /home/claude/fltests2/shot.gd (EYE, AT, OUT). Headless checks:
+/home/claude/fltests2/land.gd (`--fixed-fps 60 -s`: land grid, lane obstacle rays, summons, a 1.3 km lap of the
+loop).
+The Saltflats, how to add to it: a road is an entry in `GRID_ROADS` or `PORTAL_STREETS` (the ground, kerbs, markings, lamps and
+junction fillets follow from the field); a use is a rectangle in flats_props.gd `ZONES` and a branch in `build`;
+a one-off structure gets its own RNG from `_own(position)` and a footprint test with `_ok`.
