@@ -52,7 +52,7 @@ const GRID_ROADS := [
 ]
 ## Streets through the portals: [portal name, start, end] (x, z).
 const PORTAL_STREETS := [
-	["flats west", Vector2(470.0, 142.0), Vector2(470.0, 240.0)],       # merges into the loop's south-west corner
+	["flats west", Vector2(470.0, 112.0), Vector2(470.0, 240.0)],       # from just past the ramp's touchdown (z 103; the deck runs under the street there), across z = 120, into the loop's south-west corner
 	["flats knot east", Vector2(700.0, 90.0), Vector2(986.0, 90.0)],    # on east to the loop
 	["flats north", Vector2(600.0, -306.0), Vector2(600.0, -330.0)],    # bridgehead stub (piece 2 carries it on)
 	["flats south", Vector2(690.0, 306.0), Vector2(690.0, 330.0)],      # bridgehead stub (piece 3)
