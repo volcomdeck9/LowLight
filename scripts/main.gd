@@ -625,7 +625,7 @@ func _debug_screenshot() -> void:
 		# Scripted handbrake turn for a picture: accelerate, flick, power out.
 		# Timed in game seconds, because a software renderer draws few frames.
 		drift_clock += get_process_delta_time()
-		Input.action_press("move_forward")
+		Input.action_press("drive_gas")
 		if drift_clock > 1.5:
 			Input.action_press("move_left")
 		var brake := "hover_drift" if player.vehicle != null and player.vehicle.flyer else "jump"

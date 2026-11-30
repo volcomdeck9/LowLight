@@ -94,6 +94,10 @@ const BINDINGS := {
 	"move_forward": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0], [JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
 	"move_back": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0], [JOY_AXIS_TRIGGER_LEFT, 1.0]]},
 	"move_left": {"key": KEY_A, "pad": [[JOY_AXIS_LEFT_X, -1.0]]},
+	# Ground vehicles and HOVER: gas and brake/reverse on the triggers only, so the left stick
+	# just steers (the user's call, 30 Nov). Walking keeps move_forward / move_back.
+	"drive_gas": {"key": KEY_W, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
+	"drive_brake": {"key": KEY_S, "pad": [[JOY_AXIS_TRIGGER_LEFT, 1.0]]},
 	"move_right": {"key": KEY_D, "pad": [[JOY_AXIS_LEFT_X, 1.0]]},
 	"look_up": {"pad": [[JOY_AXIS_RIGHT_Y, -1.0]]},
 	"look_down": {"pad": [[JOY_AXIS_RIGHT_Y, 1.0]]},

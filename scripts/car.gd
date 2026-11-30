@@ -727,7 +727,7 @@ func _physics_process(delta: float) -> void:
 	var steer := 0.0
 	var handbrake := false
 	if driver != null:
-		throttle = Input.get_axis("move_back", "move_forward")
+		throttle = Input.get_axis("drive_brake", "drive_gas")
 		steer = Input.get_axis("move_right", "move_left")
 		handbrake = Input.is_action_pressed("jump")
 
@@ -1054,7 +1054,7 @@ func _fly(delta: float) -> void:
 	var steer := 0.0
 	var lift := 0.0
 	if driver != null:
-		throttle = Input.get_axis("move_back", "move_forward")
+		throttle = Input.get_axis("drive_brake", "drive_gas")
 		steer = Input.get_axis("move_right", "move_left")
 		lift = Input.get_axis("hover_down", "hover_up")
 	var grounded := is_on_floor()

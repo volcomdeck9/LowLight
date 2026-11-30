@@ -12,7 +12,7 @@ view (third/first person on foot, outside/cockpit in the aircraft, chase/driver'
 look: the camera moves, he keeps his heading and walking direction; let go and it eases back behind him (off with a gun out). Tab pulls up the phone
 (on foot): W/S select, E or Enter choose, Esc back, Tab puts it away.
 Gamepad (any standard pad, used alongside keyboard and mouse): left stick move/steer, right stick
-look (on foot), RT/LT gas/brake (also forward/back), A or RB jump/handbrake/climb, LB or stick click
+look (on foot), RT/LT gas/brake (driving and HOVER read only the triggers, actions `drive_gas` / `drive_brake`; the stick no longer throttles; on foot the triggers still walk forward/back when no gun is out), A or RB jump/handbrake/climb, LB or stick click
 run/descend, X use, Y view, D-pad up or Back phone, Start free mouse. In menus: D-pad (or left-stick
 flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw; on STATUS, Y (I) invert-Y,
 Back (O) JET assist.
