@@ -704,6 +704,14 @@ func summon_vehicle(car) -> bool:
 			Game.message.emit("No room on the road here.")
 			return false
 		return _deliver(car, spot[0], spot[1], "the road")
+	if outlands != null and outlands.covers(at):
+		for d in outlands.districts:
+			if d.covers(at) and d.has_method("summon_spot"):
+				var spot: Array = d.summon_spot(at, facing, car)
+				if spot.is_empty():
+					Game.message.emit("No room on the road here.")
+					return false
+				return _deliver(car, spot[0], spot[1], "the road")
 	# Standing on the Crown's raised streets: bring it up to the deck, not the street below.
 	if island != null and island.upper != null and island.upper.on_deck(at):
 		var lane: Dictionary = island.upper.deck_lane(at)

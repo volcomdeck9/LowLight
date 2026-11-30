@@ -43,10 +43,13 @@ const MARGIN := Vector2(40, 64)             # gap to the window's right and bott
 const SLIDE_TIME := 0.2
 const ROWS := 8                             # garage rows on screen at once
 const ROW_H := 48.0
-## The map's world window (metres): the island, the expressway ring and the Heights to the north-west.
+## The map's home window (metres): the island, the expressway ring and the Heights to the north-west. The map
+## shows this while the player and the chosen place are both in it; otherwise it widens (smoothly) until both fit,
+## so choosing a place on the new land (expansion/outlands.gd districts) zooms out to it.
 const MAP_X0 := -705.0
 const MAP_Z0 := -530.0
 const MAP_SPAN := 1010.0
+const MAP_MARGIN := 120.0                   # metres kept round the player and the chosen place when widening
 const MAP_H := 288.0                        # height of the map on the glass
 const MAP_ROW := 18.0                       # destination list row height
 const ARRIVE_FOOT := 15.0                   # m (level): the waypoint clears this close on foot
@@ -94,9 +97,14 @@ var focus := 0             # selected destination on the map
 var has_waypoint := false  # set from the map; main.gd shows `waypoint_hint` on the HUD
 var waypoint := Vector3.ZERO
 var waypoint_name := ""
-var _cells: Array = []     # map cache: [Rect2, Color] per land cell, in map pixels
-var _roads: Array = []     # map cache: [PackedVector2Array, closed, Color]
-var _feet: Array = []      # map cache: [ramp foot in map pixels, direction, name, world position]
+var _cells: Array = []     # map cache: [Rect2, Color] per land cell, in world metres (x, z)
+var _roads: Array = []     # map cache: [PackedVector2Array, closed, Color, width], world metres
+var _feet: Array = []      # map cache: [ramp foot, direction], world metres
+var _polys: Array = []     # map cache: [PackedVector2Array, Color], world metres (the districts' land)
+var _labels: Array = []    # map cache: [Vector2, text, Color], world metres
+var _view := Vector3(MAP_X0, MAP_Z0, MAP_SPAN)   # the window shown now: x0, z0, span (metres across)
+var _view_set := false
+var _map_rect := Rect2()   # the map on the glass while drawing (clipping)
 var _hooked := false       # the LOWLIGHT_PHONE=arms hook has had its one go
 
 
@@ -999,8 +1007,78 @@ func _draw_cheats() -> void:
 
 ## Where a world position falls on the glass, relative to the map's top-left corner.
 func _to_map(x: float, z: float) -> Vector2:
-	var k := SCREEN.size.x / MAP_SPAN
-	return Vector2((x - MAP_X0) * k, (z - MAP_Z0) * k)
+	var k := SCREEN.size.x / _view.z
+	return Vector2((x - _view.x) * k, (z - _view.y) * k)
+
+
+## The window the map should show: the home window while the player and the chosen place are in it, otherwise the
+## smallest window (keeping the map's shape) that holds it and them.
+func _target_view(fp: Vector3) -> Vector3:
+	var tall := MAP_SPAN * MAP_H / SCREEN.size.x
+	var home := Rect2(MAP_X0, MAP_Z0, MAP_SPAN, tall)
+	var want := home
+	for p: Vector3 in [player.global_position, fp]:
+		var q := Vector2(p.x, p.z)
+		if not home.grow(-40.0).has_point(q):
+			want = want.merge(Rect2(q - Vector2(MAP_MARGIN, MAP_MARGIN), Vector2(MAP_MARGIN, MAP_MARGIN) * 2.0))
+			if world.outlands != null:   # the whole of the district it is in
+				for d in world.outlands.districts:
+					if d.has_method("map_bounds") and d.map_bounds().grow(60.0).has_point(q):
+						want = want.merge(d.map_bounds().grow(30.0))
+	if want == home:
+		return Vector3(MAP_X0, MAP_Z0, MAP_SPAN)
+	var span := maxf(want.size.x, want.size.y * SCREEN.size.x / MAP_H)
+	var c := want.get_center()
+	return Vector3(c.x - span / 2.0, c.y - span * MAP_H / SCREEN.size.x / 2.0, span)
+
+
+func _in_map(p: Vector2, pad := 0.0) -> bool:
+	return _map_rect.grow(pad).has_point(p)
+
+
+## Draws a world polyline on the map, clipped to it.
+func _map_line(pts: PackedVector2Array, o: Vector2, colour: Color, width: float) -> void:
+	var piece := PackedVector2Array()
+	for k in pts.size() - 1:
+		var a := _to_map(pts[k].x, pts[k].y) + o
+		var b := _to_map(pts[k + 1].x, pts[k + 1].y) + o
+		var seg := _clip(a, b)
+		if seg.is_empty():
+			if piece.size() > 1:
+				draw_polyline(piece, colour, width)
+			piece = PackedVector2Array()
+			continue
+		if piece.is_empty() or piece[piece.size() - 1].distance_to(seg[0]) > 0.01:
+			if piece.size() > 1:
+				draw_polyline(piece, colour, width)
+			piece = PackedVector2Array([seg[0]])
+		piece.append(seg[1])
+	if piece.size() > 1:
+		draw_polyline(piece, colour, width)
+
+
+## A segment cut to the map's rect (Liang-Barsky): [a, b], or [] when it lies outside.
+func _clip(a: Vector2, b: Vector2) -> PackedVector2Array:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := b - a
+	var lo := _map_rect.position
+	var hi := _map_rect.end
+	for e in [[-d.x, a.x - lo.x], [d.x, hi.x - a.x], [-d.y, a.y - lo.y], [d.y, hi.y - a.y]]:
+		var pp: float = e[0]
+		var q: float = e[1]
+		if absf(pp) < 1e-9:
+			if q < 0.0:
+				return PackedVector2Array()
+			continue
+		var r := q / pp
+		if pp < 0.0:
+			t0 = maxf(t0, r)
+		else:
+			t1 = minf(t1, r)
+		if t0 > t1:
+			return PackedVector2Array()
+	return PackedVector2Array([a + d * t0, a + d * t1])
 
 
 func _markets() -> Array:
@@ -1025,6 +1103,10 @@ func _destinations() -> Array:
 	out.append({"name": "SPIRE", "pos": Vector3(world.block_centre(spire.x), 0.0, world.block_centre(spire.y))})
 	if world.heights != null:
 		out.append({"name": "HEIGHTS SUMMIT", "pos": world.heights.SUMMIT})
+	if world.outlands != null:
+		for d in world.outlands.districts:
+			if d.has_method("map_marks"):
+				out.append_array(d.map_marks())
 	var from: Vector3 = player.global_position if player != null else Vector3.ZERO
 	var best := INF
 	var market := Vector3.ZERO
@@ -1038,43 +1120,48 @@ func _destinations() -> Array:
 	return out
 
 
-## Cells and road lines turned into map pixels once; the island does not change.
+## Cells, road lines and the districts' shapes gathered once, in world metres; the island does not change.
 func _build_map() -> void:
-	var half: float = world.PITCH / 2.0 * SCREEN.size.x / MAP_SPAN
+	var half: float = world.PITCH / 2.0
 	for cell: Vector2i in world.island.land:
-		var at := _to_map(world.block_centre(cell.x), world.block_centre(cell.y))
+		var at := Vector2(world.block_centre(cell.x), world.block_centre(cell.y))
 		var kind: String = world.island.zone.get(cell, "ward")
-		_cells.append([Rect2(at - Vector2(half, half) + Vector2(0.7, 0.7), Vector2(half, half) * 2.0 - Vector2(1.4, 1.4)),
+		_cells.append([Rect2(at - Vector2(half, half) + Vector2(2.2, 2.2), Vector2(half, half) * 2.0 - Vector2(4.4, 4.4)),
 			ZONE_TINT[kind]])
 	for r in world.roads.routes:
 		var line := PackedVector2Array()
 		var pos: PackedVector3Array = r["pos"]
 		for k in range(0, pos.size(), 2):
-			line.append(_to_map(pos[k].x, pos[k].z))
+			line.append(Vector2(pos[k].x, pos[k].z))
 		var closed: bool = r["closed"]
 		if closed:
 			line.append(line[0])
-		_roads.append([line, closed, CYAN if closed else AMBER])
+		_roads.append([line, closed, CYAN if closed else AMBER, 2.5 if closed else 2.0])
 		if r["spec"].get("climb", false):
-			var dir := (_to_map(pos[3].x, pos[3].z) - _to_map(pos[0].x, pos[0].z)).normalized()
-			_feet.append([_to_map(pos[0].x, pos[0].z), dir])
+			var dir := Vector2(pos[3].x - pos[0].x, pos[3].z - pos[0].z).normalized()
+			_feet.append([Vector2(pos[0].x, pos[0].z), dir])
 	# The boulevard, the roundabout and the crescent (avenues.gd), and the park as a dark green patch.
 	var avenues = world.island.avenues
 	var park: Vector2 = avenues.PARK["centre"]
-	var pr: float = avenues.PARK["radius"] * SCREEN.size.x / MAP_SPAN
-	_cells.append([Rect2(_to_map(park.x, park.y) - Vector2(pr, pr), Vector2(pr * 2.0, pr)), Color("1d3b2a")])
+	var pr: float = avenues.PARK["radius"]
+	_cells.append([Rect2(park - Vector2(pr, pr), Vector2(pr * 2.0, pr)), Color("1d3b2a")])
 	for pts: PackedVector2Array in avenues.map_lines():
-		var line := PackedVector2Array()
-		for p in pts:
-			line.append(_to_map(p.x, p.y))
-		_roads.append([line, false, MAGENTA])
+		_roads.append([pts, false, MAGENTA, 2.0])
 	if world.heights != null:
 		# The Heights, shaded by height: lighter higher up.
 		var step := 12.0
-		var px := step * SCREEN.size.x / MAP_SPAN / 2.0
 		for c: Vector3 in world.heights.map_samples(step):
-			var at := _to_map(c.x, c.z)
-			_cells.append([Rect2(at - Vector2(px, px), Vector2(px, px) * 2.0), Color("1f2b33").lerp(Color("6d6a78"), clampf(c.y / 95.0, 0.0, 1.0))])
+			_cells.append([Rect2(Vector2(c.x, c.z) - Vector2(step, step) / 2.0, Vector2(step, step)),
+				Color("1f2b33").lerp(Color("6d6a78"), clampf(c.y / 95.0, 0.0, 1.0))])
+	if world.outlands != null:
+		for d in world.outlands.districts:
+			if not d.has_method("map_shapes"):
+				continue
+			var shapes: Dictionary = d.map_shapes()
+			_polys.append_array(shapes.get("polys", []))
+			for l in shapes.get("lines", []):
+				_roads.append([l[0], false, l[1], l[2]])
+			_labels.append_array(shapes.get("labels", []))
 
 
 ## 8-point compass word for the bearing from the player to `to`.
@@ -1129,83 +1216,116 @@ func _draw_map() -> void:
 	var dests := _destinations()
 	focus = clampi(focus, 0, dests.size() - 1)
 	var pulse := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) / 180.0)
-
+	var want := _target_view(dests[focus]["pos"])
+	_view = want if not _view_set else _view.lerp(want, 0.18)
+	_view_set = true
+	_map_rect = Rect2(o, Vector2(w, MAP_H))
+	var k := w / _view.z
 
 	# Land, then the roads.
-	draw_rect(Rect2(o, Vector2(w, MAP_H)), Color("03060e"))
+	draw_rect(_map_rect, Color("03060e"))
+	var clip_poly := PackedVector2Array([_map_rect.position, Vector2(_map_rect.end.x, _map_rect.position.y), _map_rect.end,
+		Vector2(_map_rect.position.x, _map_rect.end.y)])
+	for pg in _polys:
+		var shape := PackedVector2Array()
+		for v: Vector2 in pg[0]:
+			shape.append(_to_map(v.x, v.y) + o)
+		for piece in Geometry2D.intersect_polygons(shape, clip_poly):
+			draw_colored_polygon(piece, pg[1])
 	for c in _cells:
-		draw_rect(Rect2((c[0] as Rect2).position + o, (c[0] as Rect2).size), c[1])
+		var r := Rect2(_to_map((c[0] as Rect2).position.x, (c[0] as Rect2).position.y) + o, (c[0] as Rect2).size * k)
+		if r.size.x < 1.0:
+			r = r.grow((1.0 - r.size.x) / 2.0)
+		if _map_rect.intersects(r):
+			draw_rect(_map_rect.intersection(r), c[1])
 	for r in _roads:
-		var line: PackedVector2Array = r[0]
-		var shifted := PackedVector2Array()
-		for v in line:
-			shifted.append(v + o)
-		draw_polyline(shifted, Color(INK, 0.9), 5.0)
-		draw_polyline(shifted, r[2], 2.5 if r[1] else 2.0)
+		_map_line(r[0], o, Color(INK, 0.9), float(r[3]) + 2.5)
+	for r in _roads:
+		_map_line(r[0], o, r[2], r[3])
 	for f in _feet:
-		var at: Vector2 = f[0] + o
+		var at: Vector2 = _to_map(f[0].x, f[0].y) + o
 		var d: Vector2 = f[1]
-		draw_colored_polygon(PackedVector2Array([at + d * 6.0, at - d * 3.0 + d.orthogonal() * 4.5,
-			at - d * 3.0 - d.orthogonal() * 4.5]), AMBER)
+		if _in_map(at, -6.0):
+			draw_colored_polygon(PackedVector2Array([at + d * 6.0, at - d * 3.0 + d.orthogonal() * 4.5,
+				at - d * 3.0 - d.orthogonal() * 4.5]), AMBER)
+	for l in _labels:
+		var at: Vector2 = _to_map(l[0].x, l[0].y) + o
+		if _in_map(at, -20.0):
+			_t(MONO, at + Vector2(-40, 3), l[1], 9, l[2], HORIZONTAL_ALIGNMENT_CENTER, 80)
 
 	# Landmarks.
 	var home := _to_map(world.APT.x, world.APT.z) + o
-	draw_rect(Rect2(home - Vector2(3, 3), Vector2(6, 6)), GREEN)
-	_t(MONO, home + Vector2(-60, 3), "HOME", 9, GREEN, HORIZONTAL_ALIGNMENT_RIGHT, 52)
+	if _in_map(home, -4.0):
+		draw_rect(Rect2(home - Vector2(3, 3), Vector2(6, 6)), GREEN)
+		_t(MONO, home + Vector2(-60, 3), "HOME", 9, GREEN, HORIZONTAL_ALIGNMENT_RIGHT, 52)
 	var spire := _to_map(world.block_centre(world.island.SPIRE.x), world.block_centre(world.island.SPIRE.y)) + o
-	draw_circle(spire, 4.0, MAGENTA)
-	_t(MONO, spire + Vector2(-60, 14), "SPIRE", 9, MAGENTA, HORIZONTAL_ALIGNMENT_RIGHT, 52)
+	if _in_map(spire, -4.0):
+		draw_circle(spire, 4.0, MAGENTA)
+		_t(MONO, spire + Vector2(-60, 14), "SPIRE", 9, MAGENTA, HORIZONTAL_ALIGNMENT_RIGHT, 52)
 	var zig := _to_map(world.block_centre(world.island.ZIGGURAT.x), world.block_centre(world.island.ZIGGURAT.y)) + o
-	draw_rect(Rect2(zig - Vector2(4, 4), Vector2(8, 8)), FG, false, 1.5)
-	draw_rect(Rect2(zig - Vector2(1.5, 1.5), Vector2(3, 3)), FG)
-	_t(MONO, zig + Vector2(-30, 17), "ARCOLOGY", 9, FG, HORIZONTAL_ALIGNMENT_CENTER, 60)
-	_t(MONO, _to_map(-42.0 + 28.0 * 1.5, -42.0 - 14.0) + o + Vector2(-30, -2), "TALLOW WARD", 9, CYAN, HORIZONTAL_ALIGNMENT_CENTER, 60)
+	if _in_map(zig, -5.0):
+		draw_rect(Rect2(zig - Vector2(4, 4), Vector2(8, 8)), FG, false, 1.5)
+		draw_rect(Rect2(zig - Vector2(1.5, 1.5), Vector2(3, 3)), FG)
+		_t(MONO, zig + Vector2(-30, 17), "ARCOLOGY", 9, FG, HORIZONTAL_ALIGNMENT_CENTER, 60)
+	var ward := _to_map(-42.0 + 28.0 * 1.5, -42.0 - 14.0) + o
+	if _in_map(ward, -20.0):
+		_t(MONO, ward + Vector2(-30, -2), "TALLOW WARD", 9, CYAN, HORIZONTAL_ALIGNMENT_CENTER, 60)
 	if world.heights != null:
 		var top := _to_map(world.heights.SUMMIT.x, world.heights.SUMMIT.z) + o
-		draw_colored_polygon(PackedVector2Array([top + Vector2(-4, 3), top + Vector2(0, -4), top + Vector2(4, 3)]), FG)
-		_t(MONO, top + Vector2(-30, -8), "THE HEIGHTS", 9, FG, HORIZONTAL_ALIGNMENT_CENTER, 60)
+		if _in_map(top, -10.0):
+			draw_colored_polygon(PackedVector2Array([top + Vector2(-4, 3), top + Vector2(0, -4), top + Vector2(4, 3)]), FG)
+			_t(MONO, top + Vector2(-30, -8), "THE HEIGHTS", 9, FG, HORIZONTAL_ALIGNMENT_CENTER, 60)
 	for c: Vector2i in _markets():
 		var m := _to_map(world.block_centre(c.x), world.block_centre(c.y)) + o
-		draw_colored_polygon(PackedVector2Array([m + Vector2(-4, 3), m + Vector2(0, -4), m + Vector2(4, 3)]), AMBER)
-		draw_line(m + Vector2(-4, 3), m + Vector2(4, 3), AMBER, 2.0)
+		if _in_map(m, -5.0):
+			draw_colored_polygon(PackedVector2Array([m + Vector2(-4, 3), m + Vector2(0, -4), m + Vector2(4, 3)]), AMBER)
+			draw_line(m + Vector2(-4, 3), m + Vector2(4, 3), AMBER, 2.0)
 
 	# Drops, the parcel target, vehicles.
 	for d: Node3D in world.drop_points:
-		draw_circle(_to_map(d.global_position.x, d.global_position.z) + o, 1.8, MUTE)
+		var dm := _to_map(d.global_position.x, d.global_position.z) + o
+		if _in_map(dm, -2.0):
+			draw_circle(dm, 1.8, MUTE)
 	if Game.has_parcel and world.target_drop != null:
 		var t := _to_map(world.target_drop.global_position.x, world.target_drop.global_position.z) + o
 		var rr := 5.0 + 2.0 * pulse
-		draw_colored_polygon(PackedVector2Array([t + Vector2(0, -rr), t + Vector2(rr, 0), t + Vector2(0, rr), t + Vector2(-rr, 0)]), AMBER)
+		if _in_map(t, -rr):
+			draw_colored_polygon(PackedVector2Array([t + Vector2(0, -rr), t + Vector2(rr, 0), t + Vector2(0, rr), t + Vector2(-rr, 0)]), AMBER)
 	for car in world.cars:
 		var v := _to_map(car.global_position.x, car.global_position.z) + o
-		draw_rect(Rect2(v - Vector2(1.5, 1.5), Vector2(3, 3)), MAGENTA if car.flyer else FG)
+		if _in_map(v, -2.0):
+			draw_rect(Rect2(v - Vector2(1.5, 1.5), Vector2(3, 3)), MAGENTA if car.flyer else FG)
 
 	# Waypoint and focus rings.
 	if has_waypoint:
 		var wp := _to_map(waypoint.x, waypoint.z) + o
-		draw_arc(wp, 7.0, 0.0, TAU, 20, MAGENTA, 2.0)
-		draw_line(wp - Vector2(0, 11), wp + Vector2(0, 11), MAGENTA, 1.0)
+		if _in_map(wp, -11.0):
+			draw_arc(wp, 7.0, 0.0, TAU, 20, MAGENTA, 2.0)
+			draw_line(wp - Vector2(0, 11), wp + Vector2(0, 11), MAGENTA, 1.0)
 	var fd: Dictionary = dests[focus]
 	var fp: Vector3 = fd["pos"]
 	var fm := _to_map(fp.x, fp.z) + o
-	draw_arc(fm, 9.0 + 2.0 * pulse, 0.0, TAU, 24, CYAN, 2.0)
+	if _in_map(fm, -11.0):
+		draw_arc(fm, 9.0 + 2.0 * pulse, 0.0, TAU, 24, CYAN, 2.0)
 
 	# The player, an arrow facing the way he faces.
 	var pm := _to_map(player.global_position.x, player.global_position.z) + o
 	var fwd := -player.global_transform.basis.z
 	var f2 := Vector2(fwd.x, fwd.z).normalized()
-	draw_colored_polygon(PackedVector2Array([pm + f2 * 8.0, pm - f2 * 5.0 + f2.orthogonal() * 5.0, pm - f2 * 2.0,
-		pm - f2 * 5.0 - f2.orthogonal() * 5.0]), Color("ffffff"))
+	if _in_map(pm, -8.0):
+		draw_colored_polygon(PackedVector2Array([pm + f2 * 8.0, pm - f2 * 5.0 + f2.orthogonal() * 5.0, pm - f2 * 2.0,
+			pm - f2 * 5.0 - f2.orthogonal() * 5.0]), Color("ffffff"))
 
 	# Frame, compass and scale bar.
 	draw_rect(Rect2(o, Vector2(w, MAP_H)), LINE2, false, 1.0)
 	var n := o + Vector2(w - 16, 16)
 	draw_line(n + Vector2(0, 12), n + Vector2(0, -2), FG, 1.5)
 	_t(MONO, n + Vector2(-8, -4), "N", 10, FG, HORIZONTAL_ALIGNMENT_CENTER, 16)
-	var bar := 100.0 * w / MAP_SPAN
+	var metres := 100.0 if 100.0 * k >= 24.0 else 500.0
+	var bar := metres * k
 	var by := o.y + MAP_H - 10.0
 	draw_line(Vector2(o.x + 8, by), Vector2(o.x + 8 + bar, by), FG, 2.0)
-	_t(MONO, Vector2(o.x + 14 + bar, by + 3), "100 m", 9, FG)
+	_t(MONO, Vector2(o.x + 14 + bar, by + 3), "%d m" % int(metres), 9, FG)
 
 	# The focused place, then the list.
 	var y := o.y + MAP_H + 4.0
@@ -1214,8 +1334,11 @@ func _draw_map() -> void:
 	_t(HEAD, Vector2(o.x + 14, y + 17), str(fd["name"]), 15, CYAN)
 	_t(MONO, Vector2(o.x, y + 16), "%d m  %s" % [int(to.length()), _bearing(fp)], 12, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, w - 14.0)
 	y += 26.0
-	for i in dests.size():
-		var r := Rect2(o.x + 12, y + MAP_ROW * float(i), w - 24.0, MAP_ROW - 2.0)
+	# The list scrolls to keep the chosen row in view, above the hint line.
+	var fit := maxi(1, int((SCREEN.end.y - 46.0 - y) / MAP_ROW))
+	var first := clampi(focus - fit + 2, 0, maxi(0, dests.size() - fit))
+	for i in range(first, mini(dests.size(), first + fit)):
+		var r := Rect2(o.x + 12, y + MAP_ROW * float(i - first), w - 24.0, MAP_ROW - 2.0)
 		var chosen := i == focus
 		if chosen:
 			draw_rect(r, CYAN_BG)
