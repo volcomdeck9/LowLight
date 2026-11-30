@@ -130,7 +130,7 @@ const BINDINGS := {
 	"jet_gun": {"key": KEY_J, "mouse": MOUSE_BUTTON_LEFT, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
 	"jet_missile": {"key": KEY_K, "mouse": MOUSE_BUTTON_RIGHT, "pad": [[JOY_AXIS_TRIGGER_LEFT, 1.0]]},
 	"flares": {"key": KEY_X, "pad": [JOY_BUTTON_DPAD_DOWN]},
-	"next_target": {"key": KEY_R, "pad": [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]},
+	"next_target": {"key": KEY_R, "pad": [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT], "pad_name": "D-pad L/R"},
 	# Guns on foot (foot.gd). While a gun is out the triggers shoot and aim, so walking reads
 	# the stick-only "walk_" actions instead of move_forward / move_back.
 	"gun_draw": {"key": KEY_Q, "pad": [JOY_BUTTON_DPAD_LEFT]},   # D-pad down is the cigarette
@@ -146,7 +146,7 @@ const BUTTON_NAMES := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
 	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_LEFT_STICK: "L-stick click",
 	JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start",
-	JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_RIGHT: "D-pad L/R", JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_RIGHT_STICK: "R-stick click",
+	JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_RIGHT: "D-pad right", JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_RIGHT_STICK: "R-stick click",
 	JOY_BUTTON_PADDLE1: "R4", JOY_BUTTON_PADDLE2: "L4", JOY_BUTTON_PADDLE3: "R5", JOY_BUTTON_PADDLE4: "L5",
 }
 const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB"}

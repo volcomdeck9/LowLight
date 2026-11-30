@@ -104,6 +104,18 @@ const TIPS := [
 	{"id": "cigs", "tag": "NEEDS", "title": "Cigarettes",
 		"body": "Machines in the ward, the tower lobby and the markets sell packs. Smoke one on foot.",
 		"rows": [[["interact"], "buy a pack"], [["smoke"], "light up / put out"]], "done": ["interact", "smoke"]},
+	{"id": "gun", "tag": "ARMS", "title": "Carrying a gun",
+		"body": "Guns come from the phone's ARMS app. Draw one outdoors; it only hurts machines.",
+		"rows": [[["gun_draw"], "draw / holster"], [["gun_next"], "next gun"]],
+		"done": ["gun_draw", "gun_next"], "delay": 2.0},
+	{"id": "shoot", "tag": "ARMS", "title": "Shooting",
+		"body": "Aim to steady the shot and zoom in. Rounds spark off anything that is not a machine.",
+		"rows": [[["gun_aim"], "aim"], [["gun_fire"], "fire"], [["gun_reload"], "reload"]],
+		"done": ["gun_fire", "gun_aim", "gun_reload"], "after": "gun"},
+	{"id": "pest", "tag": "JOBS", "title": "Pest control",
+		"body": "Feral drones nest at the site on your phone's MAP. Clear them all on foot before the night is out.",
+		"rows": [[["phone"], "phone: MAP"], [["gun_draw"], "draw a gun"], [["gun_fire"], "fire"]],
+		"done": ["gun_fire"], "delay": 1.0},
 	{"id": "computer", "tag": "HOME", "title": "The home deck",
 		"body": "Your lease and stats, contracts to choose from, poker for credits, homes for sale.",
 		"rows": [[["interact"], "sit down"]], "done": ["interact"]},
@@ -245,6 +257,14 @@ func _wanted() -> Array:
 			want.append("hungry")
 		if Game.has_parcel:
 			want.append("parcel")
+		var foot = main.world.get("foot")
+		if foot != null and not bool(player.get_meta("seated", false)):
+			if Game.pest >= 0:
+				want.append("pest")
+			if foot.drawn:
+				want.append("shoot")
+			elif not (Game.guns["owned"] as Array).is_empty() and not main.world.indoors(player.global_position):
+				want.append("gun")
 		if not bool(player.get_meta("seated", false)):
 			want.append_array(["move", "run_jump", "free_look", "phone"])
 		return want
@@ -316,6 +336,8 @@ func _process(delta: float) -> void:
 				replaying -= delta
 				if replaying <= 0.0:
 					state = "out"
+			elif learned(current):
+				state = "out"   # learned some other way while it was up (the TIPS app, another card)
 			else:
 				away = 0.0 if want.has(current) else away + delta
 				if _used(current) or read >= READ_TIME:
@@ -337,6 +359,15 @@ func _process(delta: float) -> void:
 	visible = current != ""
 	if visible:
 		queue_redraw()
+
+
+## Whether a D-pad arm is one of the named controls ("D-pad L/R" lights both side arms).
+static func _dpad_lit(arm: Vector2, names) -> bool:   # an Array or a Dictionary of names
+	match arm:
+		Vector2.UP: return names.has("D-pad up")
+		Vector2.DOWN: return names.has("D-pad down")
+		Vector2.LEFT: return names.has("D-pad left") or names.has("D-pad L/R")
+		_: return names.has("D-pad right") or names.has("D-pad L/R")
 
 
 func _used(id: String) -> bool:
@@ -552,11 +583,10 @@ func _glyph(at: Vector2, name: String, colour: Color) -> float:
 			var label := name.substr(0, 1) + ("3" if name.ends_with("click") else "")
 			_t(MONO, Vector2(at.x, mid + 4.0), label, 10, colour, HORIZONTAL_ALIGNMENT_CENTER, 22.0)
 			return 22.0
-		"D-pad up", "D-pad down", "D-pad L/R":
+		"D-pad up", "D-pad down", "D-pad L/R", "D-pad left", "D-pad right":
 			var c := Vector2(at.x + 11.0, mid)
 			for arm: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-				var lit := (arm == Vector2.UP and name == "D-pad up") or (arm == Vector2.DOWN and name == "D-pad down") \
-					or (arm.y == 0.0 and name == "D-pad L/R")
+				var lit := _dpad_lit(arm, [name])
 				var box := Rect2(c + arm * 7.0 - Vector2(3.5, 3.5), Vector2(7, 7))
 				draw_rect(box, colour if lit else CYAN_BG)
 				draw_rect(box, colour, false, 1.0)
@@ -621,8 +651,7 @@ func _pad_map(r: Rect2, t: Dictionary, done: bool) -> void:
 	stick.call(p.call(76, 52), ["R-stick", "R-stick click"])
 	var dc: Vector2 = p.call(44, 52)
 	for arm: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		var on := (arm == Vector2.UP and lit.has("D-pad up")) or (arm == Vector2.DOWN and lit.has("D-pad down")) \
-			or (arm.y == 0.0 and lit.has("D-pad L/R"))
+		var on := _dpad_lit(arm, lit)
 		var box := Rect2(dc + arm * 5.0 - Vector2(2.5, 2.5), Vector2(5, 5))
 		if on:
 			draw_rect(box, ink)
@@ -677,6 +706,11 @@ func audit() -> void:
 			problems.append("unknown tip '%s' at %s" % [n.get_meta("tip"), n.get_path()])
 		else:
 			seen[str(n.get_meta("tip"))] = int(seen.get(str(n.get_meta("tip")), 0)) + 1
+	var ids := {}
+	for t: Dictionary in TIPS:
+		if ids.has(t["id"]):
+			problems.append("tip '%s' is listed twice" % t["id"])
+		ids[t["id"]] = true
 	var was := Game.using_pad
 	for pad in [false, true]:
 		Game.using_pad = pad
