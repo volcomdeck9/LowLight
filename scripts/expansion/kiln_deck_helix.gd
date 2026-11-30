@@ -48,7 +48,7 @@ static func _outline(h: Array) -> PackedVector2Array:
 static func _core(d, h: Array, outline: PackedVector2Array, base: float, top: float, sky: bool) -> void:
 	var block: Vector2i = h[1]
 	var c := Vector2((block.x + 0.5) * Plan.KILN_PITCH, (block.y + 0.5) * Plan.KILN_PITCH)
-	var key := "kd_slab" if sky else "concrete"
+	var key := "kd_slab"
 	var n := outline.size()
 	for k in n:
 		var a := outline[k]
@@ -135,7 +135,7 @@ static func _lights(d, r: Dictionary, outline: PackedVector2Array, sky: bool) ->
 		var y := pos[k].y + 3.2
 		d.lbox("kd_white" if sky else "kd_warm", Vector3(best.x + out.x * 0.1, y, best.y + out.y * 0.1), Vector3(0.6, 0.12, 0.6),
 			d.MIDT, false, 0.0)
-		d.light_at(d.wp(Vector3(best.x + out.x * 2.0, y - 0.6, best.y + out.y * 2.0)), col, 0.8)
+		d.light_at(d.wp(Vector3(best.x + out.x * 2.0, y - 0.6, best.y + out.y * 2.0)), col, 0.5)
 
 
 ## The Midline surface of a Skyline helix's block: 1 m cells, leaving out those the helix's own deck covers while it is
