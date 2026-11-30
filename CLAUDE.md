@@ -567,8 +567,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   to the pilot and two side sections swung 15 degrees in, posts at the joints, every face leaning back 20 degrees) with
   three live screens sunk 4 cm into hooded bezels (radar, centre instruments, craft status; their middles about 28
   degrees under the line of sight, 0.6 m out), soft keys, decals from cabin.gd's sheet (switch labels, grilles, warning
-  plates), padded sills along the canopy edge, side consoles with buttons, a throttle lever and switches, and the geodesic canopy frame as real
-  struts and joints on a dome round the eye (`_ray` puts each node where the old flat frame had it on screen). Uses
+  plates), padded sills along the canopy edge, side consoles with buttons, a throttle lever and switches, and a sleek bubble-canopy frame (since
+  30 Nov evening; the geodesic frame hid too much): two thin pillars swept back at the edges of the view and one bow
+  across the top, nothing across the middle, laid out as curves in the old 320 x 240 screen layout and pushed onto a
+  dome round the eye (`_ray`). Uses
   cabin.gd's geometry helpers and textures. Lives in the craft's shell (`car.cockpit3d`); shown only in the cockpit view,
   and while it is the craft's own body meshes (the shell's MeshInstance3D children) are hidden: the centre screen's
   panel switches both. No rain is drawn in the seat view (main.gd, as for the cabins).

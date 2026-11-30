@@ -151,40 +151,45 @@ static func build(car, w, eye: Vector3, glow: Color) -> Node3D:
 				Cabin._obox(M, sw, Vector3(0.008, 0.04, 0.008))
 				Cabin._cbox([K, A, Y][i], Transform3D(sw.basis, sw * Vector3(0, 0.022, 0)), Vector3(0.016, 0.012, 0.016), 0.003)
 
-	# --- canopy frame: the geodesic pattern laid on a dome round the eye --------------------
-	# The nodes are where the old pixel-art frame had them on screen, pushed out along those view rays,
-	# so the view from the seat keeps its shape; now the struts have depth and catch the light.
-	var mid := Vector2(159.5, 178.0)
-	var outer: Array[Vector3] = []
-	var inner: Array[Vector3] = []
-	for i in 6:
-		var a := deg_to_rad(36.0 * float(i))
-		outer.append(_ray(eye, mid + Vector2(cos(a), -sin(a)) * 172.0, DOME * 1.08))
-	for i in 5:
-		var a := deg_to_rad(18.0 + 36.0 * float(i))
-		inner.append(_ray(eye, mid + Vector2(cos(a), -sin(a)) * 118.0, DOME))
-	var struts: Array = []
-	for i in 5:
-		struts.append([outer[i], outer[i + 1]])
-		struts.append([outer[i], inner[i]])
-		struts.append([outer[i + 1], inner[i]])
-		if i < 4:
-			struts.append([inner[i], inner[i + 1]])
-	struts.append([inner[0], _ray(eye, Vector2(286, 166), DOME * 0.8)])   # the inner ring's feet, down into the coaming
-	struts.append([inner[4], _ray(eye, Vector2(33, 166), DOME * 0.8)])
-	for st in struts:
-		_bar(F, E, st[0], st[1], eye, 0.026)
-	for node in inner + outer:
+	# --- canopy frame: a sleek bubble canopy ---------------------------------------------------
+	# (30 Nov, the user: the geodesic frame hid too much.) Two thin pillars swept back from the coaming at the edges
+	# of the view, and one bow across the top; nothing crosses the middle. Curves are laid out in the old 320 x 240
+	# screen layout and pushed out along those view rays onto a dome round the eye, so they frame the view exactly.
+	var curves := [
+		[Vector2(10, 172), Vector2(18, 120), Vector2(34, 66), Vector2(62, 22), Vector2(96, -8)],      # left pillar
+		[Vector2(310, 172), Vector2(302, 120), Vector2(286, 66), Vector2(258, 22), Vector2(224, -8)],  # right pillar
+		[Vector2(62, 22), Vector2(110, 6), Vector2(160, 2), Vector2(210, 6), Vector2(258, 22)],       # top bow
+	]
+	for curve in curves:
+		var pts: Array[Vector3] = []
+		for i in curve.size() - 1:   # each span split in four along a smooth (Catmull-Rom) line
+			var p0: Vector2 = curve[maxi(i - 1, 0)]
+			var p1: Vector2 = curve[i]
+			var p2: Vector2 = curve[i + 1]
+			var p3: Vector2 = curve[mini(i + 2, curve.size() - 1)]
+			for k in 4:
+				var t := float(k) / 4.0
+				pts.append(_ray(eye, 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t
+					+ (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t * t * t), DOME))
+		pts.append(_ray(eye, curve[curve.size() - 1], DOME))
+		for i in pts.size() - 1:
+			_bar(F, E, pts[i], pts[i + 1], eye, 0.018)
+	# Where the bow meets each pillar: a small slim joint with an amber pin; at the pillars' feet, a shoe on the coaming.
+	for at in [Vector2(62, 22), Vector2(258, 22)]:
+		var node := _ray(eye, at, DOME)
 		var face := (eye - node).normalized()
 		var xf := Transform3D(Basis.looking_at(-face, Vector3.UP), node)
-		Cabin._cbox(F, xf, Vector3(0.06, 0.06, 0.035), 0.014)
-		Cabin._cbox(A, Transform3D(xf.basis, node + face * 0.019), Vector3(0.022, 0.022, 0.004), 0.004)
-	# A lamp on the top bar.
-	var lamp := (outer[2] + outer[3]) / 2.0
+		Cabin._cbox(F, xf, Vector3(0.04, 0.04, 0.025), 0.01)
+		Cabin._cbox(A, Transform3D(xf.basis, node + face * 0.014), Vector3(0.012, 0.012, 0.003), 0.003)
+	for at in [Vector2(10, 172), Vector2(310, 172)]:
+		var foot := _ray(eye, at, DOME)
+		Cabin._cbox(F, Cabin._xf(foot + Vector3(0, -0.01, 0)), Vector3(0.06, 0.03, 0.08), 0.01)
+	# A slim lamp on the bow.
+	var lamp := _ray(eye, Vector2(160, 2), DOME)
 	var lf := (eye - lamp).normalized()
-	var lxf := Transform3D(Basis.looking_at(-lf, Vector3.UP), lamp + lf * 0.02)
-	Cabin._cbox(F, lxf, Vector3(0.11, 0.04, 0.03), 0.01)
-	Cabin._cbox(A, Transform3D(lxf.basis, lamp + lf * 0.037), Vector3(0.09, 0.022, 0.006), 0.005)
+	var lxf := Transform3D(Basis.looking_at(-lf, Vector3.UP), lamp + lf * 0.012)
+	Cabin._cbox(F, lxf, Vector3(0.09, 0.022, 0.02), 0.006)
+	Cabin._cbox(A, Transform3D(lxf.basis, lamp + lf * 0.023), Vector3(0.075, 0.01, 0.004), 0.003)
 
 	for k in parts:
 		var st: SurfaceTool = parts[k][1]
