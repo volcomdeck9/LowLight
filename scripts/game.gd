@@ -92,7 +92,7 @@ func _ready() -> void:
 ## action in prompts. Actions without a "key" are pad-only (the right stick looks around).
 const BINDINGS := {
 	"move_forward": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0], [JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
-	"move_back": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0], [JOY_AXIS_TRIGGER_LEFT, 1.0]]},
+	"move_back": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},   # stick only: LT does not walk backwards (the user's call, 30 Nov)
 	"move_left": {"key": KEY_A, "pad": [[JOY_AXIS_LEFT_X, -1.0]]},
 	# Ground vehicles and HOVER: gas and brake/reverse on the triggers only, so the left stick
 	# just steers (the user's call, 30 Nov). Walking keeps move_forward / move_back.
