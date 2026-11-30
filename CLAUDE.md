@@ -573,6 +573,12 @@ Nothing sampled or copied from a game, film or song unless the user supplies it.
   the sea": the Heights are land too.
 
 ## Testing without a screen
+Hangs (binding): read a tool's top comment before running it (`tools/layout_dump.gd` needs `OUT=<file>` and the scene
+path). Give every Godot run its own `timeout` (import, headless test, render: 300 s; layout dump 400 s), one long run
+per command. Under `-s` a script error does not quit, it hangs: grep the output for "SCRIPT ERROR|Parse Error|Compile
+Error" and stop on a hit; test scripts call `quit()` on every path, and load main.tscn in `_process`, not `_init` (the
+autoload is not ready there). Runs over 2 minutes go in the background writing to a file; if the file stops growing for
+2 minutes, kill Godot and fix the cause. Renders one at a time (two at once can crash). One retry, then another method.
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames (`LOWLIGHT_FRAMES=n` to change that) and quits. `LOWLIGHT_RES="320,240"` sets the 3D
 view's size and `LOWLIGHT_TEX=64` brings back the old 64x64 textures (`LOWLIGHT_TEX=256` paints the repainted ones at 256) (and removes the street ironwork), for before/after pictures.
