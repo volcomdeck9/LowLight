@@ -101,9 +101,23 @@ func setup(who, hud: Node) -> void:
 func _finish_setup() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	# The furniture stalls keep the spots they had when the doors stood out on the pavement: those old door spots
+	# are held while the stalls are found, then let go, so the stalls do not move. The doors then go into walls.
+	for id in order:
+		var old := _pavement_spot(places[id]["spec"]["door"])
+		if not old.is_empty():
+			_taken.append(Vector2(old["door"].x, old["door"].z))
+	var stalls := {"market": _shop_spot("market")}
+	if not stalls["market"].is_empty():
+		_taken.append(Vector2(stalls["market"]["door"].x, stalls["market"]["door"].z))
+	stalls["crown"] = _shop_spot("crown")
+	_taken.clear()
+	for k in stalls:
+		if not stalls[k].is_empty():
+			_taken.append(Vector2(stalls[k]["door"].x, stalls[k]["door"].z))
 	for id in order:
 		_place_door(places[id])
-	_place_shops()
+	_place_shops(stalls)
 	var shot := OS.get_environment("LOWLIGHT_HOME")
 	if shot != "" and places.has(shot):
 		_debug_enter(shot)
@@ -399,17 +413,9 @@ func make_home(id: String) -> void:
 
 func _place_door(home: Dictionary) -> void:
 	var spec: Dictionary = home["spec"]
-	var door: Dictionary = spec["door"]
-	var spot := {}
-	var kind := str(door.get("kind", "zone"))
-	if kind == "deck":
-		spot = _deck_spot()
-	elif kind == "heights":
-		spot = _heights_spot(int(door.get("n", 0)))
-	else:
-		spot = _zone_spot(door)
+	var spot := _wall_door(spec["door"])
 	if spot.is_empty():
-		push_error("Housing: no clear door for %s" % str(spec["id"]))
+		push_error("Housing: no wall for the door of %s" % str(spec["id"]))
 		home["exit"] = w.spawn_point
 		home["exit_yaw"] = 0.0
 		home["door_ok"] = false
@@ -417,21 +423,44 @@ func _place_door(home: Dictionary) -> void:
 	home["exit"] = spot["stand"]
 	home["exit_yaw"] = spot["yaw"]
 	home["door_ok"] = true
-	var thin_x: bool = str(spot["axis"]) == "x"
-	var rng := RandomNumberGenerator.new()
-	rng.seed = str(spec["id"]).hash()
+	home["door_spot"] = spot
+	_build_door(spec, spot)
+	_taken.append(Vector2(spot["door"].x, spot["door"].z))
+	if spot.has("bay"):
+		_used_bays.append(spot["bay"])
+
+
+## The door itself, built in its own frame (a pivot at the foot of the doorway on the wall, +Z out of the wall) so
+## a wall at any angle takes it: a painted steel leaf let into the wall, its frame (doors.gd) standing out as far as
+## the ground floor's piers, the lit bar in the home's colour, a canopy over it, and steps up to it where the
+## building's floor is above the ground in front.
+func _build_door(spec: Dictionary, spot: Dictionary) -> void:
 	var trim: Color = spec["look"]["trim"]
-	# A real door (doors.gd): a painted steel leaf in a frame, a lit bar in the home's colour over it, a canopy.
 	var amb := Vector3(0.5, 0.46, 0.55)
 	var mat: ShaderMaterial = w.mat(Doors.leaf("flat", trim), w.face_uv(1, 1))
 	mat.set_shader_parameter("ambient", amb)
 	var metal: ShaderMaterial = w.mat(Doors.steel(), w.face_uv(1, 2))
 	metal.set_shader_parameter("ambient", amb)
 	var lamp: ShaderMaterial = w.mat(Doors.white(), w.face_uv(1, 1), trim.lightened(0.2), 1.0)
-	var foot: Vector3 = spot["door"] - Vector3(0, 1.2, 0)
-	var size := Vector3(0.14, 2.1, 1.02) if thin_x else Vector3(1.02, 2.1, 0.14)
-	var body: Node3D = w.box(foot + Vector3(0, 1.05, 0), size, mat, true)
-	Doors.frame(func(at: Vector3, dims: Vector3, m) -> void: w.box(at, dims, m, false), metal, lamp, foot, thin_x, 1.02, 2.1, 0.42, 0.165, 0.3)
+	var pivot := Node3D.new()
+	pivot.name = "HomeDoor_%s" % str(spec["id"])
+	w.add_child(pivot)
+	pivot.global_transform = Transform3D(Basis(Vector3.UP, float(spot["yaw"])), spot["foot"])
+	var body: Node3D = w.box(Vector3(0, 1.05, DOOR_IN), Vector3(1.02, 2.1, 0.14), mat, true, pivot)
+	Doors.frame(func(at: Vector3, dims: Vector3, m) -> void: w.box(at, dims, m, false, pivot), metal, lamp,
+		Vector3(0, 0, DOOR_IN), false, 1.02, 2.1, FRAME_DEPTH, 0.165, 0.3)
+	var canopy: float = spot["canopy"]
+	if canopy > 0.0:
+		w.box(Vector3(0, canopy, 0.35), Vector3(1.5, 0.08, 0.7), metal, false, pivot)
+	var lift: float = spot["lift"]
+	if lift > STEP_FROM:
+		var count := ceili(lift / 0.3)
+		var rise := lift / float(count)
+		for i in count:
+			var deep := DOOR_IN + FRAME_DEPTH / 2.0 + 0.34 * float(i + 1)
+			var top := -rise * float(i)
+			var bottom := -lift - 0.3
+			w.box(Vector3(0, (top + bottom) / 2.0, deep / 2.0), Vector3(1.4, top - bottom, deep), metal, true, pivot)
 	var id := str(spec["id"])
 	body.set_meta("tip", "home_door")
 	body.set_meta("prompt", func() -> String:
@@ -440,10 +469,384 @@ func _place_door(home: Dictionary) -> void:
 		return "E: View %s (%d cr)" % [str(spec["name"]), int(spec["price"])]
 	)
 	body.set_meta("action", func() -> void: enter(id))
-	var lip: Vector3 = spot["door"] + Vector3(0, 1.35, 0)
-	var awning := Vector3(1.5, 0.08, 0.7) if thin_x else Vector3(0.7, 0.08, 1.5)
-	w.box(lip, awning, metal, false)
-	_taken.append(Vector2(spot["door"].x, spot["door"].z))
+
+
+## Where a listing's door goes: into a wall of a building in its zone and block (the n-th block of the zone, the
+## face and the offset along it it names, as near as the walls allow), on the Crown deck, or at the Heights village.
+## Found at run time, so changes to the city do not strand a door; no random numbers.
+func _wall_door(door: Dictionary) -> Dictionary:
+	var kind := str(door.get("kind", "zone"))
+	if kind == "deck":
+		var deck := _deck_wall()
+		return deck if not deck.is_empty() else _bay_door({"zone": "core", "n": 0, "face": "s", "along": 0.0})
+	if kind == "heights":
+		var hill := _heights_wall(int(door.get("n", 0)))
+		return hill if not hill.is_empty() else _bay_door({"zone": "ward", "n": 6, "face": "n", "along": float(door.get("n", 0))})
+	return _bay_door(door)
+
+
+## The door as it was before 30 Nov, free-standing on the pavement: only used to hold the furniture stalls where
+## they were (see _finish_setup).
+func _pavement_spot(door: Dictionary) -> Dictionary:
+	var kind := str(door.get("kind", "zone"))
+	if kind == "deck":
+		return _deck_spot()
+	if kind == "heights":
+		return _heights_spot(int(door.get("n", 0)))
+	return _zone_spot(door)
+
+
+## A street door in the zone's n-th block, else the next block of the zone that has a wall to spare.
+func _bay_door(door: Dictionary) -> Dictionary:
+	var cells := _cells(str(door.get("zone", "ward")))
+	if cells.is_empty():
+		return {}
+	var named: Vector2i = cells[int(door.get("n", 0)) % cells.size()]
+	# The named block first, then the zone's others, nearest first.
+	var near := cells.duplicate()
+	near.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da := (a - named).length_squared()
+		var db := (b - named).length_squared()
+		if da != db:
+			return da < db
+		return a.x * 40 + a.y < b.x * 40 + b.y)
+	for cell: Vector2i in near:
+		var spot := _bay_spot(cell, str(door.get("face", "s")), float(door.get("along", 0.0)))
+		if spot.is_empty():
+			spot = _cell_wall_spot(cell, str(door.get("face", "s")), float(door.get("along", 0.0)))
+		if not spot.is_empty():
+			return spot
+	return {}
+
+
+const DOOR_IN := 0.04        # the leaf's middle stands this far out of the wall (its back is let into it)
+const FRAME_DEPTH := 0.3     # so the frame stands 0.19 out, as far as groundfloor.gd's piers
+const STAND_OUT := 1.4       # where the player comes out, in front of the wall
+const CLEAR_OUT := 2.8       # nothing solid this far straight out from a door
+const STEP_FROM := 0.25      # a doorway higher than this over the ground in front gets solid steps
+## Ground-floor bays, best first for a door: those that already have a single door (ours covers it), then a lobby,
+## then a shuttered one (blank otherwise: rank 4). A noodle bar's counter would run into the door: never there. An
+## awning or canopy over the bay counts against it.
+const BAY_RANK := {"stairs": 0, "closed": 1, "shop": 2, "boutique": 2, "clinic": 2, "capsule": 2, "loading": 2,
+	"lobby": 3, "shutter": 4, "half": 5, "noodle": -1}
+const FACE_N := {"n": Vector3(0, 0, -1), "s": Vector3(0, 0, 1), "e": Vector3(1, 0, 0), "w": Vector3(-1, 0, 0)}
+
+var _used_bays: Array = []
+var _bay_cells := {}         # Vector2i -> [bay] from groundfloor.gd's record (island and ward)
+var _bays_read := false
+
+
+## groundfloor.gd's bays by the block in front of them.
+func _bays_in(cell: Vector2i) -> Array:
+	if not _bays_read:
+		_bays_read = true
+		var all: Array = []
+		if w.island != null and w.island.get("gf") != null:
+			all.append_array(w.island.gf.bays)
+		if w.has_meta("gf_ward_bays"):
+			all.append_array(w.get_meta("gf_ward_bays"))
+		for rec: Dictionary in all:
+			var at: Vector2i = w.cell_at(rec["o"] + rec["n"] * 0.5)
+			if not _bay_cells.has(at):
+				_bay_cells[at] = []
+			_bay_cells[at].append(rec)
+	return _bay_cells.get(cell, [])
+
+
+func _bay_spot(cell: Vector2i, face: String, along: float) -> Dictionary:
+	var fn: Vector3 = FACE_N.get(face, FACE_N["s"])
+	var tangent := Vector3(1, 0, 0) if face == "n" or face == "s" else Vector3(0, 0, 1)
+	var centre := Vector3(w.block_centre(cell.x), 0.0, w.block_centre(cell.y))
+	var aim: Vector3 = centre + fn * 8.0 + tangent * along
+	var ranked: Array = []
+	for rec: Dictionary in _bays_in(cell):
+		if _used_bays.has(rec):
+			continue
+		var rank := int(BAY_RANK.get(str(rec["name"]), 4))
+		if rank < 0:
+			continue
+		var cost := float(rank) * 2.0
+		if rec["n"].dot(fn) < 0.9:
+			cost += 6.0
+		cost += {"": 0.0, "pict": 1.0, "awning": 7.0, "canopy": 7.0}[str(rec["over"])]
+		var mid: Vector3 = rec["o"] + rec["t"] * ((float(rec["b0"]) + float(rec["b1"])) / 2.0)
+		cost += mid.distance_to(aim) * 0.1
+		ranked.append([cost, mid.x, mid.z, rec])
+	ranked.sort_custom(func(a: Array, b: Array) -> bool:
+		if a[0] != b[0]:
+			return a[0] < b[0]
+		if a[1] != b[1]:
+			return a[1] < b[1]
+		return a[2] < b[2])
+	for r in ranked:
+		var spot := _spot_in_bay(r[3], cell)
+		if not spot.is_empty():
+			return spot
+	return {}
+
+
+## A door in one ground-floor bay: over the bay's own door if it has a single one, else in its middle.
+func _spot_in_bay(rec: Dictionary, cell: Vector2i) -> Dictionary:
+	var b0: float = rec["b0"]
+	var b1: float = rec["b1"]
+	var d0: float = rec["d0"]
+	var d1: float = rec["d1"]
+	var room: Vector2 = rec["room"]
+	if room.x < 0.4 or room.y < 0.65:
+		return {}                     # something stands close in front of this bay
+	var a := (b0 + b1) / 2.0
+	if d1 - d0 > 0.8 and d1 - d0 < 1.3:
+		a = (d0 + d1) / 2.0
+	if a - 0.68 < b0 + 0.05 or a + 0.68 > b1 - 0.05:
+		return {}
+	var h: float = rec["h"]
+	var top_in := h - 0.55 if h >= 2.55 else h       # under the fascia
+	var foot_y := 0.06 + (0.12 if rec["step"] else 0.0)
+	if top_in < foot_y + 2.44:
+		return {}
+	var canopy := minf(foot_y + 2.55, top_in - 0.1) - foot_y
+	if canopy < 2.44:
+		canopy = 0.0
+	var wall: Vector3 = rec["o"] + rec["t"] * a
+	var spot := _wall_spot(Vector3(wall.x, foot_y, wall.z), rec["n"], canopy, _kerb_room(wall, rec["n"], cell))
+	if not spot.is_empty():
+		spot["bay"] = rec
+	return spot
+
+
+## Room for the player between a wall at street level and the kerb (or an avenue's carriageway).
+func _kerb_room(wall: Vector3, n: Vector3, cell: Vector2i) -> float:
+	var centre := Vector3(w.block_centre(cell.x), 0.0, w.block_centre(cell.y))
+	var room := 9.7 - (wall - centre).dot(n)
+	var av = w.island.get("avenues") if w.island != null else null
+	if av != null and av.owns(cell):
+		for d in [0.6, 1.0, 1.4]:
+			var p: Vector3 = wall + n * d
+			if av.road(Vector2(p.x, p.z)) < 0.8:
+				room = minf(room, d - 0.4)
+				break
+	return room
+
+
+## Fallback where the ground floors left nothing (a market block, LOWLIGHT_GF=off): a wall found by rays from the
+## block's edge in, along the named face first.
+func _cell_wall_spot(cell: Vector2i, face: String, along: float) -> Dictionary:
+	var centre := Vector3(w.block_centre(cell.x), 0.0, w.block_centre(cell.y))
+	var faces: Array[String] = [face]
+	for f in ["n", "s", "e", "w"]:
+		if f != face:
+			faces.append(f)
+	for f in faces:
+		var fn: Vector3 = FACE_N[f]
+		var tangent := Vector3(1, 0, 0) if f == "n" or f == "s" else Vector3(0, 0, 1)
+		for step in [0.0, 2.4, -2.4, 4.8, -4.8, 7.2, -7.2]:
+			var from: Vector3 = centre + fn * 9.6 + tangent * clampf(along + float(step), -8.0, 8.0) + Vector3(0, 1.4, 0)
+			var hit := _ray(from, from - fn * 6.0)
+			if hit.is_empty() or hit.normal.dot(fn) < 0.98:
+				continue
+			var wall := Vector3(hit.position.x, 0.06, hit.position.z)
+			var spot := _wall_spot(wall, fn, 2.55, _kerb_room(wall, fn, cell))
+			if not spot.is_empty():
+				return spot
+	return {}
+
+
+## The Crown deck: a tower wall beside a raised street, the player's spot on the walkway, clear of the carriageway.
+func _deck_wall() -> Dictionary:
+	var upper = w.island.upper if w.island != null else null
+	if upper == null:
+		return {}
+	var pts: Array[Vector3] = []
+	for x in [112.0, 140.0, 168.0]:
+		var z := 88.0
+		while z < 176.0:
+			pts.append(Vector3(x, 13.4, z))
+			z += 3.5
+	for z in [112.0, 140.0, 168.0]:
+		var x := 96.0
+		while x < 200.0:
+			pts.append(Vector3(x, 13.4, z))
+			x += 3.5
+	var deck: float = upper.DECK
+	for p in pts:
+		if not upper.on_deck(Vector3(p.x, deck + 0.15, p.z)):
+			continue
+		for dir in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+			var hit := _ray(p, p + dir * 10.0)
+			if hit.is_empty() or hit.normal.dot(-dir) < 0.98:
+				continue
+			var n: Vector3 = -dir
+			var wall := Vector3(hit.position.x, deck, hit.position.z)
+			var stand: Vector3 = wall + n * STAND_OUT
+			if not upper.on_deck(Vector3(stand.x, deck + 0.15, stand.z)) or not _deck_walkway(upper, stand):
+				continue
+			var spot := _wall_spot(wall, n, 2.55, STAND_OUT)
+			if not spot.is_empty():
+				return spot
+	return {}
+
+
+## Off the deck's carriageways: ROAD either side of a raised street's line (both lines at a crossing).
+func _deck_walkway(upper, p: Vector3) -> bool:
+	var kind := str(upper.tiles.get(upper.tile_of(p), ""))
+	var lx := roundf((p.x + 56.0) / 28.0) * 28.0 - 56.0
+	var lz := roundf((p.z + 56.0) / 28.0) * 28.0 - 56.0
+	var near_x: bool = absf(p.x - lx) < upper.ROAD + 0.6
+	var near_z: bool = absf(p.z - lz) < upper.ROAD + 0.6
+	if kind == "crossing":
+		return not near_x and not near_z
+	if kind == "street":
+		var t: Vector2i = upper.tile_of(p)
+		return not (near_z if t.x % 2 == 1 else near_x)
+	return true
+
+
+## The Heights: a wall of one of the village's houses on stilts, the nearest to a point that moves with n. Their
+## floors stand above the slope, so these doors get steps.
+func _heights_wall(n: int) -> Dictionary:
+	var heights = w.heights
+	if heights == null:
+		return {}
+	var base := Vector3(-330.0 - float(n) * 22.0, 0, -220.0 - float(n) * 14.0)
+	var pts: Array = []
+	for dz in range(-60, 61, 2):
+		for dx in range(-50, 51, 2):
+			pts.append(base + Vector3(dx, 0, dz))
+	pts.sort_custom(func(a: Vector3, b: Vector3) -> bool:
+		var da := a.distance_squared_to(base)
+		var db := b.distance_squared_to(base)
+		if da != db:
+			return da < db
+		return a.x < b.x if a.x != b.x else a.z < b.z)
+	for p: Vector3 in pts:
+		var gy: float = heights.land_at(p)
+		if is_nan(gy) or gy < 1.5:
+			continue
+		for dir in [Vector3(-1, 0, 0), Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 0, 1)]:
+			var from := Vector3(p.x, gy + 2.2, p.z)
+			var hit := _ray(from, from + dir * 2.6)
+			if hit.is_empty() or absf(hit.normal.y) > 0.1 or hit.normal.dot(-dir) < 0.9:
+				continue
+			var nrm := Vector3(hit.normal.x, 0, hit.normal.z).normalized()
+			# The wall's bottom: the house's floor.
+			var foot_y := NAN
+			var y := gy - 0.4
+			while y < gy + 2.2:
+				var q := _ray(Vector3(p.x, y, p.z), Vector3(p.x, y, p.z) + dir * 2.6)
+				if not q.is_empty() and q.normal.dot(nrm) > 0.98 and absf((q.position - hit.position).dot(nrm)) < 0.05:
+					foot_y = y
+					break
+				y += 0.05
+			if is_nan(foot_y):
+				continue
+			var wall := Vector3(hit.position.x, foot_y, hit.position.z)
+			if _taken.any(func(q: Vector2) -> bool: return q.distance_to(Vector2(wall.x, wall.z)) < 12.0):
+				continue                  # one door to a house
+			var spot := _wall_spot(wall, nrm, 2.55, 3.0)
+			if not spot.is_empty():
+				return spot
+	return {}
+
+
+## A door at `wall` (the foot of the doorway, on the wall's face) in a wall facing `n`, if the wall is really there
+## (solid, flat and tall round the doorway, nothing hung in front of it), and the player's spot in front is open,
+## floored and in reach. `room` caps how far out that spot may go (the kerb). `canopy`: its height over the foot,
+## 0 for none. The spot is snapped to the wall's real face.
+func _wall_spot(wall: Vector3, n: Vector3, canopy: float, room: float) -> Dictionary:
+	n = Vector3(n.x, 0, n.z).normalized()
+	var t := Vector3.UP.cross(n)
+	var face := NAN
+	for h in [0.3, 1.0, 1.9, 2.6]:
+		for s in [-0.6, 0.0, 0.6]:
+			var from: Vector3 = wall + n * 0.8 + t * s + Vector3(0, h, 0)
+			var hit := _ray(from, from - n * 1.5)
+			if hit.is_empty() or hit.normal.dot(n) < 0.98:
+				return {}
+			var d: float = (hit.position - wall).dot(n)
+			if is_nan(face):
+				face = d
+			elif absf(d - face) > 0.06:
+				return {}
+	if absf(face) > 0.35:
+		return {}
+	var foot: Vector3 = wall + n * face
+	# Something above the doorway, on the wall or under the eaves, would cut the frame or the canopy.
+	var above: Vector3 = foot + n * 0.6 + Vector3(0, 2.5, 0)
+	if not _ray(above, above + n * 0.8).is_empty() or not _ray(above, above - n * 0.55).is_empty():
+		return {}
+	# The ground in front, steps if the doorway is above it.
+	var probe: Vector3 = foot + n * 1.0
+	var down := _ray(probe + Vector3(0, 1.0, 0), probe + Vector3(0, -3.0, 0))
+	if down.is_empty() or down.normal.y < 0.8:
+		return {}
+	var lift: float = foot.y - down.position.y
+	if lift < -0.3 or lift > 1.0:
+		return {}
+	lift = maxf(lift, 0.0)
+	var steps := ceili(lift / 0.3) if lift > STEP_FROM else 0
+	var out := minf(maxf(STAND_OUT, DOOR_IN + FRAME_DEPTH / 2.0 + 0.34 * float(steps) + 0.55), room)
+	if out < 1.0 or out < DOOR_IN + FRAME_DEPTH / 2.0 + 0.34 * float(steps) + 0.4:
+		return {}
+	var stand: Vector3 = foot + n * out
+	var floor_hit := _ray(stand + Vector3(0, 1.2, 0), stand + Vector3(0, -3.0, 0))
+	if floor_hit.is_empty() or floor_hit.normal.y < 0.8:
+		return {}
+	stand.y = floor_hit.position.y + 0.12
+	if _crowded(foot) or _crowded(stand):
+		return {}
+	if w.roads != null and w.roads.blocks_street(stand):
+		return {}
+	if _solid(stand + Vector3(0, 0.85, 0)) or _solid(stand + Vector3(0, 1.5, 0)):
+		return {}
+	# Nothing between the player's spot and the door, at the knee and the chest.
+	for h in [0.5, 1.2]:
+		var to: Vector3 = foot + n * 0.3 + Vector3(0, maxf(h, 0.5 + lift), 0)
+		if not _ray(stand + Vector3(0, h, 0), to).is_empty():
+			return {}
+	# A clear way out: no lamp post or column straight in front of the doorway (posts that are not solid too).
+	for side in [-0.55, -0.2, 0.2, 0.55]:
+		var from: Vector3 = foot + n * 0.3 + t * side + Vector3(0, 1.2 + lift, 0)
+		if not _ray(from, from + n * CLEAR_OUT).is_empty():
+			return {}
+	for post: Vector3 in _lamp_posts():
+		if absf(post.y - foot.y) > 3.0:
+			continue
+		var rel := Vector3(post.x - foot.x, 0, post.z - foot.z)
+		if rel.dot(n) > -0.2 and rel.dot(n) < CLEAR_OUT + 0.3 and absf(rel.dot(t)) < 1.0:
+			return {}
+	var thin_x := absf(n.x) > absf(n.z)
+	return {"door": foot + Vector3(0, 1.25, 0), "foot": foot, "n": n, "stand": stand, "yaw": atan2(n.x, n.z),
+		"axis": "x" if thin_x else "z", "canopy": canopy, "lift": lift}
+
+
+var _posts: Array = []
+var _posts_read := false
+
+
+## Street lamp posts, solid or not: the island's (1.6 m in from their light, as groundfloor.gd finds them) and the
+## ward's (groundfloor.gd reads them back from detail.gd).
+func _lamp_posts() -> Array:
+	if _posts_read:
+		return _posts
+	_posts_read = true
+	if w.has_meta("gf_ward_posts"):
+		_posts.append_array(w.get_meta("gf_ward_posts"))
+	var isl = w.island
+	if isl != null:
+		for p: Vector3 in isl.lights_pos:
+			if not is_equal_approx(p.y, 4.2):
+				continue
+			var cell: Vector2i = w.cell_at(p)
+			var off := p - Vector3(w.block_centre(cell.x), p.y, w.block_centre(cell.y))
+			var out := Vector3(signf(off.x), 0, 0) if absf(off.x) > absf(off.z) else Vector3(0, 0, signf(off.z))
+			var foot := p - out * 1.6
+			_posts.append(Vector3(foot.x, 0.0, foot.z))
+	return _posts
+
+
+func _ray(from: Vector3, to: Vector3) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	return w.get_world_3d().direct_space_state.intersect_ray(q)
 
 
 func _zone_spot(door: Dictionary) -> Dictionary:
@@ -2096,14 +2499,14 @@ func _windows(home: Dictionary) -> void:
 			child.position.y = (1.0 - u) * 0.7 - 0.35
 
 
-func _place_shops() -> void:
+func _place_shops(spots := {}) -> void:
 	_ensure_stock()
-	var market := _shop_spot("market")
+	var market: Dictionary = spots["market"] if spots.has("market") else _shop_spot("market")
 	if not market.is_empty():
 		_make_kiosk("market", "CURIO STALL", market)
 	else:
 		push_error("Housing: no spot for the market shop")
-	var crown := _shop_spot("crown")
+	var crown: Dictionary = spots["crown"] if spots.has("crown") else _shop_spot("crown")
 	if not crown.is_empty():
 		_make_kiosk("crown", "CROWN CURIOS", crown)
 	else:
