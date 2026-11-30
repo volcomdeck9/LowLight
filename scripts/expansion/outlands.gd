@@ -13,6 +13,8 @@ extends Node3D
 ## Districts own their RNG (never world.rng or the island's) so adding one moves nothing else.
 
 const Saltflats := preload("res://scripts/expansion/saltflats.gd")
+const Kiln := preload("res://scripts/expansion/kiln.gd")
+const KilnDecks := preload("res://scripts/expansion/kiln_decks.gd")
 
 var w
 var districts: Array = []
@@ -26,7 +28,7 @@ func plan(world) -> void:
 
 
 func _make() -> void:
-	for script in [Saltflats]:
+	for script in [Saltflats, Kiln, KilnDecks]:
 		var d: Node3D = script.new()
 		add_child(d)
 		districts.append(d)
@@ -67,7 +69,8 @@ func covers(p: Vector3) -> bool:
 
 
 func safe_at(p: Vector3) -> bool:
+	# Stacked districts (Kiln's ground and its decks) share a footprint: safe if any that covers p says so.
 	for d in districts:
-		if d.covers(p):
-			return d.safe_at(p)
+		if d.covers(p) and d.safe_at(p):
+			return true
 	return false
