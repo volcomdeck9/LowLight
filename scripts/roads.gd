@@ -57,6 +57,7 @@ const STRADDLE_CLEAR := 1.5  # legs stand this far clear of the edge (barrier in
 const STREET_PAD := 3.5      # and this far beyond a district street's carriageway (its kerb strip and some)
 const Heights := preload("res://scripts/heights.gd")
 const Highways := preload("res://scripts/expansion/highways.gd")
+const KilnRoutes := preload("res://scripts/expansion/kiln_routes.gd")
 const Plan := preload("res://scripts/expansion/plan.gd")
 
 # Made by rounding a polygon's corners (radii 115 to 260 m; the harbour bridge is the straight
@@ -209,7 +210,7 @@ static func all() -> Array:
 		_legacy(Heights.road()),   # the causeway off the ring and the switchback up the Heights
 		Heights.channel(),    # the flood channel down the Heights' valley
 		Heights.dam_road(),   # across the top of the Heights' dam
-	] + Highways.routes()     # the east bridge, the Knot and their ramps (expansion/highways.gd)
+	] + Highways.routes() + KilnRoutes.routes()   # the east bridge, the Knot and their ramps (expansion/highways.gd); Kiln's helix ramps (kiln_routes.gd)
 
 
 static func _legacy(spec: Dictionary) -> Dictionary:
