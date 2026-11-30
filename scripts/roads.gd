@@ -15,6 +15,12 @@ extends Node3D
 ## once the island's materials and light pool exist.
 ##
 ## Cars are tuned for grades up to about 10% (see car.gd): keep slopes under that.
+##
+## The ring was rebuilt as a 3+3 highway on 30 Nov 2026 (the world expansion). The slip roads
+## and the Heights causeway that join it keep their old line up to where they come near the new
+## ring (`_splice`): they are planned against the old ring (LEGACY_RING) exactly as before, and
+## only their last stretch is drawn again to meet the new one, so nothing on the ground moves.
+## The new highways (scripts/expansion/highways.gd) use `diverge`, `grade` and the lane layout.
 
 const SAMPLE := 3.0          # metres between cross-sections
 const SEGMENT := 24          # cross-sections per mesh and collision chunk
@@ -41,7 +47,39 @@ const EXTEND := 3            # sections of raised deck graded flush beyond each 
 const TAPER := 3             # sections over which the sink eases to nothing beside raised deck
 const MIN_RUN := 4           # graded runs shorter than this are left raised
 const RIM := 1.5             # width of the coping along the top of a banked channel
+const VCURVE := 40.0         # a "grade" route rounds each change of grade over this length
+const SPLICE_MARGIN := 3.0   # an old slip road keeps its line until its edge comes this close to the new ring's
+const SPLICE_LEAD := 6       # sections handed back before that, so the redrawn tail has room to bend
+const BENT_HALF := 7.0       # decks wider than twice this stand on two columns, not one
+const PIER := 1.8            # column size
+const STRADDLE_REACH := 22.0 # how far out a straddling bent may set its legs beyond the deck's edge
+const STRADDLE_CLEAR := 1.5  # legs stand this far clear of the edge (barrier included) of a deck below
 const Heights := preload("res://scripts/heights.gd")
+const Highways := preload("res://scripts/expansion/highways.gd")
+const Plan := preload("res://scripts/expansion/plan.gd")
+
+const RING_POINTS := [
+	Vector3(-100, 14, -236), Vector3(0, 14, -241), Vector3(100, 14, -240), Vector3(168, 14, -226),
+	Vector3(205, 14, -157), Vector3(242, 14, -90), Vector3(280, 14, -24), Vector3(296, 14, 50),
+	Vector3(297, 14, 120), Vector3(284, 14, 196), Vector3(242, 14, 248), Vector3(172, 14, 264),
+	Vector3(60, 14, 263), Vector3(-20, 14, 270), Vector3(-72, 14, 294), Vector3(-126, 14, 282),
+	Vector3(-180, 14, 245), Vector3(-230, 14, 200), Vector3(-262, 14, 132), Vector3(-262, 14, 40),
+	Vector3(-240, 14, -40), Vector3(-226, 14, -110), Vector3(-192, 14, -176), Vector3(-150, 14, -218),
+]
+
+## The ring as it was until 30 Nov 2026: 11 m, 2+2 lanes, about 20 m off the coast. Planned only
+## so the routes that joined it (`legacy`) keep their old line exactly (see `_splice`); never built.
+const LEGACY_RING := {
+	"name": "ring", "width": 11.0, "closed": true, "lanes": 4,
+	"points": [
+		Vector3(-100, 14, -224), Vector3(0, 14, -228), Vector3(100, 14, -228), Vector3(160, 14, -218),
+		Vector3(196.7, 14, -152), Vector3(233.3, 14, -86), Vector3(270, 14, -20), Vector3(282, 14, 50),
+		Vector3(282, 14, 120), Vector3(268, 14, 190), Vector3(230, 14, 236), Vector3(170, 14, 250),
+		Vector3(60, 14, 250), Vector3(-20, 14, 256), Vector3(-70, 14, 280), Vector3(-120, 14, 268),
+		Vector3(-170, 14, 232), Vector3(-218, 14, 190), Vector3(-248, 14, 130), Vector3(-250, 14, 40),
+		Vector3(-246, 14, -50), Vector3(-230, 14, -110), Vector3(-190, 14, -170), Vector3(-150, 14, -208),
+	],
+}
 
 
 ## The route table.
@@ -56,7 +94,18 @@ const Heights := preload("res://scripts/heights.gd")
 ##          foot meets the street flush.
 ## merge:   name of an earlier route this one runs into. The last point is moved beside
 ##          that route's nearest edge, then the deck runs alongside it and tapers to
-##          nothing over MERGE_LENGTH; the barriers between the two are left out.
+##          nothing over MERGE_LENGTH (or `taper`); the barriers between the two are left out.
+## diverge: the mirror of merge: name of an earlier route this one leaves. The first point is
+##          moved beside that route's nearest edge; before it the deck grows out of that edge
+##          from nothing over `taper` metres, running alongside; then it peels away.
+## taper:   metres a merge or diverge runs alongside (default MERGE_LENGTH).
+## grade:   heights from the control points' y (NAN: no say), straight in distance between
+##          them and rounded over VCURVE at each change of grade; where the route runs
+##          alongside another (merge, diverge) it takes that route's height exactly.
+## lane_w:  lane width; with it the lanes are laid out from the middle (a `median` gap, default
+##          0, split by two solid lines) and the rest of the width is the verge outside the edge
+##          lines. Without it the lanes share the width evenly (the slip roads).
+## legacy:  the route joined the old ring: planned against LEGACY_RING, then spliced onto the new one.
 ## pylons:  metres between supports (0: none)
 ## lamps:   metres between street lamps, which alternate sides (0: none)
 ## light:   "cool" or "warm" lamps
@@ -83,23 +132,17 @@ const Heights := preload("res://scripts/heights.gd")
 static func all() -> Array:
 	return [
 		{
-			"name": "ring", "width": 11.0, "closed": true, "lanes": 4,
-			"pylons": 25.0, "lamps": 24.0, "light": "cool", "neon": 1, "bank": 6.5,
-			# Clockwise from the north-west, about 20 m off the coast; the straight from
-			# (160, -218) to (270, -20) is the harbour bridge.
-			"points": [
-				Vector3(-100, 14, -224), Vector3(0, 14, -228), Vector3(100, 14, -228), Vector3(160, 14, -218),
-				Vector3(196.7, 14, -152), Vector3(233.3, 14, -86), Vector3(270, 14, -20), Vector3(282, 14, 50),
-				Vector3(282, 14, 120), Vector3(268, 14, 190), Vector3(230, 14, 236), Vector3(170, 14, 250),
-				Vector3(60, 14, 250), Vector3(-20, 14, 256), Vector3(-70, 14, 280), Vector3(-120, 14, 268),
-				Vector3(-170, 14, 232), Vector3(-218, 14, 190), Vector3(-248, 14, 130), Vector3(-250, 14, 40),
-				Vector3(-246, 14, -50), Vector3(-230, 14, -110), Vector3(-190, 14, -170), Vector3(-150, 14, -208),
-			],
-			"towers": [Vector2(196.7, -152), Vector2(233.3, -86)],
+			# 3+3 lanes (plan.gd HW_WIDTH, HW_LANES), clockwise from the north-west, about 25 m off the
+			# coast; long sweeping bends. The straight from (166, -228) to (280, -24) is the harbour
+			# bridge. The east bridge to the Saltflats leaves the east side (highways.gd).
+			"name": "ring", "width": Plan.HW_WIDTH, "closed": true, "lanes": Plan.HW_LANES, "lane_w": 3.5, "median": 1.0,
+			"pylons": 30.0, "lamps": 30.0, "light": "cool", "neon": 1, "bank": 7.0,
+			"points": RING_POINTS,
+			"towers": [Vector2(205.0, -157.0), Vector2(242.0, -90.0)],
 		},
 		{
 			# Up the street at x = 56, out over the water, west along the north shore.
-			"name": "north ramp", "width": 8.0, "lanes": 2, "climb": true, "merge": "ring",
+			"name": "north ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring",
 			"pylons": 25.0, "lamps": 24.0, "light": "warm", "neon": 2,
 			"points": [
 				Vector3(56, -0.08, -146), Vector3(56, 0, -168), Vector3(54, 0, -188), Vector3(44, 0, -203),
@@ -108,7 +151,7 @@ static func all() -> Array:
 		},
 		{
 			# Out of the street at z = -112 across the harbour, joining south of the bridge.
-			"name": "harbour ramp", "width": 8.0, "lanes": 2, "climb": true, "merge": "ring",
+			"name": "harbour ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring",
 			"pylons": 25.0, "lamps": 24.0, "light": "warm", "neon": 2,
 			"points": [
 				Vector3(144, -0.08, -112), Vector3(172, 0, -112), Vector3(196, 0, -108), Vector3(212, 0, -96),
@@ -118,7 +161,7 @@ static func all() -> Array:
 		},
 		{
 			# Down the street at x = 140, then west along the south shore.
-			"name": "south ramp", "width": 8.0, "lanes": 2, "climb": true, "merge": "ring",
+			"name": "south ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring",
 			"pylons": 25.0, "lamps": 24.0, "light": "warm", "neon": 2,
 			"points": [
 				Vector3(140, -0.08, 198), Vector3(140, 0, 206), Vector3(140, 0, 216), Vector3(138.5, 0, 223.7),
@@ -128,7 +171,7 @@ static func all() -> Array:
 		},
 		{
 			# Out of the street at z = -56, then south along the west shore.
-			"name": "west ramp", "width": 8.0, "lanes": 2, "climb": true, "merge": "ring",
+			"name": "west ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring",
 			"pylons": 25.0, "lamps": 24.0, "light": "warm", "neon": 2,
 			"points": [
 				Vector3(-172, -0.08, -56), Vector3(-190, 0, -56), Vector3(-202, 0, -52), Vector3(-210, 0, -42),
@@ -149,10 +192,15 @@ static func all() -> Array:
 			"pylons": 25.0, "lamps": 24.0, "light": "cool", "neon": 1,
 			"points": [Vector3(-47, -0.08, 168), Vector3(105, 12, 168)],
 		},
-		Heights.road(),       # the causeway off the ring and the switchback up the Heights
+		_legacy(Heights.road()),   # the causeway off the ring and the switchback up the Heights
 		Heights.channel(),    # the flood channel down the Heights' valley
 		Heights.dam_road(),   # across the top of the Heights' dam
-	]
+	] + Highways.routes()     # the east bridge, the Knot and their ramps (expansion/highways.gd)
+
+
+static func _legacy(spec: Dictionary) -> Dictionary:
+	spec["legacy"] = true
+	return spec
 
 
 var w                        # the world
@@ -161,14 +209,16 @@ var routes: Array = []       # one Dictionary per route, see _plan_route
 var grid := {}               # Vector2i -> Array of [route index, cross-section index]
 var segments: Array = []     # {"batches", "faces", "body", "mats", "centre"}
 var keep_clear: Array[Callable] = []   # more places (Vector3 -> bool) where nothing is parked: avenues.gd's islands and park
+var legacy := {}             # the old ring, planned for _splice only
 
 
 # --- planning: geometry only ------------------------------------------------------
 
 func plan(world) -> void:
 	w = world
+	legacy = _plan_route(LEGACY_RING)
 	for spec in all():
-		routes.append(_plan_route(spec))
+		routes.append(_splice(spec) if spec.get("legacy", false) else _plan_route(spec))
 	for r in routes:
 		_bank(r)
 	for i in routes.size():
@@ -177,6 +227,8 @@ func plan(world) -> void:
 		_find_openings(i)
 	for r in routes:
 		_bare(r)
+	for i in routes.size():
+		_plan_pylons(i)
 
 
 func route(route_name: String) -> Dictionary:
@@ -194,7 +246,8 @@ func _next(r: Dictionary, k: int) -> int:
 	return 0 if r["closed"] else -1
 
 
-func _plan_route(spec: Dictionary) -> Dictionary:
+## Plans one route. `target` stands in for the route named by `merge` (the old ring, for _splice).
+func _plan_route(spec: Dictionary, target := {}) -> Dictionary:
 	var pts: Array[Vector3] = []
 	for p in spec["points"]:
 		pts.append(p)
@@ -204,26 +257,59 @@ func _plan_route(spec: Dictionary) -> Dictionary:
 	if spec.has("widths"):
 		for i in pts.size():
 			widths[i] = spec["widths"][i]
+	var own := 0                        # first control point of the route's own (after a diverge's run)
+	if spec.has("diverge"):
+		own = _add_diverge(spec, pts, widths)
 	var top := pts.size() - 1           # control point where a climb levels out
 	if spec.has("merge"):
-		top = _add_merge(spec, pts, widths)
+		top = _add_merge(spec, pts, widths, target)
 	var climb: bool = spec.get("climb", false)
+	var graded: bool = spec.get("grade", false)
 	var y0 := pts[0].y
 	var y1 := pts[top].y
+	var heights: Array[float] = []
 	if climb:
 		# Level the points the climb replaces, so they do not bend the curve beyond it.
 		for i in top:
 			pts[i].y = y1
+	if graded:
+		# Heights come from the profile; the curve itself is laid out flat, so distances are level ones.
+		for i in pts.size():
+			heights.append(pts[i].y)
+			pts[i].y = 0.0
 	var closed: bool = spec.get("closed", false)
 	var line := _spline(pts, widths, closed)
 	var pos: PackedVector3Array = line["pos"]
-	var width: PackedFloat32Array = line["width"]
 	var dist: PackedFloat32Array = line["s"]
 	if climb:
 		var s_top: float = (line["at"] as PackedFloat32Array)[top]
 		for k in pos.size():
 			if dist[k] <= s_top:
 				pos[k].y = y0 + (y1 - y0) * _ease(dist[k] / s_top, minf(EASE / s_top, 0.5))
+	if graded:
+		_profile(spec, pts, heights, line, own, top if spec.has("merge") else -1)
+	var r := _finish(spec, pos, line["width"], dist, closed)
+	var at: PackedFloat32Array = line["at"]
+	if spec.has("merge"):
+		r["top_s"] = at[top]
+	# The runs alongside another route are level across, like that route there; so are the ends
+	# where another route carries on (`flat_ends`: [start, end]).
+	var flat: PackedByteArray = r["flat"]
+	var ends: Array = spec.get("flat_ends", [false, false])
+	var n := pos.size()
+	for k in n:
+		if spec.has("diverge") and dist[k] <= at[own] + BANK_TAPER:
+			flat[k] = 1
+		if spec.has("merge") and dist[k] >= at[top] - BANK_TAPER:
+			flat[k] = 1
+		if (ends[0] and k <= MERGE_FLAT) or (ends[1] and k >= n - 1 - MERGE_FLAT):
+			flat[k] = 1
+	r["flat"] = flat
+	return r
+
+
+## The rest of a planned route from its sections: right vectors, half widths and the arrays filled later.
+func _finish(spec: Dictionary, pos: PackedVector3Array, width: PackedFloat32Array, dist: PackedFloat32Array, closed: bool) -> Dictionary:
 	var right := PackedVector3Array()
 	var half := PackedFloat32Array()
 	var n := pos.size()
@@ -240,37 +326,289 @@ func _plan_route(spec: Dictionary) -> Dictionary:
 	var step := dist[1] - dist[0]       # the sections are evenly spaced along the line
 	return {"name": spec["name"], "spec": spec, "closed": closed, "pos": pos, "right": right,
 		"half": half, "s": dist, "open": PackedByteArray(), "flat": flat, "tilt": tilt,
-		"step": step, "length": step * (n if closed else n - 1), "graded": PackedByteArray(flat), "bare": PackedByteArray(flat)}
+		"step": step, "length": step * (n if closed else n - 1), "graded": PackedByteArray(flat), "bare": PackedByteArray(flat),
+		"pylons": []}
 
 
 ## Replaces the last control point with a run of points alongside the route
 ## being joined, tapering to nothing. Returns the index where the merge starts.
-func _add_merge(spec: Dictionary, pts: Array[Vector3], widths: Array[float]) -> int:
-	var target := route(spec["merge"])
+func _add_merge(spec: Dictionary, pts: Array[Vector3], widths: Array[float], target := {}) -> int:
+	if target.is_empty():
+		target = route(spec["merge"])
 	var tpos: PackedVector3Array = target["pos"]
 	var tright: PackedVector3Array = target["right"]
 	var thalf: PackedFloat32Array = target["half"]
 	var last := pts[pts.size() - 1]
-	var k := _nearest(target, last)
+	var level: bool = not spec.get("legacy", false)    # the old routes keep their old arithmetic exactly
+	if level:
+		last.y = tpos[0].y if is_nan(last.y) else last.y
+	var k := _nearest_level(target, last) if level else _nearest(target, last)
 	var side := signf((last - tpos[k]).dot(tright[k]))
 	var heading := last - pts[pts.size() - 2]
+	if level:
+		heading = Vector3(last.x - pts[pts.size() - 2].x, 0.0, last.z - pts[pts.size() - 2].z)
 	var along := Vector3(tright[k].z, 0.0, -tright[k].x)
 	var step := 1 if heading.dot(along) > 0.0 else -1
 	pts.pop_back()
 	widths.pop_back()
 	var top := pts.size()
-	var count := int(MERGE_LENGTH / SAMPLE)
+	var count := int(float(spec.get("taper", MERGE_LENGTH)) / SAMPLE)
 	var flat: PackedByteArray = target["flat"]
 	for m in range(-MERGE_FLAT, count + MERGE_FLAT + 1):
-		flat[posmod(k + step * m, tpos.size())] = 1
+		flat[_wrap(target, k + step * m)] = 1
 	target["flat"] = flat
 	var width: float = spec["width"]
 	for m in count + 1:
-		var kk := posmod(k + step * m, tpos.size())
+		var kk := _wrap(target, k + step * m)
 		var wm := width * (1.0 - float(m) / float(count))
 		pts.append(tpos[kk] + tright[kk] * side * (thalf[kk] + wm / 2.0 - OVERLAP))
 		widths.append(wm)
 	return top
+
+
+## The mirror of _add_merge: replaces the first control point with a run alongside the route
+## being left, growing from nothing to full width. Returns the index of the run's last point.
+func _add_diverge(spec: Dictionary, pts: Array[Vector3], widths: Array[float]) -> int:
+	var target := route(spec["diverge"])
+	var tpos: PackedVector3Array = target["pos"]
+	var tright: PackedVector3Array = target["right"]
+	var thalf: PackedFloat32Array = target["half"]
+	var first := Vector3(pts[0].x, 0.0, pts[0].z)
+	var k := _nearest_level(target, first)
+	var side := signf((first - tpos[k]).dot(tright[k]))
+	var heading := Vector3(pts[1].x, 0.0, pts[1].z) - first
+	var along := Vector3(tright[k].z, 0.0, -tright[k].x)
+	var step := 1 if heading.dot(along) > 0.0 else -1
+	pts.pop_front()
+	widths.pop_front()
+	var count := int(float(spec.get("taper", MERGE_LENGTH)) / SAMPLE)
+	var flat: PackedByteArray = target["flat"]
+	for m in range(-MERGE_FLAT, count + MERGE_FLAT + 1):
+		flat[_wrap(target, k - step * m)] = 1
+	target["flat"] = flat
+	var width: float = spec["width"]
+	var run: Array[Vector3] = []
+	var run_w: Array[float] = []
+	for m in range(count, -1, -1):
+		var kk := _wrap(target, k - step * m)
+		var wm := width * (1.0 - float(m) / float(count))
+		run.append(tpos[kk] + tright[kk] * side * (thalf[kk] + wm / 2.0 - OVERLAP))
+		run_w.append(wm)
+	for i in run.size():
+		pts.insert(i, run[i])
+		widths.insert(i, run_w[i])
+	return count
+
+
+## Section index k on route r, wrapped round a closed route, held to the ends of an open one.
+func _wrap(r: Dictionary, k: int) -> int:
+	var n: int = (r["pos"] as PackedVector3Array).size()
+	return posmod(k, n) if r["closed"] else clampi(k, 0, n - 1)
+
+
+## Heights for a "grade" route: straight between the control points that give one (anchors),
+## rounded over VCURVE (a moving average, which turns each corner of the profile into a
+## parabola), flat beyond the end anchors. Where the route runs alongside another (the diverge
+## run before `own`, the merge run after `top`) it takes that route's height exactly, and the
+## difference that makes where the run ends fades out over VCURVE, so there is no step.
+func _profile(spec: Dictionary, pts: Array[Vector3], heights: Array[float], line: Dictionary, own: int, top: int) -> void:
+	var pos: PackedVector3Array = line["pos"]
+	var dist: PackedFloat32Array = line["s"]
+	var at: PackedFloat32Array = line["at"]
+	var n := pos.size()
+	var div: Dictionary = route(spec["diverge"]) if spec.has("diverge") else {}
+	var mer: Dictionary = route(spec["merge"]) if spec.has("merge") else {}
+	var a_s: Array[float] = []
+	var a_y: Array[float] = []
+	for i in pts.size():
+		var y := NAN
+		if not div.is_empty() and i == own:
+			y = _height_on(div, pts[i])
+		elif not mer.is_empty() and i == top:
+			y = _height_on(mer, pts[i])
+		elif (div.is_empty() or i > own) and (mer.is_empty() or i < top):
+			y = heights[i]
+		if not is_nan(y):
+			a_s.append(at[i])
+			a_y.append(y)
+	var lin := PackedFloat32Array()
+	lin.resize(n)
+	var j := 0
+	for k in n:
+		var s := dist[k]
+		while j < a_s.size() - 2 and a_s[j + 1] < s:
+			j += 1
+		if s <= a_s[0]:
+			lin[k] = a_y[0]
+		elif s >= a_s[a_s.size() - 1]:
+			lin[k] = a_y[a_y.size() - 1]
+		else:
+			lin[k] = lerpf(a_y[j], a_y[j + 1], (s - a_s[j]) / maxf(a_s[j + 1] - a_s[j], 0.001))
+	var step := dist[1] - dist[0]
+	var m := maxi(1, roundi(float(spec.get("vcurve", VCURVE)) / 2.0 / step))
+	for k in n:
+		var sum := 0.0
+		for d in range(-m, m + 1):
+			sum += lin[clampi(k + d, 0, n - 1)]
+		pos[k].y = sum / float(2 * m + 1)
+	if not div.is_empty():
+		var end := 0
+		while end < n - 1 and dist[end + 1] <= at[own]:
+			end += 1
+		var smooth := pos[end].y
+		for k in end + 1:
+			pos[k].y = _height_on(div, pos[k])
+		var err := pos[end].y - smooth
+		for k in range(end + 1, n):
+			pos[k].y += err * maxf(0.0, 1.0 - (dist[k] - dist[end]) / VCURVE)
+	if not mer.is_empty():
+		var start := n - 1
+		while start > 0 and dist[start - 1] >= at[top]:
+			start -= 1
+		var smooth := pos[start].y
+		for k in range(start, n):
+			pos[k].y = _height_on(mer, pos[k])
+		var err := pos[start].y - smooth
+		for k in start:
+			pos[k].y += err * maxf(0.0, 1.0 - (dist[start] - dist[k]) / VCURVE)
+
+
+## Height of route r's centre line nearest p (its sections, straight between them).
+func _height_on(r: Dictionary, p: Vector3) -> float:
+	var pos: PackedVector3Array = r["pos"]
+	var k := _nearest_level(r, p)
+	var best := pos[k].y
+	var best_d := INF
+	for nk in [_wrap(r, k - 1), _wrap(r, k + 1)]:
+		if nk == k:
+			continue
+		var a := pos[k]
+		var b: Vector3 = pos[nk]
+		var ab := Vector2(b.x - a.x, b.z - a.z)
+		var t := clampf(Vector2(p.x - a.x, p.z - a.z).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		var c := a.lerp(b, t)
+		var d := Vector2(p.x - c.x, p.z - c.z).length()
+		if d < best_d:
+			best_d = d
+			best = c.y
+	return best
+
+
+## A route that joined the old ring: planned against it exactly as before (so every section
+## on the ground, at the seawall and on the Heights stays where it was), then cut where it
+## first comes near the new ring (less SPLICE_LEAD) and given a new tail: a curve from there,
+## its height eased from the old one to the ring's, into a merge run beside the new ring.
+func _splice(spec: Dictionary) -> Dictionary:
+	var old := _plan_route(spec, legacy)
+	var ring := route(spec["merge"])
+	var pos: PackedVector3Array = old["pos"]
+	var half: PackedFloat32Array = old["half"]
+	var dist: PackedFloat32Array = old["s"]
+	var step: float = old["step"]
+	var top := 0                         # the old merge run's first section
+	var anchor_s: float = old["top_s"]
+	while top < pos.size() - 1 and dist[top] < anchor_s:
+		top += 1
+	var cut := top
+	var hint := 0
+	for k in top + 1:
+		hint = nearest_section(ring, pos[k], hint)
+		if _gap_to(ring, hint, pos[k], half[k]) < SPLICE_MARGIN:
+			cut = k
+			break
+	cut = clampi(cut - SPLICE_LEAD, 9, top)
+	# The new tail: three old sections to set its direction, then the merge run beside the new ring.
+	var pts: Array[Vector3] = [pos[cut - 8], pos[cut - 4], pos[cut]]
+	var widths: Array[float] = [half[cut - 8] * 2.0, half[cut - 4] * 2.0, half[cut] * 2.0]
+	var raw: Array = spec["points"]
+	var spec2 := spec.duplicate()
+	var own: Array[Vector3] = [pos[cut], raw[raw.size() - 1]]
+	var own_w: Array[float] = [half[cut] * 2.0, spec["width"]]
+	spec2["width"] = spec["width"]
+	var mtop := _add_merge(spec2, own, own_w, ring)
+	for i in range(mtop, own.size()):
+		pts.append(own[i])
+		widths.append(own_w[i])
+	for i in pts.size():
+		pts[i].y = 0.0
+	var line := _spline(pts, widths, false)
+	var lpos: PackedVector3Array = line["pos"]
+	var lw: PackedFloat32Array = line["width"]
+	var ls: PackedFloat32Array = line["s"]
+	var at: PackedFloat32Array = line["at"]
+	# Resample the tail from the cut at the old spacing (the very last interval may be short).
+	var s0 := at[2]
+	var total := ls[ls.size() - 1]
+	var out_pos := PackedVector3Array()
+	var out_w := PackedFloat32Array()
+	var out_s := PackedFloat32Array()
+	for k in cut + 1:
+		out_pos.append(pos[k])
+		out_w.append(half[k] * 2.0)
+		out_s.append(dist[k])
+	var u := s0 + step
+	var j := 0
+	while true:
+		var last := u >= total - step * 0.35
+		var s := total if last else u
+		while j < ls.size() - 2 and ls[j + 1] < s:
+			j += 1
+		var f := clampf((s - ls[j]) / maxf(ls[j + 1] - ls[j], 0.0001), 0.0, 1.0)
+		out_pos.append(lpos[j].lerp(lpos[j + 1], f))
+		out_w.append(lerpf(lw[j], lw[j + 1], f))
+		out_s.append(dist[cut] + s - s0)
+		if last:
+			break
+		u += step
+	# Heights: a cubic from the old height and grade at the cut to the ring's height, level,
+	# where the merge run starts; the run itself takes the ring's height.
+	var y0 := pos[cut].y
+	var g0 := (pos[cut].y - pos[cut - 1].y) / Vector2(pos[cut].x - pos[cut - 1].x, pos[cut].z - pos[cut - 1].z).length()
+	var run_s := dist[cut] + at[3] - s0
+	var y1 := _height_on(ring, pts[3])
+	var length := run_s - dist[cut]
+	for k in range(cut + 1, out_pos.size()):
+		if out_s[k] >= run_s:
+			out_pos[k].y = _height_on(ring, out_pos[k])
+			continue
+		var t := (out_s[k] - dist[cut]) / length
+		var t2 := t * t
+		var t3 := t2 * t
+		out_pos[k].y = (2.0 * t3 - 3.0 * t2 + 1.0) * y0 + (t3 - 2.0 * t2 + t) * length * g0 + (-2.0 * t3 + 3.0 * t2) * y1
+	var r := _finish(spec, out_pos, out_w, out_s, false)
+	r["step"] = step
+	r["length"] = out_s[out_s.size() - 1]
+	r["splice"] = cut
+	return r
+
+
+## Level gap between a deck of half width `h` centred at p and route r's deck (barriers counted).
+func _gap_to(r: Dictionary, k: int, p: Vector3, h: float) -> float:
+	var pos: PackedVector3Array = r["pos"]
+	var best := INF
+	for nk in [_wrap(r, k - 1), _wrap(r, k + 1)]:
+		if nk == k:
+			continue
+		var a := pos[k]
+		var b: Vector3 = pos[nk]
+		var ab := Vector2(b.x - a.x, b.z - a.z)
+		var t := clampf(Vector2(p.x - a.x, p.z - a.z).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		var c := a.lerp(b, t)
+		best = minf(best, Vector2(p.x - c.x, p.z - c.z).length())
+	return best - (r["half"] as PackedFloat32Array)[k] - h - 2.0 * BARRIER_W
+
+
+## The section of r nearest p in plan (heights left out).
+func _nearest_level(r: Dictionary, p: Vector3) -> int:
+	var pos: PackedVector3Array = r["pos"]
+	var best := 0
+	var best_d := INF
+	for k in pos.size():
+		var d := Vector2(pos[k].x - p.x, pos[k].z - p.z).length_squared()
+		if d < best_d:
+			best_d = d
+			best = k
+	return best
 
 
 func _nearest(r: Dictionary, p: Vector3) -> int:
@@ -691,12 +1029,12 @@ func _build_segment(r: Dictionary, from: int, to: int) -> void:
 		var nk := _next(r, k)
 		if nk >= 0:
 			_deck(seg, r, k, nk)
-		var spacing: float = spec.get("pylons", 0.0)
-		if spacing > 0.0 and k > 0 and floori(dist[k] / spacing) != floori(dist[k - 1] / spacing):
-			_pylon(seg, r, k)
-		spacing = spec.get("lamps", 0.0)
+		var spacing: float = spec.get("lamps", 0.0)
 		if spacing > 0.0 and k > 0 and floori(dist[k] / spacing) != floori(dist[k - 1] / spacing):
 			_lamp(seg, r, k, 1.0 if floori(dist[k] / spacing) % 2 == 0 else -1.0)
+	for bent in r["pylons"]:
+		if bent["k"] >= from and bent["k"] < to:
+			_pylon(seg, r, bent)
 	for t in spec.get("towers", []):
 		var k := _nearest(r, Vector3(t.x, 0.0, t.y))
 		if k >= from and k < to:
@@ -839,8 +1177,12 @@ func _markings(seg: Dictionary, r: Dictionary, k: int, nk: int, v: Array) -> voi
 	var open: PackedByteArray = r["open"]
 	if minf(half[k], half[nk]) < 1.5:
 		return
-	var lanes: int = r["spec"].get("lanes", 2)
+	var spec: Dictionary = r["spec"]
+	var lanes: int = spec.get("lanes", 2)
 	var lines: Array = []                 # [fraction across from -1 to 1, solid]
+	if spec.has("lane_w"):
+		_laid_markings(seg, r, k, nk, v)
+		return
 	for j in range(1, lanes):
 		var f := -1.0 + 2.0 * float(j) / float(lanes)
 		lines.append([f, lanes >= 4 and j == lanes / 2])
@@ -856,6 +1198,62 @@ func _markings(seg: Dictionary, r: Dictionary, k: int, nk: int, v: Array) -> voi
 		var o1 := f * half[nk] - inset
 		var q: Array[Vector3] = [_at(r, k, o0 - 0.08, 0.02), _at(r, nk, o1 - 0.08, 0.02), _at(r, nk, o1 + 0.08, 0.02), _at(r, k, o0 + 0.08, 0.02)]
 		_quad(seg, "marking", q, _wall_uv(v, 0.0, 0.16), Vector3.UP)
+
+
+## Offsets from the centre line (metres, right positive) of each lane's middle, for a route
+## with a lane layout (`lane_w`); the slip roads share their width evenly. Left half first.
+static func lane_offsets(spec: Dictionary) -> Array[float]:
+	var lanes: int = spec.get("lanes", 2)
+	var out: Array[float] = []
+	if not spec.has("lane_w"):
+		var half: float = float(spec["width"]) / 2.0
+		for j in lanes:
+			out.append(((2.0 * j + 1.0) / float(lanes) - 1.0) * half)
+		return out
+	var lw: float = spec["lane_w"]
+	var mid: float = float(spec.get("median", 0.0)) / 2.0
+	var each := lanes / 2
+	for j in lanes:
+		if j < each:
+			out.append(-(mid + (float(each - j) - 0.5) * lw))
+		else:
+			out.append(mid + (float(j - each) + 0.5) * lw)
+	return out
+
+
+## Lines for a laid-out route: dashed between lanes, two solid lines either side of the median,
+## solid edge lines at the outer lanes' edges. Each line is where the layout puts it; where the
+## deck is narrower (a merge or diverge tapering, a lane dropped) a line that no longer fits ends.
+func _laid_markings(seg: Dictionary, r: Dictionary, k: int, nk: int, v: Array) -> void:
+	var half: PackedFloat32Array = r["half"]
+	var open: PackedByteArray = r["open"]
+	var spec: Dictionary = r["spec"]
+	var lw: float = spec["lane_w"]
+	var mid: float = float(spec.get("median", 0.0)) / 2.0
+	var each: int = int(spec.get("lanes", 2)) / 2
+	var lines: Array = []                 # [offset, solid, side bit or -1]
+	if mid > 0.15:
+		lines.append([mid - 0.12, true, -1])
+		lines.append([-(mid - 0.12), true, -1])
+	else:
+		lines.append([0.0, true, -1])
+	for j in range(1, each):
+		lines.append([mid + j * lw, false, -1])
+		lines.append([-(mid + j * lw), false, -1])
+	lines.append([mid + each * lw, true, 0])
+	lines.append([-(mid + each * lw), true, 1])
+	for line in lines:
+		var o: float = line[0]
+		var side: int = line[2]
+		if side >= 0 and ((open[k] & (1 << side)) != 0 or (open[nk] & (1 << side)) != 0):
+			continue
+		if not line[1] and k % 3 != 0:
+			continue                          # dashes: 3 m painted, 6 m clear
+		var room := minf(half[k], half[nk]) - 0.3
+		if absf(o) > room:
+			continue
+		var q: Array[Vector3] = [_at(r, k, o - 0.09, 0.02), _at(r, nk, o - 0.09, 0.02), _at(r, nk, o + 0.09, 0.02), _at(r, k, o + 0.09, 0.02)]
+		_quad(seg, "marking", q, _wall_uv(v, 0.0, 0.18), Vector3.UP)
 
 
 ## One stretch of a banked channel ("banks"): a flat floor, solid banks rising each side
@@ -986,8 +1384,108 @@ func _solid_box(seg: Dictionary, centre: Vector3, axes: Basis, size: Vector3) ->
 	seg["body"].add_child(cs)
 
 
-## A column from the sea bed (or street) to a crosshead under the deck.
-func _pylon(seg: Dictionary, r: Dictionary, k: int) -> void:
+## Where route i's supports stand, worked out once the decks are planned (so other plans can
+## keep clear of them: `pylon_spots`). Every `pylons` metres a bent: one column under a narrow
+## deck, two under a wide one, and a crosshead. Where a lower deck runs under the spot the bent
+## straddles it: its legs step out along the crosshead to stand clear of that deck on both
+## sides (up to STRADDLE_REACH beyond the edge), or the bent is left out.
+func _plan_pylons(i: int) -> void:
+	var r: Dictionary = routes[i]
+	var spacing: float = r["spec"].get("pylons", 0.0)
+	if spacing <= 0.0:
+		return
+	var pos: PackedVector3Array = r["pos"]
+	var right: PackedVector3Array = r["right"]
+	var half: PackedFloat32Array = r["half"]
+	var dist: PackedFloat32Array = r["s"]
+	var out: Array = []
+	for k in range(1, pos.size()):
+		if floori(dist[k] / spacing) == floori(dist[k - 1] / spacing):
+			continue
+		var p := pos[k]
+		if half[k] < 1.5 or p.y - SLAB < 0.0:
+			continue
+		var legs: Array = [0.0] if half[k] <= BENT_HALF else [-0.45 * half[k], 0.45 * half[k]]
+		var blocked := false
+		for o in legs:
+			blocked = blocked or _under(p + right[k] * o, p.y, i)
+		var straddle := false
+		if blocked:
+			var reach := half[k] + STRADDLE_REACH
+			var lo := INF
+			var hi := -INF
+			var o := -reach
+			while o <= reach:
+				if _under(p + right[k] * o, p.y, i):
+					lo = minf(lo, o)
+					hi = maxf(hi, o)
+				o += 0.5
+			var left := lo - PIER / 2.0 - 0.5
+			var right_leg := hi + PIER / 2.0 + 0.5
+			if left < -reach or right_leg > reach or _under(p + right[k] * left, p.y, i) or _under(p + right[k] * right_leg, p.y, i):
+				continue
+			legs = [left, right_leg]
+			straddle = true
+		out.append({"k": k, "legs": legs, "straddle": straddle})
+	r["pylons"] = out
+
+
+## True if some other deck, lower than `top` by more than a slab and a crosshead, covers the
+## point p (its edge and barrier plus STRADDLE_CLEAR counted), so no column may stand there.
+func _under(p: Vector3, top: float, skip: int) -> bool:
+	for hit in grid.get(Vector2i(floori(p.x / HASH), floori(p.z / HASH)), []):
+		var i: int = hit[0]
+		if i == skip:
+			continue
+		var r: Dictionary = routes[i]
+		var k: int = hit[1]
+		var nk := _next(r, k)
+		var pos: PackedVector3Array = r["pos"]
+		var a := pos[k]
+		var b := pos[nk]
+		var ab := Vector2(b.x - a.x, b.z - a.z)
+		var t := Vector2(p.x - a.x, p.z - a.z).dot(ab) / maxf(ab.length_squared(), 0.0001)
+		if t < -0.2 or t > 1.2:
+			continue
+		t = clampf(t, 0.0, 1.0)
+		var c := a.lerp(b, t)
+		var half := lerpf((r["half"] as PackedFloat32Array)[k], (r["half"] as PackedFloat32Array)[nk], t)
+		if half < 0.05:
+			continue
+		var across := absf(Vector2(p.x - c.x, p.z - c.z).dot(Vector2(-ab.y, ab.x).normalized()))
+		if across <= half + BARRIER_W + STRADDLE_CLEAR + PIER / 2.0 and c.y < top - 2.5:
+			return true
+	return false
+
+
+## Every support of every route as [Vector2 (x, z), radius]: the columns of the bents and the
+## legs of the cable-stayed towers. Ready after plan(); for the districts, to keep clear of them.
+## (Bents whose deck turns out to lie on graded ground are not built and not listed.)
+func pylon_spots() -> Array:
+	var out: Array = []
+	for r in routes:
+		var pos: PackedVector3Array = r["pos"]
+		var right: PackedVector3Array = r["right"]
+		var graded: PackedByteArray = r["graded"]
+		for bent in r["pylons"]:
+			var k: int = bent["k"]
+			if graded[k] == 1 or pos[k].y < SKIRT:
+				continue
+			for o in bent["legs"]:
+				var at: Vector3 = pos[k] + right[k] * float(o)
+				out.append([Vector2(at.x, at.z), PIER * 0.75 + 0.5])
+		for t in r["spec"].get("towers", []):
+			var k := _nearest(r, Vector3(t.x, 0.0, t.y))
+			var off: float = (r["half"] as PackedFloat32Array)[k] + BARRIER_W + 1.6
+			for s in [-1.0, 1.0]:
+				var at: Vector3 = pos[k] + right[k] * s * off
+				out.append([Vector2(at.x, at.z), 2.0])
+	return out
+
+
+## A bent: columns from the sea bed (or street) to a crosshead under the deck.
+func _pylon(seg: Dictionary, r: Dictionary, bent: Dictionary) -> void:
+	var k: int = bent["k"]
 	var p: Vector3 = (r["pos"] as PackedVector3Array)[k]
 	var ground: float = (r["ground"] as PackedFloat32Array)[k]
 	var half: float = (r["half"] as PackedFloat32Array)[k]
@@ -995,13 +1493,32 @@ func _pylon(seg: Dictionary, r: Dictionary, k: int) -> void:
 	if under - ground < SKIRT - SLAB or half < 1.5:
 		return
 	var axes := _frame(r, k)
-	var cap := 0.9
-	var low := ground - 0.6
-	var tall := under - cap - low
-	var size := Vector3(1.8 if half > 4.5 else 1.2, tall, 1.2)
-	_obox(seg, "concrete", Vector3(p.x, low + tall / 2.0, p.z), axes, size)
-	_solid_box(seg, Vector3(p.x, low + tall / 2.0, p.z), axes, size)
-	_obox(seg, "concrete", Vector3(p.x, under - cap / 2.0, p.z), _deck_frame(r, k), Vector3(2.0 * half, cap, 1.6), true)
+	var legs: Array = bent["legs"]
+	var cap := 0.9 if legs.size() == 1 else 1.3
+	var top := under - cap
+	for o in legs:
+		var at: Vector3 = p + axes.x * float(o)
+		var lg: float = w.terrain_at(at) if w != null else NAN
+		var low: float = (island.SEA_Y if is_nan(lg) else lg) - 0.6
+		if graded_at(r, k):
+			low = ground - 0.6
+		var tall: float = top - float(o) * (r["tilt"] as PackedFloat32Array)[k] - low
+		if tall < 0.5:
+			continue
+		var size := Vector3(1.8 if half > 4.5 else 1.2, tall, 1.2) if legs.size() == 1 else Vector3(PIER, tall, PIER)
+		_obox(seg, "concrete", Vector3(at.x, low + tall / 2.0, at.z), axes, size)
+		_solid_box(seg, Vector3(at.x, low + tall / 2.0, at.z), axes, size)
+	var lo := minf(-half, float(legs[0]) - PIER / 2.0 - 0.4)
+	var hi := maxf(half, float(legs[legs.size() - 1]) + PIER / 2.0 + 0.4)
+	var mid := (lo + hi) / 2.0
+	var centre := _at(r, k, mid, -SLAB - cap / 2.0)
+	_obox(seg, "concrete", centre, _deck_frame(r, k), Vector3(hi - lo, cap, 1.6), true)
+	if bent["straddle"]:
+		_solid_box(seg, centre, _deck_frame(r, k), Vector3(hi - lo, cap, 1.6))
+
+
+func graded_at(r: Dictionary, k: int) -> bool:
+	return (r["graded"] as PackedByteArray)[k] == 1
 
 
 ## A street lamp standing on the barrier on side `s`, leaning out over the road.

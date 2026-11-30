@@ -116,6 +116,9 @@ func _ready() -> void:
 	var ring_traffic := Traffic.new()
 	ring_traffic.setup(self, "ring")
 	add_child(ring_traffic)
+	var through_traffic := Traffic.new()     # the east bridge and the arterial on to the Saltflats
+	through_traffic.setup(self, Roads.Highways.THROUGH)
+	add_child(through_traffic)
 	_spawn_roommate()
 	make_offers()
 	combat = Combat.new()
