@@ -54,6 +54,7 @@ const BENT_HALF := 7.0       # decks wider than twice this stand on two columns,
 const PIER := 1.8            # column size
 const STRADDLE_REACH := 22.0 # how far out a straddling bent may set its legs beyond the deck's edge
 const STRADDLE_CLEAR := 1.5  # legs stand this far clear of the edge (barrier included) of a deck below
+const STREET_PAD := 3.5      # and this far beyond a district street's carriageway (its kerb strip and some)
 const Heights := preload("res://scripts/heights.gd")
 const Highways := preload("res://scripts/expansion/highways.gd")
 const Plan := preload("res://scripts/expansion/plan.gd")
@@ -223,6 +224,7 @@ var grid := {}               # Vector2i -> Array of [route index, cross-section 
 var segments: Array = []     # {"batches", "faces", "body", "mats", "centre"}
 var keep_clear: Array[Callable] = []   # more places (Vector3 -> bool) where nothing is parked: avenues.gd's islands and park
 var legacy := {}             # the old ring, planned for _splice only
+var streets_known := false   # the supports have been planned clear of the districts' streets (_settle_pylons)
 
 
 # --- planning: geometry only ------------------------------------------------------
@@ -1077,6 +1079,7 @@ func wall_gap(mid: Vector3, size: Vector3, below: float) -> Vector2:
 
 func build() -> void:
 	island = w.island
+	_settle_pylons()
 	for r in routes:
 		var n: int = (r["pos"] as PackedVector3Array).size()
 		var ground := PackedFloat32Array()
@@ -1484,7 +1487,7 @@ func _plan_pylons(i: int) -> void:
 		var legs: Array = [0.0] if half[k] <= BENT_HALF else [-0.45 * half[k], 0.45 * half[k]]
 		var blocked := false
 		for o in legs:
-			blocked = blocked or _under(p + right[k] * o, p.y, i)
+			blocked = blocked or _under(p + right[k] * o, p.y, i) or _street(p + right[k] * o)
 		var straddle := false
 		if blocked:
 			var reach := half[k] + STRADDLE_REACH
@@ -1492,18 +1495,44 @@ func _plan_pylons(i: int) -> void:
 			var hi := -INF
 			var o := -reach
 			while o <= reach:
-				if _under(p + right[k] * o, p.y, i):
+				if _under(p + right[k] * o, p.y, i) or _street(p + right[k] * o):
 					lo = minf(lo, o)
 					hi = maxf(hi, o)
 				o += 0.5
 			var left := lo - PIER / 2.0 - 0.5
 			var right_leg := hi + PIER / 2.0 + 0.5
-			if left < -reach or right_leg > reach or _under(p + right[k] * left, p.y, i) or _under(p + right[k] * right_leg, p.y, i):
+			if left < -reach or right_leg > reach or _blocked(p + right[k] * left, p.y, i) or _blocked(p + right[k] * right_leg, p.y, i):
 				continue
 			legs = [left, right_leg]
 			straddle = true
 		out.append({"k": k, "legs": legs, "straddle": straddle})
 	r["pylons"] = out
+
+
+func _blocked(p: Vector3, top: float, skip: int) -> bool:
+	return _under(p, top, skip) or _street(p)
+
+
+## True if a district's street (expansion/outlands.gd: a district's `on_road`) runs at p, with its
+## kerb strips and room for a column: no column stands there. Before the districts are planned
+## (or with no world, as in a roads-only test) there are none.
+func _street(p: Vector3) -> bool:
+	if not streets_known:
+		return false
+	for d in w.outlands.districts:
+		if d.has_method("on_road") and d.on_road(Vector3(p.x, 0.0, p.z), STREET_PAD + PIER / 2.0):
+			return true
+	return false
+
+
+## Plans the supports again once the districts know their streets (outlands.plan runs after ours),
+## so no column stands on a street. Runs at most once, before anything is built or listed.
+func _settle_pylons() -> void:
+	if streets_known or w == null or w.get("outlands") == null or w.outlands.districts.is_empty():
+		return
+	streets_known = true
+	for i in routes.size():
+		_plan_pylons(i)
 
 
 ## True if some other deck, lower than `top` by more than a slab and a crosshead, covers the
@@ -1538,6 +1567,7 @@ func _under(p: Vector3, top: float, skip: int) -> bool:
 ## legs of the cable-stayed towers. Ready after plan(); for the districts, to keep clear of them.
 ## (Bents whose deck turns out to lie on graded ground are not built and not listed.)
 func pylon_spots() -> Array:
+	_settle_pylons()
 	var out: Array = []
 	for r in routes:
 		var pos: PackedVector3Array = r["pos"]

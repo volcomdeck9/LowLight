@@ -31,7 +31,11 @@ conflict. Fold these into CLAUDE.md when merging, then delete this file.
   Supports are planned in `plan()` (`_plan_pylons`): one column under a deck up to 14 m wide, two
   (BENT_HALF) under wider ones, with a crosshead; where a lower deck runs under the spot the bent
   straddles it (legs step out along the crosshead to stand STRADDLE_CLEAR beyond that deck's barrier,
-  up to STRADDLE_REACH beyond the edge; otherwise the bent is left out).
+  up to STRADDLE_REACH beyond the edge; otherwise the bent is left out). The same goes for a district's
+  street (any outlands district with `on_road(p, pad)`; the Saltflats have one): no column within
+  STREET_PAD + half a column of a carriageway. Districts plan after the roads, so the supports are planned
+  again, once, the first time `pylon_spots()` or `build()` is called (`_settle_pylons`); a roads-only test
+  (no world) gets the street-blind plan.
   Queries: `deck_height` (follows the tilt), `on_deck`, `blocks_street` (used by `summon_vehicle`),
   `lane_pose(route, s, across, forward)` (where a vehicle sits), `nearest_section`, `pylon_spots()`
   ([Vector2 xz, radius] for every column and tower leg, ready after plan(); the districts keep clear of
@@ -52,8 +56,12 @@ conflict. Fold these into CLAUDE.md when merging, then delete this file.
     (720, 0, 90), facing east.
   - "knot flyover" (12 m): diverges from the bridge's north edge at x = 455..500, a 56 m left sweep to
     north, merges into the spur's west side at z = -58..-108. Bridge to spur and back.
-  - "flats west ramp" (9 m): diverges from the bridge's south edge in its quarter turn (x 330..378),
-    down (9.2%) to the "flats west" portal (470, 0, 160), facing south.
+  - "flats west ramp" (9 m): diverges from the inside of the bridge's quarter turn on a 60 m circle,
+    crosses the Perimeter Loop's west side at 7.4 m (headroom 5.6 m), turns south at 34 m radius beside
+    it (the portal is only 9 m east of the Loop's carriageway, so the turn cannot be wider), touches
+    the ground at z = 103, north of the street on z = 120, and runs on under the street surface to the
+    "flats west" portal (470, 0, 160), facing south (9.6% at most). Between z = 103 and the portal
+    street's start (z = 142) cars drive on the district's own ground.
   Over the Knot's centre, about (590, 75), four levels stack: ground 0, the loop's run east at 8-9,
   the bridge/arterial at 18, the spur at 27 (least headroom anywhere 7.8 m). Each ramp's last span runs
   along its portal's heading and its last 22 m (LANDING) are level at -0.08, so it meets the street
