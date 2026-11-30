@@ -16,7 +16,8 @@ documents its own files. Merge these into CLAUDE.md and delete this file.
   over between per-pixel and per-vertex without a pop. (2) Materials: one walk over the 3D view's tree at setup, then
   every MeshInstance3D added later (SceneTree.node_added, handled next frame) whose material is ps1.gdshader gets its
   derived normal map (normals.gd) and strengths by kind (`KIND_*`: ground, wall, small (<256 px) texture, interior:
-  normal_strength, detail, gloss). Self-lit materials (emission, the ward's signs) stay flat. Grime is per material:
+  normal_strength, detail, gloss). Self-lit materials (emission, the ward's signs) and the island keys in FLAT_PREFIXES (`road_stripe<n>`, the
+  road and deck edge stripes) stay flat. Grime is per material:
   on while every mesh drawn with it is scenery (not under a CharacterBody3D, RigidBody3D, Skeleton3D, combat, strays,
   foot, vfx, outside the world, in Housing or `world.indoors`), `grime_floor` = the lowest point of those meshes.
   (Instance uniforms were tried: the city has more instances than the instance-uniform buffer holds.) (3) The detail
@@ -28,6 +29,11 @@ documents its own files. Merge these into CLAUDE.md and delete this file.
   mipmapped; memory cache per texture, disk cache user://texcache/normals/<md5 of the pixels>_<VERSION>.png (a
   repainted texture gets a new map; other versions are pruned). Strength is the material's `normal_strength`, not
   baked. Headless makes none. Cold: ~300 maps; warm start reads them (about 0.5 s with the walk).
+- `scripts/world.gd` - `mat(tex, uv, tint, emission, alpha_cut)`: `alpha_cut` > 0 makes a cut-out material on
+  `SHADER_CUT` (shaders/ps1_cut.gdshader, the same body with PS1_CUT defined: texels with alpha under `alpha_cut` are
+  discarded, and alpha no longer marks self-lit pixels, only `emission` does). A separate variant because a discard
+  anywhere in a shader costs every material using it early depth testing. A material made by hand for a cut-out sets
+  `shader = world.SHADER_CUT` and `alpha_cut`. Normal maps, grain and grime work on cut-outs as on any material.
 - `scripts/settings.gd` - ... rows now end with LIGHTING (HIGH / LOW, `Game.lighting_high`).
 - `scripts/game.gd` - ... `lighting_high` (saved; saves without it load HIGH). `CHEAT_DEFAULTS` has `perf`.
 - `scripts/main.gd` - ... the performance readout (`perf`, top right, CHEATS: PERF READOUT): FPS and 1% low over the
@@ -36,7 +42,8 @@ documents its own files. Merge these into CLAUDE.md and delete this file.
   the Heights, the island zone). Updated every PERF_EVERY 0.25 s; frame times kept only while it is on.
   `LOWLIGHT_GRADE=off` switches the colour grade off for comparison pictures.
 - `scripts/phone.gd` - ... CHEATS has PERF READOUT (switch `perf`).
-- `shaders/ps1.gdshader` - the surface shader: smooth filtered texture, per-vertex lighting from the material's light
+- `shaders/ps1.gdshader` - the surface shader (since the grit pass a header over `ps1_body.gdshaderinc`, which
+  `ps1_cut.gdshader` shares with PS1_CUT defined for cut-outs): smooth filtered texture, per-vertex lighting from the material's light
   list, smog (thinner with height; lit pixels carry further), optional texture scroll, and the grit pass: on LIGHTING
   HIGH (`gr_quality` 1) the six lights in gr_lp*/gr_lc* are lit per pixel (same wrapped falloff as the vertex light,
   thrown down into a pool under a light overhead (`POOL`), Blinn highlights by `gloss`, much stronger on wet ground and
@@ -63,7 +70,7 @@ documents its own files. Merge these into CLAUDE.md and delete this file.
   (LIGHTING HIGH). Still no Godot light nodes; a new light goes in the ward's list or the island pool as before and
   is picked up by both paths. Do not add more per-pixel slots without measuring (each is a light loop iteration in
   every fragment).
-- Every ps1.gdshader material gets a derived normal map automatically; a material that must stay flat (a sign, a
+- Every ps1.gdshader (and ps1_cut.gdshader) material gets a derived normal map automatically; a material that must stay flat (a sign, a
   screen) is self-lit (alpha 0 or `emission`), or set its `normal_strength` to 0 after lighting.gd has seen it.
 - New ground textures: add the island key to lighting.gd `GROUND_KEYS` (vfx.gd's wet list and the ground's normal and
   grain strengths follow).

@@ -23,6 +23,7 @@ const REACH := 44.0            # lights further than this from the focus are not
 const AHEAD := 6.0             # the focus sits this far in front of the camera
 const BAND := 4.0              # score metres over which a light's per-pixel share eases out at the cut
 const GROUND_KEYS := ["deck_tiles", "fl_yard", "kn_yard"]   # island material keys of ground (kn_dirt/kn_waste share kn_yard's)
+const FLAT_PREFIXES := ["road_stripe"]
 const DETAIL_SIZE := 256
 const DETAIL_VERSION := "1"
 const DETAIL_CACHE := "user://texcache/detail/"
@@ -43,6 +44,7 @@ var walk_usec := 0
 var materials_done := {}         # ShaderMaterial -> true
 var floors := {}                 # ShaderMaterial -> lowest y of the scenery drawn with it
 var grime_off := {}              # ShaderMaterial -> true once a moving or indoor mesh uses it
+var flat_cache := {}             # textures that get no normal map (see _flat_tex)
 var pending: Array = []          # meshes added since the last frame
 var picked: Array = []           # for the readout and tests: [[pos, col, share], ...]
 var shader: Shader
@@ -193,7 +195,7 @@ func _walk(root: Node) -> void:
 ## normal map. The penthouse and bought homes are indoors: no grime.
 func _mesh(mi: MeshInstance3D) -> void:
 	var m := mi.material_override as ShaderMaterial
-	if m == null or m.shader != shader:
+	if m == null or (m.shader != shader and m.shader != w.SHADER_CUT):
 		return
 	var moving := _moving(mi)
 	var inside := _indoors(mi)
@@ -212,7 +214,7 @@ func _mesh(mi: MeshInstance3D) -> void:
 	materials_done[m] = true
 	var tex = m.get_shader_parameter("albedo_tex")
 	var emission = m.get_shader_parameter("emission")
-	if not (tex is Texture2D) or (emission != null and float(emission) > 0.5) or w.sign_tex.has(tex):
+	if not (tex is Texture2D) or (emission != null and float(emission) > 0.5) or w.sign_tex.has(tex) or _flat_tex().has(tex):
 		return   # self-lit surfaces stay flat
 	var kind: Array = KIND_SMALL if (tex as Texture2D).get_width() < 256 else KIND_WALL
 	if _ground(tex):
@@ -226,6 +228,18 @@ func _mesh(mi: MeshInstance3D) -> void:
 	if not moving:
 		m.set_shader_parameter("detail", kind[1])
 	m.set_shader_parameter("gloss", kind[2])
+
+
+## Textures that stay flat besides signs and self-lit ones: the island's keys starting with FLAT_PREFIXES (the
+## road and deck edge stripes).
+func _flat_tex() -> Dictionary:
+	if flat_cache.is_empty() and w.island != null:
+		flat_cache[null] = true
+		for key in w.island.defs:
+			for pre in FLAT_PREFIXES:
+				if str(key).begins_with(pre):
+					flat_cache[w.island.defs[key]["tex"]] = true
+	return flat_cache
 
 
 func _ground(tex) -> bool:

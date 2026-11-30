@@ -25,12 +25,12 @@ uniform float scanlines = 0.0;
 // The colour grade (grit pass, 30 Nov 2026): 1 = on, 0 = the raw view (LOWLIGHT_GRADE=off, for comparisons).
 uniform float grade = 1.0;
 // Lift of the deep shadows (dark places stay readable) and the matching pull on the mids, so the mean does not rise.
-uniform float grade_lift = 0.22;
-uniform float grade_pull = 0.30;
+uniform float grade_lift = 0.10;
+uniform float grade_pull = 0.45;
 // Saturation kept on dull surfaces (1 = all); bright, saturated light (neon) keeps nearly all of its own.
 uniform float grade_sat = 0.72;
-uniform vec3 grade_shadow : source_color = vec3(0.0, 0.012, 0.016);   // teal pushed into the shadows
-uniform vec3 grade_high : source_color = vec3(0.035, 0.014, -0.022);   // sodium warmth in the highlights
+uniform vec3 grade_shadow = vec3(-0.012, 0.0025, 0.011);   // teal pushed into the shadows (adds no luminance)
+uniform vec3 grade_high = vec3(0.03, -0.003, -0.06);   // sodium warmth in the highlights (adds no luminance)
 
 const mat4 BAYER = mat4(
 	vec4(0.0, 8.0, 2.0, 10.0),

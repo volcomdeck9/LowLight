@@ -2,6 +2,7 @@ extends Node3D
 ## Builds Tallow Ward: a 4x4-block neon district, generated from a fixed seed.
 
 const SHADER := preload("res://shaders/ps1.gdshader")
+const SHADER_CUT := preload("res://shaders/ps1_cut.gdshader")   # the same with cut-outs (mat(..., alpha_cut))
 const Tex := preload("res://scripts/textures.gd")
 const Car := preload("res://scripts/car.gd")
 const Vehicles := preload("res://scripts/vehicles.gd")
@@ -172,13 +173,16 @@ func intersection(k: int, l: int) -> Vector3:
 
 # --- materials and meshes -------------------------------------------------
 
-func mat(tex: Texture2D, uv := Vector2.ONE, tint := Color.WHITE, emission := 0.0) -> ShaderMaterial:
+## `alpha_cut` > 0 makes a cut-out (texels with alpha under it are not drawn; alpha then no longer means self-lit).
+func mat(tex: Texture2D, uv := Vector2.ONE, tint := Color.WHITE, emission := 0.0, alpha_cut := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = SHADER
+	m.shader = SHADER_CUT if alpha_cut > 0.0 else SHADER
 	m.set_shader_parameter("albedo_tex", tex)
 	m.set_shader_parameter("uv_scale", uv)
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("emission", emission)
+	if alpha_cut > 0.0:
+		m.set_shader_parameter("alpha_cut", alpha_cut)
 	m.set_shader_parameter("fog_color", FOG)
 	materials.append(m)
 	return m
