@@ -19,6 +19,10 @@ window/size/viewport_width=1280
 window/size/viewport_height=960
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
+window/size/window_width_override.deck=1280
+window/size/window_height_override.deck=800
+window/size/mode.deck=3
+window/stretch/aspect.deck="keep_height"
 
 [rendering]
 

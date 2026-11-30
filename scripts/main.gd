@@ -73,9 +73,8 @@ func _ready() -> void:
 	var view_size := VIEW_SIZE
 	var canvas := WINDOW_SIZE
 	if deck():
+		# The exported build also gets this, its 1280x800 window and full screen from project.godot's ".deck" overrides.
 		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP_HEIGHT
-		if OS.has_feature("deck"):
-			get_window().mode = Window.MODE_FULLSCREEN
 		view_size = DECK_VIEW
 		canvas = DECK_CANVAS
 	var res := OS.get_environment("LOWLIGHT_RES")
