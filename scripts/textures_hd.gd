@@ -1246,7 +1246,7 @@ static func neon_frames(wall: Color, neon: Color, lit: Color) -> ImageTexture:
 					var dx := maxi(maxi(-k - xx, xx - (w + k - 1)), 0)
 					var dy := maxi(maxi(-k - yy, yy - (h + k - 1)), 0)
 					var d := sqrt(float(dx * dx + dy * dy)) / float(reach)
-					if d > 0.0 and d < 1.0:
+					if d > 0.0 and d < 1.0 and yy < h / 4:   # only round the lintel, where the tube still works
 						_mix(img, ox + xx, oy + yy, neon.darkened(0.25), 0.38 * (1.0 - d) * (1.0 - d))
 			_window(img, rng, ox, oy, w, h, k, wall.darkened(0.6), lit, wy * 2 + wx == lit_pane, 1, 0)
 			# The tube: a bright core in a dimmer sleeve, with a dead length now and then.
@@ -1261,8 +1261,12 @@ static func neon_frames(wall: Color, neon: Color, lit: Color) -> ImageTexture:
 					step += 1
 					var inner := (xx == -e or xx == w + e - 1 or yy == -e or yy == h + e - 1) if k > 1 else true
 					var c := neon.lightened(0.25) if inner else neon.darkened(0.3)
-					if not live:
-						var sleeve := Color(0.24, 0.23, 0.22) if inner else Color(0.12, 0.115, 0.11)
+					# The texture tiles every few metres, so a whole live frame came back on every other window up a
+					# building (30 Nov): now even the live one is lit only along its lintel; sides and sill are dead.
+					if not live or yy >= 0:
+						# Dead sleeves sit close to the wall's own tone (30 Nov: lighter ones caught the street lamps and
+						# read as a lit frame round every window).
+						var sleeve := wall.lightened(0.06) if inner else wall.darkened(0.45)
 						_p(img, ox + xx, oy + yy, _shade(sleeve, rng.randf_range(-0.06, 0.04)))
 					elif dead >= 0 and absi(step % (2 * (w + h)) - dead) < 5 * k:
 						_p(img, ox + xx, oy + yy, wall.darkened(0.3))

@@ -41,7 +41,7 @@ const PAVING_Y := 0.06         # top of the pavement (island._street_dressing's 
 const MARK_Y := 0.015          # road markings
 const MEDIAN_H := 0.12         # raised median and island kerbs
 const LAMP_LIGHT_Y := 6.2      # never 4.2: stalls.gd takes lights at 4.2 m for the grid's lamp posts
-const KERB := "neon1"          # the places' kerb lines: cyan like the expressway, against the grid's amber
+const KERB := "road_stripe1"   # the places' kerb stripe: dull reflective paint (a cyan neon line until 30 Nov)
 const COOL := Color(0.62, 0.9, 1.0)
 const WARM := Color(1.0, 0.78, 0.5)
 
@@ -356,7 +356,7 @@ func _ground(cell: Vector2i, thrown: Dictionary) -> void:
 			var along_z: bool = d.x == h
 			if open(at) > 1.0:
 				isl._box("marking", Vector3(at.x, 0.012, at.y), Vector3(0.16, 0.02, 1.6) if along_z else Vector3(1.6, 0.02, 0.16), 1.0)
-	var kerb: String = {"mid": "neon2", "dock": "neon4"}[isl.zone[cell]]
+	var kerb: String = {"mid": "road_stripe2", "dock": "road_stripe4"}[isl.zone[cell]]
 	for s in [-1.0, 1.0]:
 		_kerb_run(kerb, Vector2(c.x + s * 10.1, c.y - 10.2), Vector2(0, 1), 20.4)
 		_kerb_run(kerb, Vector2(c.x - 10.0, c.y + s * 10.1), Vector2(1, 0), 20.0)
@@ -647,7 +647,7 @@ func _line(key: String, pts: PackedVector2Array, nrm: PackedVector2Array, off: f
 			k += dash + gap
 
 
-## A kerb's neon line (KERB) just inside a carriageway's edge, which runs `off` across a polyline,
+## A kerb's stripe (KERB) just inside a carriageway's edge, which runs `off` across a polyline,
 ## wherever pavement lies beyond it (on side `s`): that is, in the blocks and not where a
 ## grid street, the park or the plaza meets the road.
 func _kerb_line(pts: PackedVector2Array, nrm: PackedVector2Array, off: float, s: float) -> void:
@@ -737,17 +737,16 @@ func _boulevard() -> void:
 		_line("marking", line, normal, s * (half - 0.35), 0.16, MARK_Y, in_block)
 		_line("marking", line, normal, s * float(BOULEVARD["dash"]), 0.14, MARK_Y, in_block, 2, 3)
 		_kerb_line(line, normal, s * (half - 0.1), s)
-	# The raised median, with a neon line along its top. Across the crossings it is a
-	# flush neon line, so cross traffic drives over it and from the air the avenue is
-	# one unbroken stroke.
+	# The raised median, with a pale painted stripe along its top. Across the crossings it is a
+	# flush stripe, so cross traffic drives over it. (Lit neon until 30 Nov.)
 	for run: Array in _runs(line, normal, median_here):
 		var rp: PackedVector2Array = run[0]
 		var rn: PackedVector2Array = run[1]
 		_band("concrete", rp, rn, -med, med, MEDIAN_H)
 		for s in [-1.0, 1.0]:
 			_side("concrete", rp, rn, s * med, 0.0, MEDIAN_H, s)
-		_band("neon1", rp, rn, -0.35, 0.35, MEDIAN_H + 0.005)
-	_line("neon1", line, normal, 0.0, 0.7, MARK_Y + 0.005, crossing)
+		_band("marking", rp, rn, -0.35, 0.35, MEDIAN_H + 0.005)
+	_line("marking", line, normal, 0.0, 0.7, MARK_Y + 0.005, crossing)
 	# Lamps down the median, each with a head over both carriageways.
 	var spacing: float = BOULEVARD["lamps"]
 	for k in range(1, line.size()):
@@ -776,11 +775,11 @@ func _roundabout() -> void:
 	var rim: Array = _arc(c, outer, 0.0, TAU, 160)
 	_line("marking", rim[0], rim[1], -0.4, 0.16, MARK_Y, in_block)
 	_kerb_line(rim[0], rim[1], -0.1, 1.0)
-	# The island's kerb, with a neon ring along it: the circle that shows from the air.
+	# The island's kerb, with a reflective stripe along it.
 	var edge: Array = _arc(c, isle, 0.0, TAU, 48)
 	_band("concrete", edge[0], edge[1], -0.5, 0.0, PAVING_Y + MEDIAN_H)
 	_side("concrete", edge[0], edge[1], 0.0, 0.0, PAVING_Y + MEDIAN_H, 1.0)
-	_band("neon0", edge[0], edge[1], -0.32, -0.12, PAVING_Y + MEDIAN_H + 0.005)
+	_band("road_stripe0", edge[0], edge[1], -0.32, -0.12, PAVING_Y + MEDIAN_H + 0.005)
 	var pts: PackedVector2Array = edge[0]
 	for k in pts.size() - 1:
 		var a := pts[k]
@@ -803,11 +802,11 @@ func _roundabout() -> void:
 ## of light at four heights that read as circles from the air and as rings from the street.
 func _column(base: Vector3) -> void:
 	isl._box("concrete", base + Vector3(0, 0.6, 0), Vector3(6.0, 1.2, 6.0), 2.0, true)
-	isl._box("neon1", base + Vector3(0, 1.22, 0), Vector3(6.2, 0.1, 6.2), 0.0)
+	isl._box("road_stripe1", base + Vector3(0, 1.22, 0), Vector3(6.2, 0.1, 6.2), 0.0)
 	isl._box("metal", base + Vector3(0, 25.0, 0), Vector3(2.4, 48.0, 2.4), 2.0, true)
 	for a in [-1.0, 1.0]:
 		for b in [-1.0, 1.0]:
-			isl._box("neon0", base + Vector3(a * 1.25, 25.0, b * 1.25), Vector3(0.22, 48.0, 0.22), 0.0)
+			isl._box("tube_white", base + Vector3(a * 1.25, 25.0, b * 1.25), Vector3(0.22, 48.0, 0.22), 0.0)
 	# Sign panels on the four faces, lit from within: the column's face from down the avenue.
 	for side in 4:
 		var d := [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)][side] as Vector3
@@ -817,7 +816,7 @@ func _column(base: Vector3) -> void:
 		var r := 7.0 - k * 1.3
 		var y := 9.0 + k * 11.0
 		var halo: Array = _arc(Vector2(base.x, base.z), r, 0.0, TAU, 32)
-		var key := "neon%d" % (0 if k % 2 == 0 else 1)
+		var key := "neon_dim%d" % (0 if k % 2 == 0 else 1)   # the landmark keeps its colour, dimmed
 		_band(key, halo[0], halo[1], -0.3, 0.3, y + 0.5)
 		_flat_band_down(key, halo[0], halo[1], -0.3, 0.3, y)
 		_side(key, halo[0], halo[1], 0.3, y, y + 0.5, 1.0)
