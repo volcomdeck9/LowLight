@@ -7,7 +7,7 @@ extends Node3D
 const Tex := preload("res://scripts/textures.gd")
 const PUFF_SHADER := preload("res://shaders/vfx_puff.gdshader")
 
-const PUFFS := 192                # the whole pool: steam, spray and downwash share it
+const PUFFS := 256                # the whole pool: steam, spray, downwash, tyre and cigarette smoke share it
 const STEAM_RANGE := 80.0         # vents further from the camera than this are idle
 const STEAM_VENTS := 14           # and only this many of the nearest ones steam, to fit the pool
 const STEAM_LIFE := 3.6           # seconds a steam puff lives

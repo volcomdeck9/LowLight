@@ -1,33 +1,30 @@
 extends Node3D
-## Tyre marks and smoke for sliding vehicles. One shared node for the whole
-## world: each kind is a single MultiMesh, so hundreds of marks cost one draw
-## call. Marks are a ring buffer, so the oldest are overwritten.
+## Tyre marks and smoke for sliding vehicles. One shared node for the whole world. Marks are a
+## single MultiMesh ring buffer, so hundreds cost one draw call and the oldest are overwritten.
+## The smoke is billow puffs in vfx.gd's shared pool (vfx_steam.gd), so it looks like the rest
+## of the city's smoke and steam; with the effects switched off there is no tyre smoke.
 
 const Tex := preload("res://scripts/textures.gd")
 
 const MARKS := 500
-const PUFFS := 90
-const PUFF_LIFE := 0.7
+const SMOKE_LIFE := 1.3          # s a puff of tyre smoke lasts
+const SMOKE_SIZE := 0.55         # its scale in the shared puff pool (grows to ~1.6 m)
+const SMOKE_TINT := Color(0.66, 0.66, 0.72)
 const EVERYWHERE := AABB(Vector3(-320, -5, -320), Vector3(640, 100, 640))   # the island and the expressway ring
 
+var w                            # the world
 var marks: MultiMesh
-var puffs: MultiMesh
 var next_mark := 0
-var next_puff := 0
-var puff_pos: Array[Vector3] = []
-var puff_vel: Array[Vector3] = []
-var puff_age: Array[float] = []
 ## Where unused instances are parked: shrunk to nothing, below the ground.
 var hidden := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -50, 0))
 
 
 func setup(world, rng: RandomNumberGenerator) -> void:
+	w = world
 	marks = _pool(Vector3(0.2, 0.01, 0.6), MARKS, world.mat(Tex.noise(rng, Color(0.025, 0.025, 0.03), 0.01)))
-	puffs = _pool(Vector3(0.34, 0.34, 0.34), PUFFS, world.mat(Tex.noise(rng, Color(0.62, 0.62, 0.68), 0.05), Vector2.ONE, Color.WHITE, 0.35))
-	for i in PUFFS:
-		puff_pos.append(Vector3.ZERO)
-		puff_vel.append(Vector3.ZERO)
-		puff_age.append(PUFF_LIFE)
+	# The old box smoke's texture: no longer used, but painting it draws from the world's RNG,
+	# and everything built after this depends on those draws. Keep it.
+	Tex.noise(rng, Color(0.62, 0.62, 0.68), 0.05)
 
 
 func _pool(size: Vector3, count: int, material: ShaderMaterial) -> MultiMesh:
@@ -53,25 +50,10 @@ func mark(pos: Vector3, yaw: float) -> void:
 	next_mark = (next_mark + 1) % MARKS
 
 
-## Starts one puff of tyre smoke.
+## Starts one puff of tyre smoke at a tyre, carried a little along the car's slide `drift`.
 func puff(pos: Vector3, drift: Vector3) -> void:
-	puff_pos[next_puff] = pos + Vector3(randf_range(-0.15, 0.15), 0.2, randf_range(-0.15, 0.15))
-	puff_vel[next_puff] = drift * 0.15 + Vector3(randf_range(-0.4, 0.4), randf_range(0.9, 1.6), randf_range(-0.4, 0.4))
-	puff_age[next_puff] = 0.0
-	next_puff = (next_puff + 1) % PUFFS
-
-
-func _process(delta: float) -> void:
-	if Game.paused:
+	if w == null or w.vfx == null or w.vfx.steam == null:
 		return
-	for i in PUFFS:
-		if puff_age[i] >= PUFF_LIFE:
-			continue
-		puff_age[i] += delta
-		if puff_age[i] >= PUFF_LIFE:
-			puffs.set_instance_transform(i, hidden)
-			continue
-		puff_pos[i] += puff_vel[i] * delta
-		var t := puff_age[i] / PUFF_LIFE
-		var size := 0.35 + 1.1 * t if t < 0.6 else 1.01 * (1.0 - t) / 0.4  # swell, then shrink away
-		puffs.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * maxf(size, 0.01)), puff_pos[i]))
+	var at := pos + Vector3(randf_range(-0.15, 0.15), 0.25, randf_range(-0.15, 0.15))
+	var carry := Vector2(drift.x, drift.z) * 0.12 + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3))
+	w.vfx.steam.puff(at, SMOKE_LIFE * randf_range(0.8, 1.2), carry, SMOKE_TINT, 0.75, SMOKE_SIZE * randf_range(0.85, 1.15))

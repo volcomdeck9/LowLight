@@ -70,6 +70,7 @@ const TARGETS := ["", "drones", "interceptors", "gunship"]
 const CHEAT_H := 32.0                       # cheat row height
 const ARM_H := 59.0                         # ARMS: a gun's row height...
 const ARM_LAST_H := 44.0                    # ...and the practice row's
+const ARM_ROWS := 6                         # gun rows on screen at once (the list scrolls)
 const TIP_ROWS := 13                        # TIPS app rows on screen at once
 
 var world: Node3D          # set by main.gd
@@ -81,6 +82,7 @@ var is_open := false
 var slide := 0.0           # 0 = away below the screen, 1 = fully up
 var app := "home"          # "home", "garage", "map", "arms", "settings", "tips" or "cheats"
 var arm := 0               # selected row in ARMS: a gun of Foot.ORDER, then the practice row
+var arm_top := 0           # first gun row shown in ARMS
 var cheat := 0             # selected row in CHEATS
 var setting := 0           # selected row in SETTINGS: settings.gd's ROWS, then QUIT TO TITLE
 var to_title: Callable     # set by main.gd: opens the title screen
@@ -206,6 +208,9 @@ func handle_input(event: InputEvent) -> void:
 			note = ""
 		elif use:
 			_arm_use()
+		if arm < Foot.ORDER.size():
+			arm_top = clampi(arm_top, arm - ARM_ROWS + 1, arm)
+		arm_top = clampi(arm_top, 0, maxi(0, Foot.ORDER.size() - ARM_ROWS))
 	elif app == "settings":
 		var rows := Settings.ROWS.size() + 1
 		var left := key == KEY_A or key == KEY_LEFT
@@ -812,11 +817,13 @@ func _draw_arms() -> void:
 	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), MAGENTA)
 
 	var list := p + Vector2(12, 56)
-	for i in Foot.ORDER.size():
+	var shown := mini(ARM_ROWS, Foot.ORDER.size())
+	for n in shown:
+		var i := arm_top + n
 		var id: String = Foot.ORDER[i]
 		var gun: Dictionary = Foot.GUNS[id]
 		var chosen := i == arm
-		var r := Rect2(list + Vector2(0, ARM_H * float(i)), Vector2(w - 24.0, ARM_H - 5.0))
+		var r := Rect2(list + Vector2(0, ARM_H * float(n)), Vector2(w - 34.0, ARM_H - 5.0))
 		if chosen:
 			_module(r, 9.0, CYAN_BG, CYAN, 1.5)
 			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 9.0)), CYAN)
@@ -839,10 +846,18 @@ func _draw_arms() -> void:
 		var tw := MONO.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0
 		_pill(Vector2(r.end.x - tw - 12.0, r.position.y + 6.0), tag, ink, solid, 10)
 
+	# Where the shown rows sit in the whole list.
+	var track := Rect2(p.x + w - 15.0, list.y, 3, ARM_H * shown - 5.0)
+	draw_rect(track, LINE)
+	if Foot.ORDER.size() > ARM_ROWS:
+		var span := track.size.y * float(ARM_ROWS) / float(Foot.ORDER.size())
+		var at := (track.size.y - span) * float(arm_top) / float(Foot.ORDER.size() - ARM_ROWS)
+		draw_rect(Rect2(track.position + Vector2(0, at), Vector2(3, span)), CYAN)
+
 	# The practice row.
 	var out: int = world.strays.count("practice") if world != null and world.strays != null else 0
 	var last := arm >= Foot.ORDER.size()
-	var pr := Rect2(list + Vector2(0, ARM_H * float(Foot.ORDER.size()) + 3.0), Vector2(w - 24.0, ARM_LAST_H - 5.0))
+	var pr := Rect2(list + Vector2(0, ARM_H * float(shown) + 3.0), Vector2(w - 24.0, ARM_LAST_H - 5.0))
 	_module(pr, 9.0, CYAN_BG if last else Color(1, 1, 1, 0.025), CYAN if last else LINE2, 1.5 if last else 1.0)
 	if last:
 		draw_rect(Rect2(pr.position, Vector2(3, pr.size.y - 9.0)), CYAN)

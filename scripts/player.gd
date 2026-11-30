@@ -358,11 +358,11 @@ func _smoke_tick(delta: float) -> void:
 	puff_clock += delta
 	var steam = world.vfx.steam
 	if fmod(puff_clock, 0.6) < delta:
-		steam.puff(hero.ember_pos(), 1.6, Vector2(0.05, 0.02), Color(0.7, 0.72, 0.76), 0.25, 0.12)
+		steam.puff(hero.ember_pos(), 1.4, Vector2(0.05, 0.02), Color(0.7, 0.72, 0.76), 0.4, 0.14)
 	if hero.clip == "smoke" and fmod(puff_clock, 4.5) < delta:
 		var mouth := hero.global_position + Vector3(0, 1.62, 0) + hero.global_transform.basis.z.normalized() * 0.25
 		var out := hero.global_transform.basis.z.normalized() * 0.3
-		steam.puff(mouth, 2.2, Vector2(out.x, out.z), Color(0.72, 0.74, 0.78), 0.45, 0.3)
+		steam.puff(mouth, 1.8, Vector2(out.x, out.z), Color(0.72, 0.74, 0.78), 0.55, 0.32)
 
 
 func _place_camera() -> void:

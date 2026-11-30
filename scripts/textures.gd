@@ -1308,13 +1308,42 @@ static func holo_grid() -> ImageTexture:
 	return _finish(img)
 
 
-## A puff of steam: a soft lumpy blob, density in red (vfx_puff.gdshader dithers it).
+## Puffs of smoke and steam: a 2x2 atlas of four 32 px billow clouds (vfx_puff.gdshader picks
+## one per puff). Each is a cluster of round lumps; alpha is density (thick in the middle, soft
+## at the edge), red is light (lit top-left, shadowed underneath). Painted from its own RNG; it
+## still draws SMALL * SMALL numbers from `rng`, as the old blob did, so the vents and
+## everything else that RNG places stay where they were.
 static func puff(rng: RandomNumberGenerator) -> ImageTexture:
-	var img := Image.create(SMALL, SMALL, false, Image.FORMAT_RGBA8)
-	for y in SMALL:
-		for x in SMALL:
-			var r := Vector2(x - 15.5, y - 15.5).length() / 15.5
-			var v := clampf(1.0 - r, 0.0, 1.0)
-			v = pow(v, 0.8) * rng.randf_range(0.75, 1.0)
-			img.set_pixel(x, y, Color(v, v, v, 1.0))
+	for i in SMALL * SMALL:
+		rng.randf_range(0.75, 1.0)
+	var own := RandomNumberGenerator.new()
+	own.seed = 7177
+	var img := Image.create(SMALL * 2, SMALL * 2, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for cell in 4:
+		var ox := (cell % 2) * SMALL
+		var oy := (cell / 2) * SMALL
+		var lumps: Array[Vector3] = [Vector3(15.5, 17.0, 8.0)]   # x, y, radius
+		for i in 4 + cell:
+			var a := own.randf() * TAU
+			var d := own.randf_range(4.0, 7.5)
+			lumps.append(Vector3(15.5 + cos(a) * d, 16.5 + sin(a) * d * 0.8, own.randf_range(4.0, 6.5)))
+		for y in SMALL:
+			for x in SMALL:
+				var dens := 0.0
+				var light := 0.0
+				for l in lumps:
+					var dx := (x - l.x) / l.z
+					var dy := (y - l.y) / l.z
+					var q := 1.0 - (dx * dx + dy * dy)
+					if q <= 0.0:
+						continue
+					dens = maxf(dens, q)
+					# The lump's own surface turned to a light up and to the left.
+					light = maxf(light, clampf(0.55 - dx * 0.35 - dy * 0.55, 0.0, 1.0) * sqrt(q) + 0.25)
+				if dens <= 0.0:
+					continue
+				var grain := own.randf_range(0.85, 1.0)
+				var a := clampf(pow(dens, 0.6) * 1.15, 0.0, 1.0) * grain
+				img.set_pixel(ox + x, oy + y, Color(clampf(light, 0.0, 1.0), 0, 0, a))
 	return _finish(img)
