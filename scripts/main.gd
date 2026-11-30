@@ -198,7 +198,11 @@ func _build_id() -> String:
 	var head := FileAccess.get_file_as_string(git + "HEAD").strip_edges()
 	if head.begins_with("ref: "):
 		head = FileAccess.get_file_as_string(git + head.substr(5)).strip_edges()
-	return head.substr(0, 7) if head.length() >= 7 else "?"
+	if head.length() >= 7:
+		return head.substr(0, 7)
+	# Exported builds have no .git: the export writes the id into res://BUILD_ID (git-ignored).
+	var baked := FileAccess.get_file_as_string("res://BUILD_ID").strip_edges()
+	return baked if baked != "" else "?"
 
 
 func _show_toast(text: String) -> void:
