@@ -1,0 +1,13 @@
+# LOWLIGHT credits
+
+Third-party assets in the game and their licences. CC0 needs no credit but is listed anyway.
+Every CC BY asset must stay listed here (and in an in-game credits screen once there is one).
+
+## Models
+- Hand guns WREN, MAUL, TITHE, MOTH, BRACE, BELLOWS, LANTERN, TOLL, NEEDLE: "Ultimate Gun Pack" by Quaternius
+  (https://quaternius.itch.io/50-lowpoly-guns), CC0 1.0. Repainted. Licence: `models/weapons/src/QUATERNIUS_LICENSE.txt`.
+- Hand gun CINDER: "Low Poly Weapons Pack V.1" by Zsky (https://www.patreon.com/Zsky), CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/). Repainted and rescaled. Licence: `models/weapons/src/ZSKY_LICENSE.txt`.
+
+## Animations
+- Hero animations: Mixamo (Adobe) and ActionForge (CC0).

@@ -228,7 +228,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   costs speed; scored like the cars (`_hover_score`), rear-pod marks on the ground (`_hover_marks`). Not drifting,
   the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
-- `scripts/skid.gd` - shared tyre marks and smoke (two MultiMeshes) for sliding cars.
+- `scripts/skid.gd` - shared tyre marks (one MultiMesh) for sliding cars; their smoke is billow puffs in vfx_steam.gd's pool
+  (none with the effects off). Its setup still paints the old box-smoke texture it no longer uses: the world RNG draws must stay.
 - `scripts/flight.gd` - JET mode for the aircraft (`car.jet`): car.gd's `_fly` calls `step` first, which returns
   false in HOVER (the hover code runs untouched) and flies JET and the disabled fall (DOWN). Full attitude in `att`
   (nose +Z, +X the left wing); the root keeps only the heading, the shell the rest (so the cockpit camera rolls).
@@ -249,10 +250,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `instant` (the test hook), the tower grid machines steer by (`tower_at`), HUD queries (`warnings`, `lead_point`).
 - `scripts/foot.gd` - `world.foot`: guns carried on foot. `GUNS` (label, invented maker, price, mag, reload, two_hands, zoom) and
   `SHAPES` (each gun's boxes, now only the fallback, and its first-person `view`). Each gun is drawn from `models/weapons/<id>.res`:
-  Kenney's Blaster Kit (CC0; sources and licence in `models/weapons/src/`, not imported: .gdignore), baked by
+  ten guns (ORDER: wren, maul, tithe, moth, cinder, brace, bellows, lantern, toll, needle) from Quaternius' Ultimate Gun Pack
+  (CC0) and, for CINDER, Zsky's Low Poly Weapons Pack V.1 (CC BY 4.0: credit kept in CREDITS.md; any new CC BY asset adds a line there).
+  FBX sources and licences in `models/weapons/src/` (not imported: .gdignore), baked by
   `tools/bake_weapons.gd` (`godot --headless --path . -s res://tools/bake_weapons.gd`) into foot.gd's frame (grip at the
-  origin, barrel -Z), with `muzzle` / `fore` metas and one shared 256 px `colormap.res` repainted from the kit's pastels to
-  gunmetal and dark polymer (`_restyle`). 450-770 triangles each: over the ~100 prop guideline, accepted for held guns; ballistics are under the same id in weapons.gd `WEAPONS`. One mount on
+  origin, barrel -Z), with `muzzle` / `fore` metas. The packs colour by material, so the tool repaints each material colour
+  (`_restyle`: gunmetal and dark polymer) into a 16 px cell of one shared 256 px `colormap.res` and points the UVs at it.
+  950-2,800 triangles each: over the ~100 prop guideline, accepted for held guns (one on screen); ballistics are under the same id in weapons.gd `WEAPONS`. One mount on
   the player (team 0, a magazine per gun; reserve ammo is unlimited). Draw/holster, next gun, aim, trigger (its own exact
   rate timer, `_cool`), reload, pad aim assist (`ASSIST_CONE`, `ASSIST_SHARE`), a small muzzle flash, the gun in the hand
   (third person) or in front of the camera (first person). Input is polled; `menu_up` (set by main.gd) and `swallow()` keep
@@ -422,7 +426,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `sheltered(p)` says where the deck keeps the rain off. Add an effect: a name in `EFFECTS`, a `_build_`
   function called from `setup`, a branch in `set_enabled`. Add steam vents in `_plan_emitters`.
 - `shaders/vfx_*.gdshader` - the effects' shaders, all sharing `vfx_common.gdshaderinc` (ps1's vertex snap and
-  smog, a Bayer dither): `vfx_puff` (puffs moved by the shader from their birth time, screen-door dithered),
+  smog, a Bayer dither): `vfx_puff` (puffs moved by the shader from their birth time: one of four billow clouds in `Tex.puff`'s atlas,
+  turned and lit top-left, blended in a few hard alpha steps with no depth write; screen-door dither read as a checkerboard),
   `vfx_glow` (camera-facing lights, blinking per instance, never under 1.6 pixels), `vfx_holo` (additive mask
   with scanlines, sweep and glitch tear), `vfx_beam` (additive cone), `vfx_flame` (engine plumes, see vfx_jet.gd).
 
@@ -467,7 +472,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - The 3D view is 960x720 (it was 320x240 until the distance read as too coarse). HUD text is drawn at window
   resolution on top. What keeps it old-school at that size is on fixed grids of its own, which do not follow
   the view: the vertex snap (`snap_res`), and the 320x240 chunky grid for rain, colour dither, scanlines
-  (post.gdshader `grid`) and the effects' screen-door dither (`vfx_cell`). A new screen-space effect uses
+  (post.gdshader `grid`) and the effects' screen-door dither (`vfx_cell`; smoke and steam puffs use stepped blending instead). A new screen-space effect uses
   that grid, not FRAGCOORD. The cockpit and flight HUD keep their own 320x240 viewports.
 - Terrain (terrain.gd) is the one exception to "about every 2 m": it uses a 4 m grid, and its
   materials lower `affine` (0.15 to 0.2) so the larger ground triangles do not swim.
@@ -573,7 +578,7 @@ A ground vehicle that ends up in the sea is put back on its last safe road after
 `LOWLIGHT_FIGHT=drones|interceptors|gunship|n` starts in JET mode in the air (HALCYON over the sea east of
 the city, or the aircraft LOWLIGHT_DRIVE picks) with that encounter, or a mixed swarm of n, ahead. Scripted
 tests and render scripts for air combat are in /home/claude/atests (pilot.gd autopilot, survive.gd, contract.gd).
-Guns on foot: `LOWLIGHT_GUN=<id>` (wren, moth, bellows, lantern, needle) gives that gun in memory and starts with it drawn
+Guns on foot: `LOWLIGHT_GUN=<id>` (any id in foot.gd ORDER) gives that gun in memory and starts with it drawn
 (needs an outdoor `LOWLIGHT_CAM`), `LOWLIGHT_AIM=1` holds aim, `LOWLIGHT_FIRE=1` holds the trigger, `LOWLIGHT_SIDE=degrees`
 swings the third-person camera round the player (90 from his right, 180 from the front). `LOWLIGHT_STRAYS=practice` puts the
 practice machines in front of the player, `LOWLIGHT_STRAYS=<site index>` accepts that pest site and puts its machines out;

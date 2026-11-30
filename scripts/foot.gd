@@ -17,9 +17,10 @@ extends Node3D
 ## muzzle (where rounds leave), fore (where the left hand goes on a two-handed gun) and view
 ## (where the grip sits in front of the first-person camera; while aiming it is drawn further
 ## off by as much as the view is magnified, so the gun does not swell to fill a zoomed frame).
-## The boxes are the fallback: each gun is drawn from its model in models/weapons/<id>.res (Kenney's
-## Blaster Kit, CC0, baked into this frame by tools/bake_weapons.gd), whose `muzzle` and `fore` metas
-## replace the table's. `paint`, `parts`, `muzzle` and `fore` here are used only if a model is missing.
+## The boxes are the fallback: each gun is drawn from its model in models/weapons/<id>.res (Quaternius'
+## Ultimate Gun Pack, CC0, and CINDER from Zsky's Weapons Pack, CC BY 4.0: CREDITS.md; baked into this frame
+## by tools/bake_weapons.gd), whose `muzzle` and `fore` metas replace the table's. A row with `like` borrows
+## that gun's boxes. `paint`, `parts`, `muzzle` and `fore` here are used only if a model is missing.
 ##
 ## Each tick (`_physics_process`): the controls (draw, next gun, reload, aim, trigger), the
 ## magazine and the shot itself. Each frame: the gun is put in the hand. In third person
@@ -35,16 +36,26 @@ extends Node3D
 const GUNS := {
 	"wren": {"label": "WREN 9", "maker": "OSSEL & DRAY", "price": 0, "blurb": "Courier-issue sidearm. Light, honest, slow.",
 		"mag": 12, "reload": 1.1, "two_hands": false, "zoom": 55.0},
+	"maul": {"label": "MAUL", "maker": "KILN STREET", "price": 650, "blurb": "Heavy pistol. Fewer rounds, harder ones.",
+		"mag": 8, "reload": 1.4, "two_hands": false, "zoom": 52.0},
+	"tithe": {"label": "TITHE", "maker": "TALLOW FORGE", "price": 800, "blurb": "Six-shot wheelgun. Slow to load, hits hard.",
+		"mag": 6, "reload": 2.0, "two_hands": false, "zoom": 50.0},
 	"moth": {"label": "MOTH", "maker": "TALLOW FORGE", "price": 450, "blurb": "Machine pistol. Fast and loose.",
 		"mag": 30, "reload": 1.6, "two_hands": false, "zoom": 55.0},
+	"cinder": {"label": "CINDER", "maker": "VANTA RAIL", "price": 1100, "blurb": "Compact PDW. Fifty rounds, top-loaded.",
+		"mag": 50, "reload": 2.0, "two_hands": true, "zoom": 50.0},
+	"brace": {"label": "BRACE", "maker": "KILN STREET", "price": 550, "blurb": "Cut-down double. Two loud answers, then reload.",
+		"mag": 2, "reload": 1.8, "two_hands": true, "zoom": 60.0},
 	"bellows": {"label": "BELLOWS", "maker": "KILN STREET", "price": 700, "blurb": "Scattergun. Seven pellets, short reach.",
 		"mag": 5, "reload": 2.3, "two_hands": true, "zoom": 58.0},
 	"lantern": {"label": "LANTERN", "maker": "OSSEL & DRAY", "price": 900, "blurb": "Carbine. Steady out to the next block.",
 		"mag": 20, "reload": 1.9, "two_hands": true, "zoom": 45.0},
+	"toll": {"label": "TOLL", "maker": "OSSEL & DRAY", "price": 1900, "blurb": "Support gun. Eighty rounds and a long reload.",
+		"mag": 80, "reload": 3.2, "two_hands": true, "zoom": 45.0},
 	"needle": {"label": "NEEDLE", "maker": "VANTA RAIL", "price": 1600, "blurb": "Rail rifle. One round, one machine.",
 		"mag": 4, "reload": 2.6, "two_hands": true, "zoom": 28.0},
 }
-const ORDER := ["wren", "moth", "bellows", "lantern", "needle"]   # shop and cycling order
+const ORDER := ["wren", "maul", "tithe", "moth", "cinder", "brace", "bellows", "lantern", "toll", "needle"]   # shop and cycling order
 
 const SHAPES := {
 	"wren": {"paint": Color(0.46, 0.56, 0.62), "muzzle": Vector3(0, 0.05, -0.19), "fore": Vector3.ZERO, "view": Vector3(0.19, -0.23, -0.5),
@@ -92,6 +103,12 @@ const SHAPES := {
 			["trim", Vector3(0, -0.055, 0.03), Vector3(0.04, 0.09, 0.05)],        # grip
 			["body", Vector3(0, 0.105, -0.05), Vector3(0.034, 0.034, 0.18)],      # sight tube
 		]},
+	# The newer guns borrow a sibling's boxes for the fallback; only their paint and view differ.
+	"maul": {"paint": Color(0.5, 0.5, 0.55), "muzzle": Vector3(0, 0.05, -0.19), "fore": Vector3.ZERO, "view": Vector3(0.19, -0.23, -0.5), "like": "wren"},
+	"tithe": {"paint": Color(0.45, 0.42, 0.4), "muzzle": Vector3(0, 0.05, -0.19), "fore": Vector3.ZERO, "view": Vector3(0.19, -0.23, -0.5), "like": "wren"},
+	"cinder": {"paint": Color(0.35, 0.36, 0.4), "muzzle": Vector3(0, 0.05, -0.57), "fore": Vector3(0, 0.0, -0.3), "view": Vector3(0.2, -0.25, -0.5), "like": "lantern"},
+	"brace": {"paint": Color(0.5, 0.36, 0.3), "muzzle": Vector3(0, 0.05, -0.46), "fore": Vector3(0, -0.03, -0.26), "view": Vector3(0.2, -0.25, -0.5), "like": "bellows"},
+	"toll": {"paint": Color(0.36, 0.4, 0.36), "muzzle": Vector3(0, 0.05, -0.57), "fore": Vector3(0, 0.0, -0.3), "view": Vector3(0.2, -0.25, -0.5), "like": "lantern"},
 }
 
 const Bogey := preload("res://scripts/bogey.gd")   # for its mesh helpers
@@ -184,7 +201,7 @@ func setup(world) -> void:
 		else:
 			_lift(body)
 			materials.append(glow)
-			_meshes[id] = _make_mesh(SHAPES[id]["parts"], {"body": body, "trim": trim, "glow": glow})
+			_meshes[id] = _make_mesh(SHAPES[SHAPES[id].get("like", id)]["parts"], {"body": body, "trim": trim, "glow": glow})
 			_spots[id] = {"muzzle": SHAPES[id]["muzzle"], "fore": SHAPES[id]["fore"], "view": SHAPES[id]["view"]}
 	_gun = Node3D.new()
 	_gun.visible = false

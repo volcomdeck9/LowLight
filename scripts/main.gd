@@ -484,7 +484,7 @@ func _air_help(car) -> String:
 # LOWLIGHT_TITLE=1 shows the title screen even in a picture or headless run (it is skipped there otherwise).
 # LOWLIGHT_FIGHT=drones|interceptors|gunship|n starts in the air in JET mode (HALCYON over the sea east of
 # the city unless LOWLIGHT_DRIVE picks the aircraft) with that encounter, or a mixed swarm of n, ahead.
-# LOWLIGHT_GUN=<id> (wren, moth, bellows, lantern, needle) gives that gun for this run only (in memory, nothing
+# LOWLIGHT_GUN=<id> (any of foot.gd ORDER: wren, maul, tithe, moth, cinder, brace, bellows, lantern, toll, needle) gives that gun for this run only (in memory, nothing
 # is saved by the hook) and starts with it drawn. LOWLIGHT_AIM=1 holds the aim control and LOWLIGHT_FIRE=1 the
 # trigger, for pictures. LOWLIGHT_SIDE=degrees swings the third-person camera round the player (90 = from his
 # right, 180 = from the front) to check the pose.
