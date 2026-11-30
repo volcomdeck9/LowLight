@@ -13,6 +13,7 @@ const Home := preload("res://scripts/home.gd")
 const Roads := preload("res://scripts/roads.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Heights := preload("res://scripts/heights.gd")
+const Outlands := preload("res://scripts/expansion/outlands.gd")
 const Vfx := preload("res://scripts/vfx.gd")
 const CigMachines := preload("res://scripts/cig_machines.gd")
 const Combat := preload("res://scripts/combat.gd")
@@ -64,6 +65,7 @@ var towers: Array = []      # one Dictionary per building, used by detail.gd
 var island: Node3D          # everything outside the ward (island.gd)
 var roads: Node3D           # the raised expressway and its slip roads (roads.gd)
 var heights: Node3D         # the hilly island to the north-west (heights.gd)
+var outlands: Node3D        # the new land beyond the island: Saltflats, ... (expansion/outlands.gd)
 var cig_machines := CigMachines.new()   # where cigarettes are bought (cig_machines.gd)
 var vfx: Node3D             # visual effects (vfx.gd); null with LOWLIGHT_VFX=off
 var combat: Node3D          # air combat: weapons, hostile machines, the combat contract (combat.gd)
@@ -102,10 +104,15 @@ func _ready() -> void:
 	heights = Heights.new()
 	add_child(heights)
 	heights.plan(self)  # grades its roads into its ground: after the routes are planned, before anything is built
+	outlands = Outlands.new()
+	add_child(outlands)
+	outlands.plan(self) # the new districts: after the routes are planned, before anything is built
 	island.build(self)
 	heights.build()
+	outlands.build()
 	roads.build()
 	heights.light()     # once the road lamps are in the light pool
+	outlands.light()
 	var ring_traffic := Traffic.new()
 	ring_traffic.setup(self, "ring")
 	add_child(ring_traffic)
@@ -634,7 +641,11 @@ func terrain_at(p: Vector3) -> float:
 	if _on_land(p):
 		return 0.0
 	if heights != null:
-		return heights.land_at(p)
+		var h: float = heights.land_at(p)
+		if not is_nan(h):
+			return h
+	if outlands != null:
+		return outlands.land_at(p)
 	return NAN
 
 
@@ -643,6 +654,10 @@ func terrain_at(p: Vector3) -> float:
 func ground_at(p: Vector3) -> float:
 	var land := terrain_at(p)
 	var deck: float = roads.deck_height(p) if roads != null else NAN
+	if outlands != null:
+		var od: float = outlands.deck_at(p)
+		if not is_nan(od) and (is_nan(deck) or absf(od - p.y) < absf(deck - p.y)):
+			deck = od
 	if is_nan(deck) or (not is_nan(land) and absf(land - p.y) < absf(deck - p.y)):
 		return land
 	return deck
@@ -658,6 +673,8 @@ func on_ground_area(p: Vector3) -> bool:
 func safe_ground(p: Vector3) -> bool:
 	if roads != null and roads.on_deck(p, 1.6):
 		return true
+	if outlands != null and outlands.covers(p):
+		return outlands.safe_at(p)
 	var land := terrain_at(p)
 	if is_nan(land) or absf(p.y - land) > 1.0:
 		return false
