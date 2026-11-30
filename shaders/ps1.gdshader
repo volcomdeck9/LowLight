@@ -6,6 +6,13 @@
 // - distance smog that fades into the sky's horizon colour
 // - texture alpha < 1 marks self-lit pixels (windows, stripes)
 // - vertex colours multiply the texture (used for the painted character)
+// The grit pass (30 Nov 2026) adds, on LIGHTING HIGH (`gr_quality` 1):
+// - per-pixel lighting for the few lights nearest the camera (lighting.gd picks them into the gr_lp* / gr_lc*
+//   globals each frame; the vertex loop leaves out the share they take, so nothing is lit twice)
+// - a normal map derived from the albedo (normals.gd, `normal_tex`, `normal_strength`) for those lights
+// - a shared detail grain (`gr_detail`, `detail`) blended in close up
+// and on both settings: wall grime toward the floor and vertical streaks (`grime`, `grime_floor`), wet ground
+// with puddles and highlights in the colour of the lights over them.
 shader_type spatial;
 render_mode unshaded, cull_back;
 
@@ -47,6 +54,45 @@ uniform float fog_start = 8.0;
 uniform float fog_length = 175.0;
 uniform float fog_height = 85.0;
 
+// --- The grit pass. Globals are declared in project.godot [shader_globals] and set by lighting.gd. ---
+// 1 = LIGHTING HIGH (per-pixel lights, normal maps, detail grain); 0 = LOW, the per-vertex picture.
+global uniform float gr_quality;
+// The shared grain, laid in world space at DETAIL_TILE metres a tile.
+global uniform sampler2D gr_detail : filter_linear_mipmap, repeat_enable;
+// The per-pixel lights: xyz position, w = the share of the light drawn per pixel (0..1, eased at the cut so a
+// light never pops); colour in rgb. Six slots (lighting.gd PIXEL_LIGHTS).
+global uniform vec4 gr_lp0;
+global uniform vec4 gr_lp1;
+global uniform vec4 gr_lp2;
+global uniform vec4 gr_lp3;
+global uniform vec4 gr_lp4;
+global uniform vec4 gr_lp5;
+global uniform vec4 gr_lc0;
+global uniform vec4 gr_lc1;
+global uniform vec4 gr_lc2;
+global uniform vec4 gr_lc3;
+global uniform vec4 gr_lc4;
+global uniform vec4 gr_lc5;
+const float DETAIL_TILE = 0.6;
+// Extra light in the pool straight under a light (per-pixel lights only).
+const float POOL = 2.2;
+// How wet the ground under a deck still is (a share of `wet`).
+const float SHELTER_DAMP = 0.4;
+// Tangent-space normal map derived from the albedo's brightness (normals.gd); flat when unset.
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float normal_strength = 0.0;
+// How much of the detail grain shows up close (0 = none).
+uniform float detail = 0.0;
+
+
+// Highlights from the per-pixel lights on dry surfaces (wet ground adds its own).
+uniform float gloss = 0.0;
+// Wall grime (lighting.gd: scenery 1, indoors and anything that moves 0): darkening over the first metre and a half
+// above `grime_floor` (the lowest point of the meshes drawn with the material) and faint vertical streaks.
+// Material uniforms, not instance ones: the city has more instances than the instance-uniform buffer holds.
+uniform float grime_floor = 0.0;
+uniform float grime = 0.0;
+
 uniform vec3 light_pos[MAX_LIGHTS];
 uniform vec3 light_col[MAX_LIGHTS];
 uniform int light_count = 0;
@@ -59,9 +105,12 @@ uniform float wet = 0.0;
 // Where the ground is roofed over (under the Crown's deck) it stays dry: `dry_mask` covers
 // the xz rectangle `dry_rect` (origin, size) and red > 0.5 marks a covered texel; it
 // applies to surfaces lower than `dry_below`.
+// Green > 0.5 marks a texel roofed at the second level (Kiln's Midline under the Skyline): it applies to
+// surfaces from `dry_below` up to `dry_below2`.
 uniform sampler2D dry_mask : filter_nearest, repeat_disable;
 uniform vec4 dry_rect = vec4(0.0);
 uniform float dry_below = -1000.0;
+uniform float dry_below2 = -1000.0;
 // Neon life, for self-lit pixels: `flicker` is how far a failing tube dims in its bad
 // moments, `blink` makes it a beacon that flashes once a second or so, `cycle` (radians
 // per second) drifts its colour toward `cycle_tint` and back. `pulse_seed` sets the rhythm.
@@ -77,6 +126,7 @@ varying float v_fog;
 varying float v_far;   // 0 near, 1 far: dims self-lit pixels with distance
 varying vec2 v_mask;
 varying vec3 v_world;
+varying vec3 v_nrm;
 
 float hash1(float n) {
 	return fract(sin(n * 12.9898 + 4.1) * 43758.5453);
@@ -147,18 +197,31 @@ void vertex() {
 	// Per-vertex lighting.
 	// Ambient is slightly stronger on upward faces so shapes read without a nearby light.
 	vec3 lit = ambient * (0.8 + 0.35 * world_nrm.y);
+	bool px = gr_quality > 0.5;
+	vec4 gl[6] = vec4[](gr_lp0, gr_lp1, gr_lp2, gr_lp3, gr_lp4, gr_lp5);
 	for (int i = 0; i < light_count; i++) {
 		vec3 to_light = light_pos[i] - world_pos;
 		float dist = length(to_light);
 		if (dist < light_radius) {
 			float att = 1.0 - dist / light_radius;
 			float ndl = max(dot(world_nrm, to_light / max(dist, 0.001)), 0.0);
-			lit += light_col[i] * att * att * (0.25 + 0.75 * ndl);
+			// A light the fragment draws per pixel keeps only the rest of its share here.
+			float keep = 1.0;
+			if (px) {
+				for (int j = 0; j < 6; j++) {
+					vec3 dd = gl[j].xyz - light_pos[i];
+					if (dot(dd, dd) < 0.0004) {
+						keep = 1.0 - gl[j].w;
+					}
+				}
+			}
+			lit += light_col[i] * att * att * (0.25 + 0.75 * ndl) * keep;
 		}
 	}
 	v_light = lit;
 	v_mask = UV2;
 	v_world = world_pos;
+	v_nrm = world_nrm;
 
 	// Vertex snapping in screen space.
 	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -193,6 +256,24 @@ void vertex() {
 	v_fog = 1.0 - exp(-max(length(view_pos.xyz) - fog_start, 0.0) * thickness / fog_length);
 }
 
+// Cotangent frame from screen derivatives: no mesh tangents needed (the batches have none).
+vec3 bumped(vec3 n, vec3 p, vec2 uv, vec3 m) {
+	vec3 dp1 = dFdx(p);
+	vec3 dp2 = dFdy(p);
+	vec2 du1 = dFdx(uv);
+	vec2 du2 = dFdy(uv);
+	vec3 dp2perp = cross(dp2, n);
+	vec3 dp1perp = cross(n, dp1);
+	vec3 t = dp2perp * du1.x + dp1perp * du2.x;
+	vec3 b = dp2perp * du1.y + dp1perp * du2.y;
+	float k = max(dot(t, t), dot(b, b));
+	if (k < 1e-12) {
+		return n;
+	}
+	float inv = inversesqrt(k);
+	return normalize(t * inv * m.x + b * inv * m.y + n * m.z);
+}
+
 void fragment() {
 	vec2 uv = v_uvw.xy / v_uvw.z;
 	vec4 tex = texture(albedo_tex, uv);
@@ -206,34 +287,108 @@ void fragment() {
 		vec3 outfit = lum * 3.0 * outfit_tint;
 		paint = mix(mix(skin, hair, v_mask.y), outfit, v_mask.x);
 	}
+	vec3 hue = tint.rgb;
+	if (cycle > 0.0) {
+		hue = mix(tint.rgb, cycle_tint, 0.5 + 0.5 * sin(TIME * cycle + pulse_seed * 6.28));
+	}
+	vec3 base = tex.rgb * hue * paint;
+	vec3 n = normalize(v_nrm);
+	float dist = length(v_world - CAMERA_POSITION_WORLD);
+	bool high = gr_quality > 0.5;
+
+	// Grime on walls: dirt kicked up over the first metre and a half, and rain streaks running down.
+	if (grime > 0.0 && abs(n.y) < 0.6) {
+		float h = v_world.y - grime_floor;
+		float run = abs(n.x) > abs(n.z) ? v_world.z : v_world.x;
+		float foot = 1.0 - smoothstep(0.0, 1.6, h);
+		foot *= foot * (0.75 + 0.5 * value_noise(vec2(run * 0.7, 3.0)));   // splash line uneven along the wall
+		float streak = value_noise(vec2(run * 2.3, v_world.y * 0.12));
+		streak = smoothstep(0.5, 0.9, streak) * value_noise(vec2(run * 0.4, v_world.y * 0.05 + 7.0));
+		float dirt = clamp(foot * 0.55 + streak * 0.38, 0.0, 0.65) * grime;
+		base *= 1.0 - dirt * (1.0 - self_lit);
+	}
+
+	// The wet ground: how wet here (dry under a deck) and where water stands.
+	float amount = 0.0;
+	float puddle = 0.0;
+	float roofed = 0.0;
+	if (wet > 0.0) {
+		amount = wet;
+		if (dry_rect.z > 0.0 && v_world.y < dry_below2) {
+			vec2 m = (v_world.xz - dry_rect.xy) / dry_rect.zw;
+			if (m.x >= 0.0 && m.y >= 0.0 && m.x < 1.0 && m.y < 1.0) {
+				vec4 dm = texture(dry_mask, m);
+				roofed = step(0.5, v_world.y < dry_below ? dm.r : dm.g);
+			}
+		}
+		// Under a deck no rain falls: the ground is only damp (grease and run-off), with no standing water.
+		amount *= 1.0 - (1.0 - SHELTER_DAMP) * roofed;
+		// Puddles are fixed to the ground (world space), so they do not crawl when the camera moves.
+		puddle = smoothstep(0.5, 0.72, value_noise(v_world.xz * 0.3)) * amount * (1.0 - roofed);
+	}
+
+	vec3 lit_px = vec3(0.0);
+	vec3 shine_px = vec3(0.0);
+	if (high) {
+		// Grain up close, laid in the world (floor by x/z, walls by their run and height).
+		if (detail > 0.0 && dist < 25.0) {
+			vec3 an = abs(n);
+			vec2 dp = an.y > 0.6 ? v_world.xz : (an.x > an.z ? vec2(v_world.z, v_world.y) : vec2(v_world.x, v_world.y));
+			float g = texture(gr_detail, dp / DETAIL_TILE).r;
+			base *= 1.0 + (g - 0.5) * 0.55 * detail * (1.0 - smoothstep(8.0, 25.0, dist)) * (1.0 - self_lit);
+		}
+		vec3 nn = n;
+		if (normal_strength > 0.0) {
+			vec3 m = texture(normal_tex, uv).xyz * 2.0 - 1.0;
+			m.xy *= normal_strength * (1.0 - puddle);   // standing water is flat
+			nn = bumped(n, v_world, uv, normalize(m));
+		}
+		vec3 eye = normalize(CAMERA_POSITION_WORLD - v_world);
+		vec4 lp[6] = vec4[](gr_lp0, gr_lp1, gr_lp2, gr_lp3, gr_lp4, gr_lp5);
+		vec4 lc[6] = vec4[](gr_lc0, gr_lc1, gr_lc2, gr_lc3, gr_lc4, gr_lc5);
+		// Wet ground shines hard where water stands, softer where it is only damp.
+		float spec_k = gloss + amount * mix(0.3, 1.8, puddle / max(amount, 0.001));
+		float spec_p = mix(36.0, 120.0, puddle / max(amount, 0.001));
+		for (int i = 0; i < 6; i++) {
+			if (lp[i].w <= 0.0) {
+				continue;
+			}
+			vec3 to_light = lp[i].xyz - v_world;
+			float d = length(to_light);
+			if (d >= light_radius) {
+				continue;
+			}
+			vec3 l = to_light / max(d, 0.001);
+			float att = 1.0 - d / light_radius;
+			att *= att;
+			// Wrapped like the vertex light so a light handed over between the two keeps its brightness...
+			float ndl = dot(nn, l);
+			float diff = 0.25 + 0.75 * max(ndl, 0.0);
+			// ...but thrown down and narrowed: lamps and signs overhead leave a pool under them and less round it.
+			float overhead = smoothstep(0.45, 0.92, l.y);
+			float pool = 0.7 + POOL * overhead * (1.0 - d / light_radius);
+			vec3 c = lc[i].rgb * lp[i].w * att;
+			lit_px += c * diff * pool;
+			if (spec_k > 0.0 && ndl > 0.0) {
+				float s = pow(max(dot(nn, normalize(l + eye)), 0.0), spec_p);
+				shine_px += c * s * spec_k;
+			}
+		}
+	}
+
 	// Self-lit pixels glow at `glow` strength up close and fall away with distance,
 	// so a city of windows reads as lights in haze and not as glare.
 	// Where a distant texel is a blend of lit and unlit pixels, the lit share keeps its
 	// full glow (the texel's colour is already dimmed by the blend), so far towers show the
 	// true average of their windows.
-	vec3 lighting = v_light * (1.0 - self_lit) + vec3(glow * mix(1.0, 0.8, v_far) * neon_level(TIME)) * min(self_lit * 8.0, 1.0);
-	vec3 hue = tint.rgb;
-	if (cycle > 0.0) {
-		hue = mix(tint.rgb, cycle_tint, 0.5 + 0.5 * sin(TIME * cycle + pulse_seed * 6.28));
-	}
-	vec3 col = tex.rgb * hue * paint * lighting;
-	if (wet > 0.0) {
-		float amount = wet;
-		if (dry_rect.z > 0.0 && v_world.y < dry_below) {
-			vec2 m = (v_world.xz - dry_rect.xy) / dry_rect.zw;
-			if (m.x >= 0.0 && m.y >= 0.0 && m.x < 1.0 && m.y < 1.0) {
-				amount *= 1.0 - step(0.5, texture(dry_mask, m).r);
-			}
-		}
-		if (amount > 0.0) {
-			// Wet ground is darker, and shines where it holds water: puddles are fixed to the
-			// ground (world space), so they do not crawl when the camera moves.
-			vec3 d = normalize(v_world - CAMERA_POSITION_WORLD);
-			float graze = pow(1.0 - clamp(-d.y, 0.0, 1.0), 3.0);
-			float puddle = smoothstep(0.5, 0.72, value_noise(v_world.xz * 0.3));
-			float shine = amount * mix(0.3, 1.0, puddle) * (0.3 + 0.7 * graze);
-			col = col * mix(1.0, 0.88, amount) + wet_reflection(v_world, CAMERA_POSITION_WORLD) * shine * 0.45 + fog_color * shine * 0.25;
-		}
+	vec3 lighting = (v_light + lit_px) * (1.0 - self_lit) + vec3(glow * mix(1.0, 0.8, v_far) * neon_level(TIME)) * min(self_lit * 8.0, 1.0);
+	vec3 col = base * lighting + min(shine_px, vec3(0.6)) * (1.0 - self_lit);
+	if (amount > 0.0) {
+		// Wet ground is darker (standing water darker still), and mirrors the lights over it.
+		vec3 d = normalize(v_world - CAMERA_POSITION_WORLD);
+		float graze = pow(1.0 - clamp(-d.y, 0.0, 1.0), 3.0);
+		float shine = amount * mix(0.3, 1.0, puddle / max(amount, 0.001)) * (0.3 + 0.7 * graze);
+		col = col * mix(1.0, 0.86, amount) * (1.0 - 0.25 * puddle) + wet_reflection(v_world, CAMERA_POSITION_WORLD) * shine * 0.5 + fog_color * shine * 0.25;
 	}
 	// Lit windows and signs carry further through the haze than walls do.
 	ALBEDO = mix(col, fog_color, v_fog * mix(1.0, 0.62, self_lit));
