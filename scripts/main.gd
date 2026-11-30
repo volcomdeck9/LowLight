@@ -359,8 +359,8 @@ func _process(delta: float) -> void:
 	var p := player.global_position
 	var dry: bool = world.indoors(p) or (world.vfx != null and world.vfx.sheltered(p))
 	var seat = player.vehicle
-	if seat != null and seat.in_cockpit and seat.spec.has("cabin"):
-		dry = true   # under a road car's roof (cabin.gd): no rain drawn over the view
+	if seat != null and seat.in_cockpit and (seat.spec.has("cabin") or seat.cockpit3d != null):
+		dry = true   # under a road car's roof (cabin.gd) or a canopy (cockpit3d.gd): no rain drawn over the view
 	post_material.set_shader_parameter("rain", 0.0 if dry else 1.0)
 	var lines := [
 		"DAY %d   %s" % [Game.day, Game.clock_text()],

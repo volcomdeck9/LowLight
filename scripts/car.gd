@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## Space and gets out with E. The camera follows from behind while driving.
 
 const Cabin := preload("res://scripts/cabin.gd")
+const Cockpit3D := preload("res://scripts/cockpit3d.gd")
 const Tex := preload("res://scripts/textures.gd")
 const Flight := preload("res://scripts/flight.gd")
 const Shape := preload("res://scripts/car_shape.gd")
@@ -76,6 +77,7 @@ var vy := 0.0
 var clock := 0.0
 var cockpit_cam: Camera3D # only on vehicles with a "cockpit" eye position
 var in_cockpit := false
+var cockpit3d: Node3D = null   # an aircraft's 3D cockpit (cockpit3d.gd)
 var pods: Array[Node3D] = []
 var fold := 1.0           # 1 = pods upright as wheels, 0 = pods flat as lift thrusters
 var ground_speed := 18.0  # top speed of a hover vehicle while rolling on its pods
@@ -347,12 +349,8 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 					cockpit_cam.rotation.x += deg_to_rad(lp[1])
 			Cabin.build(self, w, spec, mats, glow_colour)
 		else:
-			var screen: ShaderMaterial = w.mat(Tex.screen(rng, glow_colour), w.face_uv(1, 1))
-			var eye: Vector3 = spec["cockpit"]
-			w.box(eye + Vector3(0.0, -0.3, 0.62), Vector3(0.92, 0.2, 0.3), mats["trim"], false, shell)   # dash
-			for s in [-1.0, 1.0]:
-				w.box(eye + Vector3(0.22 * s, -0.21, 0.465), Vector3(0.3, 0.13, 0.02), screen, false, shell)  # displays
-				w.box(eye + Vector3(0.44 * s, -0.3, 0.1), Vector3(0.1, 0.1, 0.9), mats["trim"], false, shell)  # side consoles
+			Tex.screen(rng, glow_colour)   # the old dash's screen texture, unused: its random numbers are shared with the city
+			cockpit3d = Cockpit3D.build(self, w, spec["cockpit"], glow_colour)   # the 3D cockpit (cockpit3d.gd)
 
 	# Wheels: [z, x, radius, width]. x = 0 is a single centre wheel.
 	for wh in wheels:

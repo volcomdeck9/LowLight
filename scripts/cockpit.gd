@@ -1,12 +1,10 @@
 extends Control
-## The pilot's view (30 Nov 2026 redo, the clean picture): an all-glass canopy in a slim geodesic frame,
-## a physical dashboard with two glass screens (radar on the left, craft status on the right), an
-## attitude ball, four round gauges, warning lamps, buttons and levers, and a green head-up display on
-## the glass. Drawn at full resolution with smooth lines and the computer's fonts.
-## Layout is in a 320 x 240 design space (the old pixel-art grid, so every place is where it was);
-## `_draw` scales it to the control, and text is drawn unscaled at the real size so it stays sharp.
-## flight_hud.gd sizes this control 4:3 and centred over the 3D view.
-
+## The pilot's view. Since 30 Nov 2026 the cockpit itself is 3D (cockpit3d.gd: panel, consoles, canopy frame) and this
+## script draws its flat parts, smooth and at full resolution, in the computer's fonts:
+## - part "hud": the green head-up display on the glass, over the whole view (flight_hud.gd hosts it 4:3 and centred);
+## - part "radar", "centre", "status": one screen each, drawn into a SubViewport that cockpit3d.gd puts on the panel.
+## Layout is in the old 320 x 240 design space (every read-out stays where it was); a screen shows the rectangle
+## `VIEWS` gives it, scaled to its viewport. Text is drawn unscaled at its real size so it stays sharp.
 const HEAD := preload("res://fonts/ChakraPetch-SemiBold.ttf")
 const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
 const W := 320
@@ -37,10 +35,18 @@ const STATUS := Vector2(258, 200)
 const BALL := Vector2(160, 199)
 const GAUGES := [Vector2(124, 187), Vector2(124, 212), Vector2(196, 187), Vector2(196, 212)]
 
+const VIEWS := {   # what each screen shows of the design space
+	"radar": Rect2(23, 180, 78, 41),
+	"status": Rect2(219, 180, 78, 41),
+	"centre": Rect2(108, 161, 104, 78),
+}
+
+var part := "hud"
 var craft = null
 var clearance := 999.0
 var clock := 0.0
 var s := Vector2.ONE               # design units to pixels, set in _draw
+var origin := Vector2.ZERO         # the design point at this control's top-left
 var _boxes := {}                   # StyleBoxFlat per look, made once
 
 
@@ -49,9 +55,33 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if is_visible_in_tree():
+	if part == "hud":
+		if is_visible_in_tree():
+			clock += delta
+			queue_redraw()
+		return
+	# A panel screen: drawn only while the pilot looks from the seat. The centre screen also shows or hides
+	# the 3D cockpit, so it never pokes through the body in the chase view.
+	var vp := get_parent() as SubViewport
+	if craft == null or vp == null:
+		return
+	var live: bool = craft.in_cockpit and craft.driver != null
+	if has_meta("root"):
+		var root := get_meta("root") as Node3D
+		if root.visible != craft.in_cockpit:
+			root.visible = craft.in_cockpit
+			for node in craft.shell.get_children():   # the craft's own body: out of the way while in the seat
+				if node is MeshInstance3D:
+					node.visible = not craft.in_cockpit
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live else SubViewport.UPDATE_DISABLED
+	if live:
 		clock += delta
 		queue_redraw()
+
+
+## Back to drawing in design units.
+func _units() -> void:
+	draw_set_transform(-origin * s, 0.0, s)
 
 
 # --- drawing helpers (design units) ----------------------------------------------------
@@ -91,21 +121,21 @@ func _box(name: String, rect: Rect2, bg: Color, radius := 1.5, border := Color(0
 	sb.border_color = border
 	sb.set_border_width_all(int(bw * 8.0))
 	# StyleBoxFlat takes whole numbers, so draw it in eighths of a unit.
-	draw_set_transform(Vector2.ZERO, 0.0, s / 8.0)
+	draw_set_transform(-origin * s, 0.0, s / 8.0)
 	draw_style_box(sb, Rect2(rect.position * 8.0, rect.size * 8.0))
-	draw_set_transform(Vector2.ZERO, 0.0, s)
+	_units()
 
 
 ## Text at its real size (unscaled, so it stays sharp). `y` is the top of the capitals, as the old pixel font's was.
 func _text(x: float, y: float, text: String, c: Color, centred := false, px := 6.5, font: Font = MONO) -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var size_px := int(round(px * s.y))
-	var base := Vector2(x, y) * s + Vector2(0.0, 0.72 * float(size_px))
+	var base := (Vector2(x, y) - origin) * s + Vector2(0.0, 0.72 * float(size_px))
 	if centred:
 		draw_string(font, base - Vector2(200.0, 0.0), text, HORIZONTAL_ALIGNMENT_CENTER, 400.0, size_px, c)
 	else:
 		draw_string(font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, c)
-	draw_set_transform(Vector2.ZERO, 0.0, s)
+	_units()
 
 
 ## A filled shape with a colour per point (gradients).
@@ -133,110 +163,52 @@ func _project(p: Vector3) -> Variant:
 func _draw() -> void:
 	if craft == null:
 		return
-	s = size / Vector2(W, H)
-	draw_set_transform(Vector2.ZERO, 0.0, s)
-	_frame()
-	_glass()          # the HUD reads over the frame
-	_combat_glass()
-	_dash()
-	_lamps()
-	_radar()
-	_status_screen()
-	_ball()
-	_gauges()
-	_plate()
+	if part == "hud":
+		origin = Vector2.ZERO
+		s = size / Vector2(W, H)
+		_units()
+		_glass()
+		_combat_glass()
+	else:
+		var view: Rect2 = VIEWS[part]
+		origin = view.position
+		s = size / view.size
+		_units()
+		match part:
+			"radar":
+				_screen_glass(view)
+				_radar()
+			"status":
+				_screen_glass(view)
+				_status_screen()
+			"centre":
+				_centre_face(view)
+				_lamps()
+				_ball()
+				_gauges()
+				_plate()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-# --- the fixed parts ---------------------------------------------------------------------
+# --- screen backgrounds ----------------------------------------------------------------
 
-## Canopy: all glass, held in a slim geodesic frame. Two rings of nodes, an outer one mostly at the
-## edge of view and an inner one, joined in triangles.
-func _frame() -> void:
-	var mid := Vector2(159.5, 178.0)
-	var outer: Array[Vector2] = []
-	var inner: Array[Vector2] = []
+## A side screen's glass: dark green, lighter at the top, with a faint diagonal reflection.
+func _screen_glass(g: Rect2) -> void:
+	_shade([g.position, Vector2(g.end.x, g.position.y), g.end, Vector2(g.position.x, g.end.y)],
+		[CRT.lightened(0.07), CRT.lightened(0.07), CRT.darkened(0.4), CRT.darkened(0.4)])
+	_shade([g.position + Vector2(40, 0), g.position + Vector2(62, 0), g.position + Vector2(30, g.size.y), g.position + Vector2(8, g.size.y)],
+		[Color(1, 1, 1, 0.03), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.03)])
+
+
+## The centre screen's face: lamp row, the instrument bay with the ball and four gauges, the status plate.
+func _centre_face(v: Rect2) -> void:
+	draw_rect(v, PANEL.darkened(0.35))
 	for i in 6:
-		var a := deg_to_rad(36.0 * float(i))
-		outer.append(mid + Vector2(cos(a), -sin(a)) * 172.0)
-	for i in 5:
-		var a := deg_to_rad(18.0 + 36.0 * float(i))
-		inner.append(mid + Vector2(cos(a), -sin(a)) * 118.0)
-	var struts: Array = []
-	for i in 5:
-		struts.append([outer[i], outer[i + 1]])
-		struts.append([outer[i], inner[i]])
-		struts.append([outer[i + 1], inner[i]])
-		if i < 4:
-			struts.append([inner[i], inner[i + 1]])
-	struts.append([inner[0], Vector2(292, 170)])
-	struts.append([inner[4], Vector2(27, 170)])
-	for st in struts:
-		var a: Vector2 = st[0]
-		var b: Vector2 = st[1]
-		var n := (b - a).orthogonal().normalized()
-		_line(a + n * 0.3, b + n * 0.3, Color(0, 0, 0, 0.35), 2.6)    # soft shadow on the glass
-		_line(a, b, HULL, 1.9)
-		_line(a - n * 0.55, b - n * 0.55, PANEL_HI, 0.45)              # lit edge
-	for node in inner + outer:
-		if node.y > 172.0 or node.x < -4.0 or node.x > W + 4.0:
-			continue
-		draw_circle(node, 2.2, HULL)
-		_ring(node, 2.2, PANEL_HI, 0.35)
-		draw_circle(node, 0.9, AMBER)
-	# A lamp on the top bar.
-	_box("lamp", Rect2(151, 11, 18, 6), PANEL_LO, 1.2)
-	_box("lamp_in", Rect2(152.5, 12.2, 15, 3.6), AMBER, 1.0)
-	_line(Vector2(154, 12.8), Vector2(166, 12.8), AMBER.lightened(0.45), 0.5)
-
-
-func _dash() -> void:
-	# A cowl that rises in the middle, shaded from its lit lip down into the dark.
-	var top: Array[Vector2] = []
-	for i in 65:
-		var x := float(i) * float(W) / 64.0
-		var d := absf(x - 159.5)
-		var y := 170.0
-		if d < 54.0:
-			y = 160.0
-		elif d < 78.0:
-			y = 160.0 + (d - 54.0) / 24.0 * 10.0
-		top.append(Vector2(x, y))
-	var pts: Array = top.duplicate()
-	pts.append(Vector2(W, H))
-	pts.append(Vector2(0, H))
-	var cols: Array = []
-	for p in top:
-		cols.append(PANEL.lightened(0.06))
-	cols.append(PANEL.darkened(0.45))
-	cols.append(PANEL.darkened(0.45))
-	_shade(pts, cols)
-	draw_polyline(PackedVector2Array(top), PANEL_HI.lightened(0.15), 0.7, true)
-	var lip: Array[Vector2] = []
-	for p in top:
-		lip.append(p + Vector2(0, 1.6))
-	draw_polyline(PackedVector2Array(lip), PANEL_LO, 0.8, true)
-
-	# Warning lamp sockets along the cowl.
-	for i in 5:
 		_box("sock", Rect2(133 + i * 11, 164, 10, 6), PANEL_LO, 1.4)
-	# Screens: bezel, glass, a faint reflection.
-	for cx in [RADAR.x, STATUS.x]:
-		_box("bezel", Rect2(cx - 43, 176, 86, 49), PANEL_LO, 3.0)
-		_box("bezel_hi", Rect2(cx - 42, 177, 84, 47), PANEL.darkened(0.1), 2.6, PANEL_HI, 0.35)
-		var g := Rect2(cx - 39, 180, 78, 41)
-		_shade([g.position, Vector2(g.end.x, g.position.y), g.end, Vector2(g.position.x, g.end.y)],
-			[CRT.lightened(0.06), CRT.lightened(0.06), CRT.darkened(0.4), CRT.darkened(0.4)])
-		_shade([g.position + Vector2(40, 0), g.position + Vector2(62, 0), g.position + Vector2(30, 41), g.position + Vector2(8, 41)],
-			[Color(1, 1, 1, 0.035), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.035)])
-		for i in 6:
-			_box("key", Rect2(cx - 36 + i * 13, 226.6, 8, 3), PANEL_HI if i % 3 else AMBER, 0.8)
-	# Centre instrument bay.
-	_box("bay", Rect2(108, 174, 104, 53), PANEL_LO, 3.0)
-	_box("bay_in", Rect2(109, 175, 102, 51), PANEL.darkened(0.3), 2.6)
-	for c in [Vector2(111, 177), Vector2(209, 177), Vector2(111, 224), Vector2(209, 224)]:
+	_box("bay", Rect2(109, 174, 102, 53), PANEL_LO, 3.0)
+	_box("bay_in", Rect2(110, 175, 100, 51), PANEL.darkened(0.3), 2.6)
+	for c in [Vector2(112, 177), Vector2(208, 177), Vector2(112, 224), Vector2(208, 224)]:
 		draw_circle(c, 0.8, PANEL_HI)                                   # screws
-		_line(c - Vector2(0.5, 0.5), c + Vector2(0.5, 0.5), PANEL_LO, 0.3)
 	draw_circle(BALL, 25.0, PANEL_HI)
 	draw_circle(BALL, 23.6, PANEL_LO)
 	_box("index", Rect2(BALL.x - 2.5, BALL.y - 27, 5, 2.6), AMBER, 0.8)
@@ -250,31 +222,8 @@ func _dash() -> void:
 			var dir := Vector2(cos(a), sin(a))
 			_line(g + dir * 7.0, g + dir * (8.6 if t % 2 == 0 else 8.0), PANEL_HI.lightened(0.2), 0.4)
 		_text(g.x, g.y + 4.2, names[i], PANEL_HI, true, 3.2)          # each gauge named in the gap at the bottom of its scale
-	# Button columns either side.
-	for x in [5.0, 307.0]:
-		var tones := [PANEL_HI, AMBER, YELLOW, PANEL_HI]
-		for i in 4:
-			_box("btn_bg", Rect2(x - 1, 180 + i * 13, 10, 9), PANEL_LO, 1.6)
-			_box("btn", Rect2(x, 181 + i * 13, 8, 6.5), tones[i], 1.2)
-			_line(Vector2(x + 1, 181.7 + i * 13), Vector2(x + 7, 181.7 + i * 13), (tones[i] as Color).lightened(0.35), 0.4)
-	# Lower strip: switch blocks, a name plate, levers and a knob.
-	_shade([Vector2(0, 230.5), Vector2(W, 230.5), Vector2(W, H), Vector2(0, H)],
-		[PANEL.darkened(0.25), PANEL.darkened(0.25), PANEL.darkened(0.55), PANEL.darkened(0.55)])
-	_line(Vector2(0, 230.5), Vector2(W, 230.5), PANEL_LO, 0.7)
-	for i in 7:
-		_box("sw", Rect2(20 + i * 9, 233, 7, 5), [AMBER, AMBER, PANEL_HI, YELLOW, PANEL_HI, AMBER, PANEL_HI][i], 1.0)
-	_box("plate", Rect2(108, 232, 104, 8), PANEL_LO, 1.4)
-	for i in 4:
-		_line(Vector2(225 + i * 9, 239), Vector2(225 + i * 9, 231.5 + (i % 2) * 3), PANEL_HI, 1.1)
-		draw_circle(Vector2(225 + i * 9, 231.5 + (i % 2) * 3), 1.6, PANEL_HI.lightened(0.3))
-	draw_circle(Vector2(272, 235), 4.0, AMBER.darkened(0.15))
-	draw_circle(Vector2(271, 234), 1.4, AMBER.lightened(0.5))
-	for i in 3:
-		_box("sw2", Rect2(284 + i * 9, 233, 7, 5), [PANEL_HI, AMBER, YELLOW][i], 1.0)
-	# Rivets along the cowl.
-	for x in range(8, W, 16):
-		if absf(float(x) - 160.0) > 82.0:
-			draw_circle(Vector2(x, 173.5), 0.6, PANEL_HI)
+	_box("plate", Rect2(110, 230, 100, 8), PANEL_LO, 1.4)
+	_text(121, 164.8, str(craft.title), MAGENTA, true, 4.2, HEAD)
 
 
 # --- the moving parts --------------------------------------------------------------
@@ -451,8 +400,7 @@ func _lamps() -> void:
 		[Game.has_parcel and Game.parcel_clock > 0.0, GREEN],        # express clock running
 	]
 	var fight = craft.world.combat
-	if fight != null and fight.warnings().x > 0 and blink:
-		_box("warn", Rect2(5, 181, 8, 6.5), RED, 1.2)                # missile warning, top left button
+	lamps.append([fight != null and fight.warnings().x > 0 and blink, RED])   # missile warning
 	for i in lamps.size():
 		var tone: Color = lamps[i][1]
 		var r := Rect2(134 + i * 11, 165, 8, 4)
@@ -622,5 +570,4 @@ func _plate() -> void:
 	elif absf(craft.speed) < 3.0 and craft.jet.mode == "hover":
 		status = "HOVER"
 		tone = AMBER
-	_text(160, 233.6, status, tone, true, 5.0)
-	_text(66, 171.6, str(craft.title), MAGENTA, true, 5.0, HEAD)
+	_text(160, 231.6, status, tone, true, 5.0)

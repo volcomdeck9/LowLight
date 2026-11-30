@@ -555,13 +555,23 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   ceiling, the airspace edge).
 - `scripts/flight_hud.gd` - the flight display for the outside view (heading tape, speed and
   altitude boxes, status line), and the host for the cockpit layer.
-- `scripts/cockpit.gd` - the cockpit view (redone 30 Nov 2026 for the clean picture; it was 320 x 240 pixel art): drawn at
-  full resolution, 4:3 and centred (flight_hud.gd sizes it), smooth lines, gradients, StyleBoxFlat panels and the
-  computer's fonts (Chakra Petch, IBM Plex Mono). Layout stays in the old 320 x 240 design space (`_draw` scales it by `s`);
-  text is drawn unscaled at its real size (`_text`) so it is sharp. Geodesic canopy frame, dashboard, green head-up display
-  (`_hud`: a line over a faint halo), radar and status screens, attitude ball (clipped with Geometry2D), four gauges,
-  warning lamps. World points go through `_project` (the cockpit camera's unproject, mapped onto this control), and the
-  HUD's pitch scale follows the camera's fov. The HUD draws over the canopy frame.
+- `scripts/cockpit3d.gd` - the aircraft cockpit as a 3D model (30 Nov 2026, like the road cars' cabins; built by car.gd for
+  every flyer in place of the old box dash, whose screen texture is still painted and dropped so the world RNG stays in
+  step): a suede glareshield with a raised hood, an instrument panel leaning back 20 degrees with three live screens in
+  bezels (radar, centre instruments, craft status; the screens' middles about 28 degrees under the line of sight, 0.6 m
+  out), soft keys, side consoles with buttons, a throttle lever and switches, and the geodesic canopy frame as real
+  struts and joints on a dome round the eye (`_ray` puts each node where the old flat frame had it on screen). Uses
+  cabin.gd's geometry helpers and textures. Lives in the craft's shell (`car.cockpit3d`); shown only in the cockpit view,
+  and while it is the craft's own body meshes (the shell's MeshInstance3D children) are hidden: the centre screen's
+  panel switches both. No rain is drawn in the seat view (main.gd, as for the cabins).
+- `scripts/cockpit.gd` - the cockpit's flat parts, smooth and at full resolution in the computer's fonts. `part` "hud":
+  the green head-up display on the glass over the whole view (flight_hud.gd hosts it 4:3 and centred; `_hud` is a line over
+  a faint halo; world points go through `_project`, the cockpit camera's unproject mapped onto the layer; the pitch scale
+  follows the camera's fov). `part` "radar" / "centre" / "status": one screen each, drawn into a SubViewport on the 3D panel
+  (cockpit3d.gd), redrawn only while the pilot looks from the seat. Layout stays in the old 320 x 240 design space;
+  `VIEWS` gives each screen's rectangle of it, `_draw` scales that to the viewport (`s`, `origin`), and text is drawn
+  unscaled at its real size (`_text`) so it is sharp. The centre screen has the lamp row (with the missile warning),
+  the craft's name, the attitude ball, four gauges and the status plate.
 - `scripts/vehicles.gd` - the fleet: sixteen recipes, eleven ground vehicles and five aircraft (shape tables, colours, wheels (`rim`,
   `tread`, `flares`), greenhouse (`roof`, `greenhouse`, `rear_louvres`), handling,
   extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. Speeds (30 Nov 2026, the user found tops underwhelming and wanted more spread; m/s, x3.6 for km/h):
@@ -756,7 +766,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   320x240 chunky grid. In: linear filtering with mipmaps and anisotropy on every texture, the view at window size with
   4x MSAA, thin rain. The old treatment survives only behind switches nobody sets: `retro` in ps1.gdshader and
   post.gdshader, `VFX_RETRO` in vfx_common.gdshaderinc. Where a rule below speaks of hard pixels, nearest filtering,
-  the snap, the swim or the chunky grid, this rule wins. The cockpit was redone in the clean style on 30 Nov. Smooth filtering shows up every low-resolution texture as a blur, so the
+  the snap, the swim or the chunky grid, this rule wins. The cockpit was redone in the clean style on 30 Nov, then as a 3D model (cockpit3d.gd). Smooth filtering shows up every low-resolution texture as a blur, so the
   repaint to 512 px matters more now: interiors (housing finishes, furniture), the ward's walls and the stall kit are
   the worst.
 - Doors people use are doors.gd: a painted leaf (`Doors.leaf("flat" | "lift", trim)`) on the usable body plus
@@ -802,7 +812,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   resolution on top. What keeps it old-school at that size is on fixed grids of its own, which do not follow
   the view: the vertex snap (`snap_res`), and the 320x240 chunky grid for rain, colour dither, scanlines
   (post.gdshader `grid`) and the effects' screen-door dither (`vfx_cell`; smoke and steam puffs use stepped blending instead). A new screen-space effect uses
-  that grid, not FRAGCOORD. The cockpit is drawn at full resolution (cockpit.gd).
+  that grid, not FRAGCOORD. The cockpit is a 3D model with live screens (cockpit3d.gd, cockpit.gd).
 - Terrain (terrain.gd) is the one exception to "about every 2 m": it uses a 4 m grid, and its
   materials lower `affine` (0.15 to 0.2) so the larger ground triangles do not swim.
 - Ground materials (road, paving, deck tiles) carry `wet` (vfx.gd); a new ground texture should be added to
