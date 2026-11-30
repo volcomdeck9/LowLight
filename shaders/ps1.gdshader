@@ -17,6 +17,10 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, r
 uniform float retro = 0.0;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec2 uv_scale = vec2(1.0);
+// Tiles per metre. Above 0 the texture is laid out in the world (floor by x/z, walls by their run and height,
+// measured from uv_origin) instead of by the mesh's UVs, so a pattern keeps its size on walls of any length.
+uniform float world_uv = 0.0;
+uniform vec3 uv_origin = vec3(0.0);
 uniform float emission = 0.0;
 uniform float glow = 0.85;   // brightness of self-lit pixels
 // Texture drift in tiles per second (the sea uses it).
@@ -174,7 +178,13 @@ void vertex() {
 
 	// Affine mapping: cancel perspective correction.
 	float w = mix(1.0, max(clip.w, 0.0), affine * retro);
-	v_uvw = vec3((UV * uv_scale + uv_scroll * TIME) * w, w);
+	vec2 uv = UV * uv_scale;
+	if (world_uv > 0.0) {
+		vec3 p = (world_pos - uv_origin) * world_uv;
+		vec3 n = abs(world_nrm);
+		uv = n.y > 0.6 ? p.xz : (n.x > n.z ? vec2(p.z, -p.y) : vec2(p.x, -p.y));
+	}
+	v_uvw = vec3((uv + uv_scroll * TIME) * w, w);
 
 	// The smog lies low: sight lines that run high above the streets pass through less of it.
 	float mean_height = max((world_pos.y + CAMERA_POSITION_WORLD.y) * 0.5, 0.0);

@@ -359,6 +359,19 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   - `build.gd` - builds a home's shell and each prop from its recipe. A home's materials are its own (own light
     list), so interiors do not spend the ward's 96 lights. Usable things are on collision layer 2: the player's
     ray finds them and the body walks through.
+  - `interior_tex.gd` - the interiors' textures at 512 px (plaster, formwork concrete, brushed metal sheets, floorboards,
+    furniture timber, ceramic tile, veined stone, rust, cloth, leaves, glass, cupboard fronts) and the window views'
+    (tower faces, one painted far skyline per vista, the water streak). `get_tex(name, kind, colour)`; kept in
+    user://texcache/interior/ until the script changes (cold start paints them, about 20 s more once; warm starts read
+    them). `METRES` is how much wall or floor one tile covers. build.gd `_ensure_tex` lists which key gets which.
+    The shell is mapped in the world (ps1.gdshader `world_uv`, tiles per metre from `uv_origin` = the home's origin):
+    material keys "wall", "floor", "ceil" and "shell:<key>" (what homes.gd `_paint_slot` lays for a finish), so a
+    pattern keeps its size on any wall and the tile's bottom edge sits on the floor. Timber laid on the shell is
+    boards (`_laid_key`: wood -> wood_floor); on furniture it is one piece. Walls get a skirting board ("skirt").
+    Windows: a deep metal frame, sill and mullions ("frame"); outside, `_city_view` builds two rows of real boxes with
+    tower faces 9 to 23 m off (per vista in its `plan` table, own RNG per window) in front of the painted skyline 34 m
+    off, so the view has true depth; rain is thin streaks in columns that homes.gd slides 0.7 m; blinds are full slats.
+    Not redone yet: furniture shapes (still plain boxes), the screens, graffiti, posters, the penthouse (home.gd).
   - `catalogue.gd` (+ `smallprops.gd`, `moreprops.gd`, `extras.gd`) - the furniture, about 290 pieces in 13
     categories (`homes.CATS`). A piece is a dictionary: id, name, cat, price, size, `place` (floor, wall, surface)
     and `parts` (boxes with a material key). Add one by appending to the category's function. A new colour is a

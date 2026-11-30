@@ -4,6 +4,7 @@ extends RefCounted
 ## Interactables sit on collision layer 2: the raycast finds them, the body walks through.
 
 const Doors := preload("res://scripts/doors.gd")
+const ITex := preload("res://scripts/housing/interior_tex.gd")
 const Tex := preload("res://scripts/textures.gd")
 const SHADER := preload("res://shaders/ps1.gdshader")
 
@@ -181,7 +182,7 @@ static func _shell(home: Dictionary) -> void:
 		var platform: bool = room.get("platform", false)
 		var outside: bool = room.get("open", false)
 		if not platform and not outside:
-			_skin(home, "%d:ceil" % i, _mat(home, "wall"), Vector3(room["x"], floor_y + float(room["h"]) + 0.08, room["z"]),
+			_skin(home, "%d:ceil" % i, _mat(home, "ceil"), Vector3(room["x"], floor_y + float(room["h"]) + 0.08, room["z"]),
 				Vector3(room["w"], 0.16, room["d"]), true)
 		for side in ["n", "s", "e", "w"]:
 			if platform:
@@ -287,6 +288,11 @@ static func _wall_piece(home: Dictionary, g: Dictionary, t0: float, t1: float, l
 	var size := Vector3(along, tall, THICK) if g["axis"] == "x" else Vector3(THICK, tall, along)
 	var slot := "%d:%s" % [_room_index(home, room), str(g["side"])]
 	_skin(home, slot, _mat(home, "wall"), pos, size, true)
+	if y0 < 0.02:
+		# A skirting board where the wall meets the floor, on the room's side.
+		var sk := pos + Vector3(g["in"].x, 0, g["in"].y) * (THICK * 0.5 + 0.012)
+		sk.y = float(room["y"]) + 0.06
+		_box(home["root"], _mat(home, "skirt"), sk, Vector3(along, 0.12, 0.03) if g["axis"] == "x" else Vector3(0.03, 0.12, along), false)
 	if y1 > float(room["h"]) - 0.2:
 		var trim_p := pos + Vector3(g["in"].x, 0, g["in"].y) * 0.02
 		trim_p.y = float(room["y"]) + float(room["h"]) - 0.06
@@ -306,18 +312,26 @@ static func _window(home: Dictionary, room: Dictionary, win: Dictionary) -> void
 	var ww := float(win["w"])
 	var hh := float(win["h"])
 	_city_view(home, g, Vector3(p2.x, cy, p2.y), outward, ww, hh)
-	var frame := 0.07
-	var inner := Vector3(p2.x, cy, p2.y) + Vector3(g["in"].x, 0, g["in"].y) * 0.02
-	if g["axis"] == "x":
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, hh * 0.5, 0), Vector3(ww + frame, frame, 0.06), false)
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, -hh * 0.5, 0), Vector3(ww + frame, frame, 0.06), false)
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(-ww * 0.5, 0, 0), Vector3(frame, hh, 0.06), false)
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(ww * 0.5, 0, 0), Vector3(frame, hh, 0.06), false)
-	else:
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, hh * 0.5, 0), Vector3(0.06, frame, ww + frame), false)
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, -hh * 0.5, 0), Vector3(0.06, frame, ww + frame), false)
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, 0, -ww * 0.5), Vector3(0.06, hh, frame), false)
-		_box(home["root"], _mat(home, "trim"), inner + Vector3(0, 0, ww * 0.5), Vector3(0.06, hh, frame), false)
+	# A proper frame: a deep metal surround through the wall, a sill that stands into the room, a mullion on
+	# wide panes, and one thin lit line in the home's colour under the head.
+	var along3 := Vector3(1, 0, 0) if g["axis"] == "x" else Vector3(0, 0, 1)
+	var in3 := Vector3(g["in"].x, 0, g["in"].y)
+	var mid := Vector3(p2.x, cy, p2.y)
+	var deep := in3.abs() * (THICK + 0.06)
+	var bar := 0.08
+	var metal := _mat(home, "frame")
+	_box(home["root"], metal, mid + Vector3(0, hh * 0.5 - bar * 0.5, 0), along3 * ww + deep + Vector3(0, bar, 0), false)
+	_box(home["root"], metal, mid - Vector3(0, hh * 0.5 - bar * 0.5, 0), along3 * ww + deep + Vector3(0, bar, 0), false)
+	for side in [-1.0, 1.0]:
+		_box(home["root"], metal, mid + along3 * side * (ww - bar) * 0.5, along3 * bar + deep + Vector3(0, hh, 0), false)
+	var panes := int(clampf(roundf(ww / 1.1), 1.0, 5.0))
+	for k in range(1, panes):
+		_box(home["root"], metal, mid + along3 * (float(k) / float(panes) - 0.5) * ww,
+			along3 * 0.045 + in3.abs() * 0.07 + Vector3(0, hh, 0), false)
+	_box(home["root"], _mat(home, "frame"), mid - Vector3(0, hh * 0.5 + 0.02, 0) + in3 * 0.11,
+		along3 * (ww + 0.16) + in3.abs() * 0.22 + Vector3(0, 0.045, 0), false)
+	_box(home["root"], _mat(home, "trim"), mid + Vector3(0, hh * 0.5 - bar - 0.012, 0) + in3 * 0.05,
+		along3 * (ww - bar * 2.0) + in3.abs() * 0.03 + Vector3(0, 0.022, 0), false)
 
 
 static func _city_view(home: Dictionary, g: Dictionary, at: Vector3, outward: Vector2, ww: float, hh: float) -> void:
@@ -326,37 +340,83 @@ static func _city_view(home: Dictionary, g: Dictionary, at: Vector3, outward: Ve
 	holder.name = "view"
 	holder.position = at
 	home["root"].add_child(holder)
+	# What is out there is built, not painted on cards: two rows of buildings standing at real distances
+	# (so they slide against each other as you walk past the window) in front of a far painted skyline.
+	# The three holders stay "layers" for homes.gd (blinds hide them; its small sideways nudge is harmless).
 	var layers: Array = []
-	var depths := [0.45, 1.05, 1.8]
 	var vista := vista_of(home["spec"])
-	var keys := ["city_%s_near" % vista, "city_%s_mid" % vista, "city_%s_far" % vista]
-	var scales := [1.0, 1.35, 1.8]
+	var along3 := Vector3(1, 0, 0) if g["axis"] == "x" else Vector3(0, 0, 1)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%s view %d" % [str(home["id"]), home["windows"].size()])
+	# Per vista: [near count, near tops (lo, hi), mid count, mid tops (lo, hi), how far down the feet go, width (lo, hi)]
+	var plan := {
+		"street": [3, 7.0, 24.0, 6, 12.0, 44.0, 9.0, 5.0, 9.0],
+		"crown": [3, 6.0, 40.0, 6, -4.0, 60.0, 70.0, 7.0, 12.0],
+		"sky": [2, -16.0, -3.0, 6, -22.0, 14.0, 90.0, 8.0, 13.0],
+		"dock": [3, -1.5, 3.5, 4, 1.0, 11.0, 9.0, 10.0, 17.0],
+		"heights": [3, -3.0, 2.5, 4, -6.0, 5.0, 14.0, 6.0, 9.0],
+	}
+	var pl: Array = plan.get(vista, plan["street"])
 	for i in 3:
 		var layer := Node3D.new()
 		layer.name = "layer%d" % i
-		layer.position = out3 * depths[i]
-		var sz := Vector3(ww * scales[i], hh * scales[i], 0.04) if g["axis"] == "x" else Vector3(0.04, hh * scales[i], ww * scales[i])
-		_box(layer, _mat(home, keys[i]), Vector3.ZERO, sz, false)
-		layer.set_meta("base", layer.position)
+		layer.set_meta("base", Vector3.ZERO)
 		holder.add_child(layer)
 		layers.append(layer)
+	for row in 2:
+		var count := int(pl[0 + row * 3])
+		var far := 9.0 + row * 9.0
+		var spread := ww * 0.5 + far * 1.5
+		for k in count:
+			var wide := rng.randf_range(float(pl[7]), float(pl[8]))
+			var deep_b := rng.randf_range(6.0, 9.0)
+			var top := rng.randf_range(float(pl[1 + row * 3]), float(pl[2 + row * 3]))
+			var foot := -float(pl[6])
+			var across := lerpf(-spread, spread, (float(k) + rng.randf_range(0.15, 0.85)) / float(count))
+			var dist := far + rng.randf_range(0.0, 5.0) + deep_b * 0.5
+			var centre := out3 * dist + along3 * across + Vector3(0, (top + foot) * 0.5, 0)
+			var dims := along3 * wide + out3.abs() * deep_b + Vector3(0, top - foot, 0)
+			_box(layers[row], _mat(home, "tower_a" if rng.randf() < 0.55 else "tower_b"), centre, dims, false)
+			if row == 0 and rng.randf() < 0.7:
+				# A sign down the corner that faces us.
+				var glow: String = ["glow_pink", "glow_cyan", "glow_amber", "glow_green", "glow_violet"][rng.randi_range(0, 4)]
+				var tall := rng.randf_range(2.5, 6.0)
+				var hang := clampf(rng.randf_range(-2.0, 3.0), foot + tall, top - tall * 0.5)
+				_box(layers[row], _mat(home, glow), out3 * (dist - deep_b * 0.5 - 0.2) + along3 * (across + wide * rng.randf_range(-0.4, 0.4)) + Vector3(0, hang, 0),
+					along3 * 0.7 + out3.abs() * 0.25 + Vector3(0, tall, 0), false)
+	var back := 34.0
+	var bsz := along3 * 130.0 + out3.abs() * 0.1 + Vector3(0, 80.0, 0)
+	_box(layers[2], _mat(home, "backdrop_" + vista), out3 * back + Vector3(0, 8.0, 0), bsz, false)   # the painted horizon sits at the window's height
+	# Rain on the glass: thin pale runs of water. Each column carries streaks 0.7 m apart, the distance
+	# homes.gd slides it through, so the fall never jumps.
 	var rain := Node3D.new()
 	rain.name = "rain"
-	for s in 12:
-		var ox := (float(s) - 5.5) * ww * 0.08
-		var drop := Vector3(ox, 0, 0) if g["axis"] == "x" else Vector3(0, 0, ox)
-		var dsz := Vector3(0.045, hh * 0.92, 0.03) if g["axis"] == "x" else Vector3(0.03, hh * 0.92, 0.045)
-		var bar := _box(rain, _mat(home, "rain"), drop + out3 * 0.08, dsz, false)
-		if bar != null:
-			bar.set_meta("ph", float(s) * 0.25)
+	var cols := int(clampf(ww / 0.07, 8.0, 60.0))
+	for s in cols:
+		var col := Node3D.new()
+		col.position = along3 * ((float(s) + rng.randf()) / float(cols) - 0.5) * (ww - 0.2) + out3 * 0.05
+		col.set_meta("ph", rng.randf())
+		for n in range(-3, 4):
+			if absf(float(n) * 0.7) > hh * 0.5 + 0.7 or rng.randf() < 0.35:
+				continue
+			# Finer than `_box` allows (it drops anything under 2 cm), so the mesh is made here.
+			var drop := MeshInstance3D.new()
+			var dm := BoxMesh.new()
+			dm.size = along3 * 0.007 + out3.abs() * 0.004 + Vector3(0, rng.randf_range(0.04, 0.13), 0)
+			drop.mesh = dm
+			drop.material_override = _mat(home, "streak")
+			drop.position = Vector3(0, float(n) * 0.7, 0)
+			col.add_child(drop)
+		rain.add_child(col)
 	holder.add_child(rain)
 	var blinds := Node3D.new()
 	blinds.name = "blinds"
 	blinds.visible = false
-	for s in 5:
-		var yy := (float(s) - 2.0) * hh * 0.16
-		var bsz := Vector3(ww * 0.92, 0.04, 0.05) if g["axis"] == "x" else Vector3(0.05, 0.04, ww * 0.92)
-		_box(blinds, _mat(home, "dark"), Vector3(0, yy, 0) + out3 * 0.06, bsz, false)
+	var slats := int(ceilf(hh / 0.085))
+	for s in slats:
+		var yy := hh * 0.5 - (float(s) + 0.5) * hh / float(slats)
+		var ssz := along3 * (ww - 0.04) + out3.abs() * 0.03 + Vector3(0, hh / float(slats) - 0.012, 0)
+		_box(blinds, _mat(home, "plastic"), Vector3(0, yy, 0) + out3 * 0.03, ssz, false)
 	holder.add_child(blinds)
 	var use_sz := Vector3(ww * 0.4, 0.28, 0.12) if g["axis"] == "x" else Vector3(0.12, 0.28, ww * 0.4)
 	var use := _box(home["root"], _mat(home, "trim"), at + Vector3(0, -hh * 0.5 - 0.16, 0), use_sz, true, LAYER_USE)
@@ -725,14 +785,53 @@ static func _mat(home: Dictionary, key: String) -> ShaderMaterial:
 	var tint := Color.WHITE
 	var emission := 0.0
 	var uv := Vector2(3, 2)
+	# The shell (walls, floors, ceilings) is mapped in the world, so a pattern keeps its size whatever the
+	# room's: "wall", "floor", "ceil", and "shell:<key>" for a finish laid on one of them.
+	var laid := 0.0
 	if key == "wall":
-		tex = _tex[str(look["wall"])]
+		var wall_key := _laid_key(str(look["wall"]))
+		tex = _tex[wall_key]
 		tint = look["wall_tint"]
-		uv = Vector2(6, 4)
+		laid = ITex.metres(wall_key)
 	elif key == "floor":
-		tex = _tex[str(look["floor"])]
+		var floor_key := _laid_key(str(look["floor"]))
+		tex = _tex[floor_key]
 		tint = look["floor_tint"]
-		uv = Vector2(6, 4)
+		laid = ITex.metres(floor_key)
+	elif key == "ceil":
+		tex = _tex["plaster"]
+		tint = (look["wall_tint"] as Color).lerp(Color(1, 1, 1), 0.4)
+		laid = ITex.metres("plaster")
+	elif key.begins_with("shell:"):
+		var inner := _laid_key(key.substr(6))
+		if inner.begins_with("glow"):
+			tex = _tex["glow"]
+			tint = _glow_tint(inner)
+			emission = 1.0
+		elif _tex.has(inner):
+			tex = _tex[inner]
+		laid = ITex.metres(inner)
+	elif key == "skirt":
+		tex = _tex["plastic"]
+		tint = (look["wall_tint"] as Color) * 0.4
+		tint.a = 1.0
+	elif key == "frame":
+		tex = _tex["metal"]
+		tint = Color(0.5, 0.52, 0.56)
+		laid = 1.0
+	elif key.begins_with("tower_"):
+		tex = _tex[key]
+		tint = Color(0.8, 0.8, 0.85).lerp(look["city"], 0.3)
+		laid = ITex.metres(key)
+	elif key.begins_with("backdrop"):
+		tex = _tex[key]
+		tint = Color(1, 1, 1).lerp(look["city"], 0.25)
+		emission = 1.0
+		uv = Vector2(3, 2)
+	elif key == "streak":
+		tex = _tex["streak"]
+		emission = 1.0
+		uv = Vector2(3, 2)
 	elif key == "trim":
 		tex = _tex["glow"]
 		tint = look["trim"]
@@ -767,10 +866,15 @@ static func _mat(home: Dictionary, key: String) -> ShaderMaterial:
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("emission", emission)
 	m.set_shader_parameter("uv_scale", uv)
+	if laid > 0.0:
+		m.set_shader_parameter("world_uv", 1.0 / laid)
+		m.set_shader_parameter("uv_origin", (home["root"] as Node3D).position)
 	m.set_shader_parameter("fog_color", home["fog"])
 	m.set_shader_parameter("fog_start", 28.0)
 	m.set_shader_parameter("fog_length", 90.0)
 	var amb: Color = look["ambient"]
+	if key.begins_with("tower_"):
+		amb = amb * 1.9 + (look["city"] as Color) * 0.16     # no lamp of ours reaches them: the city's glow lights them
 	m.set_shader_parameter("ambient", Vector3(amb.r, amb.g, amb.b))
 	if key.begins_with("glow") or key == "trim":
 		m.set_shader_parameter("flicker", 0.55)
@@ -778,6 +882,11 @@ static func _mat(home: Dictionary, key: String) -> ShaderMaterial:
 	_bind(home, m)
 	home["mats"][key] = m
 	return m
+
+
+## Timber laid as a floor, wall or ceiling is boards; the same key on furniture is one piece of wood.
+static func _laid_key(key: String) -> String:
+	return key + "_floor" if key == "wood" or key == "wood_dark" else key
 
 
 static func _part_mat(home: Dictionary, key: String, item: Dictionary) -> ShaderMaterial:
@@ -900,6 +1009,28 @@ static func _ensure_tex() -> void:
 	_tex["city_mid"] = _tex["city_street_mid"]
 	_tex["city_near"] = _tex["city_street_near"]
 	_tex["rain"] = _rain_tex()
+	# The repaint for the clean picture (interior_tex.gd). The old painters above still run: `graff` and the
+	# screens are still theirs, and their random numbers come from this function's own generator.
+	var repaint := {
+		"plaster": ["plaster", Color(0.62, 0.6, 0.58)], "dark": ["plaster", Color(0.16, 0.16, 0.18)],
+		"concrete": ["concrete", Color(0.5, 0.5, 0.52)], "rust": ["rust", Color(0.5, 0.3, 0.18)],
+		"metal": ["metal", Color(0.55, 0.58, 0.62)], "wood": ["grain", Color(0.5, 0.36, 0.24)],
+		"wood_dark": ["grain", Color(0.32, 0.2, 0.13)], "wood_floor": ["planks", Color(0.5, 0.36, 0.24)],
+		"wood_dark_floor": ["planks", Color(0.32, 0.2, 0.13)], "tile": ["tile", Color(0.6, 0.62, 0.64)],
+		"stone": ["stone", Color(0.7, 0.68, 0.64)], "plastic": ["plastic", Color(0.75, 0.76, 0.8)],
+		"cabinet": ["cabinet", Color(0.26, 0.29, 0.36)], "glass": ["glass", Color(0.55, 0.7, 0.78)],
+		"sheet": ["sheet", Color(0.82, 0.82, 0.78)], "fabric_teal": ["fabric", Color(0.15, 0.4, 0.42)],
+		"fabric_wine": ["fabric", Color(0.45, 0.14, 0.24)], "fabric_ink": ["fabric", Color(0.12, 0.14, 0.22)],
+		"fabric_sand": ["fabric", Color(0.7, 0.62, 0.48)], "fabric_olive": ["fabric", Color(0.32, 0.36, 0.2)],
+		"fabric_gold": ["fabric", Color(0.62, 0.48, 0.22)], "plant": ["plant", Color(0.18, 0.48, 0.24)],
+		"plant_dark": ["plant", Color(0.08, 0.26, 0.14)],
+		"tower_a": ["tower", Color(0.30, 0.31, 0.40)], "tower_b": ["tower", Color(0.40, 0.33, 0.32)],
+		"streak": ["streak", Color.WHITE],
+	}
+	for key in repaint:
+		_tex[key] = ITex.get_tex(key, repaint[key][0], repaint[key][1])
+	for vista in ["street", "dock", "crown", "heights", "sky"]:
+		_tex["backdrop_" + vista] = ITex.get_tex("backdrop_" + vista, "backdrop")
 
 
 static func _rain_tex() -> ImageTexture:

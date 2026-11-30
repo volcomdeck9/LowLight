@@ -1006,7 +1006,7 @@ func _paint_slot(id: String, slot: String, mat_key: String) -> void:
 	var home: Dictionary = places[id]
 	var skin: Dictionary = home.get("skin", {})
 	var nodes: Array = skin.get(slot, [])
-	var mat := Build._mat(home, mat_key)
+	var mat := Build._mat(home, "shell:" + mat_key)     # laid in the world like the rest of the shell
 	for node in nodes:
 		if node is MeshInstance3D:
 			(node as MeshInstance3D).material_override = mat
