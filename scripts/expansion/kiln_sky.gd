@@ -1,0 +1,249 @@
+extends RefCounted
+## The Skyline (kiln_decks.gd calls `build`): the rich top deck at plan.SKYLINE over the eight plan.sky_block blocks.
+## Streets (every Skyline carriageway is 14 m, +-7):
+##   the boulevard loop on the perimeter lines (u = +-96, v = +-48): 2+2 lanes of 3 m either side of a 2 m planted median
+##     with trees and double-armed lamps;
+##   the spine (v = 0) and the cross street (u = 0): 2+2 lanes of 3.5 m;
+##   garden walks on u = +-48 (no cars): paving, trees, benches, a small fountain.
+## Blocks: glass towers 60-160 m (curtain wall, braced glass and fins at 512), two of them with a landing pad on the roof,
+## and two gardens (GARDENS) with a fountain, lawns, trees and lit paths. Under the deck, beams and downlights over the
+## Midline streets it roofs. Lights are clean white and teal. Each structure's RNG comes from its position.
+
+const Plan := preload("res://scripts/expansion/plan.gd")
+const Props := preload("res://scripts/expansion/flats_props.gd")
+const Build := preload("res://scripts/expansion/kiln_deck_build.gd")
+
+const HALF := 7.0
+const GARDENS := [Vector2i(-1, 0), Vector2i(0, -1)]
+const GLASS := ["facade0", "facade1", "facade6", "facade2"]
+const LOBBY := [6, 2, 6, 2, 4]
+const DROP := Vector3(-17.2, Plan.SKYLINE + 0.12 + 0.6, 24.0)   # by the fountain in the west garden (local u, y, v)
+
+
+## The Skyline street a tile carries: "loop", "road", "walk", or "" (a block or a crossing).
+static func street_kind(t: Vector2i) -> String:
+	if t.x % 2 == 0 and t.y % 2 == 0 or t.x % 2 != 0 and t.y % 2 != 0:
+		return ""
+	if (absi(t.x) == 4 and t.y % 2 != 0) or (absi(t.y) == 2 and t.x % 2 != 0):
+		return "loop"
+	if (t.y == 0 and t.x % 2 != 0) or (t.x == 0 and t.y % 2 != 0):
+		return "road"
+	return "walk"
+
+
+static func build(d) -> void:
+	var towers: Array = []
+	for t: Vector2i in d.sky:
+		var r: Rect2 = d.rect_of(t)
+		var c := r.get_center()
+		match d.kind(t):
+			"cross":
+				var sky_set: Dictionary = d.sky
+				d._crossing(2, t, r, func(nb: Vector2i) -> bool: return sky_set.has(nb) and street_kind(nb) in ["loop", "road"], HALF)
+			"vline", "uline":
+				var along_v: bool = d.kind(t) == "vline"
+				var line: float = c.x if along_v else c.y
+				match street_kind(t):
+					"loop":
+						d._street(2, t, r, along_v, line, HALF, "road")
+						_median(d, r, along_v, line)
+						d._markings(2, r, along_v, line, [[HALF - 0.15, 0.15, "marking"], [-(HALF - 0.15), 0.15, "marking"],
+							[1.15, 0.15, "marking"], [-1.15, 0.15, "marking"]], [4.0, -4.0])
+						d.lanes.append(d._lane_rec(2, r, along_v, line, [-5.5, -2.5, 2.5, 5.5]))
+					"road":
+						d._street(2, t, r, along_v, line, HALF, "road")
+						d._markings(2, r, along_v, line, [[0.15, 0.12, "kd_amber"], [-0.15, 0.12, "kd_amber"], [HALF - 0.15, 0.15, "marking"],
+							[-(HALF - 0.15), 0.15, "marking"]], [3.5, -3.5])
+						d.lanes.append(d._lane_rec(2, r, along_v, line, [-5.25, -1.75, 1.75, 5.25]))
+						d._street_lamp(2, t, r, along_v, line, d.COOL, "kd_white", 8.0)
+					_:
+						_walk(d, t, r, along_v, line)
+			"block":
+				var b := Vector2i((t.x - 1) / 2, (t.y - 1) / 2)
+				d.pavement(2, r, "kd_sky_pave")
+				if b in GARDENS:
+					_garden(d, r)
+				else:
+					var rng: RandomNumberGenerator = d.own(c, 21)
+					towers.append({"r": r, "rng": rng, "h": rng.randf_range(60.0, 160.0)})
+		if d.mid.has(t) and d.kind(t) != "block":
+			_downlight(d, r)
+	towers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["h"] > b["h"])
+	for i in towers.size():
+		_tower(d, towers[i], i < 2)
+
+
+## The loop's planted median: a raised bed with a kerb, small trees, and a double-armed lamp at the tile's middle.
+static func _median(d, r: Rect2, along_v: bool, line: float) -> void:
+	var y: float = Plan.SKYLINE
+	var bed := Rect2(line - 1.0, r.position.y + 1.0, 2.0, r.size.y - 2.0) if along_v else \
+		Rect2(r.position.x + 1.0, line - 1.0, r.size.x - 2.0, 2.0)
+	d.flat("kd_grass", y + 0.3, bed, d.FAR, true, 2.0, 4.0)
+	var c := [bed.position, Vector2(bed.end.x, bed.position.y), bed.end, Vector2(bed.position.x, bed.end.y)]
+	var ns := [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]
+	for k in 4:
+		d.wall("kd_slab", c[k], c[(k + 1) % 4], y, y + 0.3, ns[k], d.MIDT, 2.0)
+	var len := r.size.y if along_v else r.size.x
+	var n := maxi(1, floori(len / 8.0))
+	for k in n:
+		var s := (float(k) + 0.5) / float(n)
+		if absf(s - 0.5) < 0.1:
+			continue
+		var p := Vector2(line, lerpf(bed.position.y, bed.end.y, s)) if along_v else Vector2(lerpf(bed.position.x, bed.end.x, s), line)
+		tree(d, Vector3(p.x, y + 0.3, p.y), 0.6)   # small: the crown stays over the median
+	var mc := r.get_center()
+	var foot := Vector3(line, y + 0.3, mc.y) if along_v else Vector3(mc.x, y + 0.3, line)
+	var f: Vector3 = d.wp(foot)
+	Props.post(d, "kd_steel", f, 0.14, 9.0, 8, d.MIDT)
+	for s in [-1.0, 1.0]:
+		var over := Vector3(s, 0, 0) if along_v else Vector3(0, 0, s)
+		var top := foot + Vector3(0, 9.0, 0)
+		Props.beam(d, "kd_steel", d.wp(top), d.wp(top + over * 2.6), 0.1, d.MIDT)
+		d.lbox("kd_white", top + over * 2.5 - Vector3(0, 0.12, 0), Vector3(0.9, 0.1, 0.5), d.MIDT, false, 0.0)
+		d.light_at(d.wp(top + over * 2.8 - Vector3(0, 1.0, 0)), d.COOL, 1.0)
+	d.solid(f + Vector3(0, 1.5, 0), d.AX, Vector3(0.3, 3.0, 0.3))
+	d.lamps.append(foot)
+
+
+## A garden walk: paving, a row of trees and benches each side, bollard lights, a small fountain in the middle.
+static func _walk(d, t: Vector2i, r: Rect2, along_v: bool, line: float) -> void:
+	var y: float = Plan.SKYLINE + d.KERB_Y
+	d.pavement(2, r, "kd_sky_pave")
+	var len := r.size.y if along_v else r.size.x
+	var a := r.position.y if along_v else r.position.x
+	for s in [-1.0, 1.0]:
+		var n := floori(len / 7.0)
+		for k in n:
+			var x := a + (float(k) + 0.5) * len / float(n)
+			if absf(x - (a + len / 2.0)) < 5.0:
+				continue
+			var p := Vector2(line + s * 5.2, x) if along_v else Vector2(x, line + s * 5.2)
+			if k % 2 == 0:
+				tree(d, Vector3(p.x, y, p.y), 1.0)
+			else:
+				var bp := Vector2(line + s * 4.0, x) if along_v else Vector2(x, line + s * 4.0)
+				d.lbox("kd_steel", Vector3(bp.x, y + 0.42, bp.y), Vector3(0.6, 0.08, 1.8) if along_v else Vector3(1.8, 0.08, 0.6), d.NEAR)
+				d.lbox("metal", Vector3(bp.x, y + 0.2, bp.y), Vector3(0.4, 0.4, 1.4) if along_v else Vector3(1.4, 0.4, 0.4), d.NEAR)
+				var lp := Vector2(line + s * 2.2, x) if along_v else Vector2(x, line + s * 2.2)
+				Props.post(d, "kd_steel", d.wp(Vector3(lp.x, y, lp.y)), 0.1, 1.0, 6, d.NEAR)
+				d.lbox("kd_teal", Vector3(lp.x, y + 1.05, lp.y), Vector3(0.22, 0.1, 0.22), d.NEAR, false, 0.0)
+				d.light_at(d.wp(Vector3(lp.x, y + 1.3, lp.y)), d.TEAL, 0.35)
+	var c := r.get_center()
+	fountain(d, Vector3(c.x, y, c.y), 2.6)
+
+
+## A tree: a trunk and two stacked faceted crowns, `s` the scale.
+static func tree(d, foot: Vector3, s: float) -> void:
+	var f: Vector3 = d.wp(foot)
+	Props.cyl(d, "kd_bark", f, 0.18 * s, 2.4 * s, 6, d.MIDT, 0.0, 3.0)
+	Props.cyl(d, "kd_leaf", f + Vector3(0, 2.0 * s, 0), 1.7 * s, 1.1 * s, 8, d.MIDT, 0.0, 2.0, "kd_leaf", 1.3 * s, 1.2 * s)
+	Props.cyl(d, "kd_leaf", f + Vector3(0, 3.6 * s, 0), 1.15 * s, 0.6 * s, 7, d.NEAR, 0.0, 2.0, "kd_leaf", 1.1 * s, 0.7 * s)
+
+
+## A round fountain: basin of radius `r`, water, pedestal, a lit jet and a top bowl.
+static func fountain(d, at: Vector3, r: float) -> void:
+	var f: Vector3 = d.wp(at)
+	Props.cyl(d, "kd_slab", f, r, 0.6, 20, d.FAR, 2.0, 1.0, "kd_slab")
+	Props.cyl(d, "kd_water", f + Vector3(0, 0.6, 0), r - 0.35, 0.02, 20, d.MIDT, 0.0, 1.0, "kd_water")
+	Props.cyl(d, "kd_slab", f, r * 0.14 + 0.3, 1.5, 10, d.MIDT, 2.0, 1.5, "kd_slab")
+	Props.cyl(d, "kd_water", f + Vector3(0, 1.5, 0), r * 0.3, 0.2, 12, d.MIDT, 0.0, 1.0, "kd_water")
+	Props.cyl(d, "kd_white", f + Vector3(0, 1.5, 0), 0.1, r * 0.7, 6, d.MIDT, 0.0, 4.0, "kd_white")
+	var inner := r / sqrt(2.0)
+	d.solid(f + Vector3(0, 0.4, 0), d.AX, Vector3(inner * 2.0, 0.8, inner * 2.0))
+	d.light_at(f + Vector3(0, 2.0, 0), d.TEAL, 0.8)
+
+
+## A garden block: four raised lawns round a cross of paths, a fountain in the middle, trees, benches, lit bollards.
+static func _garden(d, r: Rect2) -> void:
+	var y: float = Plan.SKYLINE + d.KERB_Y
+	var c := r.get_center()
+	var path := 1.6
+	var beds := [Rect2(r.position.x + 1.5, r.position.y + 1.5, c.x - path - r.position.x - 1.5, c.y - path - r.position.y - 1.5)]
+	beds.append(Rect2(c.x + path, r.position.y + 1.5, r.end.x - 1.5 - c.x - path, c.y - path - r.position.y - 1.5))
+	beds.append(Rect2(r.position.x + 1.5, c.y + path, c.x - path - r.position.x - 1.5, r.end.y - 1.5 - c.y - path))
+	beds.append(Rect2(c.x + path, c.y + path, r.end.x - 1.5 - c.x - path, r.end.y - 1.5 - c.y - path))
+	var rng: RandomNumberGenerator = d.own(c, 31)
+	for bed: Rect2 in beds:
+		# Cut the corner nearest the fountain round its basin.
+		d.flat("kd_grass", y + 0.35, bed, d.FAR, true, 3.0, 4.0)
+		var cs := [bed.position, Vector2(bed.end.x, bed.position.y), bed.end, Vector2(bed.position.x, bed.end.y)]
+		var ns := [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]
+		for k in 4:
+			d.wall("kd_slab", cs[k], cs[(k + 1) % 4], y, y + 0.35, ns[k], d.MIDT, 2.0)
+		var far := Vector2(bed.position.x if bed.get_center().x < c.x else bed.end.x, bed.position.y if bed.get_center().y < c.y else bed.end.y)
+		for k in 3:
+			var p := far.lerp(bed.get_center(), 0.25 + 0.3 * float(k)) + Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-1.5, 1.5))
+			tree(d, Vector3(p.x, y + 0.35, p.y), rng.randf_range(0.9, 1.3))
+		d.solid(d.wp(Vector3(bed.get_center().x, y + 0.2, bed.get_center().y)), d.AX, Vector3(bed.size.x, 0.4, bed.size.y))
+	# The fountain and the beds' inner corners sit inside the basin's ring, so the basin hides them.
+	fountain(d, Vector3(c.x, y, c.y), 5.0)
+	for o in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		var bp: Vector2 = c + o * 10.5
+		Props.post(d, "kd_steel", d.wp(Vector3(bp.x + o.y * 1.2, y, bp.y + o.x * 1.2)), 0.1, 1.0, 6, d.NEAR)
+		d.lbox("kd_teal", Vector3(bp.x + o.y * 1.2, y + 1.05, bp.y + o.x * 1.2), Vector3(0.22, 0.1, 0.22), d.NEAR, false, 0.0)
+		d.light_at(d.wp(Vector3(bp.x, y + 1.4, bp.y)), d.TEAL, 0.4)
+
+
+## A glass tower on a block: up to three tiers set back, a lit band at each tier's top, the lobby's bays at the deck,
+## planters at the corners of its plaza, and on top a pad (`pad`) or a mast.
+static func _tower(d, spec: Dictionary, pad: bool) -> void:
+	var r: Rect2 = spec["r"]
+	var rng: RandomNumberGenerator = spec["rng"]
+	var total: float = spec["h"]
+	var c := r.get_center()
+	var key: String = GLASS[rng.randi() % GLASS.size()]
+	var w0 := rng.randf_range(17.0, 22.0)
+	var d0 := rng.randf_range(17.0, 22.0)
+	var base: float = Plan.SKYLINE + d.KERB_Y
+	var foot := Rect2(c - Vector2(w0, d0) / 2.0, Vector2(w0, d0))
+	var tiers := rng.randi_range(1, 3)
+	var shares: Array = [[1.0], [0.62, 1.0], [0.5, 0.8, 1.0]][tiers - 1]
+	var rect := foot
+	var y0 := base
+	for k in tiers:
+		var y1: float = base + total * float(shares[k])
+		var cc := rect.get_center()
+		d.lbox(key, Vector3(cc.x, (y0 + y1) / 2.0, cc.y), Vector3(rect.size.x, y1 - y0, rect.size.y), d.FAR, true, 5.0, "roof", 4.0)
+		var band := "kd_white" if k % 2 == 0 else "kd_teal"
+		d.lbox(band, Vector3(cc.x, y1 - 0.6, cc.y), Vector3(rect.size.x + 0.12, 0.25, rect.size.y + 0.12), d.MIDT, false, 0.0)
+		y0 = y1
+		if k < tiers - 1:
+			rect = rect.grow(-rng.randf_range(2.0, 3.5))
+	d.buildings.append({"level": 2, "rect": foot, "top": y0})
+	Build.shopfront(d, foot, base, 4.6, LOBBY, 4.4, [], rng)
+	var top := rect.get_center()
+	if pad and rect.size.x >= 12.0 and rect.size.y >= 12.0:
+		d.lbox("metal", Vector3(top.x, y0 + 0.25, top.y), Vector3(12.0, 0.5, 12.0), d.FAR, true, 2.0, "pad_plate")
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				d.lbox("kd_teal", Vector3(top.x + sx * 5.7, y0 + 0.6, top.y + sz * 5.7), Vector3(0.3, 0.2, 0.3), d.MIDT, false, 0.0)
+		d.light_at(d.wp(Vector3(top.x, y0 + 3.0, top.y)), d.COOL, 1.0)
+	else:
+		var tall := rng.randf_range(8.0, 18.0)
+		Props.cyl(d, "kd_steel", d.wp(Vector3(top.x, y0, top.y)), 0.35, tall, 8, d.FAR, 4.0, 4.0, "kd_steel", 0.0, 0.12)
+		d.lbox("beacon", Vector3(top.x, y0 + tall + 0.3, top.y), Vector3(0.5, 0.5, 0.5), d.FAR, false, 0.0)
+	d.light_at(d.wp(Vector3(c.x, base + 6.0, c.y - d0 / 2.0 - 3.0)), d.COOL, 0.7)
+	d.light_at(d.wp(Vector3(c.x, base + 6.0, c.y + d0 / 2.0 + 3.0)), d.COOL, 0.7)
+	# Planters at the plaza's corners.
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var p := c + Vector2(sx * (r.size.x / 2.0 - 3.0), sz * (r.size.y / 2.0 - 3.0))
+			if absf(p.x - c.x) < w0 / 2.0 + 2.0 and absf(p.y - c.y) < d0 / 2.0 + 2.0:
+				continue
+			d.lbox("kd_slab", Vector3(p.x, base + 0.3, p.y), Vector3(3.0, 0.6, 3.0), d.MIDT, true, 2.0, "kd_grass")
+			tree(d, Vector3(p.x, base + 0.6, p.y), 0.9)
+
+
+## Under the Skyline over a Midline street: a downlight in the middle, beams along the edges.
+static func _downlight(d, r: Rect2) -> void:
+	var y: float = Plan.SKYLINE - Plan.SLAB
+	var c := r.get_center()
+	d.lbox("kd_white", Vector3(c.x, y - 0.06, c.y), Vector3(1.6, 0.1, 1.6), d.MIDT, false, 0.0)
+	d.light_at(d.wp(Vector3(c.x, y - 2.0, c.y)), d.COOL, 0.55)
+	if d.kind(d.tile_at(c.x, c.y)) == "cross":
+		return
+	var along_v := r.size.y > r.size.x
+	for s in [-1.0, 1.0]:
+		var o := Vector3(s * (d.HS - 0.3), 0, 0) if along_v else Vector3(0, 0, s * (d.HS - 0.3))
+		var size := Vector3(0.6, 0.5, r.size.y) if along_v else Vector3(r.size.x, 0.5, 0.6)
+		d.lbox("kd_sky_under", Vector3(c.x, y - 0.25, c.y) + o, size, d.MIDT, false, 2.0, "", 4.0, true)

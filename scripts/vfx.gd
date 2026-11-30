@@ -107,10 +107,16 @@ func attach_post(material: ShaderMaterial) -> void:
 	set_enabled("screen", enabled["screen"])
 
 
-## True where something roofs the street (under the Crown's deck): no rain, no wet sheen.
+## True where something roofs the street (under the Crown's deck, under Kiln Stack's decks): no rain, no wet sheen.
 func sheltered(p: Vector3) -> bool:
 	var upper = w.island.upper
-	return p.y < upper.DECK - 0.5 and upper.raised(p)
+	if p.y < upper.DECK - 0.5 and upper.raised(p):
+		return true
+	if w.outlands != null:   # a district's decks (Kiln Stack's Midline and Skyline)
+		for d in w.outlands.districts:
+			if d.has_method("sheltered") and d.sheltered(p):
+				return true
+	return false
 
 
 func set_enabled(effect: String, on: bool) -> void:
