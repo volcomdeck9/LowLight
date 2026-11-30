@@ -264,6 +264,14 @@ func _materials() -> void:
 	for i in w.NEON.size():
 		var c: Color = (w.NEON[i] as Color).lerp(Color(0.62, 0.6, 0.56), 0.78)
 		_def("road_stripe%d" % i, G.call(Tex.noise(srng, c, 0.04), "paint"))
+	# The neon clean-up (30 Nov): tubes on towers. A dead tube is a grimy grey sleeve; a white tube is a dim cold
+	# fluorescent; "neon_dim<n>" is an accent tube at about half the old glow. Own RNG again: nothing from `rng`.
+	var trng := RandomNumberGenerator.new()
+	trng.seed = 30112027
+	_def("tube_dead", G.call(Tex.noise(trng, Color(0.2, 0.2, 0.2), 0.04), "metal"))
+	_def("tube_white", Tex.noise(trng, Color(0.46, 0.48, 0.5), 0.0), 1.0)
+	for i in w.NEON.size():
+		_def("neon_dim%d" % i, Tex.noise(trng, (w.NEON[i] as Color).darkened(0.65), 0.0), 1.0)
 
 
 func _chunk(p: Vector3) -> Dictionary:
@@ -444,12 +452,12 @@ func _coast(cell: Vector2i) -> void:
 		var mid := c + Vector3(d.x, 0, d.y) * (h - 0.4)
 		var size := Vector3(0.8, 2.4, w.PITCH) if d.x != 0 else Vector3(w.PITCH, 2.4, 0.8)
 		_box("concrete", mid + Vector3(0, -0.3, 0), size, 2.0)
-		# A line of light along the top, so the coast shows from the air.
-		_box("neon1", mid + Vector3(0, 0.94, 0), Vector3(0.3, 0.08, w.PITCH) if d.x != 0 else Vector3(w.PITCH, 0.08, 0.3), 0.0)
+		# A dull reflective stripe along the top (a glowing line until 30 Nov).
+		_box("road_stripe1", mid + Vector3(0, 0.94, 0), Vector3(0.3, 0.08, w.PITCH) if d.x != 0 else Vector3(w.PITCH, 0.08, 0.3), 0.0)
 		_wall_solid(mid, size)
 		for s in [-9.0, 0.0, 9.0]:
 			var p := mid + (Vector3(0, 1.05, s) if d.x != 0 else Vector3(s, 1.05, 0))
-			_box("neon2", p, Vector3(0.3, 0.3, 0.3), 0.0)
+			_box("lamp" if s == 0.0 else "metal", p, Vector3(0.3, 0.3, 0.3), 0.0)   # one small sodium lamp per cell edge
 		if zone[cell] == "dock" and rng.randf() < 0.7:
 			var out := c + Vector3(d.x, 0, d.y) * (h + 11.0)
 			out += Vector3(0, 0, rng.randf_range(-7.0, 7.0)) if d.x != 0 else Vector3(rng.randf_range(-7.0, 7.0), 0, 0)
@@ -547,9 +555,9 @@ func _street_dressing(cell: Vector2i) -> void:
 		var s := -11.2 + k * 5.6
 		_box("marking", c + Vector3(h, 0.012, s), Vector3(0.16, 0.02, 1.6), 1.0)
 		_box("marking", c + Vector3(s, 0.012, h), Vector3(1.6, 0.02, 0.16), 1.0)
-	# A glowing kerb line round the block: each district has its colour, and from
-	# the air the lines draw the street grid.
-	var kerb: String = {"core": "neon1", "mid": "neon2", "dock": "neon4"}[zone[cell]]
+	# A kerb stripe round the block: dull reflective paint (since 30 Nov; it was a glowing line), a memory of
+	# each district's colour.
+	var kerb: String = {"core": "road_stripe1", "mid": "road_stripe2", "dock": "road_stripe4"}[zone[cell]]
 	for s in [-1.0, 1.0]:
 		_box(kerb, c + Vector3(s * 10.1, 0.05, 0), Vector3(0.2, 0.08, 20.4), 0.0)
 		_box(kerb, c + Vector3(0, 0.05, s * 10.1), Vector3(20.0, 0.08, 0.2), 0.0)
@@ -648,7 +656,7 @@ func _roof(top: Vector3, wd: float, dp: float) -> void:
 		_box("concrete", top + Vector3(s * (wd / 2.0 - 0.12), 0.25, 0), Vector3(0.24, 0.5, dp), 2.0)
 		_box("concrete", top + Vector3(0, 0.25, s * (dp / 2.0 - 0.12)), Vector3(wd - 0.48, 0.5, 0.24), 2.0)
 	if rng.randf() < 0.14:                                 # a neon line round the roof edge
-		var tube := "neon%d" % (rng.randi() % w.NEON.size())
+		var tube := "neon_dim%d" % (rng.randi() % w.NEON.size())   # dimmed since 30 Nov
 		for s in [-1.0, 1.0]:
 			_box(tube, top + Vector3(s * (wd / 2.0 - 0.12), 0.56, 0), Vector3(0.3, 0.12, dp), 0.0)
 			_box(tube, top + Vector3(0, 0.56, s * (dp / 2.0 - 0.12)), Vector3(wd - 0.6, 0.12, 0.3), 0.0)
@@ -676,14 +684,14 @@ func _roof(top: Vector3, wd: float, dp: float) -> void:
 
 
 ## One stepped tower: tiers that narrow as they rise, each crowned with a neon band.
-func _stepped(c: Vector3, base: float, height: float, key: String, neon: int, tiers: int) -> void:
+func _stepped(c: Vector3, base: float, height: float, key: String, band: String, tiers: int) -> void:
 	var y := 0.0
 	var size := base
 	for t in tiers:
 		var share: float = [0.5, 0.3, 0.2][t] if tiers == 3 else ([0.62, 0.38][t] if tiers == 2 else 1.0)
 		var th: float = height * share
 		_box(key, c + Vector3(0, y + th / 2.0, 0), Vector3(size, th, size), 5.0, true, "roof")
-		_box("neon%d" % neon, c + Vector3(0, y + th - 0.3, 0), Vector3(size + 0.3, 0.5, size + 0.3), 0.0)
+		_box(band, c + Vector3(0, y + th - 0.3, 0), Vector3(size + 0.3, 0.5, size + 0.3), 0.0)
 		_mark("tier", c + Vector3(0, y + th / 2.0, 0), Vector3(size, th, size))
 		if t == 0:
 			gf.note(c + Vector3(0, th / 2.0, 0), Vector3(size, th, size), "core")
@@ -691,6 +699,11 @@ func _stepped(c: Vector3, base: float, height: float, key: String, neon: int, ti
 		y += th
 		size *= 0.72
 	_beacon(c + Vector3(0, y, 0))
+
+
+## A fixed hash of a cell (no random numbers), for choices that must not move the city.
+func _cell_hash(cell: Vector2i) -> int:
+	return absi((cell.x * 73856093) ^ (cell.y * 19349663) ^ 0x5bd1e995) >> 3
 
 
 ## Notes a downtown tower part, so upper.gd can fit its decks and pads round it.
@@ -742,10 +755,14 @@ func _core_tower(cell: Vector2i) -> void:
 	var c := _centre_of(cell)
 	var neon: int = rng.randi() % w.NEON.size()
 	var near := 1.0 - clampf((Vector2(cell) - CORE).length() / 3.2, 0.0, 1.0)   # taller toward the middle
+	# The neon clean-up (30 Nov): one tower in three keeps its colour, dimmed (`neon_dim`); the rest are a cold white
+	# tube (tier bands) and dead sleeves (the fins). Chosen by a hash of the cell: the random numbers are as before.
+	var accent := _cell_hash(cell) % 3 == 0
+	var band := ("neon_dim%d" % neon) if accent else "tube_white"
 	if rng.randf() < 0.62:
 		var h := rng.randf_range(70.0, 110.0) + near * 70.0
 		var base := rng.randf_range(15.0, 17.0)
-		_stepped(c, base, h, _pick("core"), neon, rng.randi_range(2, 3))
+		_stepped(c, base, h, _pick("core"), band, rng.randi_range(2, 3))
 		# A billboard of screens on one face, lighting the street below. Over a
 		# raised street it is lifted clear of the deck's traffic.
 		var s := -1.0 if rng.randf() < 0.5 else 1.0
@@ -762,10 +779,13 @@ func _core_tower(cell: Vector2i) -> void:
 			_box("screens", at, Vector3(10.0, 7.5, 0.3), 5.0)
 			_mark("fixture", at, Vector3(10.0, 7.5, 0.3))
 			_light(c + Vector3(0, at.y - 5.0, s * (base / 2.0 + 2.5)), w.NEON[neon], 1.6)
-		# Glowing fins up two corners.
+		# Fins up two corners: a dim accent tube, narrower, on one tower in three; a dead sleeve on the rest.
 		for k in [-1.0, 1.0]:
 			var fin := c + Vector3(k * (base / 2.0 + 0.1), h * 0.25, k * (base / 2.0 + 0.1))
-			_box("neon%d" % neon, fin, Vector3(0.3, h * 0.5, 0.3), 0.0)
+			if accent:
+				_box("neon_dim%d" % neon, fin, Vector3(0.16, h * 0.5, 0.16), 0.0)
+			else:
+				_box("tube_dead", fin, Vector3(0.3, h * 0.5, 0.3), 0.0)
 			_mark("fixture", fin, Vector3(0.3, h * 0.5, 0.3))
 	else:
 		# A pair of slab towers joined by a bridge.
@@ -782,8 +802,8 @@ func _core_tower(cell: Vector2i) -> void:
 		var bridge := c + Vector3(rng.randf_range(-5.0, 5.0), by, 0)
 		_box("metal", bridge, Vector3(3.0, 2.6, 3.8), 2.0)
 		_mark("fixture", bridge, Vector3(3.0, 2.6, 3.8))
-		_box("neon%d" % neon, c + Vector3(0, h1 + 0.2, -5.2), Vector3(17.3, 0.4, 6.9), 0.0)
-		_box("neon%d" % neon, c + Vector3(0, h2 + 0.2, 5.2), Vector3(17.3, 0.4, 6.9), 0.0)
+		_box(band, c + Vector3(0, h1 + 0.2, -5.2), Vector3(17.3, 0.4, 6.9), 0.0)
+		_box(band, c + Vector3(0, h2 + 0.2, 5.2), Vector3(17.3, 0.4, 6.9), 0.0)
 		_beacon(c + Vector3(0, h1, -5.2))
 		_sign(c.x, c.z - 5.2, 17.0, 6.6, 1.0, -1.0)
 		_sign(c.x, c.z + 5.2, 17.0, 6.6, -1.0, 1.0)
@@ -845,14 +865,14 @@ func _spire(cell: Vector2i) -> void:
 		var s: float = sizes[t]
 		var h: float = heights[t]
 		_box(keys[t], c + Vector3(0, y + h / 2.0, 0), Vector3(s, h, s), 5.0, true, "roof")
-		_box("neon0", c + Vector3(0, y + h - 0.4, 0), Vector3(s + 0.6, 0.8, s + 0.6), 0.0)
+		_box("neon_dim0", c + Vector3(0, y + h - 0.4, 0), Vector3(s + 0.6, 0.8, s + 0.6), 0.0)
 		_mark("spire", c + Vector3(0, y + h / 2.0, 0), Vector3(s, h, s))
 		if t == 0:
 			gf.note(c + Vector3(0, h / 2.0, 0), Vector3(s, h, s), "core", "spire")
 		_mark("fixture", c + Vector3(0, y + h - 0.4, 0), Vector3(s + 0.6, 0.8, s + 0.6))
 		for a in [-1.0, 1.0]:
 			for b in [-1.0, 1.0]:
-				_box("neon1", c + Vector3(a * (s / 2.0 + 0.1), y + h / 2.0, b * (s / 2.0 + 0.1)), Vector3(0.35, h, 0.35), 0.0)
+				_box("tube_dead", c + Vector3(a * (s / 2.0 + 0.1), y + h / 2.0, b * (s / 2.0 + 0.1)), Vector3(0.35, h, 0.35), 0.0)
 				_mark("fixture", c + Vector3(a * (s / 2.0 + 0.1), y + h / 2.0, b * (s / 2.0 + 0.1)), Vector3(0.35, h, 0.35))
 		if t == 1 or t == 3:
 			# Landing decks jutting out on two sides.
@@ -982,7 +1002,7 @@ func _home_tower(cell: Vector2i) -> void:
 	_box("metal", c + Vector3(-4.0, 67.0, -3.0), Vector3(0.3, 6.0, 0.3), 2.0)
 	_box("beacon", c + Vector3(-4.0, 70.2, -3.0), Vector3(0.5, 0.5, 0.5), 0.0)
 	for k in [-1.0, 1.0]:
-		_box("neon1", c + Vector3(-8.1, 29.0, k * 8.1), Vector3(0.3, 58.0, 0.3), 0.0)
+		_box("tube_dead", c + Vector3(-8.1, 29.0, k * 8.1), Vector3(0.3, 58.0, 0.3), 0.0)   # dead since 30 Nov
 	_light(c + Vector3(0, 3.0, 10.0), w.NEON[2], 1.2)
 
 

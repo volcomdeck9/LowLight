@@ -61,3 +61,36 @@ no random numbers moved (layout dump proof in the commit message).
 - Outside this pass's files, still neon on big planes/edges: avenues.gd `KERB` and median (`neon1`, the boulevard's
   cyan kerb lines), upper.gd's Crown rail lines, kiln.gd / saltflats.gd seawall lamp dots, world.gd ward wall colours.
 - Kiln Sump blade signs still pick any NEON colour (the pick draws RNG); a district accent remap is not done.
+
+# Neon clean-up (30 Nov 2026, branch grit-neon)
+
+Colour and material changes only, plus one width (the accent fins); no random numbers moved. Layout dump vs 93a746b
+(prim lines ignored): every changed line is a batch at the origin; vertices 4,873,978 both (origin 4,180,233 both);
+batches split by the new keys. Prims differ only by moving things (searchlight beams, 0.01 settles).
+
+- island.gd: new keys, own RNG (seed 30112027): `tube_dead` (grimy grey sleeve, not lit), `tube_white` (dim cold
+  fluorescent), `neon_dim<n>` (accent at about a third of the old glow). `_cell_hash(cell)` for choices that must not
+  draw. Core towers: one in three (by cell hash) is an accent tower: tier bands and slab roof bands `neon_dim<n>`,
+  fins `neon_dim<n>` and narrower (0.16 m; the `_mark` keeps 0.3); the rest: bands `tube_white`, fins `tube_dead`.
+  The Spire: tier bands `neon_dim0`, corner strips dead. Harbour Tower's 58 m corner strips dead. Block kerb lines
+  `road_stripe<n>` (core 1, mid 2, dock 4). City seawall: top line `road_stripe1`; of the three dots per cell edge the
+  middle is a small `lamp`, the others `metal`. Roof-edge neon lines (14% of roofs) `neon_dim<n>`.
+- avenues.gd: KERB and the grid kerbs `road_stripe<n>`; the boulevard's median top and crossing line "marking"
+  (pale paint); the roundabout island's ring `road_stripe0`, its plinth line `road_stripe1`; the landmark column's
+  48 m corner strips `tube_white`, its halos `neon_dim0/1`.
+- upper.gd: Crown railing tops `road_stripe1`; plaza podium fascia tubes are warm "lamp" strips; the landing square's
+  outlines `road_stripe1/0` (its eight markers stay lit).
+- saltflats.gd, kiln.gd: seawall lamp-dots every 9 m kept as boxes, but only one in three (k % 9) is a small sodium
+  `lamp`; the rest are dark `metal` fittings.
+- kiln_ground.gd: in the Sump, fascia signs, their tubes and lights, and blade signs map the drawn colour onto the
+  district accent by a hash of the face point (`_accent`: amber 5, red 4, white 1 in 10; `_accent_key` makes
+  "kn_<base><i>_<accent>" from the drawn index's texture). Same numbers drawn. Outer streets unchanged.
+- world.gd (ward): `WARD_WALL` tint (warm grey) on the tower materials; signs use `WARD_NEON` (magenta, teal, warm
+  white, by the same pick); the discarded Tex.wall colours muted.
+- textures_hd.gd neon_frames: the "lit frames round every window" on boulevard buildings were this face: the tile
+  repeats every 5 m, so the live frame came back on every other window up a building. Now the live tube is lit only
+  along its lintel (glow painted only there) and dead sleeves sit near the wall's tone. (Its own RNG draws a little
+  differently: private to the texture.)
+
+Not done: the Crown's screen-wall billboards (screens texture, saturated purple/green) and a magenta pole beside them
+on the deck (not island neon0; source not traced); the green accent fin still reads strongly at close range.

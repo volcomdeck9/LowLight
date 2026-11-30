@@ -197,7 +197,7 @@ func podium(cell: Vector2i) -> void:
 		for s in [-1.0, 1.0]:
 			isl._box(shop, face + across * s * 4.2 + Vector3(0, 1.4, 0), across * 6.0 + Vector3(0, 2.4, 0) + d.abs() * 0.1, 0.0)
 		isl._box("metal", face + d * 0.3 + Vector3(0, 2.75, 0), across * (half * 2.0) + Vector3(0, 0.12, 0) + d.abs() * 0.7, 2.0)
-		isl._box("neon1", face + d * 0.66 + Vector3(0, 2.7, 0), across * (half * 2.0) + Vector3(0, 0.06, 0) + d.abs() * 0.06, 0.0)
+		isl._box("lamp", face + d * 0.66 + Vector3(0, 2.7, 0), across * (half * 2.0) + Vector3(0, 0.06, 0) + d.abs() * 0.06, 0.0)
 		isl._light(face + d * 2.0 + Vector3(0, 2.2, 0), Color(1.0, 0.8, 0.55), 0.8)
 
 
@@ -530,7 +530,7 @@ func _in_mouth(p: Vector3) -> bool:
 
 
 ## Joins each line's pieces into runs and stands a railing on each: concrete,
-## a neon line on top, a beam under the slab's edge, and collision taller than
+## a reflective stripe on top (a neon line until 30 Nov), a beam under the slab's edge, and collision taller than
 ## it looks. Where two runs meet at a corner the one along x keeps the corner.
 func _railings(runs: Dictionary) -> void:
 	var joined: Array = []          # [along_x, at, out, from, to]
@@ -570,7 +570,7 @@ func _railings(runs: Dictionary) -> void:
 		var centre := Vector3(mid, 0, inset) if along_x else Vector3(inset, 0, mid)
 		var size := Vector3(length, 0, RAIL_W) if along_x else Vector3(RAIL_W, 0, length)
 		isl._box("concrete", centre + Vector3(0, DECK + RAIL_H / 2.0, 0), size + Vector3(0, RAIL_H, 0), 2.0)
-		isl._box("neon1", centre + Vector3(0, DECK + RAIL_H + 0.02, 0), Vector3(length, 0.04, 0.12) if along_x else Vector3(0.12, 0.04, length), 0.0)
+		isl._box("road_stripe1", centre + Vector3(0, DECK + RAIL_H + 0.02, 0), Vector3(length, 0.04, 0.12) if along_x else Vector3(0.12, 0.04, length), 0.0)
 		isl._solid(centre + Vector3(0, DECK + RAIL_SOLID / 2.0, 0), size + Vector3(0, RAIL_SOLID, 0))
 		_hung("under", centre + Vector3(0, DECK - SLAB - 0.3, 0), size + Vector3(0, 0.6, 0))   # an edge beam under the railing
 
@@ -897,7 +897,7 @@ func _plaza_dressing() -> void:
 			isl._box("neon1", c + Vector3(cos(a) * 3.0, 0.03, sin(a) * 3.0), Vector3(0.5, 0.06, 0.5), 0.0)
 		for r in [4.6, 5.2]:
 			for s in [-1.0, 1.0]:
-				var key := "neon1" if r < 5.0 else "neon0"
+				var key := "road_stripe1" if r < 5.0 else "road_stripe0"   # painted outlines; the markers stay lit
 				isl._box(key, c + Vector3(s * r, 0.03, 0), Vector3(0.12, 0.06, 2.0 * r + 0.12), 0.0)
 				isl._box(key, c + Vector3(0, 0.03, s * r), Vector3(2.0 * r - 0.12, 0.06, 0.12), 0.0)
 		isl._light(c + Vector3(0, 1.6, 0), w.NEON[1], 0.9)
