@@ -7,6 +7,8 @@ extends CharacterBody3D
 
 const Tex := preload("res://scripts/textures.gd")
 const Flight := preload("res://scripts/flight.gd")
+const Shape := preload("res://scripts/car_shape.gd")
+const VTex := preload("res://scripts/vehicle_tex.gd")
 
 const REVERSE_SPEED := 7.0
 const BRAKE := 22.0
@@ -25,7 +27,6 @@ const SNAP_GRIP := 0.6     # share of the grip the tyres have for that time (so 
 const SNAP_TIME := 0.4     # s after they hook up that the swing still carries on
 const SLIP_END := 1.2      # sideways speed below which sliding tyres hook up again
 const GRAVITY := 18.0
-const CANOPY_POINTS := 13
 
 # Hills. A slope pulls the car downhill along its momentum; the tyres can only drive it up
 # so steep a grade (`hill` per recipe), and stop it from creeping when it is left standing.
@@ -184,55 +185,83 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		"tail": w.mat(Tex.noise(rng, Color(1.0, 0.1, 0.08), 0.0), Vector2.ONE, Color.WHITE, 1.0),
 		"glow": w.mat(Tex.noise(rng, glow_colour, 0.0), Vector2.ONE, Color.WHITE, 1.0),
 	}
-	var skin: ShaderMaterial = w.mat(Tex.car_skin(rng, colour, skin_opts))
-	var glass: ShaderMaterial = w.mat(Tex.car_glass(rng))
-	var tail_panel: ShaderMaterial = w.mat(Tex.car_tail(rng))
-	var wheel_mat: ShaderMaterial = w.mat(Tex.car_wheel(rng, glow_colour))
+	# The 64 px painters still run on the world's RNG, in the same order as before, so the city's random
+	# numbers come out unchanged (vehicles are built before the rest of the city); their results are not
+	# used. The vehicle wears vehicle_tex.gd's textures, which draw nothing from it.
+	Tex.car_skin(rng, colour, skin_opts)
+	Tex.car_glass(rng)
+	Tex.car_tail(rng)
+	Tex.car_wheel(rng, glow_colour)
+	var hd_opts := {"length": _length, "glow": glow_colour, "doors": skin_opts.get("doors", 2)}
+	for k in ["intake", "vents", "louvres", "stripe", "band", "lower", "windows", "markers"]:
+		if skin_opts.has(k):
+			hd_opts[k] = skin_opts[k]
+	var axle_u: Array = []
+	for wh in wheels:
+		axle_u.append((_nose_z - float(wh[0])) / _length)
+	hd_opts["axles"] = axle_u
+	if not wheels.is_empty():
+		hd_opts["wheel_r"] = wheels[0][2]
+	var skin: ShaderMaterial = w.mat(VTex.skin(colour, hd_opts))
+	var glass: ShaderMaterial = w.mat(VTex.glass())
+	var tail_panel: ShaderMaterial = w.mat(VTex.tail())
+	var rim: Array = spec.get("rim", ["dish", Color(0.72, 0.74, 0.8)])
+	var wheel_mat: ShaderMaterial = w.mat(VTex.wheel(rim[0], rim[1], glow_colour, spec.get("tread", "road")))
 	for m in [skin, glass, tail_panel, wheel_mat, mats["paint"], mats["trim"], mats["alloy"]]:
 		# Lift the base light a little so the vehicle reads on a dark street.
 		m.set_shader_parameter("ambient", Vector3(0.45, 0.42, 0.52))
+	glass.set_shader_parameter("ambient", Vector3(0.6, 0.6, 0.7))
+
+	# Wheel wells: road vehicles with arches get openings cut in the body's sides, lined, with an arch lip.
+	var wells: bool = not flyer and not wheels.is_empty() and skin_opts.get("arches", true)
+	var cuts: Array = []
+	if wells:
+		var lip: float = 0.09 if spec.get("flares", false) else 0.06
+		for wh in wheels:
+			var parts := Shape.arch(wh[0], wh[2], float(mid[2]), lip)
+			cuts.append(parts[0])
+			var wz := Shape.width_at(body, wh[0])
+			var inner: float = float(wh[1]) - float(wh[3]) / 2.0 - 0.05
+			var out_x: float = wz + (0.06 if spec.get("flares", false) else 0.025)
+			var lip_mat: ShaderMaterial = mats["trim"] if spec.get("flares", false) else mats["paint"]
+			for sd in [-1.0, 1.0]:
+				_prism(parts[1], (out_x - 0.93 * wz) / 2.0, lip_mat, sd * (out_x + 0.93 * wz) / 2.0)   # arch lip
+				_prism(parts[2], (0.88 * wz - inner) / 2.0, mats["trim"], sd * (0.88 * wz + inner) / 2.0)  # well lining
+				_prism(parts[3], 0.01, mats["trim"], sd * inner)                                          # its back wall
 
 	# Body skin.
 	var grid: Array = []
 	var uvs: Array = []
-	for st in _smooth(body, 6 if facet else 3):
-		var half := _half_ring(st[1], st[2], st[3], st[4], facet)
+	var sections: Array = _smooth(body, 6) if facet else Shape.loft(body, 0.8)
+	for st in sections:
+		var half := _half_ring(st[1], st[2], st[3], st[4], true) if facet else Shape.wedge_ring(st[1], st[2], st[3], st[4], _top_ratio)
 		var last := half.size() - 1
-		var u := _texel((_nose_z - float(st[0])) / _length)
+		var u := clampf((_nose_z - float(st[0])) / _length, 0.002, 0.998)
 		var ring := PackedVector3Array()
 		var ring_uv := PackedVector2Array()
 		for j in half.size():                    # right side, floor to roof
 			ring.append(Vector3(half[j].x, half[j].y, st[0]))
-			ring_uv.append(Vector2(u, _texel(float(j) / float(last))))
+			ring_uv.append(Vector2(u, _ring_v(j, last, facet)))
 		for j in range(last - 1, 0, -1):          # left side, roof back to floor
 			ring.append(Vector3(-half[j].x, half[j].y, st[0]))
-			ring_uv.append(Vector2(u, _texel(float(j) / float(last))))
+			ring_uv.append(Vector2(u, _ring_v(j, last, facet)))
 		grid.append(ring)
 		uvs.append(ring_uv)
-	_skin_mesh(grid, uvs, true, (float(mid[2]) + float(mid[4])) / 2.0, skin, facet)
+	_add_array_mesh(Shape.flat_skin(grid, uvs, true, (float(mid[2]) + float(mid[4])) / 2.0, cuts, 0.4 * float(mid[1])), skin)
 	_cap(grid[0], Vector3(0, 0, 1), mats["trim"])
 	_cap(grid[grid.size() - 1], Vector3(0, 0, -1), tail_panel)
 
-	# Glass canopy.
-	grid = []
-	uvs = []
-	var smooth_canopy := _smooth(canopy, 5 if facet else 3)
-	for i in smooth_canopy.size():
-		var st: Array = smooth_canopy[i]
-		var ring := PackedVector3Array()
-		var ring_uv := PackedVector2Array()
-		var outline := _canopy_ring(st[1], st[2], st[3]) if facet else PackedVector2Array()
-		var count := outline.size() if facet else CANOPY_POINTS
-		for j in count:
-			if facet:
-				ring.append(Vector3(outline[j].x, outline[j].y, st[0]))
-			else:
-				var angle := PI * (1.0 - float(j) / float(CANOPY_POINTS - 1))
-				ring.append(Vector3(st[1] * cos(angle), st[2] + (st[3] - st[2]) * sin(angle), st[0]))
-			ring_uv.append(Vector2(_texel(float(i) / float(smooth_canopy.size() - 1)), _texel(float(j) / float(count - 1))))
-		grid.append(ring)
-		uvs.append(ring_uv)
-	_skin_mesh(grid, uvs, false, float(canopy[canopy.size() / 2][2]) - 0.1, glass, facet)
+	# Greenhouse: faceted glass, black frames, a body-colour roof where it runs flat.
+	var house := Shape.greenhouse(canopy, spec.get("greenhouse", "framed"))
+	var roof_mat: ShaderMaterial = mats["paint"]
+	match spec.get("roof", "paint"):
+		"trim": roof_mat = mats["trim"]
+		"glass": roof_mat = glass
+	for part in [["glass", glass], ["roof", roof_mat], ["frame", mats["trim"]]]:
+		if house[part[0]] != null:
+			_add_array_mesh(house[part[0]], part[1])
+	if spec.get("rear_louvres", false):
+		_rear_louvres(canopy, mats["trim"])
 
 	# Shared trim, placed from the body's own dimensions.
 	if spec.get("auto_trim", true):
@@ -244,6 +273,8 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		if not wheels.is_empty():
 			glow_len = float(wheels[0][0]) - float(wheels[wheels.size() - 1][0]) - 0.1
 			glow_z = (float(wheels[0][0]) + float(wheels[wheels.size() - 1][0])) / 2.0
+			if wells:   # stop short of the wheel openings
+				glow_len -= 2.0 * (float(wheels[0][2]) + 0.25)
 		for s in [-1.0, 1.0]:
 			w.box(Vector3(0.52 * n1[1] * s, float(n1[4]) + 0.037, float(n1[0]) - 0.02), Vector3(0.6 * n1[1], 0.02, 0.05), mats["lamp"], false, shell)  # front light strips
 			w.box(Vector3(0.9 * mid[1] * s, float(mid[2]) - 0.03, glow_z), Vector3(0.04, 0.02, glow_len), mats["glow"], false, shell)                  # underglow
@@ -284,22 +315,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		var spin := Node3D.new()
 		spin.set_meta("radius", pod[3])
 		pivot.add_child(spin)
-		if facet:
-			_nacelle(spin, pod[3], mats)
-			pods.append(pivot)
-			continue
-		for part in [[wheel_mat, pod[3], 0.2, 0.0], [mats["glow"], float(pod[3]) * 0.7, 0.03, -0.105]]:
-			var ring := CylinderMesh.new()
-			ring.top_radius = part[1]
-			ring.bottom_radius = part[1]
-			ring.height = part[2]
-			ring.radial_segments = 18
-			ring.rings = 1
-			var ring_mi := MeshInstance3D.new()
-			ring_mi.mesh = ring
-			ring_mi.material_override = part[0]
-			ring_mi.position.y = part[3]
-			spin.add_child(ring_mi)
+		_nacelle(spin, pod[3], mats)   # every craft's pods are ducted fans now (30 Nov)
 		pods.append(pivot)
 	_pose_pods(0.0)
 	if spec.has("cockpit"):                   # pilot's eye position, for the cockpit view
@@ -327,16 +343,11 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			var spin := Node3D.new()
 			spin.set_meta("radius", wh[2])
 			pivot.add_child(spin)
-			var mesh := CylinderMesh.new()
-			mesh.top_radius = wh[2]
-			mesh.bottom_radius = wh[2]
-			mesh.height = wh[3]
-			mesh.radial_segments = 20
-			mesh.rings = 1
 			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
+			mi.mesh = Shape.wheel_mesh(wh[2], wh[3])   # axle along X, rim face towards +X
 			mi.material_override = wheel_mat
-			mi.rotation.z = PI / 2.0  # lay the cylinder on its side, axle along X
+			if s < 0.0:
+				mi.rotation.y = PI                     # rim face outward on the left too
 			spin.add_child(mi)
 			spinners.append(spin)
 			if wh[0] > 0.0:
@@ -369,9 +380,43 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 
 # --- mesh building -------------------------------------------------------------
 
-## Centre of a texel, so 0 and 1 do not wrap round to the opposite edge.
-func _texel(t: float) -> float:
-	return (0.5 + clampf(t, 0.0, 1.0) * 63.0) / 64.0
+## v on the body skin of ring point j of last: the wedge ring's points land on vehicle_tex.gd's bands; a
+## facet ring spreads its 18 points evenly, as before.
+func _ring_v(j: int, last: int, facet: bool) -> float:
+	if facet:
+		return clampf(float(j) / float(last), 0.004, 0.996)
+	return clampf(Shape.RING_V[j], 0.004, 0.996)
+
+
+func _add_array_mesh(mesh: ArrayMesh, material: ShaderMaterial) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = material
+	shell.add_child(mi)
+
+
+## Slats across the rear glass, where the greenhouse falls away behind its roof.
+func _rear_louvres(canopy: Array, material: ShaderMaterial) -> void:
+	var top := 0.0
+	for st in canopy:
+		top = maxf(top, st[3])
+	var k := 0
+	for i in canopy.size():
+		if float(canopy[i][3]) > top - 0.06:
+			k = i
+	var a: Array = canopy[k]
+	var b: Array = canopy[canopy.size() - 1]
+	var run := float(a[0]) - float(b[0])
+	if run < 0.3:
+		return
+	var slope := (float(a[3]) - float(b[3])) / run
+	for n in 6:
+		var t := 0.12 + 0.76 * float(n) / 5.0
+		var z := lerpf(a[0], b[0], t)
+		var y := lerpf(a[3], b[3], t) + 0.025
+		var half := lerpf(a[1], b[1], t) * 0.8
+		var slat: Node3D = world.box(Vector3(0.0, y, z), Vector3(2.0 * half, 0.02, 0.1), material, false, shell)
+		slat.rotation.x = -atan(slope)
 
 
 ## Catmull-Rom interpolation through a list of stations (arrays of floats).
@@ -420,23 +465,6 @@ func _half_ring(w: float, floor_y: float, shoulder: float, top: float, facet := 
 		out.append(key[i].lerp(key[i + 1], lo))
 		out.append(key[i].lerp(key[i + 1], 1.0 - lo))
 	out.append(key[key.size() - 1])
-	return out
-
-
-## A hard-edged canopy section, left sill to right sill: steep side glass, a crease, a flat roof.
-func _canopy_ring(w: float, base: float, top: float) -> PackedVector2Array:
-	var h := top - base
-	var key := [Vector2(w, base), Vector2(0.86 * w, base + 0.62 * h), Vector2(0.62 * w, base + 0.94 * h), Vector2(0.0, top)]
-	var right := PackedVector2Array()
-	for i in key.size() - 1:
-		right.append(key[i])
-		right.append(key[i].lerp(key[i + 1], 0.5))
-	right.append(key[key.size() - 1])
-	var out := PackedVector2Array()
-	for i in right.size():
-		out.append(Vector2(-right[i].x, right[i].y))
-	for i in range(right.size() - 2, -1, -1):
-		out.append(right[i])
 	return out
 
 
@@ -501,47 +529,6 @@ func _nacelle(spin: Node3D, r: float, mats: Dictionary) -> void:
 		_tri(blades, p0 + t * 0.04 + up, p1 + t * 0.08 + up, p1 - t * 0.08 - up)
 		_tri(blades, p0 + t * 0.04 + up, p1 - t * 0.08 - up, p0 - t * 0.04 - up)
 	_add_mesh_to(blades, mats["alloy"], spin)
-
-
-## Builds a smooth-shaded surface over a grid of points: grid[row][column].
-## `closed` joins the last column back to the first. Triangles are wound and
-## normals pointed away from the line y = axis_y running along the vehicle.
-func _skin_mesh(grid: Array, uvs: Array, closed: bool, axis_y: float, material: ShaderMaterial, flat := false) -> void:
-	var rows := grid.size()
-	var cols: int = grid[0].size()
-	var normals: Array = []
-	for i in rows:
-		var row := PackedVector3Array()
-		row.resize(cols)
-		normals.append(row)
-	var tris: Array = []
-	for i in rows - 1:
-		for j in (cols if closed else cols - 1):
-			var k := (j + 1) % cols
-			for t in [[Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, k)], [Vector2i(i, j), Vector2i(i + 1, k), Vector2i(i, k)]]:
-				var a: Vector3 = grid[t[0].x][t[0].y]
-				var b: Vector3 = grid[t[1].x][t[1].y]
-				var c: Vector3 = grid[t[2].x][t[2].y]
-				var n := (b - a).cross(c - a)
-				if n.length_squared() < 1e-12:
-					continue
-				var centre := (a + b + c) / 3.0
-				var outward := n.dot(centre - Vector3(0.0, axis_y, centre.z)) > 0.0
-				if not outward:
-					n = -n
-				for v in t:
-					normals[v.x][v.y] += n
-				# Front faces are clockwise seen from outside.
-				tris.append([[t[0], t[2], t[1]] if outward else t, n.normalized()])
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for entry in tris:
-		var t: Array = entry[0]
-		for v in t:
-			st.set_normal(entry[1] if flat else normals[v.x][v.y].normalized())
-			st.set_uv(uvs[v.x][v.y])
-			st.add_vertex(grid[v.x][v.y])
-	_add_mesh(st, material)
 
 
 ## Flat end cap over a ring of points, textured edge to edge.

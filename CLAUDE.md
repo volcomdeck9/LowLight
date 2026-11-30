@@ -444,7 +444,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   display glass self-lit. Skins are 512 px: `AREAS` are in the 256 px layout and `K` scales them.
   `godot --headless --path . -s res://tools/bake_vending.gd`.
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
-  from cross-section tables, shared neon trim, chase camera. Ground cars keep momentum
+  from cross-section tables (shapes from car_shape.gd, textures from vehicle_tex.gd), shared neon trim, chase camera. Ground cars keep momentum
   (`vel`) separate from heading; sideways grip drops when the tyres let go (handbrake or a
   hard throw), which is the drift. Sliding, the nose's swing (`spin`) has momentum: it grows at once but is
   slowed or reversed only at SPIN_SHED, and tyres that hook up while it still swings toward the line of travel whip it
@@ -459,6 +459,23 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   costs speed; scored like the cars (`_hover_score`), rear-pod marks on the ground (`_hover_marks`). Not drifting,
   the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
+- `scripts/car_shape.gd` - the 80s wedge look (30 Nov 2026) for every vehicle: bodies lofted straight between
+  stations (no smoothing) with a flat-shaded wedge section (undercut sill, sharp character line, tucked upper flank,
+  chamfered shoulder, flat deck); wheel wells cut exactly out of the side panels (`flat_skin` clips them in side
+  view), lined, with squared trapezoid arch lips (`arch`); a faceted greenhouse (`greenhouse`: flat glass leaning
+  in, black sill and roof-rail frames, body-colour roof where the top runs flat, glass end panels where it does
+  not taper); lathed wheels (`wheel_mesh`: dished rim, lip, centre cap, tyre with shoulders, 16 sides, 288
+  triangles, shared per size). `facet` craft keep their own body section but get this greenhouse. All pods are
+  ducted fans (`_nacelle`). No random numbers. Road cars come to about 2,500-2,800 triangles, facet craft ~6,500.
+- `scripts/vehicle_tex.gd` - vehicle textures: body skin 512 (bands in v that the wedge ring lands on: carbon sill,
+  glow pinstripe, flank, character line, shoulder, deck; door and bonnet lines, intake, vents, louvres, stripe,
+  band, two-tone `lower`, side markers), glass, tail panel and wheels (styles turbine/dial/mesh/spoke/dish, road
+  or knobbly tread) at 256. Painted with fill_rect, own fixed seed; shared ones cached in a static dict. car.gd
+  still calls the old 64 px painters on the world's RNG and throws the results away, so the city's random numbers
+  do not change (vehicles are built before the rest of the city).
+- `tools/showroom.gd` - pictures of vehicles on their own in a few seconds (no city): `OUT=/tmp/c.png CARS=all
+  VIEW=3q,rear,side,front,top,wheel TILE=640,400 STATS=1 xvfb-run -a godot --path . --rendering-driver opengl3 -s
+  tools/showroom.gd` (STATS prints triangles and build time per vehicle). Use it for any vehicle change.
 - `scripts/skid.gd` - shared tyre marks (one MultiMesh) for sliding cars; their smoke is billow puffs in vfx_steam.gd's pool
   (none with the effects off). Its setup still paints the old box-smoke texture it no longer uses: the world RNG draws must stay.
 - `scripts/flight.gd` - JET mode for the aircraft (`car.jet`): car.gd's `_fly` calls `step` first, which returns
@@ -522,7 +539,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   frame (green head-up display, radar CRT, status CRT, attitude ball, four gauges, warning
   lamps). Text uses its own 3 x 5 pixel font. Keep it chunky: whole pixels only, no smooth
   lines or scalable fonts.
-- `scripts/vehicles.gd` - the fleet: sixteen recipes, eleven ground vehicles and five aircraft (shape tables, colours, wheels, handling,
+- `scripts/vehicles.gd` - the fleet: sixteen recipes, eleven ground vehicles and five aircraft (shape tables, colours, wheels (`rim`,
+  `tread`, `flares`), greenhouse (`roof`, `greenhouse`, `rear_louvres`), handling,
   extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. All vehicles are
   original designs with invented names; do not copy real cars or use real brand names. The last three (ARCLIGHT,
   HALBERD, SCYTHE, parked along the street west of the ward's centre at z = -2.4) are `facet` craft: car.gd builds
