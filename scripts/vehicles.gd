@@ -57,8 +57,8 @@ static func all() -> Array:
 			"skin": {"doors": 2, "intake": true, "vents": true, "louvres": true},
 			"sport": true, "wing": [-2.05, 1.03, 1.72],
 			"spot": [-2.0, -12.5, PI],
-			"cockpit": Vector3(0.33, 0.9, -0.42),
-			"cabin": {"width": 0.84, "floor": 0.2, "sill": 0.66, "front": 1.02, "rear": -1.02, "roof": 1.06},
+			"cockpit": Vector3(0.33, 0.9, -0.34),
+			"cabin": {"width": 0.84, "floor": 0.2, "sill": 0.66, "front": 1.02, "rear": -1.02, "fov": 68.0, "pitch": -0.13},
 		},
 		{
 			"name": "MERIDIAN", "kind": "saloon",

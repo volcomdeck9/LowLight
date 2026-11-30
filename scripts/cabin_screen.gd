@@ -58,9 +58,9 @@ func _cluster() -> void:
 	draw_string(head, Vector2(296, 112), "%d" % kmh, HORIZONTAL_ALIGNMENT_RIGHT, 136, 84, FG)
 	draw_string(mono, Vector2(446, 112), "KM/H", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, CYAN)
 	var gear := "R" if reverse else ("N" if kmh <= 2 else str(g + 1))
-	draw_rect(Rect2(446, 30, 50, 44), Color(CYAN, 0.12))
-	draw_rect(Rect2(446, 30, 50, 44), CYAN, false, 2.0)
-	draw_string(head, Vector2(446, 66), gear, HORIZONTAL_ALIGNMENT_CENTER, 50, 34, CYAN)
+	draw_rect(Rect2(446, 40, 50, 42), Color(CYAN, 0.12))
+	draw_rect(Rect2(446, 40, 50, 42), CYAN, false, 2.0)
+	draw_string(head, Vector2(446, 74), gear, HORIZONTAL_ALIGNMENT_CENTER, 50, 34, CYAN)
 	# Bottom line: drift points when sliding, else the clock.
 	draw_line(Vector2(14, 154), Vector2(498, 154), LINE, 2.0)
 	var drift: float = car.drift_points if car != null else 0.0

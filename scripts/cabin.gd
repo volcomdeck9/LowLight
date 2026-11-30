@@ -17,6 +17,7 @@ static var _tex := {}
 
 static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> void:
 	var c: Dictionary = spec["cabin"]
+	var canopy: Array = spec["canopy"]
 	var eye: Vector3 = spec["cockpit"]
 	var dx: float = eye.x                          # driver's seat centre line
 	var shell: Node3D = car.shell
@@ -25,104 +26,155 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 	var sill: float = c.get("sill", 0.66)          # where the glass starts
 	var front: float = c.get("front", 1.02)        # windscreen base, z
 	var rear: float = c.get("rear", -1.02)         # bulkhead behind the seats, z
-	var roof: float = c.get("roof", 1.04)
 
 	var parts := {
 		"leather": [_tex_mat(w, "leather"), SurfaceTool.new()],
 		"panel": [_tex_mat(w, "panel"), SurfaceTool.new()],
 		"suede": [_tex_mat(w, "suede"), SurfaceTool.new()],
 		"metal": [_tex_mat(w, "metal"), SurfaceTool.new()],
+		"vent": [_tex_mat(w, "vent"), SurfaceTool.new()],
+		"liner": [_tex_mat(w, "liner"), SurfaceTool.new()],
 		"glow": [w.mat(_flat("glow", glow), Vector2.ONE, Color.WHITE, 1.0), SurfaceTool.new()],
 		"amber": [w.mat(_flat("amber", Color(1.0, 0.68, 0.2)), Vector2.ONE, Color.WHITE, 1.0), SurfaceTool.new()],
 	}
 	for k in parts:
 		parts[k][1].begin(Mesh.PRIMITIVE_TRIANGLES)
-		parts[k][0].set_shader_parameter("ambient", Vector3(0.42, 0.40, 0.50))
+		parts[k][0].set_shader_parameter("ambient", Vector3(0.56, 0.54, 0.64))
 	var L: SurfaceTool = parts["leather"][1]
 	var P: SurfaceTool = parts["panel"][1]
 	var S: SurfaceTool = parts["suede"][1]
 	var M: SurfaceTool = parts["metal"][1]
+	var V: SurfaceTool = parts["vent"][1]
+	var H: SurfaceTool = parts["liner"][1]
 	var G: SurfaceTool = parts["glow"][1]
 	var A: SurfaceTool = parts["amber"][1]
 
-	# Dash: a wedge across the car, suede on top (no glare in the glass), panel on its face.
-	var top_back := Vector2(front - 0.52, sill + 0.05)
-	_extrude(S, [Vector2(front, sill - 0.01), top_back, Vector2(top_back.x - 0.06, sill), Vector2(front, sill)], -hw, hw)
-	_extrude(P, [Vector2(top_back.x - 0.06, sill), Vector2(top_back.x - 0.03, floor_y + 0.22),
-		Vector2(front, floor_y + 0.22), Vector2(front, sill)], -hw, hw)
-	# The binnacle: a low hood over the driver's cluster, kept under the windscreen's sightline.
-	var hood_z := top_back.x - 0.1
-	_extrude(S, [Vector2(hood_z + 0.22, sill + 0.05), Vector2(hood_z, sill + 0.085), Vector2(hood_z - 0.04, sill + 0.075),
-		Vector2(hood_z - 0.02, sill + 0.03)], dx - 0.24, dx + 0.24)
-	# Centre stack: a raked slab running down into the tunnel, with a screen.
-	_obox(P, _xf(Vector3(0.0, floor_y + 0.28, top_back.x - 0.12), Vector3(0.42, 0.0, 0.0)), Vector3(0.26, 0.42, 0.14))
-	# Tunnel and console between the seats, a gear lever with a lit knob.
-	_obox(P, _xf(Vector3(0.0, floor_y + 0.1, (top_back.x + rear) / 2.0)), Vector3(0.24, 0.22, top_back.x - rear))
-	_obox(S, _xf(Vector3(0.0, floor_y + 0.225, -0.55)), Vector3(0.22, 0.03, 0.62))             # armrest pad
-	_obox(M, _xf(Vector3(0.0, floor_y + 0.31, -0.02), Vector3(-0.25, 0.0, 0.0)), Vector3(0.016, 0.16, 0.016))
-	_obox(P, _xf(Vector3(0.0, floor_y + 0.395, 0.0)), Vector3(0.04, 0.035, 0.05))
-	_obox(A, _xf(Vector3(0.0, floor_y + 0.414, 0.0)), Vector3(0.02, 0.004, 0.02))
-	# Floor and sills.
+	# Dash: kept low so the windscreen shows more road. Suede top with a rolled lip, panel face.
+	var dash_top := sill + 0.02
+	var back_z := front - 0.5
+	_extrude(S, [Vector2(front, sill - 0.01), Vector2(back_z + 0.06, dash_top), Vector2(back_z, dash_top - 0.012),
+		Vector2(back_z - 0.02, dash_top - 0.04), Vector2(front, dash_top - 0.06)], -hw, hw)
+	_extrude(P, [Vector2(back_z - 0.02, dash_top - 0.04), Vector2(back_z + 0.03, floor_y + 0.26),
+		Vector2(front, floor_y + 0.26), Vector2(front, dash_top - 0.05)], -hw, hw)
+	# Vents: two in the face on the passenger side, two either side of the centre stack.
+	for vx in [-0.52, -0.3, 0.17]:
+		_cbox(V, _xf(Vector3(vx, dash_top - 0.085, back_z - 0.014), Vector3(0.25, 0.0, 0.0)), Vector3(0.14, 0.05, 0.02), 0.006)
+	# Lit seam along the passenger dash.
+	_obox(G, _xf(Vector3(-0.45, dash_top - 0.045, back_z - 0.022)), Vector3(0.6, 0.006, 0.004))
+	# Binnacle: a low hood with chamfered cheeks over the cluster.
+	var hood_z := back_z - 0.06
+	_extrude(S, [Vector2(hood_z + 0.2, dash_top + 0.0), Vector2(hood_z + 0.02, dash_top + 0.05), Vector2(hood_z - 0.035, dash_top + 0.042),
+		Vector2(hood_z - 0.03, dash_top + 0.01)], dx - 0.23, dx + 0.23)
+	for sd in [-1.0, 1.0]:
+		_cbox(S, _xf(Vector3(dx + 0.235 * sd, dash_top - 0.005, hood_z + 0.04), Vector3(0.0, 0.0, 0.0)), Vector3(0.03, 0.1, 0.16), 0.01)
+	# Centre stack: raked, chamfered, a screen and a row of switches.
+	_cbox(P, _xf(Vector3(0.0, floor_y + 0.3, back_z - 0.1), Vector3(0.4, 0.0, 0.0)), Vector3(0.28, 0.44, 0.14), 0.02)
+	for i in 4:
+		_cbox(M, _xf(Vector3(-0.075 + 0.05 * i, floor_y + 0.18, back_z - 0.13), Vector3(0.4, 0.0, 0.0)), Vector3(0.03, 0.02, 0.02), 0.004)
+	# Tunnel, console, armrest, gear lever with a leather boot and a lit knob top.
+	_cbox(P, _xf(Vector3(0.0, floor_y + 0.11, (back_z + rear) / 2.0 - 0.05)), Vector3(0.26, 0.22, back_z - rear - 0.1), 0.025)
+	_cbox(S, _xf(Vector3(0.0, floor_y + 0.235, -0.58)), Vector3(0.22, 0.04, 0.5), 0.015)
+	_cbox(L, _xf(Vector3(0.0, floor_y + 0.235, -0.02)), Vector3(0.09, 0.03, 0.11), 0.012)
+	_obox(M, _xf(Vector3(0.0, floor_y + 0.31, -0.03), Vector3(-0.25, 0.0, 0.0)), Vector3(0.016, 0.15, 0.016))
+	_cbox(P, _xf(Vector3(0.0, floor_y + 0.39, -0.01)), Vector3(0.045, 0.04, 0.055), 0.01)
+	_obox(A, _xf(Vector3(0.0, floor_y + 0.411, -0.01)), Vector3(0.02, 0.003, 0.02))
+	# Floor and footwell light.
 	_quad(P, Vector3(-hw, floor_y, front), Vector3(hw, floor_y, front), Vector3(hw, floor_y, rear), Vector3(-hw, floor_y, rear))
+	for sd in [-1.0, 1.0]:
+		_obox(G, _xf(Vector3(0.45 * sd, floor_y + 0.255, back_z + 0.02)), Vector3(0.36, 0.005, 0.005))
 
-	# Door cards: inner skins from the floor to the glass, an armrest, a lit strip, a pull.
+	# Door cards: lower panel, a sculpted armrest that sweeps up to the pull, a recessed upper, a lit strip.
 	for sd in [-1.0, 1.0]:
 		var x: float = hw * sd
-		_quad(P, Vector3(x, floor_y, front), Vector3(x, sill, front), Vector3(x, sill, rear), Vector3(x, floor_y, rear), sd < 0.0)
-		_obox(S, _xf(Vector3(x - 0.05 * sd, sill - 0.2, -0.35)), Vector3(0.1, 0.05, 0.7))
-		_obox(G, _xf(Vector3(x - 0.012 * sd, sill - 0.06, -0.2)), Vector3(0.01, 0.012, 1.1))
-		_obox(M, _xf(Vector3(x - 0.04 * sd, sill - 0.12, 0.18)), Vector3(0.03, 0.03, 0.14))
-		_obox(S, _xf(Vector3(x - 0.025 * sd, sill - 0.01, (front + rear) / 2.0)), Vector3(0.07, 0.03, front - rear))  # cap rail
-		# The sill shelf under the glass, out to the door: closes the gap the body's deck leaves (seen from
-		# inside, its faces are not drawn).
+		_quad(P, Vector3(x, floor_y, front), Vector3(x, sill, front), Vector3(x, sill, rear), Vector3(x, floor_y, rear))
+		_sweep(S, [Vector2(0.0, 0.0), Vector2(0.0, 0.06), Vector2(-0.05, 0.055), Vector2(-0.075, 0.03), Vector2(-0.07, 0.0)],
+			Transform3D(Basis(Vector3(sd, 0, 0), Vector3.UP, Vector3(0, 0, 1)), Vector3(x, sill - 0.24, -0.75)),
+			Transform3D(Basis(Vector3(sd, 0, 0), Vector3.UP, Vector3(0, 0, 1)), Vector3(x, sill - 0.17, 0.05)), 0.9)
+		_cbox(L, _xf(Vector3(x - 0.012 * sd, sill - 0.36, -0.3)), Vector3(0.02, 0.18, 0.9), 0.01)      # leather insert
+		_obox(G, _xf(Vector3(x - 0.012 * sd, sill - 0.06, -0.25)), Vector3(0.006, 0.008, 1.1))
+		_cbox(M, _xf(Vector3(x - 0.05 * sd, sill - 0.14, 0.12)), Vector3(0.02, 0.03, 0.12), 0.006)
+		_cbox(V, _xf(Vector3(x - 0.012 * sd, floor_y + 0.12, 0.3)), Vector3(0.015, 0.14, 0.2), 0.005)  # speaker
+		_cbox(S, _xf(Vector3(x - 0.03 * sd, sill - 0.012, (front + rear) / 2.0)), Vector3(0.07, 0.025, front - rear), 0.01)
 		_quad(S, Vector3(0.58 * sd, sill + 0.004, front), Vector3(x, sill + 0.004, front), Vector3(x, sill + 0.004, rear),
 			Vector3(0.58 * sd, sill + 0.004, rear))
-	# Pillars, roof rails, header: thick, black, so the glass reads framed from inside.
-	var dark: SurfaceTool = P
+
+	# Pillars and roof rails along the glass's own edge (the greenhouse's roof-rail line), slim.
+	var rail: Array = []
+	var head_z: float = canopy[0][0]
+	var top_max := 0.0
+	for row in canopy:
+		top_max = maxf(top_max, float(row[3]))
+	for row in canopy:
+		var z: float = row[0]
+		if z < rear - 0.1:
+			break
+		var h: float = float(row[3]) - float(row[2])
+		rail.append(Vector3(0.775 * float(row[1]), float(row[3]) - 0.03 * h - 0.018, z))
+		if float(row[3]) >= top_max - 0.06 and head_z == float(canopy[0][0]):
+			head_z = z
 	for sd in [-1.0, 1.0]:
-		var a := Vector3(0.52 * sd, sill + 0.01, front + 0.02)
-		var b := Vector3(0.56 * sd, roof - 0.03, front - 0.8)
-		_strut(dark, a, b, 0.07)                                       # A-pillar
-		_strut(dark, b, Vector3(0.56 * sd, roof - 0.02, rear - 0.1), 0.08)   # roof rail
-	_strut(dark, Vector3(-0.56, roof - 0.03, front - 0.8), Vector3(0.56, roof - 0.03, front - 0.8), 0.07)   # header
-	# Headliner and rear bulkhead (mid-engine: the engine sits behind it).
-	_quad(S, Vector3(0.56, roof - 0.025, front - 0.8), Vector3(-0.56, roof - 0.025, front - 0.8),
-		Vector3(-0.56, roof - 0.025, rear - 0.1), Vector3(0.56, roof - 0.025, rear - 0.1))
+		for i in rail.size() - 1:
+			var a: Vector3 = rail[i]
+			var b: Vector3 = rail[i + 1]
+			_strut(P, Vector3(a.x * sd, a.y, a.z), Vector3(b.x * sd, b.y, b.z), 0.022)
+	var head_y := _canopy_top(canopy, head_z) - 0.028
+	var head_w := 0.775 * _canopy_w(canopy, head_z)
+	_strut(P, Vector3(-head_w, head_y, head_z), Vector3(head_w, head_y, head_z), 0.026)              # header
+	# Headliner: follows the roof back from the header.
+	var hz: Array = [head_z]
+	for row in canopy:
+		if float(row[0]) < head_z and float(row[0]) > rear - 0.1:
+			hz.append(float(row[0]))
+	for i in hz.size() - 1:
+		var z0: float = hz[i]
+		var z1: float = hz[i + 1]
+		var y0 := _canopy_top(canopy, z0) - 0.03
+		var y1 := _canopy_top(canopy, z1) - 0.03
+		var w0 := 0.76 * _canopy_w(canopy, z0)
+		var w1 := 0.76 * _canopy_w(canopy, z1)
+		_quad(H, Vector3(w0, y0, z0), Vector3(-w0, y0, z0), Vector3(-w1, y1, z1), Vector3(w1, y1, z1))
+	# Rear-view mirror under the header, and a small map light.
+	_obox(M, _xf(Vector3(-0.04, head_y - 0.02, head_z - 0.02)), Vector3(0.008, 0.03, 0.008))
+	_cbox(P, _xf(Vector3(-0.04, head_y - 0.045, head_z - 0.025), Vector3(-0.15, 0.0, 0.0)), Vector3(0.13, 0.035, 0.016), 0.008)
+	_obox(G, _xf(Vector3(0.0, head_y - 0.02, head_z - 0.12)), Vector3(0.06, 0.006, 0.012))
+	# Rear bulkhead (the engine sits behind it).
 	_quad(P, Vector3(hw, floor_y, rear), Vector3(hw, sill + 0.06, rear), Vector3(-hw, sill + 0.06, rear), Vector3(-hw, floor_y, rear))
-	_obox(G, _xf(Vector3(0.0, roof - 0.04, front - 0.86)), Vector3(0.07, 0.008, 0.015))            # map light
 
-	# Seats: bucket seats, a cushion, a raked back with side bolsters and a headrest cut in.
+	# Bucket seats: a cushion and a back swept from contoured sections (bolsters stand proud), a headrest.
+	var cushion := [Vector2(-0.25, 0.0), Vector2(-0.25, 0.07), Vector2(-0.21, 0.13), Vector2(-0.16, 0.08), Vector2(0.16, 0.08),
+		Vector2(0.21, 0.13), Vector2(0.25, 0.07), Vector2(0.25, 0.0)]
+	var back_prof := [Vector2(-0.24, 0.0), Vector2(-0.245, 0.08), Vector2(-0.2, 0.13), Vector2(-0.155, 0.05), Vector2(0.155, 0.05),
+		Vector2(0.2, 0.13), Vector2(0.245, 0.08), Vector2(0.24, 0.0)]
 	for sx in [dx, -dx]:
-		_obox(L, _xf(Vector3(sx, floor_y + 0.1, -0.42), Vector3(0.08, 0.0, 0.0)), Vector3(0.46, 0.11, 0.5))
-		for side in [-1.0, 1.0]:
-			_obox(L, _xf(Vector3(sx + 0.2 * side, floor_y + 0.17, -0.42)), Vector3(0.08, 0.1, 0.48))
-		var back := _xf(Vector3(sx, floor_y + 0.42, -0.74), Vector3(-0.32, 0.0, 0.0))
-		_obox(L, back, Vector3(0.44, 0.5, 0.1))
-		for side in [-1.0, 1.0]:
-			_obox(L, back * Transform3D(Basis(), Vector3(0.21 * side, -0.02, 0.06)), Vector3(0.07, 0.46, 0.14))
-		_obox(L, back * Transform3D(Basis(), Vector3(0.0, 0.36, 0.0)), Vector3(0.26, 0.2, 0.1))
-		_obox(G, back * Transform3D(Basis(), Vector3(0.0, 0.2, 0.052)), Vector3(0.3, 0.008, 0.004))   # piping
+		# Cushion: sections across x, swept front to back, the front edge raised a little.
+		var cb := Basis(Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1))
+		_sweep(L, cushion, Transform3D(cb.rotated(Vector3.RIGHT, 0.08), Vector3(sx, floor_y + 0.06, -0.2)),
+			Transform3D(cb, Vector3(sx, floor_y + 0.03, -0.68)), 0.95)
+		# Back: sections across x (depth toward the front), swept up the raked back.
+		var rake := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0)).rotated(Vector3.RIGHT, -0.3)
+		var base := Vector3(sx, floor_y + 0.1, -0.74)
+		var up := Vector3(0, 0.96, -0.29).normalized()
+		_sweep(L, back_prof, Transform3D(rake, base), Transform3D(rake, base + up * 0.56), 0.82)
+		var hr := Transform3D(Basis.from_euler(Vector3(-0.3, 0, 0)), base + up * 0.66 + Vector3(0, 0, 0.02))
+		_cbox(L, hr, Vector3(0.24, 0.17, 0.09), 0.03)
+		_obox(G, Transform3D(rake, base + up * 0.4) * Transform3D(Basis(), Vector3(0, 0.052, 0)), Vector3(0.3, 0.004, 0.004))
 
-	# Steering wheel: a squared 80s rim, three flat spokes, a hub with an amber light, a column.
-	var hub := Vector3(dx, c.get("wheel_y", sill - 0.15), c.get("wheel_z", 0.17))
-	var axis := (eye + Vector3(0.0, -0.08, 0.0) - hub).normalized()
+	# Steering wheel: a squared rim swept as a tube, three tapered spokes, a padded hub, a column.
+	var hub := Vector3(dx, c.get("wheel_y", sill - 0.16), c.get("wheel_z", 0.2))
+	var axis := (eye + Vector3(0.0, -0.06, 0.0) - hub).normalized()
 	var u := Vector3(1.0, 0.0, 0.0)
 	var v := axis.cross(u).normalized()
 	if v.y < 0.0:
 		v = -v
-	var n := 16
-	for i in n:
-		var a0 := TAU * float(i) / float(n)
-		var a1 := TAU * float(i + 1) / float(n)
-		var p0 := hub + _rim(a0, u, v)
-		var p1 := hub + _rim(a1, u, v)
-		_strut(S, p0, p1, 0.03)
+	_tube_ring(L, hub, u, v, axis, 32, 0.017)
 	for ang in [0.0, PI, -PI / 2.0]:
-		_strut(M, hub, hub + _rim(ang, u, v) * 0.9, 0.014)
-	var hub_basis := Basis(u, v, axis)
-	_obox(S, Transform3D(hub_basis, hub), Vector3(0.09, 0.065, 0.04))
-	_obox(A, Transform3D(hub_basis, hub + axis * 0.027), Vector3(0.03, 0.012, 0.004))
-	_strut(P, hub - axis * 0.03, hub - axis * 0.3, 0.06)
+		var tip := hub + _rim(ang, u, v) * 0.93
+		var side := axis.cross((tip - hub).normalized()).normalized()
+		var wide := 0.03 if ang == -PI / 2.0 else 0.024
+		_quad(M, hub + side * wide, tip + side * 0.012, tip - side * 0.012, hub - side * wide)
+	_cbox(S, Transform3D(Basis(u, v, axis), hub + axis * 0.012), Vector3(0.1, 0.075, 0.045), 0.015)
+	_obox(A, Transform3D(Basis(u, v, axis), hub + axis * 0.036), Vector3(0.026, 0.01, 0.003))
+	_strut(P, hub - axis * 0.03, hub - axis * 0.28, 0.055)
 
 	for k in parts:
 		var st: SurfaceTool = parts[k][1]
@@ -131,10 +183,56 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 		mi.material_override = parts[k][0]
 		shell.add_child(mi)
 
-	# Live screens: the cluster in the binnacle, the centre display on the stack.
-	_screen(car, w, shell, "cluster", Vector2i(512, 192), Vector3(dx, sill - 0.012, hood_z - 0.025), Vector2(0.3, 0.1125), eye)
-	_screen(car, w, shell, "centre", Vector2i(256, 192), Vector3(0.0, floor_y + 0.38, top_back.x - 0.19), Vector2(0.18, 0.135),
+	# Live screens: the cluster under the hood, the centre display on the stack.
+	_screen(car, w, shell, "cluster", Vector2i(512, 192), Vector3(dx, dash_top - 0.03, hood_z - 0.022), Vector2(0.34, 0.1275), eye)
+	_screen(car, w, shell, "centre", Vector2i(256, 192), Vector3(0.0, floor_y + 0.38, back_z - 0.18), Vector2(0.19, 0.1425),
 		eye + Vector3(0.0, 0.25, 0.0))
+
+
+static func _canopy_top(canopy: Array, z: float) -> float:
+	for i in canopy.size() - 1:
+		var a: Array = canopy[i]
+		var b: Array = canopy[i + 1]
+		if z <= float(a[0]) and z >= float(b[0]):
+			return lerpf(a[3], b[3], (float(a[0]) - z) / maxf(float(a[0]) - float(b[0]), 0.001))
+	return float(canopy[canopy.size() - 1][3])
+
+
+## A tube round the wheel's squared rim: `n` steps, a six-sided section of radius r.
+static func _tube_ring(st: SurfaceTool, hub: Vector3, u: Vector3, v: Vector3, axis: Vector3, n: int, r: float) -> void:
+	var rings: Array = []
+	for i in n:
+		var a := TAU * float(i) / float(n)
+		var p := hub + _rim(a, u, v)
+		var out := (p - hub).normalized()
+		var ring: Array = []
+		for k in 6:
+			var t := TAU * float(k) / 6.0
+			ring.append(p + (out * cos(t) + axis * sin(t)) * r)
+		rings.append(ring)
+	for i in n:
+		var r0: Array = rings[i]
+		var r1: Array = rings[(i + 1) % n]
+		for k in 6:
+			_quad(st, r0[k], r1[k], r1[(k + 1) % 6], r0[(k + 1) % 6])
+
+
+## A closed section (x, y) carried from transform `a` to `b` (shrunk by `scale` at b), with end caps.
+static func _sweep(st: SurfaceTool, prof: Array, a: Transform3D, b: Transform3D, scale: float) -> void:
+	var n := prof.size()
+	var pa: Array = []
+	var pb: Array = []
+	for p: Vector2 in prof:
+		pa.append(a * Vector3(p.x, p.y, 0.0))
+		pb.append(b * Vector3(p.x * scale, p.y * scale, 0.0))
+	for i in n:
+		var j := (i + 1) % n
+		_quad(st, pa[i], pb[i], pb[j], pa[j])
+	var poly := PackedVector2Array(prof)
+	var idx := Geometry2D.triangulate_polygon(poly)
+	for i in range(0, idx.size(), 3):
+		_tri(st, pa[idx[i]], pa[idx[i + 1]], pa[idx[i + 2]])
+		_tri(st, pb[idx[i]], pb[idx[i + 1]], pb[idx[i + 2]])
 
 
 ## The opening cut in the body's deck under the glass, in top view (x, z): the canopy's sills, a little in,
@@ -209,6 +307,48 @@ static func _obox(st: SurfaceTool, xf: Transform3D, size: Vector3) -> void:
 		_quad(st, p[f[0]], p[f[1]], p[f[2]], p[f[3]])
 
 
+## A box with its edges and corners chamfered by `b` (softer silhouettes than _obox, 26 faces).
+static func _cbox(st: SurfaceTool, xf: Transform3D, size: Vector3, b: float) -> void:
+	var h := size / 2.0
+	b = minf(b, minf(h.x, minf(h.y, h.z)) * 0.9)
+	# pt(signs, axis): the corner at `signs`, pulled in by b on the two axes other than `axis`.
+	var pt := func(sg: Vector3i, ax: int) -> Vector3:
+		var q := Vector3(sg.x * h.x, sg.y * h.y, sg.z * h.z)
+		for k in 3:
+			if k != ax:
+				q[k] -= float(sg[k]) * b
+		return xf * q
+	for ax in 3:
+		for s0 in [-1, 1]:
+			var face: Array = []
+			for corner in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+				var sg := Vector3i.ZERO
+				sg[ax] = s0
+				var o1 := (ax + 1) % 3
+				var o2 := (ax + 2) % 3
+				sg[o1] = corner[0]
+				sg[o2] = corner[1]
+				face.append(pt.call(sg, ax))
+			_quad(st, face[0], face[1], face[2], face[3])
+	for ax in 3:                      # edges running along `ax`
+		var o1 := (ax + 1) % 3
+		var o2 := (ax + 2) % 3
+		for s1 in [-1, 1]:
+			for s2 in [-1, 1]:
+				var lo := Vector3i.ZERO
+				lo[o1] = s1
+				lo[o2] = s2
+				lo[ax] = -1
+				var hi := lo
+				hi[ax] = 1
+				_quad(st, pt.call(lo, o1), pt.call(hi, o1), pt.call(hi, o2), pt.call(lo, o2))
+	for sx in [-1, 1]:
+		for sy in [-1, 1]:
+			for sz in [-1, 1]:
+				var sg := Vector3i(sx, sy, sz)
+				_tri(st, pt.call(sg, 0), pt.call(sg, 1), pt.call(sg, 2))
+
+
 ## A square-section bar from a to b.
 static func _strut(st: SurfaceTool, a: Vector3, b: Vector3, t: float) -> void:
 	var d := b - a
@@ -246,7 +386,7 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	var nrm := (b - a).cross(c - a).normalized()
 	var ux := (b - a).normalized()
 	var uy := nrm.cross(ux)
-	for side in [[a, b, c, nrm], [a, c, b, -nrm]]:
+	for side in [[a, b, c, -nrm], [a, c, b, nrm]]:   # Godot's front face is clockwise: its normal is -(b-a)x(c-a)
 		for i in 3:
 			var p: Vector3 = side[i]
 			st.set_normal(side[3])
@@ -284,25 +424,44 @@ static func _hash(x: int, y: int) -> float:
 
 static func _paint(kind: String, x: int, y: int) -> Color:
 	var g := _hash(x, y)
+	var g2 := _hash(x / 4, y / 4)
 	match kind:
 		"leather":
-			# Charcoal hide in horizontal channels: a dark seam every 32 px, a cyan stitch beside it.
-			var c := Color(0.11, 0.105, 0.12).lerp(Color(0.15, 0.14, 0.16), g * 0.6)
-			var ch := y % 32
+			# Charcoal hide in horizontal channels: a soft seam every 64 px with a cyan stitch beside it.
+			var c := Color(0.13, 0.125, 0.14).lerp(Color(0.17, 0.16, 0.18), g * 0.35 + g2 * 0.35)
+			var ch := y % 64
 			if ch < 2:
-				c = Color(0.04, 0.04, 0.05)
-			elif ch == 4 and (x % 8) < 4:
-				c = Color(0.25, 0.55, 0.62)
+				c = Color(0.06, 0.06, 0.07)
+			elif ch == 5 and (x % 10) < 6:
+				c = Color(0.3, 0.6, 0.66)
 			else:
-				c = c.lightened(0.04 * sin(float(ch) / 32.0 * PI))       # each channel rounds up
+				c = c.lightened(0.06 * sin(float(ch) / 64.0 * PI))       # each channel rounds up
 			return c
 		"suede":
-			return Color(0.07, 0.07, 0.085).lerp(Color(0.1, 0.1, 0.12), g)
+			return Color(0.09, 0.09, 0.105).lerp(Color(0.12, 0.12, 0.14), g * 0.5 + g2 * 0.5)
 		"metal":
-			return Color(0.42, 0.44, 0.5).lerp(Color(0.6, 0.62, 0.68), 0.5 + 0.5 * sin(float(x) * 0.2 + g))
-		_:
-			# Panel: matte graphite with a fine grain and a seam every 128 px.
-			var c := Color(0.13, 0.135, 0.155).lerp(Color(0.16, 0.165, 0.185), g)
-			if x % 128 == 0 or y % 128 == 0:
-				c = Color(0.06, 0.06, 0.07)
+			return Color(0.46, 0.48, 0.54).lerp(Color(0.66, 0.68, 0.74), 0.5 + 0.5 * sin(float(x) * 0.15 + g * 0.6))
+		"liner":
+			# Headliner: a light grey perforated cloth, so the roof does not read as a black hole.
+			var c := Color(0.3, 0.3, 0.34).lerp(Color(0.34, 0.34, 0.38), g * 0.5)
+			if x % 8 == 3 and y % 8 == 3:
+				c = c.darkened(0.25)
 			return c
+		"liner":
+			# Headliner: a light grey perforated cloth, so the roof does not read as a black hole.
+			var c := Color(0.3, 0.3, 0.34).lerp(Color(0.34, 0.34, 0.38), g * 0.5)
+			if x % 8 == 3 and y % 8 == 3:
+				c = c.darkened(0.25)
+			return c
+		"vent":
+			# Black slats on a dark frame.
+			var c := Color(0.05, 0.05, 0.06)
+			if y % 32 < 18:
+				c = Color(0.015, 0.015, 0.02)
+			if x < 10 or x > TEX - 11:
+				c = Color(0.12, 0.12, 0.14)
+			return c
+		_:
+			# Panel: matte graphite, a fine grain, faint horizontal brushing; no seams (they tiled into a grid).
+			var c := Color(0.15, 0.155, 0.175).lerp(Color(0.18, 0.185, 0.205), g * 0.4 + g2 * 0.3)
+			return c.lightened(0.02 * sin(float(y) * 0.9 + g2 * 3.0))

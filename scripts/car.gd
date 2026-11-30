@@ -333,6 +333,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		if spec.has("cabin"):
 			# A road car's 3D cabin (cabin.gd). Draws nothing from the world's RNG, unlike the craft dash below.
 			cockpit_cam.rotation.x = float(spec["cabin"].get("pitch", -0.08))
+			cockpit_cam.fov = float(spec["cabin"].get("fov", 78.0))
 			Cabin.build(self, w, spec, mats, glow_colour)
 		else:
 			var screen: ShaderMaterial = w.mat(Tex.screen(rng, glow_colour), w.face_uv(1, 1))
