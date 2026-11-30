@@ -165,7 +165,7 @@ static func wall(rng: RandomNumberGenerator, base: Color, lit: Color, lit_chance
 			var p := img.get_pixel(x, posmod(y + i, S))
 			if p.a > 0.5:
 				_dim(img, x, y + i, -0.18)
-	return _finish(img)
+	return Hd.gritted(_finish(img), "wall")   # repainted at 512 with wear (30 Nov); the numbers above are unchanged
 
 
 static func road(rng: RandomNumberGenerator) -> ImageTexture:
@@ -260,6 +260,8 @@ static func sign(rng: RandomNumberGenerator) -> ImageTexture:
 					var y := 17 + row * 4
 					img.fill_rect(Rect2i(g * 16 + 3 + col * 2, y, 2, 4), white)
 					img.fill_rect(Rect2i(g * 16 + 3 + (4 - col) * 2, y, 2, 4), white)
+	if Hd.size() > 0:   # repainted (30 Nov): a worn lightbox with invented script; the painting above keeps the numbers in order
+		return Hd.cached("lightbox", [hash(img.get_data()) % 9973])
 	return _finish(img)
 
 
@@ -787,7 +789,7 @@ static func shutter(rng: RandomNumberGenerator, base: Color, tagged: bool) -> Im
 		var x := rng.randi() % S
 		for i in rng.randi_range(4, 14):
 			_dim(img, x, 3 + i, -0.25)
-	return _finish(img)
+	return Hd.gritted(_finish(img), "metal")   # repainted at 512 with wear (30 Nov); the numbers above are unchanged
 
 
 ## Noren: split cloth curtain panels with a round emblem across them.
@@ -924,6 +926,8 @@ static func vsign(rng: RandomNumberGenerator) -> ImageTexture:
 	img.fill_rect(Rect2i(2, 0, 3, S), white)
 	img.fill_rect(Rect2i(59, 0, 3, S), white)
 	_glyph_column(img, rng, 5, white)
+	if Hd.size() > 0:   # repainted (30 Nov): a worn blade lightbox; the painting above keeps the numbers in order
+		return Hd.cached("blade", [hash(img.get_data()) % 9973])
 	return _finish(img)
 
 
@@ -940,7 +944,9 @@ static func lantern(rng: RandomNumberGenerator, paper: Color) -> ImageTexture:
 			if y < 7 or y > 56:
 				c = Color(0.08, 0.05, 0.05)                           # caps
 			img.set_pixel(x, y, c)
-	_glyph(img, rng, 22, 20, 5, 6, 4, 4, Color(0.12, 0.04, 0.04, 0.0), 0.4)
+	# The mirrored ink mark read as a cartoon face (30 Nov): with the 512 px kit it is drawn into a scratch image, so
+	# the random numbers stay in step and the paper is plain; the old look keeps it.
+	_glyph(img if Hd.size() == 0 else Image.create(S, S, false, Image.FORMAT_RGBA8), rng, 22, 20, 5, 6, 4, 4, Color(0.12, 0.04, 0.04, 0.0), 0.4)
 	return _finish(img)
 
 

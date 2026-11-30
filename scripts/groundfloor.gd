@@ -19,6 +19,7 @@ extends RefCounted
 
 const T := 512
 const CACHE := "user://texcache/gf/"
+const Hd := preload("res://scripts/textures_hd.gd")   # its palette grade (30 Nov)
 const BAND := 3.4          # top of a ground-floor band (the fascia's top) above the street
 const FASCIA := 0.55       # fascia height
 const LOW_BAND := 2.55     # a band squeezed under a sign lower than this loses its fascia
@@ -703,7 +704,7 @@ static func kit() -> ImageTexture:
 
 
 ## A painted atlas from user://texcache/gf/, painting and storing it on a miss. The key holds a hash of this
-## script, so any change repaints; stale "gf_" files are removed once a run (only those).
+## script and textures_hd.gd (its grade), so any change repaints; stale "gf_" files are removed once a run (only those).
 static func _cached(name: String) -> ImageTexture:
 	if _made.has(name):
 		return _made[name]
@@ -713,7 +714,7 @@ static func _cached(name: String) -> ImageTexture:
 
 static func _load_or_paint(name: String) -> ImageTexture:
 	if _stamp == "":
-		var src := FileAccess.get_file_as_string("res://scripts/groundfloor.gd")
+		var src := FileAccess.get_file_as_string("res://scripts/groundfloor.gd") + FileAccess.get_file_as_string("res://scripts/textures_hd.gd")
 		_stamp = "%x" % (src.hash() if src != "" else 1)
 		_prune()
 	var path := CACHE + "gf_%s_%s.res" % [name, _stamp]
@@ -725,6 +726,9 @@ static func _load_or_paint(name: String) -> ImageTexture:
 	var img: Image = _paint_fronts() if name == "fronts" else _paint_kit()
 	if OS.get_environment("LOWLIGHT_GF_STATS") != "":
 		print("GROUND FLOORS painted %s in %d ms" % [name, Time.get_ticks_msec() - t0])
+	# The palette (30 Nov 2026, textures_hd.gd): fronts, frames and fascias muted; the lit interiors keep their light
+	# but lose the candy (pastel pinks and mints).
+	Hd.grade(img, 0.3, 0.92, 0.03, 0.42)
 	img.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(img)
 	DirAccess.make_dir_recursive_absolute(CACHE)

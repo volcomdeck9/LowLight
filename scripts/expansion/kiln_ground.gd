@@ -671,7 +671,7 @@ func _market(cell: Vector2i) -> void:
 		if _ok(Rect2(spot - Vector2(0.4, 0.4), Vector2(0.8, 0.8)), 1.0, true):
 			_brazier(spot)
 	_light(d.Wq(Vector2(R.get_center().x - 8.0, vc), 4.0), Color(1.0, 0.68, 0.4), 0.8)
-	_light(d.Wq(Vector2(R.get_center().x + 8.0, vc), 4.0), Color(1.0, 0.45, 0.6), 0.7)
+	_light(d.Wq(Vector2(R.get_center().x + 8.0, vc), 4.0), Color(1.0, 0.3, 0.22), 0.7)
 	_note("night market")
 
 
@@ -711,7 +711,7 @@ func _well(cell: Vector2i) -> void:
 		var u1 := u0 + (2.2 if k % 2 == 0 else -2.2)
 		_lanterns(Vector2(u0, R.position.y + 6.6), Vector2(u1, R.end.y - 6.6), 5.6)
 	_light(d.Wq(R.get_center() - Vector2(8.0, 0.0), 5.0), Color(1.0, 0.7, 0.42), 0.9)
-	_light(d.Wq(R.get_center() + Vector2(8.0, 0.0), 5.0), Color(0.9, 0.5, 1.0), 0.7)
+	_light(d.Wq(R.get_center() + Vector2(8.0, 0.0), 5.0), Color(1.0, 0.36, 0.24), 0.7)
 	for cx in [R.position.x + 1.3, R.end.x - 1.3]:
 		var spot := Vector2(cx, R.position.y + 7.4 if rng.randf() < 0.5 else R.end.y - 7.4)
 		if _ok(Rect2(spot - Vector2(0.4, 0.4), Vector2(0.8, 0.8)), 1.0, true):

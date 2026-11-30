@@ -103,16 +103,17 @@ static func _roof(d, r: Rect2, y: float, rng: RandomNumberGenerator) -> void:
 		d.lbox("beacon", Vector3(p.x, y + tall + 0.2, p.y), Vector3(0.35, 0.35, 0.35), d.MIDT, false, 0.0)
 	if rng.randf() < 0.4:
 		var along_u := rng.randf() < 0.5
-		var neon := "neon%d" % [0, 2, 3, 4][rng.randi() % 4]
+		var tone: int = [0, 2, 3, 4][rng.randi() % 4]
 		var ln := (r.size.x if along_u else r.size.y) * rng.randf_range(0.4, 0.7)
 		var h := rng.randf_range(1.2, 2.2)
 		var at := Vector3(r.get_center().x, y + h / 2.0 + 0.3, r.position.y + 0.4) if along_u else \
 			Vector3(r.position.x + 0.4, y + h / 2.0 + 0.3, r.get_center().y)
-		d.lbox(neon, at, Vector3(ln, h, 0.25) if along_u else Vector3(0.25, h, ln), d.MIDT, false, 0.0)
-		d.light_at(d.wp(at + Vector3(0, 0, -2.0) if along_u else at + Vector3(-2.0, 0, 0)), d.w.NEON[int(neon.substr(4))], 0.7)
+		# A worn lightbox with script (island "sign"), not a bare slab of neon (30 Nov palette).
+		d.lbox("sign%d" % tone, at, Vector3(ln, h, 0.25) if along_u else Vector3(0.25, h, ln), d.MIDT, false, 0.0)
+		d.light_at(d.wp(at + Vector3(0, 0, -2.0) if along_u else at + Vector3(-2.0, 0, 0)), d.w.NEON[tone], 0.7)
 
 
-## A tall neon blade sign hung off one face.
+## A tall blade sign hung off one face: a lit box of script on a steel frame.
 static func _blade(d, r: Rect2, base: float, rng: RandomNumberGenerator) -> void:
 	var side := rng.randi() % 4
 	var n: Vector2 = [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)][side]
@@ -122,12 +123,13 @@ static func _blade(d, r: Rect2, base: float, rng: RandomNumberGenerator) -> void
 	var p: Vector2 = c + n * (off + 0.7) + (Vector2(along, 0) if n.y != 0 else Vector2(0, along))
 	var h := rng.randf_range(4.0, 8.0)
 	var y := base + 5.5 + h / 2.0
-	var neon := "neon%d" % [0, 1, 3, 4][rng.randi() % 4]
+	var tone: int = [0, 1, 3, 4][rng.randi() % 4]
 	var size := Vector3(0.3, h, 1.2) if n.y != 0 else Vector3(1.2, h, 0.3)
 	d.lbox("metal", Vector3(p.x, y, p.y), size * Vector3(1.0, 1.04, 1.0) + Vector3(0.1, 0, 0.1) * Vector3(absf(n.x), 0, absf(n.y)), d.MIDT)
 	var face := size * Vector3(1.0, 0.94, 1.0)
-	d.lbox(neon, Vector3(p.x + n.x * 0.08, y, p.y + n.y * 0.08), face, d.MIDT, false, 0.0)
-	d.light_at(d.wp(Vector3(p.x + n.x * 2.0, y, p.y + n.y * 2.0)), d.w.NEON[int(neon.substr(4))], 0.8)
+	# The face is a worn blade lightbox with script (stalls' "stall_vsign", 30 Nov palette), not bare neon.
+	d.lbox("stall_vsign%d" % tone, Vector3(p.x + n.x * 0.08, y, p.y + n.y * 0.08), face, d.MIDT, false, 0.0)
+	d.light_at(d.wp(Vector3(p.x + n.x * 2.0, y, p.y + n.y * 2.0)), d.w.NEON[tone], 0.8)
 
 
 ## The deck storey of a building with footprint r: bays of shopfront along each face, `height` tall from y0, about

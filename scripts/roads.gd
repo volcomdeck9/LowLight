@@ -124,7 +124,7 @@ const LEGACY_RING := {
 ## pylons:  metres between supports (0: none)
 ## lamps:   metres between street lamps, which alternate sides (0: none)
 ## light:   "cool" or "warm" lamps
-## neon:    index into World.NEON for the line along the barrier tops
+## neon:    index into World.NEON: the colour the barrier-top stripe is faintly tinted toward (island.gd "road_stripe")
 ## towers:  Vector2 (x, z) points where a cable-stayed tower straddles the deck
 ## bank:    degrees of tilt into the bends at most (0 or absent: the deck stays level). The
 ##          tilt follows the centreline's curvature, is smoothed, and is forced flat near
@@ -1197,7 +1197,7 @@ func _deck(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
 		var uv: Array[Vector2] = [Vector2(u0 * half[k] / 4.0, v[0]), Vector2(u1 * half[k] / 4.0, v[0]), Vector2(u1 * half[nk] / 4.0, v[1]), Vector2(u0 * half[nk] / 4.0, v[1])]
 		_quad(seg, spec.get("surface", "road"), q, uv, Vector3.UP, not carried)
 
-	var neon := "neon%d" % int(spec.get("neon", 1))
+	var neon := "road_stripe%d" % int(spec.get("neon", 1))   # since 30 Nov a dull reflective stripe, not a lit tube
 	var outer := [0.0, 0.0]          # how far out each side's outer face is, per end (filled below)
 	for b in 2:
 		var s := 1.0 if b == 0 else -1.0
@@ -1215,7 +1215,7 @@ func _deck(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
 			_quad(seg, "concrete", q_in, _wall_uv(v, 0.0, bh), -right[k] * s, true)
 			var q_top: Array[Vector3] = [_at(r, k, s * half[k], bh), _at(r, nk, s * half[nk], bh), _at(r, nk, offs[1], bh), _at(r, k, offs[0], bh)]
 			_quad(seg, "concrete", q_top, _wall_uv(v, 0.0, BARRIER_W), Vector3.UP, true)
-			# The neon line along the top, raised a touch so it never fights the concrete.
+			# The stripe along the top, raised a touch so it never fights the concrete.
 			var mid0 := s * (half[k] + BARRIER_W / 2.0)
 			var mid1 := s * (half[nk] + BARRIER_W / 2.0)
 			var q_neon: Array[Vector3] = [_at(r, k, mid0 - 0.23, bh + 0.03), _at(r, nk, mid1 - 0.23, bh + 0.03), _at(r, nk, mid1 + 0.23, bh + 0.03), _at(r, k, mid0 + 0.23, bh + 0.03)]
@@ -1684,8 +1684,8 @@ func _tower(seg: Dictionary, r: Dictionary, k: int) -> void:
 	var half: float = (r["half"] as PackedFloat32Array)[k]
 	var ground: float = (r["ground"] as PackedFloat32Array)[k]
 	var axes := _frame(r, k)
-	var neon: Color = w.NEON[int(r["spec"].get("neon", 1))]
-	var key := "neon%d" % int(r["spec"].get("neon", 1))
+	var neon := Color(0.85, 0.88, 0.9)    # floodlit white (30 Nov): the colour is in the paint, not the light
+	var key := "road_stripe%d" % int(r["spec"].get("neon", 1))
 	var leg_off := half + BARRIER_W + 1.6
 	var top := p.y + 30.0
 	var low := ground - 0.6
