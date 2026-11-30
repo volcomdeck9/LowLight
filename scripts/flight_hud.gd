@@ -3,8 +3,7 @@ extends Control
 ## Outside view: heading tape, speed and altitude boxes, a status line, in the
 ## cyberdeck palette and fonts from computer.gd (sizes are for a 960-pixel-tall
 ## window and scale with it).
-## Cockpit view: hands over to cockpit.gd, a pixel-art cockpit drawn in its own
-## 320 x 240 viewport so it matches the 3D view's fat pixels.
+## Cockpit view: hands over to cockpit.gd (drawn at full resolution, 4:3 and centred).
 
 const HEAD := preload("res://fonts/ChakraPetch-SemiBold.ttf")
 const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
@@ -23,7 +22,6 @@ var craft = null
 var clearance := 999.0      # metres of air under the craft (radar altitude)
 var k := 1.0                # scale: 1 at 960 pixels tall
 var clock := 0.0
-var pit_view: SubViewportContainer   # the low-resolution layer the cockpit is drawn in
 var pit: Control
 
 
@@ -31,33 +29,22 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	pit_view = SubViewportContainer.new()
-	# 4:3 and centred, so the 320x240 cockpit art keeps its shape on a wider canvas (the Steam Deck).
-	pit_view.anchor_left = 0.5
-	pit_view.anchor_right = 0.5
-	pit_view.anchor_bottom = 1.0
-	pit_view.offset_left = -640.0
-	pit_view.offset_right = 640.0
-	pit_view.stretch = true
-	pit_view.stretch_shrink = 4
-	pit_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	pit_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pit_view.visible = false
-	add_child(pit_view)
-	var view := SubViewport.new()
-	view.transparent_bg = true
-	view.disable_3d = true
-	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	pit_view.add_child(view)
+	# 4:3 and centred over the 3D view (so it keeps its shape on a wider canvas: the Steam Deck), full resolution.
 	pit = Cockpit.new()
-	view.add_child(pit)
+	pit.anchor_left = 0.5
+	pit.anchor_right = 0.5
+	pit.anchor_bottom = 1.0
+	pit.offset_left = -640.0
+	pit.offset_right = 640.0
+	pit.visible = false
+	add_child(pit)
 
 
 func show_for(aircraft) -> void:
 	craft = aircraft
 	visible = aircraft != null
 	pit.craft = aircraft
-	pit_view.visible = aircraft != null and aircraft.in_cockpit
+	pit.visible = aircraft != null and aircraft.in_cockpit
 
 
 func _process(delta: float) -> void:

@@ -555,11 +555,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   ceiling, the airspace edge).
 - `scripts/flight_hud.gd` - the flight display for the outside view (heading tape, speed and
   altitude boxes, status line), and the host for the cockpit layer.
-- `scripts/cockpit.gd` - the cockpit view as pixel art at 320 x 240, in its own low-resolution
-  viewport: geodesic canopy frame and dashboard painted once into a texture, then the moving parts each
-  frame (green head-up display, radar CRT, status CRT, attitude ball, four gauges, warning
-  lamps). Text uses its own 3 x 5 pixel font. Keep it chunky: whole pixels only, no smooth
-  lines or scalable fonts.
+- `scripts/cockpit.gd` - the cockpit view (redone 30 Nov 2026 for the clean picture; it was 320 x 240 pixel art): drawn at
+  full resolution, 4:3 and centred (flight_hud.gd sizes it), smooth lines, gradients, StyleBoxFlat panels and the
+  computer's fonts (Chakra Petch, IBM Plex Mono). Layout stays in the old 320 x 240 design space (`_draw` scales it by `s`);
+  text is drawn unscaled at its real size (`_text`) so it is sharp. Geodesic canopy frame, dashboard, green head-up display
+  (`_hud`: a line over a faint halo), radar and status screens, attitude ball (clipped with Geometry2D), four gauges,
+  warning lamps. World points go through `_project` (the cockpit camera's unproject, mapped onto this control), and the
+  HUD's pitch scale follows the camera's fov. The HUD draws over the canopy frame.
 - `scripts/vehicles.gd` - the fleet: sixteen recipes, eleven ground vehicles and five aircraft (shape tables, colours, wheels (`rim`,
   `tread`, `flares`), greenhouse (`roof`, `greenhouse`, `rear_louvres`), handling,
   extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. Speeds (30 Nov 2026, the user found tops underwhelming and wanted more spread; m/s, x3.6 for km/h):
@@ -754,8 +756,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   320x240 chunky grid. In: linear filtering with mipmaps and anisotropy on every texture, the view at window size with
   4x MSAA, thin rain. The old treatment survives only behind switches nobody sets: `retro` in ps1.gdshader and
   post.gdshader, `VFX_RETRO` in vfx_common.gdshaderinc. Where a rule below speaks of hard pixels, nearest filtering,
-  the snap, the swim or the chunky grid, this rule wins. Still pixel art, not yet redone: the cockpit view and flight
-  HUD layer (their own 320x240 viewports). Smooth filtering shows up every low-resolution texture as a blur, so the
+  the snap, the swim or the chunky grid, this rule wins. The cockpit was redone in the clean style on 30 Nov. Smooth filtering shows up every low-resolution texture as a blur, so the
   repaint to 512 px matters more now: interiors (housing finishes, furniture), the ward's walls and the stall kit are
   the worst.
 - Doors people use are doors.gd: a painted leaf (`Doors.leaf("flat" | "lift", trim)`) on the usable body plus
@@ -801,7 +802,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   resolution on top. What keeps it old-school at that size is on fixed grids of its own, which do not follow
   the view: the vertex snap (`snap_res`), and the 320x240 chunky grid for rain, colour dither, scanlines
   (post.gdshader `grid`) and the effects' screen-door dither (`vfx_cell`; smoke and steam puffs use stepped blending instead). A new screen-space effect uses
-  that grid, not FRAGCOORD. The cockpit and flight HUD keep their own 320x240 viewports.
+  that grid, not FRAGCOORD. The cockpit is drawn at full resolution (cockpit.gd).
 - Terrain (terrain.gd) is the one exception to "about every 2 m": it uses a 4 m grid, and its
   materials lower `affine` (0.15 to 0.2) so the larger ground triangles do not swim.
 - Ground materials (road, paving, deck tiles) carry `wet` (vfx.gd); a new ground texture should be added to
