@@ -22,6 +22,15 @@ uniform float flash = 0.0;
 uniform float vignette = 0.0;
 // Darkening of the last quarter of every grid row: a CRT's gaps between lines.
 uniform float scanlines = 0.0;
+// The colour grade (grit pass, 30 Nov 2026): 1 = on, 0 = the raw view (LOWLIGHT_GRADE=off, for comparisons).
+uniform float grade = 1.0;
+// Lift of the deep shadows (dark places stay readable) and the matching pull on the mids, so the mean does not rise.
+uniform float grade_lift = 0.10;
+uniform float grade_pull = 0.45;
+// Saturation kept on dull surfaces (1 = all); bright, saturated light (neon) keeps nearly all of its own.
+uniform float grade_sat = 0.72;
+uniform vec3 grade_shadow = vec3(-0.012, 0.0025, 0.011);   // teal pushed into the shadows (adds no luminance)
+uniform vec3 grade_high = vec3(0.03, -0.003, -0.06);   // sodium warmth in the highlights (adds no luminance)
 
 const mat4 BAYER = mat4(
 	vec4(0.0, 8.0, 2.0, 10.0),
@@ -31,6 +40,28 @@ const mat4 BAYER = mat4(
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// Gentle filmic grade on display values (0..1): saturation compressed on surfaces, teal shadows, warm highlights,
+// a toe that lifts the deep shadows paid for by slightly lower mids, and a soft shoulder so nothing clips hard.
+vec3 grade_colour(vec3 c) {
+	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+	float peak = max(c.r, max(c.g, c.b));
+	float chroma = peak - min(c.r, min(c.g, c.b));
+	float keep = mix(grade_sat, 1.0, smoothstep(0.3, 0.75, peak) * smoothstep(0.15, 0.5, chroma));
+	c = vec3(l) + (c - vec3(l)) * keep;
+	// Tone: per channel, so hue holds.
+	vec3 x = clamp(c, 0.0, 4.0);
+	vec3 one = vec3(1.0) - min(x, vec3(1.0));
+	x = x + grade_lift * x * one * one * one - grade_pull * x * x * one;
+	// Shoulder above 0.8.
+	vec3 over = max(x - vec3(0.8), vec3(0.0));
+	x = min(x, vec3(0.8)) + 0.2 * (vec3(1.0) - exp(-over * 5.0));
+	// Split tone by luminance.
+	float l2 = dot(x, vec3(0.2126, 0.7152, 0.0722));
+	x += grade_shadow * (1.0 - smoothstep(0.0, 0.35, l2)) * smoothstep(0.0, 0.04, l2);
+	x += grade_high * smoothstep(0.45, 0.95, l2);
+	return max(x, vec3(0.0));
 }
 
 // The sky's lightning clock (sky.gdshader: same hash, slot length and odds; keep them in
@@ -51,6 +82,10 @@ void fragment() {
 		vec2 shift = centred * dot(centred, centred) * 4.0 * fringe / grid * (retro > 0.5 ? 1.0 : 0.35);
 		c.r = texture(TEXTURE, UV + shift).r;
 		c.b = texture(TEXTURE, UV - shift).b;
+	}
+
+	if (grade > 0.0) {
+		c.rgb = mix(c.rgb, grade_colour(c.rgb), grade);
 	}
 
 	// Rain: each column of pixels carries drops falling at its own speed, slanted a little.

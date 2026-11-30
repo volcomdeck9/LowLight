@@ -68,7 +68,7 @@ const CHEATS := [
 	["jobs", "UNLOCK COMBAT JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"], ["guns", "ALL GUNS", "do"],
 	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
-	["targets", "PRACTICE TARGETS", "targets"]]
+	["perf", "PERF READOUT", "switch"], ["targets", "PRACTICE TARGETS", "targets"]]
 const TARGETS := ["", "drones", "interceptors", "gunship"]
 const CHEAT_H := 32.0                       # cheat row height
 const ARM_H := 59.0                         # ARMS: a gun's row height...

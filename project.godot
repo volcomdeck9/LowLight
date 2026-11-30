@@ -24,6 +24,65 @@ window/size/window_height_override.deck=800
 window/size/mode.deck=3
 window/stretch/aspect.deck="keep_height"
 
+[shader_globals]
+
+gr_quality={
+"type": "float",
+"value": 1.0
+}
+gr_detail={
+"type": "sampler2D",
+"value": ""
+}
+gr_lp0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_lp1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_lp2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_lp3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_lp4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_lp5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_lc0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_lc1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_lc2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_lc3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_lc4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_lc5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
