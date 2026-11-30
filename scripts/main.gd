@@ -15,6 +15,7 @@ const Title := preload("res://scripts/title.gd")
 const BACK_HOLD := 0.6       # s holding a pad's Back that turns the music off or on (a shorter press is the phone)
 const POST := preload("res://shaders/post.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
+const SKY_STYLE := 2   # sky.gdshader `style`: which sight the night sky shows
 const VIEW_SIZE := Vector2i(1280, 960)    # the 3D view: the window's own size since the clean picture (29 Nov; it was 960x720 with hard pixels)
 const WINDOW_SIZE := Vector2(1280, 960)   # project.godot's window, which the HUD is laid out in
 # The Steam Deck build (export feature "deck", or LOWLIGHT_DECK=1 to try it here): full screen at the Deck's
@@ -101,6 +102,10 @@ func _ready() -> void:
 	var sky_material := ShaderMaterial.new()
 	sky_material.shader = SKY
 	sky_material.set_shader_parameter("haze", World.FOG)
+	sky_material.set_shader_parameter("style", SKY_STYLE)
+	var sky_pick := OS.get_environment("LOWLIGHT_SKY")   # 0 old planet, 1 aurora, 2 nebula, 3 orbital ring (pictures)
+	if sky_pick != "":
+		sky_material.set_shader_parameter("style", int(sky_pick))
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_32    # nothing reflects it; keep it cheap
@@ -136,6 +141,7 @@ func _ready() -> void:
 	phone = Phone.new()
 	add_child(phone)
 	phone.world = world
+	phone.sky = sky_material
 	phone.player = player
 	Game.message.connect(_show_toast)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -609,6 +615,23 @@ func _debug_screenshot() -> void:
 	if free != "" and player.vehicle == null:
 		Input.action_press("free_look")
 		player.free_yaw = deg_to_rad(float(free))
+		player.look(Vector2.ZERO)
+	var eye := OS.get_environment("LOWLIGHT_EYE")   # "x,y,z": a free camera for pictures; LOWLIGHT_AT="x,y,z" aims it
+	if eye != "" and frames == 0:
+		Game.tips_on = false
+		var e := eye.split_floats(",")
+		var free_cam := Camera3D.new()
+		free_cam.fov = float(OS.get_environment("LOWLIGHT_FOV")) if OS.get_environment("LOWLIGHT_FOV") != "" else 70.0
+		free_cam.far = 4000.0
+		player.get_parent().add_child(free_cam)
+		free_cam.global_position = Vector3(e[0], e[1], e[2])
+		var at := OS.get_environment("LOWLIGHT_AT").split_floats(",")
+		if at.size() >= 3:
+			free_cam.look_at(Vector3(at[0], at[1], at[2]), Vector3.UP)
+		free_cam.make_current()
+	var tilt := OS.get_environment("LOWLIGHT_PITCH")   # degrees: tilts the view up (pictures of the sky)
+	if tilt != "" and player.vehicle == null:
+		player.pitch = deg_to_rad(float(tilt))
 		player.look(Vector2.ZERO)
 	var side := OS.get_environment("LOWLIGHT_SIDE")   # degrees: looks at the player from another side (pictures of the pose)
 	if side != "" and player.third and player.vehicle == null:

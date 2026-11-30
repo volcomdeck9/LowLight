@@ -741,8 +741,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   panel textures to keep the shared RNG in step).
 - `shaders/ps1.gdshader` - the surface shader: smooth filtered texture, vertex lighting (vertex snap and affine UVs only with `retro`), smog (thinner with
   height; lit pixels carry further), optional texture scroll.
-- `shaders/sky.gdshader` - the sky: haze, city glow, clouds, stars, ringed planet, moon,
-  lightning, and a far city on the horizon (thickest to the east, the penthouse's view). Its `haze` is set from `World.FOG` so distant buildings fade into it.
+- `shaders/sky.gdshader` - the sky: haze, city glow, clouds, lightning, and a far city on the horizon (thickest to the
+  east, the penthouse's view). Its `haze` is set from `World.FOG` so distant buildings fade into it. `style` picks the
+  night (main.gd `SKY_STYLE`, 30 Nov: 2): 0 the old ringed planet and moon, 1 aurora curtains over the eastern sea,
+  2 a nebula round the galaxy's core with shooting stars, 3 the orbital ring arching across the sky (lit stations,
+  ships, the planet's shadow); 1-3 share the galaxy band (`galaxy`) and fine starfield (`starfield`). The phone's
+  CHEATS row NIGHT SKY cycles them in play (not saved); `LOWLIGHT_SKY=n` for pictures. Sky-only pictures in a few
+  seconds: /home/claude/skytests/sky_shot.gd (STYLE, VIEWS="yaw,pitch;...", OUT).
 - `shaders/post.gdshader` - rain streaks (off indoors), then 15-bit colour and dithering, all on a chunky
   320x240 grid (`grid`) that does not follow the view's resolution.
   Screen touches set by vfx.gd: `fringe` (red/blue split toward the corners), `flash` (the sky's
@@ -929,7 +934,7 @@ widens `snap_res` to match; the computer, housing board and cockpit stay 1280-wi
 `LOWLIGHT_PAD=1` shows pad prompts and help line from the start,
 `LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` / `map` / `arms` / `tips` / `cheats` opens that app),
 `LOWLIGHT_DRIVE=n` starts in vehicle n (add `LOWLIGHT_ALT=30` to start the hover car in the air,
-`LOWLIGHT_VIEW=chase` for its outside view, `LOWLIGHT_JOB=1` to start with a contract; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_FREE=degrees` holds free look turned that far. `LOWLIGHT_TURN=degrees` turns the player's body
+`LOWLIGHT_VIEW=chase` for its outside view, `LOWLIGHT_JOB=1` to start with a contract; on foot, `LOWLIGHT_VIEW=first` gives first person and `LOWLIGHT_LOOK="x,z"` faces a point). `LOWLIGHT_FREE=degrees` holds free look turned that far. `LOWLIGHT_EYE="x,y,z"` with `LOWLIGHT_AT="x,y,z"` (and `LOWLIGHT_FOV`) takes the picture from a free camera, tips off; `LOWLIGHT_PITCH=degrees` tilts the player's view. `LOWLIGHT_TURN=degrees` turns the player's body
 (0 faces the camera) and `LOWLIGHT_CLIP="walk,0.3"` freezes it at one moment of a clip. Camera yaw + 90 is the compass heading; the Spire is at about (126, 126) and the penthouse floor at (209, 60, 98).
 Scripted tests that deliver parcels or pay the lease write the save file; delete it afterwards.
 A ground vehicle that ends up in the sea is put back on its last safe road after 1.5 s

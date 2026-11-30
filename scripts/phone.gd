@@ -68,7 +68,8 @@ const CHEATS := [
 	["jobs", "UNLOCK ALL JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"], ["guns", "ALL GUNS", "do"],
 	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
-	["targets", "PRACTICE TARGETS", "targets"]]
+	["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"]]
+const SKIES := ["OLD PLANET", "AURORA", "NEBULA", "ORBITAL RING"]   # sky.gdshader `style`, in order
 const TARGETS := ["", "drones", "interceptors", "gunship"]
 const CHEAT_H := 32.0                       # cheat row height
 const ARM_H := 59.0                         # ARMS: a gun's row height...
@@ -89,6 +90,7 @@ var arm_top := 0           # first gun row shown in ARMS
 var cheat := 0             # selected row in CHEATS
 var setting := 0           # selected row in SETTINGS: settings.gd's ROWS, then QUIT TO TITLE
 var to_title: Callable     # set by main.gd: opens the title screen
+var sky: ShaderMaterial    # set by main.gd: the sky, for the NIGHT SKY cheat (tries the looks; not saved)
 var tile := 0              # selected tile on the home screen
 var pick := 0              # selected vehicle in the garage
 var top := 0               # first garage row shown
@@ -347,6 +349,9 @@ func _cheat(id: String, kind: String) -> void:
 		Game.cheats[id] = not Game.cheats[id]
 		if Game.cheats[id] and combat != null and (id == "ammo" or id == "armour"):
 			combat.service_all()
+	elif kind == "sky":
+		if sky != null:
+			sky.set_shader_parameter("style", (int(sky.get_shader_parameter("style")) + 1) % SKIES.size())
 	elif kind == "targets":
 		if combat != null:
 			combat.queue(TARGETS[(TARGETS.find(combat.queued) + 1) % TARGETS.size()])
@@ -1042,6 +1047,9 @@ func _draw_cheats() -> void:
 			"targets":
 				lit = queued != ""
 				state = queued.to_upper() if lit else "NONE"
+			"sky":
+				lit = true
+				state = SKIES[int(sky.get_shader_parameter("style"))] if sky != null else ""
 		if state != "":
 			_t(MONO, r.position + Vector2(0, 19), state, 12, GREEN if lit else MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
 	if note != "":
