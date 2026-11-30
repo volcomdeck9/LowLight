@@ -3,6 +3,7 @@ extends RefCounted
 ## (their own light list) so a room does not depend on the city's 96-light cap.
 ## Interactables sit on collision layer 2: the raycast finds them, the body walks through.
 
+const Doors := preload("res://scripts/doors.gd")
 const Tex := preload("res://scripts/textures.gd")
 const SHADER := preload("res://shaders/ps1.gdshader")
 
@@ -395,7 +396,10 @@ static func _entry_use(home: Dictionary, room: Dictionary, g: Dictionary, t: flo
 	home["spawn_yaw"] = atan2(-inward.x, -inward.y)
 	var door_pos := Vector3(p2.x, float(room["y"]) + 1.05, p2.y) + Vector3(inward.x, 0, inward.y) * 0.2
 	var size := Vector3(1.15, 2.05, 0.28) if g["axis"] == "x" else Vector3(0.28, 2.05, 1.15)
-	var body := _box(home["root"], _mat(home, "screen"), door_pos, size, true, LAYER_WORLD)
+	var body := _box(home["root"], _mat(home, "door"), door_pos, size, true, LAYER_WORLD)
+	var foot := door_pos - Vector3(0, 1.05, 0) + Vector3(0, 0.02, 0)
+	Doors.frame(func(at: Vector3, dims: Vector3, m) -> void: _box(home["root"], m, at, dims, false),
+		_mat(home, "door_frame"), _mat(home, "trim"), foot, g["axis"] != "x", 1.15, 2.05, 0.34, 0.1, 0.14)
 	var id := str(home["id"])
 	var host = home["host"]
 	if body != null and host != null:
@@ -733,6 +737,10 @@ static func _mat(home: Dictionary, key: String) -> ShaderMaterial:
 		tex = _tex["glow"]
 		tint = look["trim"]
 		emission = 1.0
+	elif key == "door":
+		tex = Doors.leaf("flat", look["trim"])
+	elif key == "door_frame":
+		tex = Doors.steel()
 	elif key.begins_with("city"):
 		tex = _tex[key] if _tex.has(key) else _tex["city"]
 		tint = look["city"]

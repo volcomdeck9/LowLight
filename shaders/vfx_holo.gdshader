@@ -7,7 +7,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
 
 #include "res://shaders/vfx_common.gdshaderinc"
 
-uniform sampler2D mask : filter_nearest;
+uniform sampler2D mask : filter_linear;
 uniform vec3 colour : source_color = vec3(0.2, 0.9, 1.0);
 uniform float strength = 0.5;
 uniform float face = 0.0;

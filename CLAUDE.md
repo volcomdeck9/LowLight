@@ -1,6 +1,8 @@
 # LOWLIGHT (working title)
 
-Single-player life sim in a neon sci-fi dystopia, rendered in a PS1 style.
+Single-player life sim in a neon sci-fi dystopia. The picture is clean, in the spirit of Shenmue-era console games
+with more modern textures (the user's call, 29 Nov 2026 evening): low-poly shapes, smooth filtered textures, no pixel
+treatment. It began as a PS1-style game; file and shader names still say so.
 Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the game design.
 
 ## Run
@@ -26,7 +28,7 @@ LT / RMB or K aims, B / R reloads, D-pad right / F picks the next gun. While a g
 Y / C switches view in both. In the air X and (in JET) E do not ask to get out (`main._weapon_hands`).
 
 ## Layout
-- `project.godot` - window is 1280x960; the 3D view renders at 960x720 (`VIEW_SIZE` in main.gd) and is scaled up with hard pixels.
+- `project.godot` - window is 1280x960; the 3D view renders at the same 1280x960 (`VIEW_SIZE` in main.gd) with 4x MSAA and is scaled smoothly.
 - `scenes/main.tscn` - one Control node. Everything else is built in code.
 - `scripts/main.gd` - SubViewport setup, HUD, input routing, debug hooks. `_pad_key` is the one place a pad button becomes the
   key a menu (computer, phone) expects; `Game.using_pad` follows the last device used (`_note_device`).
@@ -414,7 +416,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `_run`). To repaint a texture: add a painter here with its own RNG (`_rng(name)`), laid out in "u" (one old
   pixel = 4 new ones) so the tile covers the same ground, and return it from the end of the old painter. Leave
   the old painter's body alone: it still runs, because the random numbers it draws are shared with the city.
-- `shaders/ps1.gdshader` - vertex snap, affine UVs, vertex lighting, smog (thinner with
+- `scripts/doors.gd` - the doors: 256x512 leaf textures painted once per kind and trim colour (no RNG draws), brushed
+  steel, and `frame()` (jambs, lintel, threshold, lit bar). Used by homes.gd `_place_door`, build.gd `_entry_use`
+  (material keys "door", "door_frame"), home.gd's lift, tube and street door (which still draw and drop their old
+  panel textures to keep the shared RNG in step).
+- `shaders/ps1.gdshader` - the surface shader: smooth filtered texture, vertex lighting (vertex snap and affine UVs only with `retro`), smog (thinner with
   height; lit pixels carry further), optional texture scroll.
 - `shaders/sky.gdshader` - the sky: haze, city glow, clouds, stars, ringed planet, moon,
   lightning, and a far city on the horizon (thickest to the east, the penthouse's view). Its `haze` is set from `World.FOG` so distant buildings fade into it.
@@ -446,6 +452,17 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   with scanlines, sweep and glitch tear), `vfx_beam` (additive cone), `vfx_flame` (engine plumes, see vfx_jet.gd).
 
 ## Rules for the look (do not break these)
+- THE PICTURE IS CLEAN (user, 29 Nov 2026, after the first playtest: "leaving pixel land", Shenmue as the reference with
+  more modern textures). Gone: hard pixels, the vertex snap, texture swim, 15-bit colour and dither, scanlines, the
+  320x240 chunky grid. In: linear filtering with mipmaps and anisotropy on every texture, the view at window size with
+  4x MSAA, thin rain. The old treatment survives only behind switches nobody sets: `retro` in ps1.gdshader and
+  post.gdshader, `VFX_RETRO` in vfx_common.gdshaderinc. Where a rule below speaks of hard pixels, nearest filtering,
+  the snap, the swim or the chunky grid, this rule wins. Still pixel art, not yet redone: the cockpit view and flight
+  HUD layer (their own 320x240 viewports). Smooth filtering shows up every low-resolution texture as a blur, so the
+  repaint to 512 px matters more now: interiors (housing finishes, furniture), the ward's walls and the stall kit are
+  the worst.
+- Doors people use are doors.gd: a painted leaf (`Doors.leaf("flat" | "lift", trim)`) on the usable body plus
+  `Doors.frame(...)`. Do not stand a textured block in for a door.
 - Every 3D surface uses `ps1.gdshader` through `world.mat()`. No StandardMaterial3D.
 - The target (since 29 Nov) is late PS1 / early PS2: low-poly meshes with real shape, 512x512 textures, hard
   pixels, vertex snap. Everything already built is being upgraded to it. Environment textures are being repainted

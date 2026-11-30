@@ -15,7 +15,7 @@ const Title := preload("res://scripts/title.gd")
 const BACK_HOLD := 0.6       # s holding a pad's Back that turns the music off or on (a shorter press is the phone)
 const POST := preload("res://shaders/post.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
-const VIEW_SIZE := Vector2i(960, 720)     # the 3D view; a whole number of screen pixels each on 1440- and 2160-line screens
+const VIEW_SIZE := Vector2i(1280, 960)    # the 3D view: the window's own size since the clean picture (29 Nov; it was 960x720 with hard pixels)
 const WINDOW_SIZE := Vector2(1280, 960)   # project.godot's window, which the HUD is laid out in
 # The Steam Deck build (export feature "deck", or LOWLIGHT_DECK=1 to try it here): full screen at the Deck's
 # 1280x800, no bars. The canvas keeps its 960-unit height and widens to 1536, and the 3D view is 1280x800,
@@ -82,7 +82,7 @@ func _ready() -> void:
 		view_size = Vector2i(int(res.get_slice(",", 0)), int(res.get_slice(",", 1)))
 	container.stretch = false
 	container.scale = canvas / Vector2(view_size)
-	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	container.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # clean picture: smooth when a bigger screen stretches it
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var post := ShaderMaterial.new()
 	post.shader = POST
@@ -95,6 +95,7 @@ func _ready() -> void:
 	var view := SubViewport.new()
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	view.size = view_size
+	view.msaa_3d = Viewport.MSAA_4X    # smooth edges (the hard pixels went on 29 Nov)
 	container.add_child(view)
 
 	var sky_material := ShaderMaterial.new()

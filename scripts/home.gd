@@ -9,6 +9,7 @@ extends RefCounted
 ## the room spans x -6..4 and z -6..6, the balcony x 4..9, the pad x 9..16.
 ## +x is east, out to sea.
 
+const Doors := preload("res://scripts/doors.gd")
 const Tex := preload("res://scripts/textures.gd")
 
 const CEILING := 3.4
@@ -245,13 +246,21 @@ func _kitchen() -> void:
 
 func _doors() -> void:
 	# West wall: the lift down to the street, and the tube back to Tallow Ward.
+	# The leaves are doors.gd's lift doors. The old panel textures are still painted and thrown away: the
+	# random numbers they draw are shared with what is built after them.
+	Tex.panel(rng, Color(0.3, 0.3, 0.34), w.NEON[2])
+	var metal: ShaderMaterial = w.mat(Doors.steel(), w.face_uv(1, 2))
+	var frame_box := func(at: Vector3, dims: Vector3, m) -> void: w.box(at, dims, m, false, w, 1.0)
 	var lift: Node3D = _b(Vector3(-5.96, 1.1, 0.7), Vector3(0.08, 2.2, 1.1),
-		w.mat(Tex.panel(rng, Color(0.3, 0.3, 0.34), w.NEON[2]), w.face_uv(1, 1)), true)
+		w.mat(Doors.leaf("lift", w.NEON[2]), w.face_uv(1, 1)), true)
+	Doors.frame(frame_box, metal, w.mat(Doors.white(), w.face_uv(1, 1), w.NEON[2], 1.0), o + Vector3(-5.96, 0.0, 0.7), true, 1.1, 2.2, 0.16, 0.08, 0.12)
 	lift.set_meta("tip", "transit")
 	lift.set_meta("prompt", func() -> String: return "E: Lift to the street (Harbour Tower)")
 	lift.set_meta("action", func() -> void: w.teleport(w.lobby_pos, 0.0))
+	Tex.panel(rng, Color(0.3, 0.3, 0.34), w.NEON[1])
 	var tube: Node3D = _b(Vector3(-5.96, 1.1, 2.2), Vector3(0.08, 2.2, 1.1),
-		w.mat(Tex.panel(rng, Color(0.3, 0.3, 0.34), w.NEON[1]), w.face_uv(1, 1)), true)
+		w.mat(Doors.leaf("lift", w.NEON[1]), w.face_uv(1, 1)), true)
+	Doors.frame(frame_box, metal, w.mat(Doors.white(), w.face_uv(1, 1), w.NEON[1], 1.0), o + Vector3(-5.96, 0.0, 2.2), true, 1.1, 2.2, 0.16, 0.08, 0.12)
 	tube.set_meta("tip", "transit")
 	tube.set_meta("prompt", func() -> String: return "E: Tube to Tallow Ward")
 	tube.set_meta("action", func() -> void:
@@ -261,8 +270,11 @@ func _doors() -> void:
 ## The tower's street door, on its south face.
 func _lobby() -> void:
 	var c := Vector3(o.x + 1.0, 0.0, o.z)   # the tower's centre line at street level
-	var door: Node3D = w.box(c + Vector3(0.0, 1.3, 8.2), Vector3(2.6, 2.6, 0.4),
-		w.mat(Tex.panel(rng, Color(0.22, 0.22, 0.27), w.NEON[2]), w.face_uv(1, 1)), true)
+	Tex.panel(rng, Color(0.22, 0.22, 0.27), w.NEON[2])   # drawn and dropped: keeps the shared random numbers in step
+	var door: Node3D = w.box(c + Vector3(0.0, 1.2, 8.2), Vector3(2.0, 2.4, 0.2),
+		w.mat(Doors.leaf("lift", w.NEON[2]), w.face_uv(1, 1)), true)
+	Doors.frame(func(at: Vector3, dims: Vector3, m) -> void: w.box(at, dims, m, false), w.mat(Doors.steel(), w.face_uv(1, 2)),
+		w.mat(Doors.white(), w.face_uv(1, 1), w.NEON[2], 1.0), c + Vector3(0.0, 0.0, 8.2), false, 2.0, 2.4, 0.44, 0.3, 0.3)
 	door.set_meta("tip", "transit")
 	door.set_meta("prompt", func() -> String: return "E: Lift to your penthouse")
 	door.set_meta("action", func() -> void: w.teleport(w.home_arrival, -PI / 2.0))

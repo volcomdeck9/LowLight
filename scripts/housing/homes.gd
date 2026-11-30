@@ -7,6 +7,7 @@ extends Node
 ## snap, rotate, sell back at half. Keyboard and pad both drive it; main.gd
 ## hands input here while it is open.
 
+const Doors := preload("res://scripts/doors.gd")
 const Listings := preload("res://scripts/housing/listings.gd")
 const Catalogue := preload("res://scripts/housing/catalogue.gd")
 const Build := preload("res://scripts/housing/build.gd")
@@ -420,10 +421,17 @@ func _place_door(home: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = str(spec["id"]).hash()
 	var trim: Color = spec["look"]["trim"]
-	var mat: ShaderMaterial = w.mat(Tex.panel(rng, Color(0.14, 0.14, 0.18), trim), w.face_uv(1, 1), Color.WHITE, 1.0)
-	mat.set_shader_parameter("ambient", Vector3(0.5, 0.46, 0.55))
-	var size := Vector3(0.42, 2.4, 1.35) if thin_x else Vector3(1.35, 2.4, 0.42)
-	var body: Node3D = w.box(spot["door"], size, mat, true)
+	# A real door (doors.gd): a painted steel leaf in a frame, a lit bar in the home's colour over it, a canopy.
+	var amb := Vector3(0.5, 0.46, 0.55)
+	var mat: ShaderMaterial = w.mat(Doors.leaf("flat", trim), w.face_uv(1, 1))
+	mat.set_shader_parameter("ambient", amb)
+	var metal: ShaderMaterial = w.mat(Doors.steel(), w.face_uv(1, 2))
+	metal.set_shader_parameter("ambient", amb)
+	var lamp: ShaderMaterial = w.mat(Doors.white(), w.face_uv(1, 1), trim.lightened(0.2), 1.0)
+	var foot: Vector3 = spot["door"] - Vector3(0, 1.2, 0)
+	var size := Vector3(0.14, 2.1, 1.02) if thin_x else Vector3(1.02, 2.1, 0.14)
+	var body: Node3D = w.box(foot + Vector3(0, 1.05, 0), size, mat, true)
+	Doors.frame(func(at: Vector3, dims: Vector3, m) -> void: w.box(at, dims, m, false), metal, lamp, foot, thin_x, 1.02, 2.1, 0.42, 0.165, 0.3)
 	var id := str(spec["id"])
 	body.set_meta("tip", "home_door")
 	body.set_meta("prompt", func() -> String:
@@ -434,7 +442,7 @@ func _place_door(home: Dictionary) -> void:
 	body.set_meta("action", func() -> void: enter(id))
 	var lip: Vector3 = spot["door"] + Vector3(0, 1.35, 0)
 	var awning := Vector3(1.5, 0.08, 0.7) if thin_x else Vector3(0.7, 0.08, 1.5)
-	w.box(lip, awning, mat, false)
+	w.box(lip, awning, metal, false)
 	_taken.append(Vector2(spot["door"].x, spot["door"].z))
 
 

@@ -9,6 +9,8 @@ uniform float levels = 31.0;
 // The chunky grid, in cells across and down the frame.
 uniform vec2 grid = vec2(320.0, 240.0);
 uniform float dither_strength = 1.0;
+// 1 = the old chunky picture (15-bit colour, dither, blocky rain). 0 = clean: full colour, fine rain.
+uniform float retro = 0.0;
 // 0 = dry (indoors), 1 = steady rain.
 uniform float rain = 0.0;
 // Red and blue drift apart toward the screen edges, by this many grid cells at the corners
@@ -46,20 +48,23 @@ void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	vec2 centred = UV - 0.5;
 	if (fringe > 0.0) {
-		vec2 shift = centred * dot(centred, centred) * 4.0 * fringe / grid;
+		vec2 shift = centred * dot(centred, centred) * 4.0 * fringe / grid * (retro > 0.5 ? 1.0 : 0.35);
 		c.r = texture(TEXTURE, UV + shift).r;
 		c.b = texture(TEXTURE, UV - shift).b;
 	}
 
 	// Rain: each column of pixels carries drops falling at its own speed, slanted a little.
 	if (rain > 0.0) {
-		float col = px.x + floor(px.y * 0.25);
-		float speed = 150.0 + hash(vec2(col, 1.0)) * 110.0;
-		float y = px.y - TIME * speed + hash(vec2(col, 2.0)) * 400.0;
-		float drop = floor(y / 56.0);
-		float along = fract(y / 56.0);
-		float on = step(hash(vec2(col, drop)), 0.10 * rain) * step(along, 0.12 + hash(vec2(drop, col)) * 0.1);
-		c.rgb += vec3(0.20, 0.24, 0.32) * on * (0.5 + 0.5 * along * 6.0);
+		// Clean: thin streaks on a grid three times finer, fewer lit per column so the frame holds as much rain.
+		float fine = retro > 0.5 ? 1.0 : 3.0;
+		vec2 rp = floor(UV * grid * fine);
+		float col = rp.x + floor(rp.y * 0.25);
+		float speed = (150.0 + hash(vec2(col, 1.0)) * 110.0) * fine;
+		float y = rp.y - TIME * speed + hash(vec2(col, 2.0)) * 400.0 * fine;
+		float drop = floor(y / (56.0 * fine));
+		float along = fract(y / (56.0 * fine));
+		float on = step(hash(vec2(col, drop)), 0.10 * rain / sqrt(fine)) * step(along, 0.12 + hash(vec2(drop, col)) * 0.1);
+		c.rgb += vec3(0.20, 0.24, 0.32) * on * (0.5 + 0.5 * along * 6.0) * (retro > 0.5 ? 1.0 : 0.7);
 	}
 
 	if (flash > 0.0) {
@@ -71,9 +76,11 @@ void fragment() {
 	int x = int(mod(px.x, 4.0));
 	int y4 = int(mod(px.y, 4.0));
 	float d = (BAYER[x][y4] / 16.0 - 0.5) * dither_strength;
-	c.rgb = floor(c.rgb * levels + d + 0.5) / levels;
-	// Applied after the colour depth, at window resolution: one dark band per grid row.
-	float row = fract(UV.y * grid.y);
-	c.rgb *= 1.0 - scanlines * step(0.75, row);
+	if (retro > 0.5) {
+		c.rgb = floor(c.rgb * levels + d + 0.5) / levels;
+		// Applied after the colour depth, at window resolution: one dark band per grid row.
+		float row = fract(UV.y * grid.y);
+		c.rgb *= 1.0 - scanlines * step(0.75, row);
+	}
 	COLOR = c;
 }

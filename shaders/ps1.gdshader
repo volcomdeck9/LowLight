@@ -1,6 +1,7 @@
-// PS1-style surface shader.
-// - vertex snapping (geometry wobble)
-// - affine texture mapping (texture swim)
+// The surface shader (the file keeps its old name). Since 29 Nov 2026 the picture is clean: smooth filtered
+// textures, steady vertices, perspective-correct mapping. The old PS1 treatment is still here behind `retro`:
+// - vertex snapping (geometry wobble), only with retro = 1
+// - affine texture mapping (texture swim), only with retro = 1
 // - per-vertex lighting from a fixed list of neon lights
 // - distance smog that fades into the sky's horizon colour
 // - texture alpha < 1 marks self-lit pixels (windows, stripes)
@@ -10,8 +11,10 @@ render_mode unshaded, cull_back;
 
 const int MAX_LIGHTS = 96;
 
-// Nearest filtering; textures that carry mipmaps (building faces, roofs) step down to them with distance.
-uniform sampler2D albedo_tex : source_color, filter_nearest_mipmap, repeat_enable;
+// Smooth filtering; textures that carry mipmaps (the 512 px repaints, building faces, roofs) use them with distance.
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// 0 = the clean picture. 1 brings back the vertex snap and the texture swim (nothing sets it).
+uniform float retro = 0.0;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec2 uv_scale = vec2(1.0);
 uniform float emission = 0.0;
@@ -156,7 +159,7 @@ void vertex() {
 	// Vertex snapping in screen space.
 	vec4 view_pos = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 clip = PROJECTION_MATRIX * view_pos;
-	if (clip.w > 0.0) {   // vertices behind the camera are left alone so big polygons clip cleanly
+	if (retro > 0.5 && clip.w > 0.0) {   // vertices behind the camera are left alone so big polygons clip cleanly
 		vec3 ndc = clip.xyz / clip.w;
 		// snap_res is laid out for a 4:3 view; a wider one (the Steam Deck's 16:10) gets more columns so cells stay square.
 		vec2 sr = snap_res;
@@ -170,7 +173,7 @@ void vertex() {
 	POSITION = clip;
 
 	// Affine mapping: cancel perspective correction.
-	float w = mix(1.0, max(clip.w, 0.0), affine);
+	float w = mix(1.0, max(clip.w, 0.0), affine * retro);
 	v_uvw = vec3((UV * uv_scale + uv_scroll * TIME) * w, w);
 
 	// The smog lies low: sight lines that run high above the streets pass through less of it.

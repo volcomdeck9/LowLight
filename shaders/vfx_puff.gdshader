@@ -13,7 +13,7 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
 #include "res://shaders/vfx_common.gdshaderinc"
 
-uniform sampler2D puff_tex : filter_nearest;
+uniform sampler2D puff_tex : filter_linear;
 uniform float now = 0.0;          // the owner's clock, counted round PUFF_WRAP
 uniform float wrap = 60.0;        // PUFF_WRAP
 uniform float rise = 1.4;         // m/s straight up at birth, easing off

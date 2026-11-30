@@ -10,6 +10,8 @@ const SMALL := 32
 
 
 static func _finish(img: Image) -> ImageTexture:
+	if not img.has_mipmaps():
+		img.generate_mipmaps()    # smooth filtering (29 Nov): every texture steps down cleanly with distance
 	return ImageTexture.create_from_image(img)
 
 

@@ -7,8 +7,11 @@ const float VFX_FOG_START = 8.0;
 const float VFX_FOG_LENGTH = 175.0;
 const float VFX_FOG_HEIGHT = 85.0;
 
+// The snap went with the rest of the pixel treatment (29 Nov 2026); set this to true to bring it back.
+const bool VFX_RETRO = false;
+
 vec4 vfx_snap(vec4 clip) {
-	if (clip.w > 0.0) {
+	if (VFX_RETRO && clip.w > 0.0) {
 		vec3 ndc = clip.xyz / clip.w;
 		ndc.xy = floor(ndc.xy * VFX_SNAP + 0.5) / VFX_SNAP;
 		clip.xyz = ndc * clip.w;
@@ -38,6 +41,7 @@ float vfx_hash(float n) {
 }
 
 // FRAGCOORD on the 240-row chunky grid that post.gdshader's rain and dither use.
+// Clean picture: the view's own pixels, so screen-door patterns are as fine as they can be.
 vec2 vfx_cell(vec2 frag, vec2 viewport) {
-	return floor(frag * 240.0 / viewport.y);
+	return VFX_RETRO ? floor(frag * 240.0 / viewport.y) : floor(frag);
 }
