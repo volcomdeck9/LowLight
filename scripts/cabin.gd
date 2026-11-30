@@ -10,9 +10,11 @@ extends RefCounted
 ## Nothing here draws random numbers, so the city's layout is untouched.
 
 const Screen := preload("res://scripts/cabin_screen.gd")
+const Decals := preload("res://scripts/cabin_decals.gd")
 const TEX := 256
 
 static var _tex := {}
+static var _sheet: ViewportTexture = null   # the decal sheet, drawn once and shared by every cabin
 
 
 static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> void:
@@ -35,6 +37,8 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 		"vent": [_tex_mat(w, "vent"), SurfaceTool.new()],
 		"liner": [_tex_mat(w, "liner"), SurfaceTool.new()],
 		"glow": [w.mat(_flat("glow", glow), Vector2.ONE, Color.WHITE, 1.0), SurfaceTool.new()],
+		"decal": [w.mat(_decal_sheet(shell)), SurfaceTool.new()],
+		"decal_lit": [w.mat(_decal_sheet(shell), Vector2.ONE, Color.WHITE, 1.0), SurfaceTool.new()],
 		"amber": [w.mat(_flat("amber", Color(1.0, 0.68, 0.2)), Vector2.ONE, Color.WHITE, 1.0), SurfaceTool.new()],
 	}
 	for k in parts:
@@ -48,6 +52,8 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 	var H: SurfaceTool = parts["liner"][1]
 	var G: SurfaceTool = parts["glow"][1]
 	var A: SurfaceTool = parts["amber"][1]
+	var D: SurfaceTool = parts["decal"][1]
+	var DL: SurfaceTool = parts["decal_lit"][1]
 
 	# Dash: kept low so the windscreen shows more road. Suede top with a rolled lip, panel face.
 	var dash_top := sill + 0.02
@@ -75,9 +81,13 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 	_cbox(P, _xf(Vector3(0.0, floor_y + 0.11, (back_z + rear) / 2.0 - 0.05)), Vector3(0.26, 0.22, back_z - rear - 0.1), 0.025)
 	_cbox(S, _xf(Vector3(0.0, floor_y + 0.235, -0.58)), Vector3(0.22, 0.04, 0.5), 0.015)
 	_cbox(L, _xf(Vector3(0.0, floor_y + 0.235, -0.02)), Vector3(0.09, 0.03, 0.11), 0.012)
-	_obox(M, _xf(Vector3(0.0, floor_y + 0.31, -0.03), Vector3(-0.25, 0.0, 0.0)), Vector3(0.016, 0.15, 0.016))
-	_cbox(P, _xf(Vector3(0.0, floor_y + 0.39, -0.01)), Vector3(0.045, 0.04, 0.055), 0.01)
-	_obox(A, _xf(Vector3(0.0, floor_y + 0.411, -0.01)), Vector3(0.02, 0.003, 0.02))
+	var lever := _xf(Vector3(0.0, floor_y + 0.31, -0.03), Vector3(-0.25, 0.0, 0.0))
+	_obox(M, lever, Vector3(0.016, 0.15, 0.016))
+	var knob: Vector3 = lever * Vector3(0.0, 0.085, 0.0)        # the knob sits on the lever's top
+	_cbox(P, Transform3D(lever.basis, knob), Vector3(0.045, 0.04, 0.055), 0.01)
+	_obox(A, Transform3D(lever.basis, lever * Vector3(0.0, 0.1055, 0.0)), Vector3(0.02, 0.003, 0.02))
+	# Knee panel under the driver's side of the dash: hides the pedals from the seat, as in a real car.
+	_cbox(P, _xf(Vector3(dx, floor_y + 0.2, back_z + 0.07), Vector3(0.35, 0.0, 0.0)), Vector3(0.6, 0.16, 0.1), 0.02)
 	# Floor and footwell light.
 	_quad(P, Vector3(-hw, floor_y, front), Vector3(hw, floor_y, front), Vector3(hw, floor_y, rear), Vector3(-hw, floor_y, rear))
 	for sd in [-1.0, 1.0]:
@@ -173,8 +183,41 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 		var wide := 0.03 if ang == -PI / 2.0 else 0.024
 		_quad(M, hub + side * wide, tip + side * 0.012, tip - side * 0.012, hub - side * wide)
 	_cbox(S, Transform3D(Basis(u, v, axis), hub + axis * 0.012), Vector3(0.1, 0.075, 0.045), 0.015)
-	_obox(A, Transform3D(Basis(u, v, axis), hub + axis * 0.036), Vector3(0.026, 0.01, 0.003))
+	_plate(DL, hub + axis * 0.0352, axis, v, Vector2(0.05, 0.0375), "emblem")
 	_strut(P, hub - axis * 0.03, hub - axis * 0.28, 0.055)
+
+	# Decals: painted plates laid a few millimetres off the surfaces (cabin_decals.gd's sheet).
+	var face_n := Vector3(0.0, -0.05, -0.18).normalized()          # the dash face leans back as it falls
+	var cy := dash_top - 0.15
+	var cz := back_z - 0.02 + 0.05 * (dash_top - 0.04 - cy) / (dash_top - 0.04 - floor_y - 0.26)
+	_plate(D, Vector3(-0.45, cy, cz) + face_n * 0.004, face_n, Vector3.UP, Vector2(0.62, 0.05), "carbon")
+	_plate(DL, Vector3(-0.42, cy, cz) + face_n * 0.007, face_n, Vector3.UP, Vector2(0.15, 0.0375), "badge")
+	var stack := _xf(Vector3(0.0, floor_y + 0.3, back_z - 0.1), Vector3(0.4, 0.0, 0.0))
+	_plate(DL, stack * Vector3(0.0, -0.165, -0.074), stack.basis * Vector3(0, 0, -1), stack.basis * Vector3.UP,
+		Vector2(0.22, 0.0275), "switches")
+	for sd in [-1.0, 1.0]:
+		var x: float = hw * sd
+		var inward := Vector3(-sd, 0.0, 0.0)
+		_plate(D, Vector3(x - 0.021 * sd, floor_y + 0.12, 0.3), inward, Vector3.UP, Vector2(0.14, 0.14), "grille")
+		if sd > 0.0:   # driver's door: the window switches on the armrest
+			_plate(DL, Vector3(x - 0.03, sill - 0.124, -0.1), Vector3.UP, Vector3(0, 0, 1), Vector2(0.09, 0.034), "window")
+		else:          # door jamb sticker on the passenger side
+			_plate(D, Vector3(x + 0.004, sill - 0.12, 0.34), inward, Vector3.UP, Vector2(0.12, 0.06), "warning")
+	for sx in [dx, -dx]:
+		_plate(D, Vector3(sx, floor_y + 0.003, 0.25), Vector3.UP, Vector3(0, 0, -1), Vector2(0.4, 0.6), "mat")
+		var back := _xf(Vector3(sx, floor_y + 0.1, -0.74), Vector3(-0.3, 0.0, 0.0))
+		var up := Vector3(0, 0.96, -0.29).normalized()
+		var hr := Transform3D(Basis.from_euler(Vector3(-0.3, 0, 0)), back.origin + up * 0.66 + Vector3(0, 0, 0.02))
+		_plate(D, hr * Vector3(0.0, 0.01, 0.0465), hr.basis.z, hr.basis.y, Vector2(0.12, 0.08), "chevron")
+	# Pedals: brake and throttle on arms down from under the dash, studded plates.
+	var tilt := Vector3(0.0, 0.5, -0.87).normalized()
+	for ped in [[dx + 0.02, Vector2(0.09, 0.07), 0.12], [dx - 0.11, Vector2(0.06, 0.11), 0.1]]:
+		var at := Vector3(float(ped[0]), floor_y + float(ped[2]), 0.74)
+		_strut(M, at + Vector3(0, 0.03, 0.02), Vector3(float(ped[0]), floor_y + 0.32, 0.8), 0.016)
+		_cbox(M, Transform3D(Basis(Vector3.UP.cross(tilt).normalized(), tilt.cross(Vector3.UP.cross(tilt).normalized()), tilt), at),
+			Vector3(ped[1].x + 0.01, ped[1].y + 0.01, 0.012), 0.004)
+		_plate(D, at + tilt * 0.0075, tilt, Vector3(0, 0.87, 0.5), ped[1], "pedal")
+	_plate(D, Vector3(0.0, floor_y + 0.2235, -0.2), Vector3.UP, Vector3(0, 0, 1), Vector2(0.2, 0.0375), "plate")
 
 	for k in parts:
 		var st: SurfaceTool = parts[k][1]
@@ -187,6 +230,39 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 	_screen(car, w, shell, "cluster", Vector2i(512, 192), Vector3(dx, dash_top - 0.03, hood_z - 0.022), Vector2(0.34, 0.1275), eye)
 	_screen(car, w, shell, "centre", Vector2i(256, 192), Vector3(0.0, floor_y + 0.38, back_z - 0.18), Vector2(0.19, 0.1425),
 		eye + Vector3(0.0, 0.25, 0.0))
+
+
+## The decal sheet, made once: a SubViewport drawn a single time, kept under the first cabin's shell.
+static func _decal_sheet(shell: Node3D) -> Texture2D:
+	if _sheet == null or not is_instance_valid(_sheet):
+		var vp := SubViewport.new()
+		vp.size = Vector2i(1024, 1024)
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var draw := Decals.new()
+		draw.size = Vector2(1024, 1024)
+		vp.add_child(draw)
+		shell.add_child(vp)
+		_sheet = vp.get_texture()
+	return _sheet
+
+
+## A decal: a flat plate centred at `at`, facing `n`, its top toward `up`, mapped to a region of the sheet.
+static func _plate(st: SurfaceTool, at: Vector3, n: Vector3, up: Vector3, size: Vector2, region: String) -> void:
+	n = n.normalized()
+	var x := up.cross(n).normalized()
+	var y := n.cross(x)
+	var r := Decals.uv(region)
+	var hx := x * size.x / 2.0
+	var hy := y * size.y / 2.0
+	var pts := [at - hx + hy, at + hx + hy, at + hx - hy, at - hx - hy]
+	var uvs := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for tri in [[0, 1, 2], [0, 2, 3]]:
+		for order in [tri, [tri[0], tri[2], tri[1]]]:
+			var front: bool = order == tri
+			for i in order:
+				st.set_normal(n if not front else n)
+				st.set_uv(uvs[i])
+				st.add_vertex(pts[i])
 
 
 static func _canopy_top(canopy: Array, z: float) -> float:
