@@ -57,6 +57,7 @@ const STRADDLE_CLEAR := 1.5  # legs stand this far clear of the edge (barrier in
 const STREET_PAD := 3.5      # and this far beyond a district street's carriageway (its kerb strip and some)
 const Heights := preload("res://scripts/heights.gd")
 const Highways := preload("res://scripts/expansion/highways.gd")
+const KilnRoutes := preload("res://scripts/expansion/kiln_routes.gd")
 const Plan := preload("res://scripts/expansion/plan.gd")
 
 # Made by rounding a polygon's corners (radii 115 to 260 m; the harbour bridge is the straight
@@ -209,7 +210,7 @@ static func all() -> Array:
 		_legacy(Heights.road()),   # the causeway off the ring and the switchback up the Heights
 		Heights.channel(),    # the flood channel down the Heights' valley
 		Heights.dam_road(),   # across the top of the Heights' dam
-	] + Highways.routes()     # the east bridge, the Knot and their ramps (expansion/highways.gd)
+	] + Highways.routes() + Highways.kiln_routes() + KilnRoutes.routes()   # the east bridge, the Knot and their ramps, the north bridge, the kiln link and the causeway (expansion/highways.gd); Kiln's helix ramps (kiln_routes.gd)
 
 
 static func _legacy(spec: Dictionary) -> Dictionary:
@@ -225,6 +226,7 @@ var segments: Array = []     # {"batches", "faces", "body", "mats", "centre"}
 var keep_clear: Array[Callable] = []   # more places (Vector3 -> bool) where nothing is parked: avenues.gd's islands and park
 var legacy := {}             # the old ring, planned for _splice only
 var streets_known := false   # the supports have been planned clear of the districts' streets (_settle_pylons)
+var kiln_cols: Array = []    # plan.gd's Kiln deck column spots, read once (`_kiln`)
 
 
 # --- planning: geometry only ------------------------------------------------------
@@ -1487,7 +1489,7 @@ func _plan_pylons(i: int) -> void:
 		var legs: Array = [0.0] if half[k] <= BENT_HALF else [-0.45 * half[k], 0.45 * half[k]]
 		var blocked := false
 		for o in legs:
-			blocked = blocked or _under(p + right[k] * o, p.y, i) or _street(p + right[k] * o)
+			blocked = blocked or _under(p + right[k] * o, p.y, i) or _kept(p + right[k] * o)
 		var straddle := false
 		if blocked:
 			var reach := half[k] + STRADDLE_REACH
@@ -1495,7 +1497,7 @@ func _plan_pylons(i: int) -> void:
 			var hi := -INF
 			var o := -reach
 			while o <= reach:
-				if _under(p + right[k] * o, p.y, i) or _street(p + right[k] * o):
+				if _under(p + right[k] * o, p.y, i) or _kept(p + right[k] * o):
 					lo = minf(lo, o)
 					hi = maxf(hi, o)
 				o += 0.5
@@ -1510,7 +1512,28 @@ func _plan_pylons(i: int) -> void:
 
 
 func _blocked(p: Vector3, top: float, skip: int) -> bool:
-	return _under(p, top, skip) or _street(p)
+	return _under(p, top, skip) or _kept(p)
+
+
+## No column of ours at p: a district street (`_street`), or Kiln Stack's decks (plan.gd), whose own columns carry
+## them: anywhere inside the Midline's footprint, or near one of its column spots.
+func _kept(p: Vector3) -> bool:
+	return _street(p) or _kiln(p)
+
+
+func _kiln(p: Vector3) -> bool:
+	var uv := Plan.kiln_local(p)
+	if Plan.mid_block(floori(uv.x / Plan.KILN_PITCH), floori(uv.y / Plan.KILN_PITCH)):
+		return true
+	if absf(uv.x) > Plan.KILN_LAND.x + 60.0 or absf(uv.y) > Plan.KILN_LAND.y + 60.0:
+		return false
+	if kiln_cols.is_empty():
+		kiln_cols = Plan.kiln_columns()
+	var clear := Plan.KILN_COL_R + 0.5 + PIER / 2.0 + 0.5
+	for c in kiln_cols:
+		if Vector2(p.x - c.x, p.z - c.y).length() < clear:
+			return true
+	return false
 
 
 ## True if a district's street (expansion/outlands.gd: a district's `on_road`) runs at p, with its

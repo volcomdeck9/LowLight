@@ -54,7 +54,7 @@ const GRID_ROADS := [
 const PORTAL_STREETS := [
 	["flats west", Vector2(470.0, 112.0), Vector2(470.0, 240.0)],       # from just past the ramp's touchdown (z 103; the deck runs under the street there), across z = 120, into the loop's south-west corner
 	["flats knot east", Vector2(700.0, 90.0), Vector2(986.0, 90.0)],    # on east to the loop
-	["flats north", Vector2(600.0, -306.0), Vector2(600.0, -330.0)],    # bridgehead stub (piece 2 carries it on)
+	["flats north", Vector2(600.0, -306.0), Vector2(600.0, -345.0)],    # out through the seawall onto the kiln causeway (piece 2)
 	["flats south", Vector2(690.0, 306.0), Vector2(690.0, 330.0)],      # bridgehead stub (piece 3)
 ]
 
@@ -607,6 +607,10 @@ func _seawall() -> void:
 		var out := Vector2(t.y, -t.x)
 		if edge(a + out * 2.0) < edge(a):
 			out = -out
+		if w.roads != null:
+			var low: float = w.roads.deck_height(Vector3((a.x + b.x) / 2.0, 0.0, (a.y + b.y) / 2.0), 0.8)
+			if not is_nan(low) and low < 4.0:
+				continue     # a road leaves the land here at its level (the kiln causeway): no wall across it
 		var top := QUAY_TOP if _quay(a) else WALL_TOP
 		var inner_a := a - out * WALL_T
 		var inner_b := b - out * WALL_T
@@ -724,11 +728,11 @@ func _lamp(foot: Vector3, over: Vector3, strength: float) -> void:
 	lamps.append(Vector2(foot.x, foot.z))
 
 
-## The north and south portal streets stop at the seawall until pieces 2 and 3 bridge on from them: a row of
-## concrete barriers with hazard bands across the end, and an amber lamp.
+## The south portal street stops at the seawall until piece 3 bridges on from it: a row of concrete barriers with
+## hazard bands across the end, and an amber lamp. (The north one runs on over the kiln causeway since piece 2.)
 func _bridgeheads() -> void:
 	for st in PORTAL_STREETS:
-		if st[0] != "flats north" and st[0] != "flats south":
+		if st[0] != "flats south":     # (the north one carries on over the kiln causeway: highways.gd)
 			continue
 		var a: Vector2 = st[1]
 		var b: Vector2 = st[2]

@@ -93,6 +93,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   STREET_PAD + half a column of a carriageway. Districts plan after the roads, so the supports are planned
   again, once, the first time `pylon_spots()` or `build()` is called (`_settle_pylons`); a roads-only test
   (no world) gets the street-blind plan.
+  `all()` appends `Highways.routes()`, then `Highways.kiln_routes()` (piece 2), then `KilnRoutes.routes()`.
+  No column stands inside Kiln Stack's Midline footprint (any cell `plan.mid_block` says is decked: the decks' own
+  columns carry them) or within KILN_COL_R + 0.5 + half a pier + 0.5 of a `plan.kiln_columns()` spot (`_kept` =
+  `_street` or `_kiln`). Applies in roads-only tests too.
   Queries: `deck_height` (follows the tilt), `on_deck`, `blocks_street` (used by `summon_vehicle`),
   `lane_pose(route, s, across, forward)` (where a vehicle sits), `nearest_section`, `pylon_spots()`
   ([Vector2 xz, radius] for every column and tower leg, ready after plan(); the districts keep clear of
@@ -120,6 +124,29 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   the bridge/arterial at 18, the spur at 27 (least headroom anywhere 7.8 m). Each ramp's last span runs
   along its portal's heading and its last 22 m (LANDING) are level at -0.08, so it meets the street
   flush. `THROUGH` names the routes the arterial traffic runs along.
+  Piece 2 (Kiln):
+  - Kiln's portals (plan.KILN_PORTALS) give the heading a street LEAVES the district along (the opposite of
+    plan.PORTALS' convention, where the heading is the way you drive off the ramp). Piece 2's routes arrive the
+    other way: their last spans lie on the portal street's line and end at the portal (`_into`).
+  - "north bridge" (3+3, 25 m): diverges from the ring's north side (outer edge) going east, run 60 m over
+    x -96..-33 (z about -250..-265, on the end of the ring's NW corner); a 147 m left sweep (centre (-63.3, -408.4))
+    round to heading 18, a 55 m straight on the line of Kiln's deck street u = 0, narrowing to 16 m
+    (KILN_STREET: the third lanes end) over its last 45 m; level at 14 throughout; ends at "kiln mid south"
+    (93.03, 14, -415.44). 273 m.
+  - "kiln link" (3+3, 25 m): diverges from the north spur stub's west side going north (run z -112..-157, just past
+    where the knot flyover merges in), leaves it at about 11 m, 156 m straight NNW over the Saltflats' north-west
+    corner and the seawall, a 240 m left bend (centre (303.7, -254.7)) over the water and over the causeway
+    (headroom about 10 m), 50 m straight on Kiln's deck street v = 0, narrowing to 16 m; climbs gently (under 1%)
+    back to 14; ends at "kiln mid east" (330.21, 14, -498.2). 499 m. Its last ~90 m are over Kiln's land (u 200..290)
+    above the ground street v = 0: its bents there straddle that street once kiln.gd answers `on_road`.
+  - "kiln causeway" (2+2, 14 m, lane_w 3.4, median 0.4: a double centre line like the Saltflats' streets): starts
+    under the Saltflats' x = 600 street at z = -318, runs out through the seawall (z -338) level, a left bend of 80 m
+    (centre (520, -345.15), 0 to -114 degrees) and a right bend of 80 m (centre (454.92, -491.31), 66 to 108) back onto
+    the line of Kiln's ground street v = 48, then down; deck 2.0 m over the water (the sea is at -0.45), no pylons
+    (the sides run down to the sea: an embankment), warm lamps, bank 4; 10 m level at -0.08 before
+    "kiln ground east" (391.46, 0, -427.82). 286 m. (A single bend would be about 40 m radius: the portal street's
+    line passes only 22 m north of the bridgehead.)
+  - `KILN_THROUGH`: [["north bridge"], ["kiln link"]], one traffic chain each.
 - `scripts/upper.gd` - the Crown's upper level: a second street level at y = 12 (`DECK`) between the
   downtown towers, the covered under-city beneath it, and landing pads on the towers. The plane is cut
   into 14 m tiles (crossings, streets, blocks; `tile_of`); the network is the raised tiles, from the
@@ -211,6 +238,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   outside the seawall line), `summon_spot` (world.gd's `summon_vehicle` asks it when the player is on the
   Saltflats: the right-hand outside lane of the nearest road, clear of junctions, cars and low decks), `map_shapes`,
   `map_bounds`, `map_marks`. `LOWLIGHT_FLATS_STATS=1` prints build time, triangles per tier and structure counts.
+  Piece 2: `PORTAL_STREETS` "flats north" now runs from (600, -306) to (600, -345), out through the seawall; its bridgehead
+  barriers and lamp are gone (only "flats south" keeps them). `_seawall` leaves out every wall segment (parapet,
+  outer face, invisible wall, lamp-dot) where a road deck lower than 4 m crosses it (`w.roads.deck_height`, reach
+  0.8 m): the causeway's opening, about 16 m.
 - `scripts/expansion/flats_props.gd` - the Saltflats' buildings, in zones of use (`ZONES`, rectangles of land
   between the roads): sheds and warehouses in rows with service yards between (loading docks with plinth, roller
   shutters, canopy and lamps; flat, sawtooth or gabled roofs; now and then a lit sign on the roof), the tank farm
@@ -229,6 +260,98 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/expansion/flats_tex.gd` - the Saltflats' 512 px textures (`yard` concrete hardstanding, `corrugated`
   sheet, `tank` plate), painted on textures_hd.gd's kit and cached in user://texcache/flats/ (keyed on this script
   and textures_hd.gd); `LOWLIGHT_TEX=64` gives plain stand-ins.
+- `scripts/expansion/kiln.gd` - Kiln Stack's land and ground level (expansion piece 2; the decks over it are
+  kiln_decks.gd, met only through plan.gd). Everything is laid out in Kiln's turned frame (local u, v: `Plan.kiln_world`
+  / `kiln_local`; helpers `W`, `Wq`, `L`, `dir3`, `yaw` turns a Props box onto the grid). The land is an ellipse of
+  half-axes plan.KILN_LAND: a natural shore in the west (`natural(t)`: FastNoiseLite wobble, a rubble bank falling into
+  the water, boulders), a concrete quay with bollards in the east, a seawall parapet elsewhere, an invisible 6 m wall
+  all round except at the "kiln ground east" portal (`portal_gap`: the quay face is straight at u = `PORTAL_FACE` 282
+  round v = 48 and flush there, so the Saltflats causeway, at y -0.08, runs in over it). `edge(q)` is metres outside
+  the coast (radial). Roads are local centreline polylines and one smoothed field (`field(q)`, as on the Saltflats,
+  per-road `widen`), cut per 4 m cell into carriageway (road, y 0), pavement (paving, 0.12) and lot ground (`kn_dirt`
+  in the Sump, `kn_waste` by the natural shore, `kn_yard` elsewhere). The network: the KILN LOOP (ellipse 252 x 170 on
+  the centreline, 2+2 lanes of 3.5 m, tightest radius 115 m, 32 m inside the coast at the closest), grid streets
+  (2+2 lanes of 3 m, 2 m pavements) on u = k * 48 (|k| <= 3) and v = k * 48 (|k| <= 2), each loop to loop, and v = 48
+  ("kiln ground east") on past the loop to the portal. u = +-192 and v = +-144 are left out (their junctions would
+  sit 11-14 m from the loop's). The two plan.HELIX_SUMP blocks are paved flush with the carriageway out to the streets
+  round them (`helix_lots`, part of `field`: a helix foot can come out anywhere, no kerb). Lamps: 9 m sodium on the
+  loop and outer streets, 5.2 m dim warm ones (half as many) in the Sump, 6.5 m under the highway corridors, none
+  under a deck lower than 13 m. Batches per material per 120 m square (local) per tier (FAR, MID 700 m, NEAR 340 m)
+  per zone (`zone_of`: SUMP under the Midline's footprint, WELL in a light well, OUTER), each zone with its base light
+  (`AMBIENTS`: the Sump darker than the Knot Sump). Collision: one body per area, ground boxes on half cells (they end
+  within 1.5 m of the coast), the coast wall, lamp posts, solid props. Two drops (KILN SUMP on the v = 48 pavement at
+  local (-72, 40.8); KILN EAST QUAY at (268, 35.5)) and KILN TERMINAL (220, -55.2), steam vents handed to
+  vfx_steam.gd after the effects are built (`_vents`). Own RNG (SEED 41723; kiln_ground.gd uses SEED + 7).
+  Queries: `land_at`, `deck_at` (NAN), `covers` (the land below y = 10: the decks district answers above), `safe_at`,
+  `on_road(p, pad)` (roads.gd keeps highway columns off it; helix lots count), `field`, `other`, `edge`, `inside`,
+  `under_deck`, `deck_dist`, `zone_of`, `summon_spot`, `map_shapes` / `map_bounds` / `map_marks` (KILN LOOP, KILN
+  SUMP, KILN NIGHT MARKET, KILN EAST QUAY). `LOWLIGHT_KILN_STATS=1` prints build time, triangles and counts.
+- `scripts/expansion/kiln_ground.gd` - Kiln's ground-level buildings. THE KILN SUMP: every Midline block
+  (plan.mid_block) except the helix blocks (empty), the wells and the market: tenements of 2-4 storeys of 2.8 m on
+  each face (shopfront bays, fascia signs, blade signs, AC units, pipes, balconies, laundry poles, dripping gutters with
+  puddles, rooftop shacks or tanks), corner yards round the deck's columns (a KILN_COL_R + 0.5 circle kept clear;
+  braziers, crates, shrines, puddles), a court of stacked shacks and washing lines, one alley in, cables with bulbs or
+  washing across the streets at 7-11 m. Everything under the Midline's footprint stays under `SUMP_TOP` (12.3).
+  THE NIGHT MARKET (block `MARKET` (-1, 0), under the Skyline too): a lane through the block lined with stall-kit
+  rows under lantern strings, a gate at each end, street-facing stalls, bodegas and vending rows, and one usable noodle
+  bar on the v = 0 face (it joins stalls.gd `counters`: steam and a cigarette machine come with it). THE WELLS
+  (plan.KILN_WELLS): tenements on the two v faces facing in, a courtyard market between them, lanterns zig-zagging
+  overhead at 5.6 m (for the view from the deck). The stall kit is lent as on the Saltflats but built in a world-axis
+  frame and turned onto the grid (`_kit`: geometry, the collision shapes it put in the island's chunk bodies, its queued
+  lights and any usable counter are rotated about the piece's foot); `_row`, `_lanterns`. THE OUTER STREETS: 16 m lots
+  on the grid (edges on the block edges), one structure or none each: garages (forecourt, roller shutters, a lit bay,
+  car lift, drums), workshops, tenements of 3-5 storeys, towers 18-30 m (only `DECK_GAP` 14 m or more from the deck's
+  footprint), fenced yards; between the loop and the shore lower and sparser. Nothing over 7 m in `CORRIDORS` (under the
+  north bridge round u = 0 south of v = 140, and the east highway round v = 0 east of u = 188). `_ok` tests every
+  footprint: off carriageway and pavement, inside the coast, out of the deck's footprint (outer) or under SUMP_TOP
+  (Sump), clear of columns, helix blocks, `roads.pylon_spots()`, lamp feet and decks lower than the structure. Each
+  structure's details come from an RNG seeded from its position; the layout's numbers are drawn whether it is built.
+  Not done: groundfloor.gd does not dress Kiln (its own bays instead), no canal.
+- `scripts/expansion/kiln_decks.gd` - Kiln Stack's decks (piece 2), over the Kiln Sump (kiln.gd, the ground): the MIDLINE
+  at plan.MIDLINE (14, middle income) and the SKYLINE at plan.SKYLINE (30, rich), on columns at exactly
+  plan.kiln_columns() (radius KILN_COL_R, ground to the Midline's underside, on to the Skyline's where it is over the
+  spot; a column in a light well has a strut to the deck's corner). Everything is on the Kiln grid (plan.gd local (u, v))
+  cut into TILES: an even index on an axis is a street line (16 m: u = 24 t +- 8), an odd one a block (32 m). A decked
+  block decks its own 3 x 3 tiles, so `mid` / `sky` are the decked tiles of each level (wells' block tiles taken out,
+  Sump helix blocks never in); every edge between a decked and an open tile gets a railing, except at a `mouth` (a helix
+  end or a portal highway: `_plan_mouths`; the portals "kiln mid south" and "kiln mid east" are open 16 m wide, flush at
+  14). Midline: deck streets on every street tile (2+2 lanes of 3 m, `CW` 6; pavements drawn KERB_Y 0.12 up, the
+  collision is the deck top), plazas on the blocks, lamps, and under it beams, pipes, stains and caged lamps (nothing
+  under 12.5 m). Collision: the decks' top faces as one trimesh per area and level (a box's side catches a car coming
+  off a helix flush with the deck), plus solid railings (1.6 m), lamps, columns, buildings. Batches per material per
+  AREA (128 m) square per level (0 under the Midline, 1 the Midline and the Skyline's underside, 2 the Skyline) per
+  visibility tier (FAR always, MIDT 650 m, NEAR 320 m), each with its level's `AMBIENT`, lit by the island's pool but
+  with the nearest lights in 3D (`_light_mats`, height counted double) so a level is lit by its own lamps. Lifts
+  (`LIFTS`, tip "transit"): two Sump <-> Midline (a Sump helix block's corner to the deck crossing diagonal from it), two
+  Midline <-> Skyline (u = +-7, v = +-54.9). Drops KILN MIDLINE and KILN SKYLINE, terminal KILN TERMINAL. Queries:
+  `land_at` NAN, `deck_at`, `covers`, `safe_at` (on a deck, off the building footprints), `sheltered` (vfx.gd's
+  `sheltered` asks every district that has it: rain, wet sheen and the ambience mix), `summon_spot`, `map_shapes`,
+  `map_marks`, `stats()`. Own RNG (SEED 40414) for materials only; each structure's RNG comes from its position (`own`).
+  `LOWLIGHT_KILN_DECKS=off` builds nothing (the helices stay: they are roads.gd's); `LOWLIGHT_KILN_STATS=1` prints
+  build time, triangles per tier, meshes, bodies.
+  - `kiln_deck_build.gd` - the Midline's buildings: under the Skyline a podium up to its underside (carrying the deck's
+    columns inside), elsewhere one slab, a pair, or a tower on a podium, 6-20 storeys, mid facades; `shopfront` lays
+    bays of groundfloor.gd's fronts atlas ("gf_fronts") with piers, fascia, sign strips and awnings (also used for the
+    Skyline towers' lobbies); rooftop plant, tanks, masts, signs; neon blade signs.
+  - `kiln_sky.gd` - the Skyline: the boulevard loop on the perimeter lines (u = +-96, v = +-48: 2+2 lanes of 3 m either
+    side of a 2 m planted median with small trees and double-armed lamps), the spine v = 0 and cross street u = 0
+    (2+2 of 3.5 m), garden walks on u = +-48 (no cars: trees, benches, bollards, a small fountain), glass towers 60-160 m
+    (curtain wall, braced glass, fins; up to three tiers with lit bands; the two tallest carry a landing pad, the rest a
+    mast), two gardens (`GARDENS`: lawns, trees, fountain), downlights and beams under it over the Midline's streets.
+  - `kiln_deck_helix.gd` - the helices' structure: a core wall inside each one's inner barrier (cylinder collision),
+    corner posts with a bracket under each passing turn (left out where the entry or exit straight runs), lights on the
+    core under the turn above; and the Midline surface of a Skyline helix's block, cut away under the helix's foot.
+- `scripts/expansion/kiln_routes.gd` - Kiln's four helix ramps as roads.gd routes (roads.gd `all()` appends them):
+  "kiln helix west" (block (-4, 0)) and "kiln helix north" ((0, -3)) from the Sump street at the block's edge to a Midline
+  deck street; "kiln sky helix east" ((2, 0)) and "kiln sky helix west" ((-3, -1)) from a Midline street to the
+  Skyline's edge street. Two-way, 2 lanes, 9 m, a rounded square (centreline HELIX_A 10.5 from the block's centre,
+  corners HELIX_RC 8: 71 m a turn) laid in the block's frame and turned onto the grid by `HELICES`' `ax`/`bx`; 1.75
+  (Sump, 14 m) or 2 (Skyline, 16 m) turns at 9.9% at most, `vcurve` 6, flat F0 at the foot and F1 at the top, and each
+  deck end runs EXT (2 m) on over the street's pavement level, so it meets the deck at exactly its height (the decks
+  leave their pavement out there); a Skyline helix's foot starts 2 cm under the Midline (the deck carries a car onto
+  it). No pylons and no roads.gd lamps (they would stand on or poke into the turns); barrier gaps where a deck end
+  meets a street (and along the first 8 m of a Skyline helix's foot, which lies on the Midline). Least gap between
+  turns 6.45 m (headroom 5.65 with roads.gd's 0.8 m slab).
 - `scripts/traffic.gd` - scenery traffic on raised roads: PER_LANE_KM vehicles per lane-km as MultiMesh
   instances (car and lorry, body plus lamp meshes), lanes from roads.gd `lane_offsets` (3 + 3 on the
   highways), right-hand traffic, speed bands rising from the outer lane in (LANE_SPEED: outer, middle,
@@ -238,7 +361,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `setup(world, "name")` for one route, or `setup(world, [names])` for routes joined end to end; an
   open chain's vehicles run its length and come round out of sight (hidden in the first HIDE_START
   100 m, where the bridge's diverge still tapers, the last HIDE_END and an unseen GAP). world.gd runs
-  two: the ring (about 90 vehicles) and `Highways.THROUGH`, the east bridge and arterial (about 48).
+  four chains: the ring (about 90 vehicles), `Highways.THROUGH` (the east bridge and arterial, about 48) and one per
+  `Highways.KILN_THROUGH` entry (the north bridge about 24, the kiln link about 34).
 - `scripts/stalls.gd` - street life outside the ward: a kit of small structures (bodega, noodle
   bar, market stall, kiosk, vending row, booth or info pillar, food cart, crate heap, sign tower,
   sign gate, nobori banner, lantern string), built in a local frame (`_face`, `_b`) into the
@@ -430,7 +554,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   (clipped to the map: `_map_line`, `_clip`, `Geometry2D.intersect_polygons`). The window is the old home window
   while the player and the chosen place are in it; otherwise it widens (eased) to hold both, and the whole of any
   district (`map_bounds`) either stands in. Districts add `map_shapes` (polygons, lines, labels) and `map_marks`
-  (destinations: FLATS STRAIGHT, PERIMETER LOOP, KNOT SUMP, EAST QUAY). The destination list scrolls with the
+  (destinations: FLATS STRAIGHT, PERIMETER LOOP, KNOT SUMP, EAST QUAY; KILN LOOP, KILN SUMP, KILN NIGHT MARKET,
+  KILN EAST QUAY; Kiln's decks add their own). The destination list scrolls with the
   focus. The scale bar switches to 500 m when 100 m is under 24 pixels.
   The CHEATS app is the test kit (`CHEATS` table, `_cheat`): credits, debt, food and energy, deliveries, combat
   jobs, WARP TO WAYPOINT (`_warp`, to the MAP's waypoint), the saved switches in `Game.cheats` (`ammo` read in
@@ -791,3 +916,18 @@ loop).
 The Saltflats, how to add to it: a road is an entry in `GRID_ROADS` or `PORTAL_STREETS` (the ground, kerbs, markings, lamps and
 junction fillets follow from the field); a use is a rectangle in flats_props.gd `ZONES` and a branch in `build`;
 a one-off structure gets its own RNG from `_own(position)` and a footprint test with `_ok`.
+Kiln Stack (piece 2): Kiln centre (140, 0, -560); a driver's eye on the loop `EYE="304.6,1.4,-659" AT="372.7,1,-570.6"`;
+down a Sump street (v = 48) `EYE="40.5,1.7,-545" AT="144.8,1.6,-510.1"` (EYE/AT: kgtests/eye.sh); the night market's lane
+from its west gate `EYE="84.1,1.7,-552.9" AT="127.8,1.8,-538.7"`; an outer street (v = 96, east)
+`EYE="306.5,1.7,-409.2" AT="253,2,-422.3"`; a high oblique `EYE="330,110,-360" AT="130,0,-570"`; the portal
+(391.46, 0, -427.82). Tests outside the repo: /home/claude/kgtests/land.gd (`--fixed-fps 60 -s`: land grid, deck
+columns stood at plan.kiln_columns() and lane rays at 0.6 m along every lane, no vertex over 12.5 m under the
+Midline's footprint, seven summons, a 1.4 km lap of the loop), kgtests/eye.sh (pictures), kgtests/where.gd
+(UV="u,v,y;..." prints world points).
+Kiln's highways (eye.gd EYE/AT): North bridge deck (eye.gd): EYE="2,17.5,-272" AT="88,13.5,-405". Kiln link bridge: EYE="527,13.6,-353" AT="445,12.5,-455". Causeway under the link: EYE="540,3.5,-424" AT="470,8,-412". Saltflats north bridgehead: EYE="603,1.7,-296" AT="590,1,-380". High oblique of all three: EYE="300,420,-60" AT="300,0,-400" FOV=75.
+Kiln's highway tests: /home/claude/khwtests (check.gd also checks plan.KILN_PORTALS; drive.gd PATH_TRIP=north|kilnlink|causeway).
+Kiln's decks: - Midline main street (v = 0) looking west from the east end: EYE (315.0, 15.6, -500.0) (local (185, 3)), AT local (60, 3). - Skyline boulevard (loop, v = 48 side): EYE local (-85, 31.6, 45.5), AT local (40, 34, 45.5). - Light well (-2, 1) from its north street: EYE local (-72, 18, 97), AT local (-72, 2, 68). - Under the Midline on the Sump street u = -48: EYE local (-45, 1.7, 110), AT local (-45, 8, -20). - High oblique of the stack: EYE local (260, 130, 320), AT local (0, 20, 0). - Sump helix west's top mouth onto v = 0: EYE local (-172, 18, -6), AT local (-178.5, 8, 22). - West garden and its fountain: EYE local (-30, 32.4, 55), AT local (-24, 31, 24). - On foot: `LOWLIGHT_CAM` with the world point of local (0, 14.1, 96) stands on a Midline street; (0, 30.1, 0) on the Skyline's central crossing. A car on the decks: `LOWLIGHT_ALT=14.3` / `30.3` with a CAM over a deck street. - Inside a helix: /home/claude/kdtests/eye_route.sh OUT "kiln sky helix east" S ACROSS (a driver's eye from lane_pose).
+Kiln's deck tests: /home/claude/kdtests/decks.gd (DECKS OK), drive.gd (TRIP=helix|north); /home/claude/p2tests/deckdrive.gd adds TRIP=bridge|link (the north bridge and the kiln link driven onto the Midline) and p2tests/streets.gd (headroom over every district street, Kiln's in world coordinates).
+Kiln, how to add: a street is a line in `_plan_roads` (kerbs, markings, lamps and junction fillets follow from the field);
+a Sump block type is a branch in kiln_ground.gd `build`; an outer use is a kind in `_outer`; a one-off structure gets
+its RNG from `_own(position)` and a footprint test with `_ok`. Decks: - A deck block: plan.gd's MID_R / SKY_R decide; a light well: plan.KILN_WELLS. The railings, slabs and streets follow. - A Midline building type: a branch in kiln_deck_build.gd `build` (record its footprint in `d.buildings`). - A Skyline garden instead of a tower: add the block to kiln_sky.gd GARDENS. - A lift: an entry in kiln_decks.gd LIFTS (low and high local points with facings). - A helix: an entry in kiln_routes.gd HELICES (block, frame, levels, quarters); kiln_decks.gd finds its mouths and kiln_deck_helix.gd builds its core and posts. Run check.gd for the gaps between turns and the grade.

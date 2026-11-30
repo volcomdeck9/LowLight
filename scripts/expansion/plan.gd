@@ -47,17 +47,91 @@ const PORTALS := [
 	["flats south", Vector3(690.0, 0.0, 300.0), 180.0],    # end of the arterial's southern stub (piece 3 carries it on)
 ]
 
-# --- later pieces (footprints only, so nothing in piece 1 lands on them) --------------------
-const KILN_CENTRE := Vector2(140.0, -560.0)    # piece 2
-const KILN_HALF := Vector2(280.0, 190.0)
+# --- Kiln Stack (piece 2): the north district, three levels, the lower the poorer ----------------
+# Everything in Kiln is laid on one grid turned KILN_ANGLE from the world axes about KILN_CENTRE. Local (u, v):
+#   world x = cx + u cos(a) - v sin(a),  world z = cz + u sin(a) + v cos(a)   (use `kiln_world` / `kiln_local`)
+# Street centre lines at u = k * KILN_PITCH and v = k * KILN_PITCH; streets are KILN_STREET wide (2+2 lanes of 3 m
+# and 2 m pavements); block (i, j) is the square between lines i, i+1 and j, j+1 (32 m of buildable land).
+const KILN_CENTRE := Vector2(140.0, -560.0)
+const KILN_ANGLE := 18.0                     # degrees
+const KILN_PITCH := 48.0
+const KILN_STREET := 16.0
+const KILN_LAND := Vector2(290.0, 205.0)     # half-axes (local u, v) of the land, roughly an ellipse; the coast may wobble
+# Decks cover whole blocks plus the streets round them (half a street beyond the block edge).
+# Midline (14 m): block (i, j) is decked when ((i+0.5)*P/MID_R.x)^2 + ((j+0.5)*P/MID_R.y)^2 <= 1: 32 blocks,
+#   i -4..3, j -3..2, so the deck reaches u = +-200, v = -152..152. Middle income.
+# Skyline (30 m): the same test with SKY_R: 8 blocks, i -2..1, j -1..0 (u +-104, v +-56). Rich.
+# The ground under any deck is the Kiln Sump: the poorest streets in the game.
+const MID_R := Vector2(190.0, 125.0)
+const SKY_R := Vector2(100.0, 65.0)
+const SLAB := 1.0                            # deck thickness; the Sump's buildings stay under MIDLINE - SLAB - 0.5
+# Light wells: Midline blocks left open (no deck over the block itself; the streets round it are still decked,
+# with railings) so you look down into the Sump and up at the Skyline.
+const KILN_WELLS := [Vector2i(-2, 1), Vector2i(1, 1), Vector2i(-1, -3)]
+# Deck columns stand only at these spots: each decked block's four corners, KILN_COL_INSET in from the block's edges
+# (local u = i*P + 8 + inset or (i+1)*P - 8 - inset, the same in v). Never in a street or on a pavement. The Sump
+# keeps a circle of KILN_COL_R + 0.5 round each one clear; Skyline columns stand on the same spots (through the Midline).
+const KILN_COL_INSET := 3.0
+const KILN_COL_R := 1.1
+# Helix ramps (two-way, 2 lanes, 9 m), each filling one block, about two turns at 10% or less:
+const HELIX_SUMP := [Vector2i(-4, 0), Vector2i(0, -3)]   # ground <-> Midline (those blocks have no deck over them)
+const HELIX_SKY := [Vector2i(2, 0), Vector2i(-3, -1)]    # Midline <-> Skyline (on the Midline deck)
+# Portals for piece 2 (same format as PORTALS, y is the level):
+const KILN_PORTALS := [
+	["kiln mid south", Vector3(93.03, 14.0, -415.44), 198.0],   # deck street u = 0 leaves the Midline south edge: the north bridge from the ring
+	["kiln mid east", Vector3(330.21, 14.0, -498.2), 108.0],    # deck street v = 0 leaves the Midline east edge: the highway from the Knot
+	["kiln ground east", Vector3(391.46, 0.0, -427.82), 108.0], # ground street v = 48 at the east coast: the causeway from the Saltflats
+]
+
+# --- later pieces (footprints only, so nothing lands on them) ------------------------------
 const SOUTH_STRIP := [Vector2(-300, 520), Vector2(-150, 500), Vector2(0, 490), Vector2(150, 500), Vector2(300, 515),
 	Vector2(450, 500), Vector2(600, 470), Vector2(760, 420)]  # piece 3, Southshore's spine (strip ~150 m wide)
 const DOWNS_CENTRE := Vector2(-520.0, 430.0)   # piece 3
 const DOWNS_R := 260.0
+const KILN_HALF := Vector2(280.0, 190.0)       # (old rough footprint, kept for anything that read it)
+
+
+static func kiln_world(u: float, v: float, y := 0.0) -> Vector3:
+	var a := deg_to_rad(KILN_ANGLE)
+	return Vector3(KILN_CENTRE.x + u * cos(a) - v * sin(a), y, KILN_CENTRE.y + u * sin(a) + v * cos(a))
+
+
+static func kiln_local(p: Vector3) -> Vector2:
+	var a := deg_to_rad(KILN_ANGLE)
+	var dx := p.x - KILN_CENTRE.x
+	var dz := p.z - KILN_CENTRE.y
+	return Vector2(dx * cos(a) + dz * sin(a), -dx * sin(a) + dz * cos(a))
+
+
+static func mid_block(i: int, j: int) -> bool:
+	return pow((i + 0.5) * KILN_PITCH / MID_R.x, 2) + pow((j + 0.5) * KILN_PITCH / MID_R.y, 2) <= 1.0
+
+
+static func sky_block(i: int, j: int) -> bool:
+	return pow((i + 0.5) * KILN_PITCH / SKY_R.x, 2) + pow((j + 0.5) * KILN_PITCH / SKY_R.y, 2) <= 1.0
+
+
+static func kiln_columns() -> Array:
+	## Every deck column spot (Vector2 world xz) under the Midline (and the Skyline over it).
+	var out := []
+	var seen := {}
+	for i in range(-6, 6):
+		for j in range(-5, 5):
+			if not mid_block(i, j) or Vector2i(i, j) in HELIX_SUMP:
+				continue
+			for cu in [i * KILN_PITCH + KILN_STREET / 2 + KILN_COL_INSET, (i + 1) * KILN_PITCH - KILN_STREET / 2 - KILN_COL_INSET]:
+				for cv in [j * KILN_PITCH + KILN_STREET / 2 + KILN_COL_INSET, (j + 1) * KILN_PITCH - KILN_STREET / 2 - KILN_COL_INSET]:
+					var key := Vector2i(roundi(cu * 10), roundi(cv * 10))
+					if seen.has(key):
+						continue
+					seen[key] = true
+					var p := kiln_world(cu, cv)
+					out.append(Vector2(p.x, p.z))
+	return out
 
 
 static func portal(name: String) -> Array:
-	for p in PORTALS:
+	for p in PORTALS + KILN_PORTALS:
 		if p[0] == name:
 			return p
 	push_error("plan.gd: no portal %s" % name)
