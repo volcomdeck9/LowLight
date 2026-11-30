@@ -111,6 +111,9 @@ var cam: Camera3D
 var shell: Node3D          # holds every visible part, so the body can lean
 var spinners: Array[Node3D] = []
 var front_pivots: Array[Node3D] = []
+var steering_wheel: Node3D = null   # the cabin's wheel (cabin.gd); turned with the front wheels
+var steering_base := Basis()
+var _body_rows: Array = []
 
 var _nose_z := 0.0
 var _length := 1.0
@@ -224,18 +227,17 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	var wells: bool = not flyer and not wheels.is_empty() and skin_opts.get("arches", true)
 	var cuts: Array = []
 	if wells:
+		_body_rows = body
 		var lip: float = 0.09 if spec.get("flares", false) else 0.06
 		for wh in wheels:
 			var parts := Shape.arch(wh[0], wh[2], float(mid[2]), lip)
 			cuts.append(parts[0])
-			var wz := Shape.width_at(body, wh[0])
 			var inner: float = float(wh[1]) - float(wh[3]) / 2.0 - 0.05
-			var out_x: float = wz + (0.06 if spec.get("flares", false) else 0.025)
+			var out: float = 0.06 if spec.get("flares", false) else 0.028
 			var lip_mat: ShaderMaterial = mats["trim"] if spec.get("flares", false) else mats["paint"]
 			for sd in [-1.0, 1.0]:
-				_prism(parts[1], (out_x - 0.93 * wz) / 2.0, lip_mat, sd * (out_x + 0.93 * wz) / 2.0)   # arch lip
-				_prism(parts[2], (0.88 * wz - inner) / 2.0, mats["trim"], sd * (0.88 * wz + inner) / 2.0)  # well lining
-				_prism(parts[3], 0.01, mats["trim"], sd * inner)                                          # its back wall
+				_arch_surround(parts[1], inner, out, lip_mat, mats["trim"], sd)   # lip and well tunnel, on the body's curve
+				_prism(parts[3], 0.01, mats["trim"], sd * inner)                 # the well's back wall
 
 	# Body skin.
 	var grid: Array = []
@@ -292,7 +294,8 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	if spec.get("mirrors", true):
 		var c1: Array = canopy[1]
 		for s in [-1.0, 1.0]:
-			w.box(Vector3((float(c1[1]) + 0.18) * s, float(c1[2]) + 0.19, float(c1[0]) - 0.12), Vector3(0.22, 0.045, 0.09), mats["paint"], false, shell)
+			_mirror(Vector3(float(c1[1]) - 0.02, float(c1[2]) + 0.04, float(c1[0]) - 0.1),
+				Vector3(float(c1[1]) + 0.17, float(c1[2]) + 0.16, float(c1[0]) - 0.14), s, 1.0, glass, w, mats)
 	if spec.get("sport", false):
 		var n1: Array = body[1]
 		w.box(Vector3(0.0, float(n1[2]) + 0.03, _nose_z - 0.12), Vector3(1.88 * n1[1], 0.03, 0.34), mats["trim"], false, shell)  # front splitter
@@ -311,6 +314,11 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 				Vector2(wz + 0.33, wy - 0.27), Vector2(wz + 0.11, wy - 0.27), Vector2(wz - 0.07, wy - 0.01), Vector2(wz + 0.05, wy - 0.01),
 			]), 0.025, mats["paint"], 0.27 * wing[2] * s)                                                             # swept pylons
 	for part in spec.get("extras", []):
+		if part[0] == "mirror":   # [ "mirror", housing centre (x > 0), scale ]: a stalked mirror each side
+			var at: Vector3 = part[1]
+			for s in [-1.0, 1.0]:
+				_mirror(Vector3(at.x - 0.2 * float(part[2]), at.y - 0.06, at.z + 0.02), at, s, float(part[2]), glass, w, mats)
+			continue
 		w.box(part[1], part[2], mats[part[0]], false, shell)
 	for plate in spec.get("plates", []):      # flat shapes such as wings: [material, outline (x, z), y, thickness]
 		_plate(PackedVector2Array(plate[1]), plate[2], plate[3], mats[plate[0]])
@@ -363,7 +371,18 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			spin.set_meta("radius", wh[2])
 			pivot.add_child(spin)
 			var mi := MeshInstance3D.new()
-			mi.mesh = Shape.wheel_mesh(wh[2], wh[3])   # axle along X, rim face towards +X
+			mi.mesh = Shape.wheel_mesh(wh[2], wh[3], rim[0])   # axle along X, rim face towards +X
+			if rim[0] == "spoke" or rim[0] == "turbine":
+				# The brake caliper: on the steering pivot, so it turns with the wheel's steer but not its spin.
+				var dish := minf(0.09, float(wh[3]) / 2.0 * 0.6)
+				var cal := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.07, 0.2 * float(wh[2]), 0.3 * float(wh[2]))
+				cal.mesh = bm
+				cal.material_override = _caliper_mat(w)
+				cal.position = Vector3(s * (float(wh[3]) / 2.0 - dish - 0.06), 0.36 * float(wh[2]) * cos(0.9), -0.36 * float(wh[2]) * sin(0.9))
+				cal.rotation.x = 0.9
+				pivot.add_child(cal)
 			mi.material_override = wheel_mat
 			if s < 0.0:
 				mi.rotation.y = PI                     # rim face outward on the left too
@@ -577,6 +596,98 @@ func _cap(ring: PackedVector3Array, facing: Vector3, material: ShaderMaterial) -
 
 
 ## Extrudes a side profile (z, y points) across a width centred on x = centre.
+## The body's half width at (z, y): its wedge section at z, read at height y.
+func _body_x(z: float, y: float) -> float:
+	var ring := Shape.wedge_ring(Cabin._body_at(_body_rows, z, 1), Cabin._body_at(_body_rows, z, 2),
+		Cabin._body_at(_body_rows, z, 3), Cabin._body_at(_body_rows, z, 4), _top_ratio)
+	for i in range(1, ring.size() - 1):
+		var a := ring[i]
+		var b := ring[i + 1]
+		if y >= a.y and y <= b.y:
+			return lerpf(a.x, b.x, (y - a.y) / maxf(b.y - a.y, 0.0001))
+	return ring[1].x if y < ring[1].y else ring[ring.size() - 2].x
+
+
+## A wheel arch's lip and the tunnel of its well, one side (sd). The lip follows the body's own curve at every
+## height (sunk 2 cm into it, standing `out` proud), so there is no gap where the side tucks in or undercuts,
+## and the tunnel runs from the well's inner edge right out to the skin, closing the opening's edge.
+## `band` is Shape.arch's lip outline: the opening's edge (0..5), then the lip's outer edge back (6..11).
+func _arch_surround(band: PackedVector2Array, inner: float, out: float, lip_mat: ShaderMaterial, well_mat: ShaderMaterial, sd: float) -> void:
+	var ins: Array = []
+	var outs: Array = []
+	for i in 5:
+		for k in 4:
+			var t := float(k) / 4.0
+			ins.append(band[i].lerp(band[i + 1], t))
+			outs.append(band[11 - i].lerp(band[10 - i], t))
+	ins.append(band[5])
+	outs.append(band[6])
+	var lip := SurfaceTool.new()
+	lip.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var well := SurfaceTool.new()
+	well.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var at := func(p: Vector2, dx: float) -> Vector3:          # p is (z, y) in side view
+		return Vector3(sd * (_body_x(p.x, p.y) + dx), p.y, p.x)
+	for i in ins.size() - 1:
+		var p0: Vector2 = ins[i]
+		var p1: Vector2 = ins[i + 1]
+		var q0: Vector2 = outs[i]
+		var q1: Vector2 = outs[i + 1]
+		Cabin._quad(lip, at.call(p0, out), at.call(q0, out), at.call(q1, out), at.call(p1, out))       # face
+		Cabin._quad(lip, at.call(p0, -0.02), at.call(p0, out), at.call(p1, out), at.call(p1, -0.02))   # edge at the opening
+		Cabin._quad(lip, at.call(q0, out), at.call(q0, -0.02), at.call(q1, -0.02), at.call(q1, out))   # outer edge
+		Cabin._quad(well, Vector3(sd * inner, p0.y, p0.x), at.call(p0, -0.005), at.call(p1, -0.005), Vector3(sd * inner, p1.y, p1.x))
+	for e in [0, ins.size() - 1]:
+		Cabin._quad(lip, at.call(ins[e], -0.02), at.call(ins[e], out), at.call(outs[e], out), at.call(outs[e], -0.02))
+	_add_mesh(lip, lip_mat)
+	_add_mesh(well, well_mat)
+
+
+## A door mirror (side s): a stalk from the body to a wedge housing in body colour that toes out, a rounded
+## front cap, the mirror glass facing back, and an amber repeater along its outer edge.
+func _mirror(root: Vector3, at: Vector3, s: float, k: float, glass: ShaderMaterial, w, mats: Dictionary) -> void:
+	var house := SurfaceTool.new()
+	var stalk := SurfaceTool.new()
+	var face := SurfaceTool.new()
+	var lamp := SurfaceTool.new()
+	for st in [house, stalk, face, lamp]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var c := Vector3(at.x * s, at.y, at.z)
+	var r := Vector3(root.x * s, root.y, root.z)
+	var hb := Basis.from_euler(Vector3(0.0, -0.18 * s, 0.0))
+	Cabin._strut(stalk, r, c + hb * Vector3(-0.07 * s * k, -0.02 * k, 0.0), 0.022 * k)
+	Cabin._cbox(house, Transform3D(hb, c), Vector3(0.19, 0.085, 0.06) * k, 0.022 * k)
+	Cabin._cbox(house, Transform3D(hb, c + hb * Vector3(0.0, 0.0, 0.03 * k)), Vector3(0.17, 0.07, 0.04) * k, 0.03 * k)
+	var hx := 0.08 * k
+	var hy := 0.032 * k
+	var z := -0.0305 * k
+	Cabin._quad(face, c + hb * Vector3(-hx, -hy, z), c + hb * Vector3(hx, -hy, z), c + hb * Vector3(hx, hy, z), c + hb * Vector3(-hx, hy, z))
+	Cabin._obox(lamp, Transform3D(hb, c + hb * Vector3(0.07 * s * k, -0.036 * k, 0.012 * k)), Vector3(0.05, 0.008, 0.03) * k)
+	_add_mesh(house, mats["paint"])
+	_add_mesh(stalk, mats["trim"])
+	var mirror_glass: ShaderMaterial = glass.duplicate()
+	mirror_glass.set_shader_parameter("ambient", Vector3(0.75, 0.78, 0.9))
+	_add_mesh(face, mirror_glass)
+	_add_mesh(lamp, _amber_mat(w))
+
+
+static var _cal_mat: ShaderMaterial = null
+static var _amb_mat: ShaderMaterial = null
+
+
+func _caliper_mat(w) -> ShaderMaterial:
+	if _cal_mat == null:
+		_cal_mat = w.mat(Cabin._flat("caliper", Color(0.78, 0.12, 0.1)))
+		_cal_mat.set_shader_parameter("ambient", Vector3(0.45, 0.42, 0.52))
+	return _cal_mat
+
+
+func _amber_mat(w) -> ShaderMaterial:
+	if _amb_mat == null:
+		_amb_mat = w.mat(Cabin._flat("repeater", Color(1.0, 0.62, 0.15)), Vector2.ONE, Color.WHITE, 1.0)
+	return _amb_mat
+
+
 func _prism(profile: PackedVector2Array, half: float, material: ShaderMaterial, centre := 0.0) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -871,6 +982,9 @@ func _physics_process(delta: float) -> void:
 		spin.rotate_x(speed * delta / float(spin.get_meta("radius")))
 	for pivot in front_pivots:
 		pivot.rotation.y = lerpf(pivot.rotation.y, steer * 0.45, minf(1.0, 10.0 * delta))
+	if steering_wheel != null and not front_pivots.is_empty():
+		# The cabin's wheel: about 140 degrees of lock each way, following the front wheels.
+		steering_wheel.transform.basis = steering_base * Basis(Vector3(0, 0, 1), front_pivots[0].rotation.y / 0.45 * 2.4)
 	var camber := _settle(forward, left, delta)
 	if lean > 0.0:
 		# Roll into the turn; negative z rotation tips the top toward +X (the left).

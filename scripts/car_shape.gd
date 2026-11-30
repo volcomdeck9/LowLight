@@ -17,7 +17,7 @@ extends RefCounted
 
 ## v of each wedge ring point on the body skin (vehicle_tex.gd's bands).
 const RING_V := [0.0, 0.2, 0.29, 0.47, 0.60, 0.645, 0.70, 1.0]
-const WHEEL_SIDES := 16
+const WHEEL_SIDES := 24
 const ROOF_FLAT := 0.965        # a greenhouse face whose normal is this upright or more is roof, not glass
 
 static var _wheels := {}
@@ -281,24 +281,57 @@ static func greenhouse(stations: Array, kind := "framed") -> Dictionary:
 ## A wheel of radius r and width wd, axle along x, the rim's face towards +x. Lathed from a profile in
 ## (x, radius), walked round the solid so each band's normal is the profile's outward normal: smooth
 ## round the wheel, sharp between bands. UVs follow vehicle_tex.gd's wheel layout. Shared per size.
-static func wheel_mesh(r: float, wd: float) -> ArrayMesh:
-	var key := "%.3f_%.3f" % [r, wd]
+## A wheel (axle along X, rim face toward +X), shared per size and rim style. The tyre has a shoulder and a slight
+## sidewall bulge; the rim a stepped lip and a deep dish with five wheel nuts. "spoke" and "turbine" rims are open
+## (30 Nov 2026): the painted face is replaced by 3D spokes or pitched blades over a brake disc deep in the barrel,
+## so the brake and its caliper (car.gd) show through. "dish", "dial" and "mesh" keep the painted solid face.
+static func wheel_mesh(r: float, wd: float, style := "dish") -> ArrayMesh:
+	var key := "%.3f_%.3f_%s" % [r, wd, style]
 	if _wheels.has(key):
 		return _wheels[key]
 	var hw := wd / 2.0
 	var sh := minf(0.05, hw * 0.35)                  # tyre shoulder chamfer
-	var dish := minf(0.07, hw * 0.6)                 # how deep the rim face sits
+	var dish := minf(0.09, hw * 0.6)                 # how deep the rim face sits
+	var open := style == "spoke" or style == "turbine"
 	# [radius, x, uv zone]: zone "face" maps radius onto the rim disc, "in" onto the inner face, else a v.
-	var prof := [
-		[0.0, hw - 0.025, "face"], [0.18 * r, hw - dish, "face"], [0.66 * r, hw - dish, "face"],
-		[0.74 * r, hw - 0.01, "face"], [0.78 * r, hw, "face"], [0.78 * r, hw, 0.5],
-		[0.93 * r, hw, 0.62], [r, hw - sh, 0.75], [r, -hw + sh, 0.99], [r, -hw + sh, 0.74], [0.93 * r, -hw, 0.62],
-		[0.78 * r, -hw + 0.01, 0.5], [0.78 * r, -hw + 0.01, "in"], [0.0, -hw + 0.03, "in"],
+	var tyre := [
+		[0.74 * r, hw - 0.012, "face"], [0.765 * r, hw - 0.004, "face"], [0.78 * r, hw, "face"], [0.78 * r, hw, 0.5],
+		[0.86 * r, hw + 0.006, 0.56], [0.93 * r, hw, 0.62], [r, hw - sh, 0.75], [r, -hw + sh, 0.99], [r, -hw + sh, 0.74],
+		[0.93 * r, -hw, 0.62], [0.86 * r, -hw - 0.006, 0.56], [0.78 * r, -hw + 0.01, 0.5], [0.78 * r, -hw + 0.01, "in"],
+		[0.0, -hw + 0.03, "in"],
 	]
-	# (Repeated points change only the UV zone: the bands between them have no area and are skipped.)
-	var sides := WHEEL_SIDES
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if open:
+		_lathe(st, [[0.0, hw - 0.02, "face"], [0.12 * r, hw - 0.022, "face"], [0.2 * r, hw - 0.045, "face"],
+			[0.22 * r, hw - dish - 0.02, "face"]], r, false)                                  # hub
+		_lathe(st, [[0.74 * r, hw - 0.012, 0.52], [0.74 * r, hw - dish - 0.08, 0.52]], r, true)  # barrel, inside
+		_lathe(st, [[0.66 * r, hw - dish - 0.06, "in"], [0.2 * r, hw - dish - 0.06, "in"]], r, true)  # brake disc
+		_lathe(st, tyre, r, false)
+		_spokes(st, style, r, hw, dish)
+	else:
+		_lathe(st, [[0.0, hw - 0.025, "face"], [0.18 * r, hw - dish, "face"], [0.66 * r, hw - dish, "face"]] + tyre, r, false)
+	# Five wheel nuts round the centre.
+	for k in 5:
+		var ang := TAU * (float(k) + 0.25) / 5.0
+		var rad := 0.13 * r
+		var x := hw - 0.022 if open else lerpf(hw - 0.025, hw - dish, rad / (0.18 * r))
+		var c := Vector3(x + 0.008, rad * cos(ang), rad * sin(ang))
+		var uv := _wheel_uv([0.17 * r, 0.0, "face"], ang, 0.0, r)
+		var e := 0.011
+		var pts: Array = []
+		for i in 8:
+			pts.append(c + Vector3(0.008 * (1 if i & 1 else -1), e * (1 if i & 2 else -1), e * (1 if i & 4 else -1)))
+		for f in [[1, 3, 7, 5], [0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3]]:
+			_dquad(st, pts[f[0]], pts[f[1]], pts[f[2]], pts[f[3]], [uv, uv, uv, uv])
+	var mesh := st.commit()
+	_wheels[key] = mesh
+	return mesh
+
+
+## Turns a profile of [radius, x, uv zone] round the axle (WHEEL_SIDES steps). `both` draws both faces.
+static func _lathe(st: SurfaceTool, prof: Array, r: float, both: bool) -> void:
+	var sides := WHEEL_SIDES
 	for b in prof.size() - 1:
 		var pa: Array = prof[b]
 		var pb: Array = prof[b + 1]
@@ -319,15 +352,65 @@ static func wheel_mesh(r: float, wd: float) -> ArrayMesh:
 				if face.length_squared() < 1e-12:
 					continue
 				var mid_n: Vector3 = cell[tri[0]][1] + cell[tri[1]][1] + cell[tri[2]][1]
-				var order := [0, 2, 1] if face.dot(mid_n) > 0.0 else [0, 1, 2]
-				for o in order:
-					var vtx: Array = cell[tri[o]]
-					st.set_normal(vtx[1])
-					st.set_uv(vtx[2])
-					st.add_vertex(vtx[0])
-	var mesh := st.commit()
-	_wheels[key] = mesh
-	return mesh
+				var orders := [[0, 2, 1], [0, 1, 2]] if both else ([[0, 2, 1]] if face.dot(mid_n) > 0.0 else [[0, 1, 2]])
+				for order in orders:
+					for o in order:
+						var vtx: Array = cell[tri[o]]
+						st.set_normal(vtx[1])
+						st.set_uv(vtx[2])
+						st.add_vertex(vtx[0])
+
+
+## The open rims' 3D spokes, laid exactly over where vehicle_tex.gd paints them (so they take the finish colour):
+## "spoke" five tapered spokes standing proud of the barrel, "turbine" ten pitched blades along the painted spiral.
+static func _spokes(st: SurfaceTool, style: String, r: float, hw: float, dish: float) -> void:
+	var face_r := 0.78 * r
+	var front := hw - 0.03
+	var back := hw - dish - 0.03
+	var rads := [0.21 * r, 0.36 * r, 0.5 * r, 0.63 * r, 0.75 * r]
+	var at := func(rad: float, ang: float, x: float) -> Vector3:
+		return Vector3(x, rad * cos(ang), rad * sin(ang))
+	var uv := func(rad: float, ang: float) -> Vector2:
+		return _wheel_uv([rad, 0.0, "face"], ang, 0.0, r)
+	if style == "spoke":
+		for k in 5:
+			var mid := TAU * (float(k) + 0.5) / 5.0
+			for i in rads.size() - 1:
+				var r0: float = rads[i]
+				var r1: float = rads[i + 1]
+				var h0 := TAU / 5.0 * (0.1 + 0.1 * (1.0 - r0 / face_r)) * 0.85
+				var h1 := TAU / 5.0 * (0.1 + 0.1 * (1.0 - r1 / face_r)) * 0.85
+				var f := [at.call(r0, mid - h0, front), at.call(r1, mid - h1, front), at.call(r1, mid + h1, front), at.call(r0, mid + h0, front)]
+				var bk := [at.call(r0, mid - h0, back), at.call(r1, mid - h1, back), at.call(r1, mid + h1, back), at.call(r0, mid + h0, back)]
+				var u := [uv.call(r0, mid - h0), uv.call(r1, mid - h1), uv.call(r1, mid + h1), uv.call(r0, mid + h0)]
+				_dquad(st, f[0], f[1], f[2], f[3], u)                       # face
+				_dquad(st, f[0], f[1], bk[1], bk[0], [u[0], u[1], u[1], u[0]])  # sides
+				_dquad(st, f[3], f[2], bk[2], bk[3], [u[3], u[2], u[2], u[3]])
+	else:
+		for k in 10:
+			for i in rads.size() - 1:
+				var r0: float = rads[i]
+				var r1: float = rads[i + 1]
+				var a00 := TAU * float(k) / 10.0 - r0 / face_r * 1.7
+				var a10 := TAU * float(k) / 10.0 - r1 / face_r * 1.7
+				var w := TAU / 10.0 * 0.5
+				# The leading edge stands proud, the trailing edge sits deep: a pitched blade.
+				var q := [at.call(r0, a00, front), at.call(r1, a10, front), at.call(r1, a10 + w, back), at.call(r0, a00 + w, back)]
+				var u := [uv.call(r0, a00 + 0.02), uv.call(r1, a10 + 0.02), uv.call(r1, a10 + w * 0.4), uv.call(r0, a00 + w * 0.4)]
+				_dquad(st, q[0], q[1], q[2], q[3], u)
+
+
+## A quad drawn on both faces, each with its own normal.
+static func _dquad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, uv: Array) -> void:
+	var n := (b - a).cross(c - a).normalized()
+	for side in [[[a, b, c, d], [0, 1, 2, 3], -n], [[a, d, c, b], [0, 3, 2, 1], n]]:
+		var p: Array = side[0]
+		var u: Array = side[1]
+		for tri in [[0, 1, 2], [0, 2, 3]]:
+			for i in tri:
+				st.set_normal(side[2])
+				st.set_uv(uv[u[i]])
+				st.add_vertex(p[i])
 
 
 static func _wheel_uv(pr: Array, ang: float, around: float, r: float) -> Vector2:

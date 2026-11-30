@@ -200,14 +200,35 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 	var v := axis.cross(u).normalized()
 	if v.y < 0.0:
 		v = -v
-	_tube_ring(L, hub, u, v, axis, 32, 0.017)
+	# The wheel itself is built in its own frame (x across, y up the rim, z toward the driver) on a pivot at the
+	# hub, so car.gd can turn it with the steering (`steering_wheel`, `steering_base`).
+	var wheel_root := Node3D.new()
+	wheel_root.transform = Transform3D(Basis(u, v, axis), hub)
+	shell.add_child(wheel_root)
+	car.steering_wheel = wheel_root
+	car.steering_base = wheel_root.transform.basis
+	var wl := SurfaceTool.new()
+	var wm := SurfaceTool.new()
+	var ws := SurfaceTool.new()
+	var wd := SurfaceTool.new()
+	for st in [wl, wm, ws, wd]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lu := Vector3.RIGHT
+	var lv := Vector3.UP
+	var la := Vector3.BACK
+	_tube_ring(wl, Vector3.ZERO, lu, lv, la, 32, 0.017)
 	for ang in [0.0, PI, -PI / 2.0]:
-		var tip := hub + _rim(ang, u, v) * 0.93
-		var side := axis.cross((tip - hub).normalized()).normalized()
+		var tip := _rim(ang, lu, lv) * 0.93
+		var side := la.cross(tip.normalized()).normalized()
 		var wide := 0.03 if ang == -PI / 2.0 else 0.024
-		_quad(M, hub + side * wide, tip + side * 0.012, tip - side * 0.012, hub - side * wide)
-	_cbox(S, Transform3D(Basis(u, v, axis), hub + axis * 0.012), Vector3(0.1, 0.075, 0.045), 0.015)
-	_plate(DL, hub + axis * 0.0352, axis, v, Vector2(0.05, 0.0375), "emblem")
+		_quad(wm, side * wide, tip + side * 0.012, tip - side * 0.012, -side * wide)
+	_cbox(ws, Transform3D(Basis(), la * 0.012), Vector3(0.1, 0.075, 0.045), 0.015)
+	_plate(wd, la * 0.0352, la, lv, Vector2(0.05, 0.0375), "emblem")
+	for pair in [[wl, parts["leather"][0]], [wm, parts["metal"][0]], [ws, parts["suede"][0]], [wd, parts["decal_lit"][0]]]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = pair[0].commit()
+		mi.material_override = pair[1]
+		wheel_root.add_child(mi)
 	_strut(P, hub - axis * 0.03, hub - axis * 0.28, 0.055)
 
 	# Decals: painted plates laid a few millimetres off the surfaces (cabin_decals.gd's sheet).

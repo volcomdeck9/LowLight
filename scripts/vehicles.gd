@@ -146,8 +146,7 @@ static func all() -> Array:
 			"skin": {"doors": 2, "band": Color(1.0, 0.2, 0.55)},
 			"mirrors": false,
 			"extras": [
-				["trim", Vector3(1.02, 1.25, 1.75), Vector3(0.12, 0.2, 0.08)],     # door mirrors
-				["trim", Vector3(-1.02, 1.25, 1.75), Vector3(0.12, 0.2, 0.08)],
+				["mirror", Vector3(1.08, 1.3, 1.75), 1.5],                       # door mirrors, both sides
 				["glow", Vector3(0.0, 2.13, -0.9), Vector3(1.2, 0.03, 2.2)],       # roof signal panel
 			],
 			"spot": [8.0, -26.0, -PI / 2.0],
@@ -221,8 +220,7 @@ static func all() -> Array:
 			"mirrors": false,
 			"extras": [
 				["lamp", Vector3(0.0, 1.16, 3.5), Vector3(1.0, 0.12, 0.05)],       # destination board
-				["trim", Vector3(1.14, 1.5, 3.0), Vector3(0.12, 0.26, 0.08)],      # mirrors
-				["trim", Vector3(-1.14, 1.5, 3.0), Vector3(0.12, 0.26, 0.08)],
+				["mirror", Vector3(1.22, 1.6, 3.0), 1.8],                        # mirrors, both sides
 			],
 			"spot": [14.0, 30.0, PI / 2.0],
 		},

@@ -461,6 +461,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   costs speed; scored like the cars (`_hover_score`) but kept in its own best (`Game.best_hover_drift`; Left Ctrl only), rear-pod marks on the ground (`_hover_marks`). Not drifting,
   the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`; HOVER up is `hover_up` (Space, A), not `jump`, so RB is free for the drift. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
+- car.gd arches and mirrors (30 Nov 2026): `_arch_surround` builds each wheel arch's lip and well tunnel along the
+  body's own section (`_body_x(z, y)` reads the wedge ring), so they meet the skin with no gaps; `_mirror` builds a
+  stalked door mirror (wedge housing in paint, mirror glass, amber repeater); an extras entry
+  `["mirror", housing centre, scale]` puts one each side (the van and the bus).
 - `scripts/cabin.gd` - road cars' 3D cabins (30 Nov 2026): `auto(spec)` works each one out from the recipe's glasshouse
   and body (eye 0.55 of the way from the glass's base to the roof, 1.36 m behind the windscreen's base; seat, floor, inner
   width, single-seater under 0.6 m of glass, a raised dash 0.45 m under the eye in tall cabs, view fov 68 and pitch);
@@ -469,7 +473,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   deck is cut away under the glass (`deck_hole`, car_shape.gd `flat_skin`'s `opening`), so from inside the cabin is
   closed by its own door cards, sill shelf, headliner, pillars on the glass edge and a rear bulkhead. Parts: suede dash
   with vents and a lit seam, binnacle, centre stack (switches and the centre screen flush on its face), tunnel, lever,
-  knee panel, door cards, contoured bucket seats (`_sweep`), tube steering wheel (`_tube_ring`), mirror, pedals, mats.
+  knee panel, door cards, contoured bucket seats (`_sweep`), tube steering wheel (`_tube_ring`) on its own pivot that car.gd turns with the front wheels (`steering_wheel`,
+  about 140 degrees of lock), mirror, pedals, mats.
   Everything double-sided (`_tri`), chamfered boxes (`_cbox`), 256 px textures painted by rule. No random numbers.
   Decals: thin plates (`_plate`) mapped onto `cabin_decals.gd`'s 1024 sheet (one SubViewport drawn once, shared): carbon
   strip, the car's name badge (`Decals.badge(title)`), switch labels, wheel emblem, window switches, headrest chevron,
@@ -482,8 +487,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   chamfered shoulder, flat deck); wheel wells cut exactly out of the side panels (`flat_skin` clips them in side
   view), lined, with squared trapezoid arch lips (`arch`); a faceted greenhouse (`greenhouse`: flat glass leaning
   in, black sill and roof-rail frames, body-colour roof where the top runs flat, glass end panels where it does
-  not taper); lathed wheels (`wheel_mesh`: dished rim, lip, centre cap, tyre with shoulders, 16 sides, 288
-  triangles, shared per size). `facet` craft keep their own body section but get this greenhouse. All pods are
+  not taper); lathed wheels (`wheel_mesh(r, wd, style)`, 24 sides, shared per size and rim style: stepped lip, deep dish,
+  five wheel nuts, tyre with shoulders and a sidewall bulge; "spoke" and "turbine" rims are open, 3D spokes or pitched
+  blades over a brake disc deep in the barrel, with a caliper on the steering pivot from car.gd). `facet` craft keep their own body section but get this greenhouse. All pods are
   ducted fans (`_nacelle`). No random numbers. Road cars come to about 2,500-2,800 triangles, facet craft ~6,500.
 - `scripts/vehicle_tex.gd` - vehicle textures: body skin 512 (bands in v that the wedge ring lands on: carbon sill,
   glow pinstripe, flank, character line, shoulder, deck; door and bonnet lines, intake, vents, louvres, stripe,
