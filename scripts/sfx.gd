@@ -70,6 +70,13 @@ const ENGINES := {
 	"hover": ["space_engine_low_000", -14.0, -7.0, 0.8, 1.3],
 	"jet": ["space_engine_large_000", -12.0, -4.0, 0.75, 1.4],
 }
+## Ground vehicles share one engine file; each kind gets its own voice from it: [pitch x, dB +].
+## Small and light runs high and thin, big and heavy low and loud. Kinds not listed use [1, 0].
+const ENGINE_VOICE := {
+	"motorcycle": [1.45, -1.0], "buggy": [1.25, 0.0], "city pod": [1.35, -4.0], "track special": [1.2, 2.0],
+	"supercar": [1.1, 1.5], "saloon": [0.95, -1.5], "muscle coupe": [0.78, 2.5], "off-roader": [0.85, 1.0],
+	"pickup": [0.8, 1.0], "courier van": [0.75, 0.0], "shuttle bus": [0.6, 2.0],
+}
 ## Ambience loops on the "Ambience" bus, always running, faded to where the player is (`_ambience`):
 ## [file, dB] at full; each place sets a share of each.
 const AMBIENCE := {
@@ -448,8 +455,9 @@ func _vehicle() -> void:
 	if Game.paused:
 		share = 0.0   # a screen is up (the phone at the wheel): time has stopped, so the engine idles
 	_engine.global_position = car.global_position
-	_engine.volume_db = lerpf(row[1], row[2], share)
-	_engine.pitch_scale = lerpf(row[3], row[4], share)
+	var voice: Array = ENGINE_VOICE.get(str(car.spec.get("kind", "")), [1.0, 0.0]) if kind == "ground" else [1.0, 0.0]
+	_engine.volume_db = lerpf(row[1], row[2], share) + float(voice[1])
+	_engine.pitch_scale = lerpf(row[3], row[4], share) * float(voice[0])
 
 
 func _engine_off() -> void:

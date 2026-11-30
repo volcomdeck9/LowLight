@@ -427,11 +427,15 @@ func _process(delta: float) -> void:
 		if back_down >= BACK_HOLD:
 			back_down = -2.0
 			Game.toggle_music()
-	player.hold_pose("phone" if phone.is_open else "typing" if computer.visible else "")
+	if player.vehicle == null:
+		player.hold_pose("phone" if phone.is_open else "typing" if computer.visible else "")
 	_perf_tick(delta)
 	# It rains everywhere outdoors; the penthouse room and the street under the Crown's deck are dry.
 	var p := player.global_position
 	var dry: bool = world.indoors(p) or (world.vfx != null and world.vfx.sheltered(p))
+	var seat = player.vehicle
+	if seat != null and seat.in_cockpit and (seat.spec.has("cabin") or seat.cockpit3d != null):
+		dry = true   # under a road car's roof (cabin.gd) or a canopy (cockpit3d.gd): no rain drawn over the view
 	post_material.set_shader_parameter("rain", 0.0 if dry else 1.0)
 	var lines := [
 		"DAY %d   %s" % [Game.day, Game.clock_text()],
@@ -497,8 +501,8 @@ func _help_line(driving: bool, flying: bool) -> String:
 		if flying:
 			if player.vehicle.in_cockpit:
 				return "%s outside view" % k.call("camera")
-			return "L-stick steer   RT/LT thrust   %s up   %s down   L3 drift   %s view   %s phone   %s get out (stopped on the ground)" % [
-				k.call("jump"), k.call("hover_down"), k.call("camera"), k.call("phone"), k.call("interact")]
+			return "L-stick steer   RT/LT thrust   %s up   %s down   RB drift   %s view   %s phone   %s get out (stopped on the ground)" % [
+				k.call("hover_up"), k.call("hover_down"), k.call("camera"), k.call("phone"), k.call("interact")]
 		if driving:
 			return "L-stick steer   RT gas   LT brake   %s handbrake (drift)   %s view   %s phone   %s get out" % [
 				k.call("jump"), k.call("camera"), k.call("phone"), k.call("interact")]
@@ -553,10 +557,10 @@ func _air_help(car) -> String:
 		arms = "B gun  X missile  D-pad down flares, L/R target  Y view"   # the pad names, kept short
 	if car.jet.mode == "jet":
 		if Game.using_pad:
-			return "R-stick pitch  L-stick speed/yaw  LB/RB roll  A boost  RT gun  LT missile  D-pad down flares, L/R target  Y view  R-stick click hover  D-pad up phone"
+			return "L-stick pitch/roll  RT/LT speed  LB/RB yaw  A boost  %s  R-stick look, click hover  D-pad up phone" % arms
 		return "W/S pitch   A/D roll   Q/E yaw   Shift/Ctrl speed   %s boost   %s   %s hover   %s phone" % [k.call("fly_boost"), arms, k.call("fly_mode"), k.call("phone")]
 	if Game.using_pad:
-		return "L-stick steer  RT/LT thrust  A up  LB down  L3 drift  %s  R-stick click jet  D-pad up phone" % arms
+		return "L-stick steer  RT/LT thrust  A up  LB down  RB drift  %s  R-stick click jet  D-pad up phone" % arms
 	return "W/S thrust   A/D turn   Space up   Shift down   Ctrl drift   %s   %s jet   %s phone" % [arms, k.call("fly_mode"), k.call("phone")]
 
 
@@ -696,7 +700,7 @@ func _debug_screenshot() -> void:
 		# Scripted handbrake turn for a picture: accelerate, flick, power out.
 		# Timed in game seconds, because a software renderer draws few frames.
 		drift_clock += get_process_delta_time()
-		Input.action_press("move_forward")
+		Input.action_press("drive_gas")
 		if drift_clock > 1.5:
 			Input.action_press("move_left")
 		var brake := "hover_drift" if player.vehicle != null and player.vehicle.flyer else "jump"

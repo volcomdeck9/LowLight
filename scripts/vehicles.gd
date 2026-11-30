@@ -19,6 +19,7 @@ extends RefCounted
 ## rear_louvres: slats over the rear glass
 ## extras:  loose parts, [material, position, size]; materials are paint, trim,
 ##          alloy, lamp, tail, glow
+## grip:    sideways grip while the tyres hold (default 30); lower lets the tail step out sooner
 ## slide:   sideways grip while sliding; lower slides wider (default 14). drift: false
 ##          switches sliding off (the motorcycle)
 ## hill:    steepest grade (rise over run) it climbs from a standstill (car.gd, default 0.42:
@@ -41,7 +42,7 @@ static func all() -> Array:
 			"name": "VESPER GT", "kind": "supercar",
 			"rim": ["turbine", Color(0.78, 0.80, 0.86)], "rear_louvres": true,
 			"paint": Color(0.86, 0.05, 0.07), "glow": Color(0.2, 0.95, 1.0),
-			"slide": 12.5, "max_speed": 24.0, "accel": 10.0, "turn": 1.9, "top_ratio": 0.80,
+			"slide": 12.5, "grip": 32.0, "max_speed": 46.0, "accel": 14.0, "turn": 1.9, "top_ratio": 0.80,
 			"hill": 0.40, "rough": 0.25,
 			"body": [
 				[2.30, 0.55, 0.24, 0.28, 0.30], [2.10, 0.80, 0.17, 0.36, 0.40], [1.75, 0.92, 0.16, 0.50, 0.55],
@@ -62,7 +63,7 @@ static func all() -> Array:
 			"name": "MERIDIAN", "kind": "saloon",
 			"rim": ["dish", Color(0.74, 0.76, 0.80)], "lower": Color(0.10, 0.11, 0.13),
 			"paint": Color(0.05, 0.33, 0.40), "glow": Color(1.0, 0.7, 0.2),
-			"slide": 15.0, "max_speed": 20.0, "accel": 7.0, "turn": 1.7, "top_ratio": 0.82,
+			"slide": 15.0, "grip": 30.0, "max_speed": 34.0, "accel": 8.5, "turn": 1.7, "top_ratio": 0.82,
 			"hill": 0.42, "rough": 0.35,
 			"body": [
 				[2.45, 0.70, 0.26, 0.50, 0.54], [2.25, 0.88, 0.20, 0.62, 0.68], [1.50, 0.93, 0.19, 0.76, 0.82],
@@ -81,7 +82,7 @@ static func all() -> Array:
 			"name": "PIP", "kind": "city pod",
 			"rim": ["dial", Color(0.92, 0.92, 0.95)],
 			"paint": Color(0.95, 0.74, 0.08), "glow": Color(1.0, 0.25, 0.6),
-			"slide": 15.0, "max_speed": 16.0, "accel": 8.0, "turn": 2.4, "top_ratio": 0.82,
+			"slide": 15.0, "grip": 34.0, "max_speed": 25.0, "accel": 9.0, "turn": 2.4, "top_ratio": 0.82,
 			"hill": 0.40, "rough": 0.30,
 			"body": [
 				[1.50, 0.62, 0.26, 0.50, 0.56], [1.30, 0.78, 0.20, 0.66, 0.72], [0.90, 0.82, 0.19, 0.80, 0.86],
@@ -100,7 +101,7 @@ static func all() -> Array:
 			"name": "BRUNT", "kind": "pickup",
 			"rim": ["spoke", Color(0.25, 0.26, 0.29)], "tread": "knobbly", "flares": true,
 			"paint": Color(0.85, 0.33, 0.05), "glow": Color(0.2, 0.95, 1.0),
-			"slide": 15.0, "max_speed": 18.0, "accel": 7.0, "turn": 1.5, "top_ratio": 0.90,
+			"slide": 15.0, "grip": 27.0, "max_speed": 29.0, "accel": 7.5, "turn": 1.5, "top_ratio": 0.90,
 			"hill": 0.52, "rough": 0.70,
 			"body": [
 				[2.65, 0.80, 0.40, 0.78, 0.84], [2.45, 0.96, 0.34, 0.90, 0.96], [1.70, 1.00, 0.32, 1.00, 1.06],
@@ -129,7 +130,7 @@ static func all() -> Array:
 			"name": "CARRIER", "kind": "courier van",
 			"rim": ["dish", Color(0.90, 0.90, 0.93)],
 			"paint": Color(0.84, 0.85, 0.90), "glow": Color(1.0, 0.25, 0.6),
-			"slide": 17.0, "max_speed": 16.0, "accel": 6.0, "turn": 1.5, "top_ratio": 0.90,
+			"slide": 17.0, "grip": 26.0, "max_speed": 26.0, "accel": 6.5, "turn": 1.5, "top_ratio": 0.90,
 			"hill": 0.42, "rough": 0.40,
 			"body": [
 				# A low nose under the cab's glass, then the cargo box from the cab's back wall.
@@ -155,7 +156,7 @@ static func all() -> Array:
 			"name": "RIDGE", "kind": "off-roader",
 			"rim": ["spoke", Color(0.12, 0.12, 0.14)], "tread": "knobbly", "flares": true, "lower": Color(0.08, 0.09, 0.08),
 			"paint": Color(0.27, 0.35, 0.15), "glow": Color(1.0, 0.7, 0.2),
-			"slide": 16.0, "max_speed": 19.0, "accel": 7.0, "turn": 1.5, "top_ratio": 0.88,
+			"slide": 16.0, "grip": 28.0, "max_speed": 30.0, "accel": 7.5, "turn": 1.5, "top_ratio": 0.88,
 			"hill": 0.68, "rough": 0.92,
 			"body": [
 				[2.35, 0.80, 0.44, 0.86, 0.92], [2.15, 0.96, 0.38, 0.98, 1.04], [1.45, 1.00, 0.36, 1.06, 1.12],
@@ -180,7 +181,7 @@ static func all() -> Array:
 			"name": "BASTION", "kind": "muscle coupe",
 			"rim": ["mesh", Color(0.85, 0.68, 0.30)], "roof": "trim", "rear_louvres": true,
 			"paint": Color(0.38, 0.09, 0.58), "glow": Color(0.3, 1.0, 0.5),
-			"slide": 11.5, "max_speed": 22.0, "accel": 11.0, "turn": 1.75, "top_ratio": 0.82,
+			"slide": 10.5, "grip": 26.0, "max_speed": 40.0, "accel": 13.5, "turn": 1.75, "top_ratio": 0.82,
 			"hill": 0.40, "rough": 0.30,
 			"body": [
 				[2.45, 0.84, 0.26, 0.54, 0.58], [2.25, 0.96, 0.20, 0.66, 0.72], [1.55, 0.99, 0.19, 0.74, 0.80],
@@ -204,7 +205,7 @@ static func all() -> Array:
 			"name": "LOOP 9", "kind": "shuttle bus",
 			"rim": ["dish", Color(0.74, 0.76, 0.80)],
 			"paint": Color(0.10, 0.30, 0.80), "glow": Color(0.2, 0.95, 1.0),
-			"slide": 18.0, "max_speed": 14.0, "accel": 4.5, "turn": 1.2, "top_ratio": 0.90,
+			"slide": 18.0, "grip": 26.0, "max_speed": 21.0, "accel": 5.0, "turn": 1.2, "top_ratio": 0.90,
 			"hill": 0.42, "rough": 0.35,
 			"body": [
 				[3.50, 0.90, 0.40, 1.00, 1.30], [3.30, 1.04, 0.34, 1.10, 1.50], [2.90, 1.08, 0.32, 1.20, 1.70],
@@ -226,10 +227,10 @@ static func all() -> Array:
 			"spot": [14.0, 30.0, PI / 2.0],
 		},
 		{
-			"name": "DUNE RAT", "kind": "buggy",
+			"no_cabin": true, "name": "DUNE RAT", "kind": "buggy",
 			"rim": ["spoke", Color(0.90, 0.90, 0.92)], "tread": "knobbly",
 			"paint": Color(0.50, 0.85, 0.10), "glow": Color(1.0, 0.25, 0.6),
-			"slide": 13.0, "max_speed": 20.0, "accel": 10.0, "turn": 2.2, "top_ratio": 0.78,
+			"slide": 12.0, "grip": 26.0, "max_speed": 33.0, "accel": 12.0, "turn": 2.2, "top_ratio": 0.78,
 			"hill": 0.68, "rough": 0.95,
 			"body": [
 				[1.70, 0.50, 0.42, 0.60, 0.64], [1.45, 0.70, 0.36, 0.72, 0.78], [0.80, 0.80, 0.34, 0.80, 0.86],
@@ -260,10 +261,10 @@ static func all() -> Array:
 			"spot": [26.0, -42.0, 0.0],
 		},
 		{
-			"name": "KESTREL", "kind": "motorcycle",
+			"no_cabin": true, "name": "KESTREL", "kind": "motorcycle",
 			"rim": ["turbine", Color(0.85, 0.68, 0.30)], "greenhouse": "bubble",
 			"paint": Color(0.10, 0.45, 1.0), "glow": Color(0.2, 0.95, 1.0),
-			"drift": false, "max_speed": 26.0, "accel": 13.0, "turn": 2.3, "top_ratio": 0.70, "lean": 0.5,
+			"drift": false, "grip": 33.0, "max_speed": 44.0, "accel": 15.0, "turn": 2.3, "top_ratio": 0.70, "lean": 0.5,
 			"hill": 0.50, "rough": 0.60,
 			"body": [
 				[0.62, 0.10, 0.62, 0.86, 0.92], [0.45, 0.17, 0.50, 0.92, 1.02], [0.10, 0.20, 0.42, 0.86, 0.94],
@@ -293,7 +294,7 @@ static func all() -> Array:
 			# A hover car: 5.4 m long, 2.1 m wide (3.3 m across the pods), 1.1 m tall.
 			"name": "HALCYON", "kind": "hover car",
 			"paint": Color(0.72, 0.76, 0.84), "glow": Color(1.0, 0.25, 0.6),
-			"fly": true, "max_speed": 38.0, "ground_speed": 18.0, "accel": 12.0, "turn": 1.6, "climb": 10.0,
+			"fly": true, "max_speed": 44.0, "ground_speed": 26.0, "accel": 13.0, "turn": 1.6, "climb": 10.0,
 			"top_ratio": 0.78,
 			"body": [
 				[2.70, 0.50, 0.30, 0.36, 0.38], [2.45, 0.82, 0.24, 0.44, 0.48], [1.90, 0.98, 0.22, 0.56, 0.62],
@@ -336,7 +337,7 @@ static func all() -> Array:
 			"name": "PETREL", "kind": "tilt-wing flyer",
 			"rim": ["dial", Color(0.78, 0.80, 0.86)],
 			"paint": Color(0.80, 0.86, 0.95), "glow": Color(1.0, 0.8, 0.15),
-			"fly": true, "max_speed": 44.0, "ground_speed": 14.0, "accel": 12.0, "turn": 1.5, "climb": 12.0,
+			"fly": true, "max_speed": 50.0, "ground_speed": 18.0, "accel": 13.0, "turn": 1.5, "climb": 12.0,
 			"top_ratio": 0.76,
 			"body": [
 				[2.30, 0.30, 0.42, 0.50, 0.52], [2.05, 0.62, 0.32, 0.56, 0.60], [1.50, 0.86, 0.26, 0.66, 0.72],
@@ -386,7 +387,7 @@ static func all() -> Array:
 			"name": "LANCE", "kind": "track special",
 			"rim": ["mesh", Color(0.15, 0.15, 0.17)],
 			"paint": Color(0.93, 0.93, 0.95), "glow": Color(1.0, 0.2, 0.15),
-			"slide": 11.0, "max_speed": 30.0, "accel": 14.0, "turn": 2.0, "top_ratio": 0.78,
+			"slide": 11.0, "grip": 34.0, "max_speed": 50.0, "accel": 16.0, "turn": 2.0, "top_ratio": 0.78,
 			"hill": 0.38, "rough": 0.15,
 			"body": [
 				[2.45, 0.20, 0.20, 0.26, 0.28], [2.10, 0.34, 0.14, 0.32, 0.36], [1.40, 0.48, 0.12, 0.42, 0.47],
@@ -431,7 +432,7 @@ static func all() -> Array:
 			"name": "ARCLIGHT", "kind": "hover GT", "facet": true, "seed": 5101,
 			"rear_louvres": true,
 			"paint": Color(0.80, 0.12, 0.05), "glow": Color(0.2, 0.95, 1.0),
-			"fly": true, "max_speed": 40.0, "ground_speed": 18.0, "accel": 13.0, "turn": 1.7, "climb": 11.0,
+			"fly": true, "max_speed": 48.0, "ground_speed": 28.0, "accel": 14.0, "turn": 1.7, "climb": 11.0,
 			"top_ratio": 0.74,
 			"body": [
 				[2.50, 0.40, 0.30, 0.34, 0.36], [2.30, 0.78, 0.24, 0.40, 0.44], [1.90, 0.96, 0.22, 0.50, 0.55],
@@ -486,7 +487,7 @@ static func all() -> Array:
 			# and a dorsal spine. Slow to throw about, takes the most punishment.
 			"name": "HALBERD", "kind": "hover interceptor", "facet": true, "seed": 5102,
 			"paint": Color(0.30, 0.32, 0.36), "glow": Color(1.0, 0.62, 0.12),
-			"fly": true, "max_speed": 34.0, "ground_speed": 16.0, "accel": 10.0, "turn": 1.4, "climb": 9.0,
+			"fly": true, "max_speed": 40.0, "ground_speed": 22.0, "accel": 11.0, "turn": 1.4, "climb": 9.0,
 			"top_ratio": 0.80,
 			"body": [
 				[2.90, 0.50, 0.36, 0.44, 0.46], [2.70, 0.90, 0.28, 0.54, 0.58], [2.20, 1.10, 0.26, 0.66, 0.72],
@@ -545,7 +546,7 @@ static func all() -> Array:
 			# tail fins and canards. The quickest thing in the sky and the most fragile.
 			"name": "SCYTHE", "kind": "hover dart", "facet": true, "seed": 5103,
 			"paint": Color(0.05, 0.17, 0.19), "glow": Color(1.0, 0.2, 0.75),
-			"fly": true, "max_speed": 46.0, "ground_speed": 20.0, "accel": 15.0, "turn": 1.9, "climb": 13.0,
+			"fly": true, "max_speed": 54.0, "ground_speed": 30.0, "accel": 16.0, "turn": 1.9, "climb": 13.0,
 			"top_ratio": 0.70,
 			"body": [
 				[2.80, 0.26, 0.26, 0.28, 0.30], [2.50, 0.56, 0.20, 0.34, 0.38], [1.90, 0.74, 0.18, 0.44, 0.49],

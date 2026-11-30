@@ -333,7 +333,11 @@ func down(s) -> void:
 	list.erase(s)
 	s.remove()
 	Game.strays_down += 1
+	if s.group == "contract" and Game.pest >= 0:
+		Game.pest_down += 1
 	if count(s.group) > 0:
+		if s.group == "contract":
+			Game.save_game()   # so a reload mid-fight keeps these down
 		return
 	if s.group == "contract":
 		live = false
@@ -449,6 +453,15 @@ func _release() -> void:
 	var out := _spawn(e["groups"], where, leash, "contract", round_site)
 	if out == 0:    # should not happen at a checked site; never leave a contract that cannot be won
 		_add(e["groups"][0][0], where + Vector3(0, 2.5, 0), where, leash, "contract")
+	# Back from a reload mid-fight: those already shot down stay down (at least one is left to win it on).
+	var gone := mini(Game.pest_down, count("contract") - 1)
+	for s in list.duplicate():
+		if gone <= 0:
+			break
+		if s.group == "contract":
+			list.erase(s)
+			s.remove()
+			gone -= 1
 	live = true
 	beam.visible = false
 	Game.message.emit("Strays ahead: %d. Guns only hurt machines." % count("contract"))

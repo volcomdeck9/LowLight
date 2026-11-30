@@ -6,21 +6,21 @@ treatment. It began as a PS1-style game; file and shader names still say so.
 Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the game design.
 
 ## Run
-Open the folder in Godot and press F5. The title screen (CONTINUE, SETTINGS, QUIT) comes up over the city first;
+Open the folder in Godot and press F5. The title screen (CONTINUE, NEW GAME, SETTINGS, QUIT) comes up over the city first;
 in play all settings are on the phone's SETTINGS app. M (pad: hold Back) turns the music off or on anywhere. Controls: WASD, Shift, Space, E, Esc, G smoke (pad D-pad down, on foot); C switches
-view (third/first person on foot, outside/cockpit in the hover car). Hold Alt (pad: hold R-stick click) on foot for free
+view (third/first person on foot, outside/cockpit in the aircraft, chase/driver's seat in every road car but the KESTREL and DUNE RAT). Hold Alt (pad: hold R-stick click) on foot for free
 look: the camera moves, he keeps his heading and walking direction; let go and it eases back behind him (off with a gun out). Tab pulls up the phone
 (on foot): W/S select, E or Enter choose, Esc back, Tab puts it away.
 Gamepad (any standard pad, used alongside keyboard and mouse): left stick move/steer, right stick
-look (on foot), RT/LT gas/brake (also forward/back), A or RB jump/handbrake/climb, LB or stick click
+look (on foot), RT/LT gas/brake (driving and HOVER read only the triggers, actions `drive_gas` / `drive_brake`; the stick no longer throttles; on foot RT still walks forward when no gun is out, LT does not walk backwards), A or RB jump/handbrake/climb, LB or stick click
 run/descend, X use, Y view, D-pad up or Back phone, Start free mouse. In menus: D-pad (or left-stick
 flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw; on STATUS, Y (I) invert-Y,
 Back (O) JET assist.
 Aircraft (HALCYON, PETREL, ARCLIGHT, HALBERD, SCYTHE) fly in two modes; R-stick click or F switches between them in the air.
 | | pad | keys |
 |---|---|---|
-| HOVER (as before) | L-stick steer, RT/LT thrust, A or RB up, LB down, hold L3 drift | W/S thrust, A/D turn, Space up, Shift down, hold Ctrl drift |
-| JET (twin-stick, the user's layout) | R-stick pitch (pull back = nose up; sideways also rolls), L-stick forward faster / back slower and airbrake, sideways yaw, LB/RB roll, A or L3 boost, RT gun, LT missile; no free look | W/S pitch, A/D roll, Q/E yaw, Shift faster, Ctrl slower/airbrake, Space boost |
+| HOVER | L-stick steer, RT/LT thrust, A up, LB down, hold RB (or L3) drift, on the ground or in the air | W/S thrust, A/D turn, Space up, Shift down, hold Left Ctrl drift |
+| JET (the layout before the twin-stick trial; the user asked for it back on 30 Nov) | L-stick pitch (pull back = nose up) and roll, RT faster, LT slower and airbrake, LB/RB yaw, A or L3 boost, R-stick look | W/S pitch, A/D roll, Q/E yaw, Shift faster, Ctrl slower/airbrake, Space boost |
 | weapons (both modes, airborne) | B gun (hold), X missile, D-pad down flares, D-pad left/right next target | LMB or J gun, RMB or K missile, X flares, R next target |
 On foot with a gun (bought on the phone's ARMS app; outdoors only): D-pad left / Q draws and holsters, RT / LMB or J fires,
 LT / RMB or K aims, B / R reloads, D-pad right / F picks the next gun. While a gun is out the triggers no longer walk
@@ -33,7 +33,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/main.gd` - SubViewport setup, HUD, input routing, debug hooks. `_pad_key` is the one place a pad button becomes the
   key a menu (computer, phone) expects; `Game.using_pad` follows the last device used (`_note_device`).
 - `scripts/title.gd` - the title screen over the live city at start (skipped under LOWLIGHT_SHOT or headless unless
-  LOWLIGHT_TITLE=1): CONTINUE, SETTINGS, QUIT. Pauses the game; main.gd forwards keys (pads as keys, Start = Enter).
+  LOWLIGHT_TITLE=1): CONTINUE, NEW GAME (asks twice; `Game.reset_game`, save, reload the scene, `skip_once` skips the
+  title once; settings, cheats and learned tips are kept), SETTINGS, QUIT. Pauses the game; main.gd forwards keys (pads as keys, Start = Enter).
 - `scripts/settings.gd` - the settings rows (music switch, music and master volume, invert Y, JET assist) shared by the
   title screen and the phone; add a setting here and both show it. Each change saves.
 - `scripts/music.gd` - the music player: the user's tracks in `audio/music/<mood>/`, chosen by place (see Sound).
@@ -445,7 +446,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `godot --headless --path . -s res://tools/bake_vending.gd`.
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
   from cross-section tables (shapes from car_shape.gd, textures from vehicle_tex.gd), shared neon trim, chase camera. Ground cars keep momentum
-  (`vel`) separate from heading; sideways grip drops when the tyres let go (handbrake or a
+  (`vel`) separate from heading; forward drive is `_drive`: the recipe's `accel` off the line, fading by POWER_FADE
+  (0.45, on the square of the share of top speed) toward max_speed (30 Nov: speeds raised, see vehicles.gd); sideways grip drops when the tyres let go (handbrake or a
   hard throw), which is the drift. Sliding, the nose's swing (`spin`) has momentum: it grows at once but is
   slowed or reversed only at SPIN_SHED, and tyres that hook up while it still swings toward the line of travel whip it
   on (SNAP_KICK for SNAP_TIME: the snapback, which can throw the car into a slide the other way). Gripping, steering is
@@ -456,9 +458,25 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   falls away faster than LAUNCH_SPEED (ROAD_LAUNCH on roads); `_land` dips the body. Hover flight is in `_fly`. Hover drift (`hover_drift`
   held over HOVER_DRIFT_MIN, ground or air): `_hover_drift` swings the nose harder while the car moves along `travel`,
   which follows the nose at HOVER_DRIFT_GRIP (HOVER_GRIP_BACK once let go), at most HOVER_DRIFT_MAX off it; sliding
-  costs speed; scored like the cars (`_hover_score`), rear-pod marks on the ground (`_hover_marks`). Not drifting,
-  the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`. Its textures
+  costs speed; scored like the cars (`_hover_score`) but kept in its own best (`Game.best_hover_drift`; Left Ctrl only), rear-pod marks on the ground (`_hover_marks`). Not drifting,
+  the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`; HOVER up is `hover_up` (Space, A), not `jump`, so RB is free for the drift. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
+- `scripts/cabin.gd` - road cars' 3D cabins (30 Nov 2026): `auto(spec)` works each one out from the recipe's glasshouse
+  and body (eye 0.55 of the way from the glass's base to the roof, 1.36 m behind the windscreen's base; seat, floor, inner
+  width, single-seater under 0.6 m of glass, a raised dash 0.45 m under the eye in tall cabs, view fov 68 and pitch);
+  a recipe's own "cabin" dictionary overrides any key, `"no_cabin": true` opts out (KESTREL, DUNE RAT). car.gd builds it
+  for every non-flyer and sets "cockpit" to its eye; road cars still start in the chase view (Y / C swaps). The body's
+  deck is cut away under the glass (`deck_hole`, car_shape.gd `flat_skin`'s `opening`), so from inside the cabin is
+  closed by its own door cards, sill shelf, headliner, pillars on the glass edge and a rear bulkhead. Parts: suede dash
+  with vents and a lit seam, binnacle, centre stack (switches and the centre screen flush on its face), tunnel, lever,
+  knee panel, door cards, contoured bucket seats (`_sweep`), tube steering wheel (`_tube_ring`), mirror, pedals, mats.
+  Everything double-sided (`_tri`), chamfered boxes (`_cbox`), 256 px textures painted by rule. No random numbers.
+  Decals: thin plates (`_plate`) mapped onto `cabin_decals.gd`'s 1024 sheet (one SubViewport drawn once, shared): carbon
+  strip, the car's name badge (`Decals.badge(title)`), switch labels, wheel emblem, window switches, headrest chevron,
+  speaker grilles, mats, pedals, engine plate, ARC CELL sticker. Two live screens (`cabin_screen.gd`, SubViewports redrawn
+  only while the driver looks from the seat): the cluster (rev bars, speed, gear, drift or clock, the car's name) and the
+  centre screen (heading tape, time, credits). In the seat view no rain is drawn (main.gd). `LOWLIGHT_VIEW=cabin` starts a
+  `LOWLIGHT_DRIVE` car in the seat view; `LOWLIGHT_CABIN_LOOK="yaw,pitch"` turns it (degrees) for pictures.
 - `scripts/car_shape.gd` - the 80s wedge look (30 Nov 2026) for every vehicle: bodies lofted straight between
   stations (no smoothing) with a flat-shaded wedge section (undercut sill, sharp character line, tucked upper flank,
   chamfered shoulder, flat deck); wheel wells cut exactly out of the side panels (`flat_skin` clips them in side
@@ -485,14 +503,14 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   auto-coordination (`COORD`), assist roll-to-level (`Game.flight_assist`), energy (`GRAVITY_SHARE`,
   `TURN_BLEED`), stall below `min` * STALL_SHARE, crash over CRASH_SPEED (signal `crashed`, back to HOVER),
   chase camera with partial roll (`_cam_bank`: the tilt eases back to level past 90 degrees, so a full roll does not
-  flip it; free look is gone since the right stick became the pitch). Tuning: DEFAULTS, overridden per aircraft by the recipe's "jet".
+  flip it; R-stick free look). Tuning: DEFAULTS, overridden per aircraft by the recipe's "jet".
 - `scripts/weapons.gd` - every weapon and projectile: the `WEAPONS` table (kinds gun, missile, decoy), mounts
   (`make_mount(owner, muzzle, loadout, team)`: any node can carry one; `fire`, `refill`, `incoming`), tracer
   rounds (one ray at firing says where they stop on the world), homing missiles with smoke trails, flares that
   steal missiles, sparks, explosions and falling wreckage. Pools: one MultiMesh each (rounds through
   `shaders/vfx_streak.gdshader`, lights through vfx_glow, smoke through vfx_puff, missiles and wreckage
   through `world.mat`), written as whole buffers once a tick. Hits come from combat.gd's `targets` list only.
-- `scripts/combat.gd` - `world.combat`: the player's airframe per aircraft (hull, shield, mount; recipe `armour`,
+- `scripts/combat.gd` - `world.combat`: the player's airframe per aircraft (hull saved in `Game.hulls` by name via `_note`, shield, mount; recipe `armour`,
   `weapons`, `muzzle`), target pick and cycle, missile lock, lead point and pad aim assist, damage, the disabled
   fall and tow (fee), rearm/repair on the home pad and upper.gd's pads, `ENCOUNTERS` (contracts: title, brief,
   where, groups of [kind, count], pay, unlock), the JOBS offer, spawning near the marker, win/flee/fail,
@@ -524,7 +542,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/strays.gd` - `world.strays`: the street machines the guns are for, and the pest-control contract. `STRAYS` (gnat,
   magpie, ox: hp, radius, speeds), `PARTS` (meshes), `SITES` (title, brief, where, leash, groups, pay, unlock by
   `Game.pests_won`), `PRACTICE`. One offer at a time like combat.gd (`offer`, `make_offer`, `accept_offer`, beam, `hint`);
-  machines come out within 70 m of the site; the last one down pays (`Game.win_pest`); it lapses overnight. `practice()`
+  machines come out within 70 m of the site; the last one down pays (`Game.win_pest`); it lapses overnight.
+  Each contract machine shot down counts in `Game.pest_down` (saved), and `_release` leaves that many out, so a reload
+  mid-fight does not bring the whole group back. Rounds from the guns on foot (mount `street`) hit only targets marked
+  `street` (these), never an air-combat machine. `practice()`
   is the phone's PRACTICE DRONES row. Own RNG, at most 16 live. combat.gd lists `list` as team-1 targets.
 - `scripts/stray.gd` - one street machine: harmless (no guns, no body), wanders in ray-tested hops inside a leash round its
   home, darts away when hit (`flinch`), neighbours scatter.
@@ -534,14 +555,29 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   ceiling, the airspace edge).
 - `scripts/flight_hud.gd` - the flight display for the outside view (heading tape, speed and
   altitude boxes, status line), and the host for the cockpit layer.
-- `scripts/cockpit.gd` - the cockpit view as pixel art at 320 x 240, in its own low-resolution
-  viewport: geodesic canopy frame and dashboard painted once into a texture, then the moving parts each
-  frame (green head-up display, radar CRT, status CRT, attitude ball, four gauges, warning
-  lamps). Text uses its own 3 x 5 pixel font. Keep it chunky: whole pixels only, no smooth
-  lines or scalable fonts.
+- `scripts/cockpit3d.gd` - the aircraft cockpit as a 3D model (30 Nov 2026, like the road cars' cabins; built by car.gd for
+  every flyer in place of the old box dash, whose screen texture is still painted and dropped so the world RNG stays in
+  step): a suede glareshield with a raised hood, an instrument panel leaning back 20 degrees with three live screens in
+  bezels (radar, centre instruments, craft status; the screens' middles about 28 degrees under the line of sight, 0.6 m
+  out), soft keys, side consoles with buttons, a throttle lever and switches, and the geodesic canopy frame as real
+  struts and joints on a dome round the eye (`_ray` puts each node where the old flat frame had it on screen). Uses
+  cabin.gd's geometry helpers and textures. Lives in the craft's shell (`car.cockpit3d`); shown only in the cockpit view,
+  and while it is the craft's own body meshes (the shell's MeshInstance3D children) are hidden: the centre screen's
+  panel switches both. No rain is drawn in the seat view (main.gd, as for the cabins).
+- `scripts/cockpit.gd` - the cockpit's flat parts, smooth and at full resolution in the computer's fonts. `part` "hud":
+  the green head-up display on the glass over the whole view (flight_hud.gd hosts it 4:3 and centred; `_hud` is a line over
+  a faint halo; world points go through `_project`, the cockpit camera's unproject mapped onto the layer; the pitch scale
+  follows the camera's fov). `part` "radar" / "centre" / "status": one screen each, drawn into a SubViewport on the 3D panel
+  (cockpit3d.gd), redrawn only while the pilot looks from the seat. Layout stays in the old 320 x 240 design space;
+  `VIEWS` gives each screen's rectangle of it, `_draw` scales that to the viewport (`s`, `origin`), and text is drawn
+  unscaled at its real size (`_text`) so it is sharp. The centre screen has the lamp row (with the missile warning),
+  the craft's name, the attitude ball, four gauges and the status plate.
 - `scripts/vehicles.gd` - the fleet: sixteen recipes, eleven ground vehicles and five aircraft (shape tables, colours, wheels (`rim`,
   `tread`, `flares`), greenhouse (`roof`, `greenhouse`, `rear_louvres`), handling,
-  extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. All vehicles are
+  extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. Speeds (30 Nov 2026, the user found tops underwhelming and wanted more spread; m/s, x3.6 for km/h):
+  LANCE 50, VESPER GT 46, KESTREL 44, BASTION 40, MERIDIAN 34, DUNE RAT 33, RIDGE 30, BRUNT 29, CARRIER 26, PIP 25,
+  LOOP 9 21; hover cars in the air 40-54, on their pods 18-30. Each road car has its own `grip` (26 loose to 34 planted)
+  and `slide`, so the BASTION, DUNE RAT and the work vehicles step out sooner and the LANCE, PIP and VESPER hold on. All vehicles are
   original designs with invented names; do not copy real cars or use real brand names. The last three (ARCLIGHT,
   HALBERD, SCYTHE, parked along the street west of the ward's centre at z = -2.4) are `facet` craft: car.gd builds
   them hard-edged (`_half_ring(..., facet)`: light chamfers, chined sill, shoulder crease, spine; `_canopy_ring`;
@@ -576,8 +612,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   (destinations: FLATS STRAIGHT, PERIMETER LOOP, KNOT SUMP, EAST QUAY; KILN LOOP, KILN SUMP, KILN NIGHT MARKET,
   KILN EAST QUAY; Kiln's decks add their own). The destination list scrolls with the
   focus. The scale bar switches to 500 m when 100 m is under 24 pixels.
-  The CHEATS app is the test kit (`CHEATS` table, `_cheat`): credits, debt, food and energy, deliveries, combat
-  jobs, WARP TO WAYPOINT (`_warp`, to the MAP's waypoint), the saved switches in `Game.cheats` (`ammo` read in
+  The CHEATS app is the test kit (`CHEATS` table, `_cheat`): credits, debt, food and energy, deliveries, UNLOCK ALL
+  JOBS (every combat tier and pest site), WARP TO WAYPOINT (`_warp`, to the MAP's waypoint, at `_clear_spot`: the
+  nearest place round it with a floor and room for him, so never on a drop box; at the controls the vehicle goes too), the saved switches in `Game.cheats` (`ammo` read in
   weapons.gd `fire`, `boost` in flight.gd `_boost`, `armour` in combat.gd `_player_hit` / `_crash`, `needs` in
   game.gd `_process`) and PRACTICE TARGETS (`combat.queue`: machines appear ahead once the player flies above
   `QUEUE_ALT`). Add a cheat: a row in `CHEATS` and a branch in `_cheat`; a switch also needs a `CHEAT_DEFAULTS` entry.
@@ -729,8 +766,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   320x240 chunky grid. In: linear filtering with mipmaps and anisotropy on every texture, the view at window size with
   4x MSAA, thin rain. The old treatment survives only behind switches nobody sets: `retro` in ps1.gdshader and
   post.gdshader, `VFX_RETRO` in vfx_common.gdshaderinc. Where a rule below speaks of hard pixels, nearest filtering,
-  the snap, the swim or the chunky grid, this rule wins. Still pixel art, not yet redone: the cockpit view and flight
-  HUD layer (their own 320x240 viewports). Smooth filtering shows up every low-resolution texture as a blur, so the
+  the snap, the swim or the chunky grid, this rule wins. The cockpit was redone in the clean style on 30 Nov, then as a 3D model (cockpit3d.gd). Smooth filtering shows up every low-resolution texture as a blur, so the
   repaint to 512 px matters more now: interiors (housing finishes, furniture), the ward's walls and the stall kit are
   the worst.
 - Doors people use are doors.gd: a painted leaf (`Doors.leaf("flat" | "lift", trim)`) on the usable body plus
@@ -776,7 +812,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   resolution on top. What keeps it old-school at that size is on fixed grids of its own, which do not follow
   the view: the vertex snap (`snap_res`), and the 320x240 chunky grid for rain, colour dither, scanlines
   (post.gdshader `grid`) and the effects' screen-door dither (`vfx_cell`; smoke and steam puffs use stepped blending instead). A new screen-space effect uses
-  that grid, not FRAGCOORD. The cockpit and flight HUD keep their own 320x240 viewports.
+  that grid, not FRAGCOORD. The cockpit is a 3D model with live screens (cockpit3d.gd, cockpit.gd).
 - Terrain (terrain.gd) is the one exception to "about every 2 m": it uses a 4 m grid, and its
   materials lower `affine` (0.15 to 0.2) so the larger ground triangles do not swim.
 - Ground materials (road, paving, deck tiles) carry `wet` (vfx.gd); a new ground texture should be added to
@@ -808,7 +844,8 @@ Music is in (`scripts/music.gd`, a child of main.gd named Music); sound effects 
 Sound effects (sfx.gd):
 - Files in `audio/sfx/<group>/` (ogg), Kenney's CC0 packs for now (`audio/sfx/SOURCES.md` says where each came from).
   `SOUNDS`: name -> [group, file stems (`name_*` = _000.._004), dB, pitch wander, bus]; a different file each time.
-  `ENGINES`: the loop for the vehicle the player is in (ground, hover, jet), volume and pitch rising with speed.
+  `ENGINES`: the loop for the vehicle the player is in (ground, hover, jet), volume and pitch rising with speed;
+  `ENGINE_VOICE` gives each ground kind its own pitch and level from the one car file (bike high, bus low).
 - It mostly listens, so other scripts need no edits: it polls the screens (phone, computer, title, housing board, tips)
   for open/close sounds, hears menu keys in its own `_input` (it is main's child, so it sees them first), counts the
   player's walked distance for footsteps (concrete outside, wood in the penthouse, carpet in a bought home; a thud on

@@ -366,7 +366,7 @@ func _draw_status() -> void:
 		["RENT", "none, you own it" if Game.owns_home() else "%d cr, charged nightly" % Game.RENT, GREEN if Game.owns_home() else FG],
 		["RANK", "%s   fees x%.2f" % [Game.rank_title(), Game.pay_scale()], CYAN],
 		["DELIVERIES", "%d completed" % Game.deliveries + ("" if next == 0 else "   %d to next rank" % next), FG],
-		["BEST DRIFT", "%d pts" % Game.best_drift, FG],
+		["BEST DRIFT", "%d pts   hover %d pts" % [Game.best_drift, Game.best_hover_drift], FG],
 		["AIR COMBAT", "%d contracts won   %d machines downed" % [Game.sorties_won, Game.kills], FG],
 		["PEST CONTROL", "%d sites cleared   %d strays scrapped" % [Game.pests_won, Game.strays_down], FG],
 		["FLIGHT", "[%s] invert Y: %s     [%s] JET assist: %s" % ["Y" if Game.using_pad else "I", "ON" if Game.invert_y else "OFF",

@@ -120,8 +120,9 @@ const POSE_EASE := 0.12                # s for the gun to come up from low ready
 const RAISED_AFTER_SHOT := 0.6         # s the gun stays up after a shot without aiming
 ## Body clips under the posed arms (hero.scn, tools/import_anims.gd): one set for one-handed guns ("pistol_"),
 ## one for two-handed ("rifle_"). Draw and holster play the stretch of a clip where the hand travels, squeezed
-## into SHIFT_TIME; the arms are left to the clip then and the gun is hidden until the hand is back on it.
+## into SHIFT_TIME; the arms are left to the clip then and the gun rides in the hand (see `_pose`).
 const SHIFT_TIME := 0.6
+const SHIFT_GRAB := 0.35   # share of a draw before the hand has the gun (and of a holster after it lets go)
 const SHIFTS := {   # kind -> draw / holster: [clip, from s, to s] (to < from plays it backwards)
 	"pistol": {"draw": ["pistol_draw", 1.2, 2.1], "holster": ["pistol_draw", 2.1, 1.2]},
 	"rifle": {"draw": ["rifle_draw", 0.3, 1.8], "holster": ["rifle_holster", 0.3, 2.1]},
@@ -326,6 +327,7 @@ func draw() -> bool:
 		for id in GUNS:
 			loadout[id] = int(GUNS[id]["mag"])   # every gun keeps its own magazine
 		mount = w.combat.weapons.make_mount(p, muzzle_local, loadout, 0)
+		mount.street = true   # an air-combat machine flying low over the street is not his to shoot
 	drawn = true
 	raise = 0.0
 	_placed = false
@@ -523,8 +525,20 @@ func _pose(hero) -> void:
 		_pose_first(hero, id)
 		return
 	if shift > 0.0:
-		_gun.visible = false   # the hand is on its way: the arms are the clip's
-		_placed = false
+		# The arms are the clip's. The gun rides in the right hand once it has reached the holster (drawing)
+		# and until it is back there (putting away), barrel along the forearm.
+		var t := 1.0 - shift / SHIFT_TIME
+		if (t < SHIFT_GRAB) if shift_kind == "draw" else (t > 1.0 - SHIFT_GRAB):
+			_gun.visible = false
+			_placed = false
+			return
+		var sk: Skeleton3D = hero.skeleton
+		var chain: Array = hero.arms["Right"]
+		var elbow: Vector3 = sk.global_transform * sk.get_bone_global_pose(chain[1]).origin
+		var hand: Vector3 = sk.global_transform * sk.get_bone_global_pose(chain[2]).origin
+		var fore := (hand - elbow).normalized()
+		var up: Vector3 = p.global_transform.basis.z if absf(fore.y) > 0.95 else Vector3.UP
+		_show(id, Transform3D(Basis.looking_at(fore, up), hand + fore * HAND))
 		return
 	var frame: Basis = p.global_transform.basis   # he faces where the camera looks
 	var aimed := frame * Basis(Vector3.RIGHT, _gun_pitch())

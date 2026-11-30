@@ -65,7 +65,7 @@ const APPS := [["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOME
 const CHEATS := [
 	["cr1", "+1,000 CR", "do"], ["cr10", "+10,000 CR", "do"], ["debt", "CLEAR DEBT", "do"],
 	["vitals", "FILL FOOD + ENERGY", "do"], ["rank", "+5 DELIVERIES", "do"],
-	["jobs", "UNLOCK COMBAT JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"], ["guns", "ALL GUNS", "do"],
+	["jobs", "UNLOCK ALL JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"], ["guns", "ALL GUNS", "do"],
 	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
 	["perf", "PERF READOUT", "switch"], ["targets", "PRACTICE TARGETS", "targets"]]
@@ -360,12 +360,18 @@ func _cheat(id: String, kind: String) -> void:
 				Game.hunger = 100.0
 				Game.energy = 100.0
 			"rank": Game.deliveries += 5
-			"jobs":
+			"jobs":   # every air-combat tier and every pest-control site
 				if combat != null:
 					for e in combat.ENCOUNTERS:
 						Game.sorties_won = maxi(Game.sorties_won, int(e["unlock"]))
 					if Game.sortie < 0:
 						combat.make_offer()
+				var strays = world.strays if world != null else null
+				if strays != null:
+					for e in strays.SITES:
+						Game.pests_won = maxi(Game.pests_won, int(e["unlock"]))
+					if Game.pest < 0:
+						strays.make_offer()
 			"guns":
 				var owned: Array = Game.guns["owned"]
 				for gun: String in Foot.ORDER:
@@ -411,10 +417,33 @@ func _warp() -> void:
 		car.reset_physics_interpolation()
 		player.global_position = car.global_position
 	else:
-		player.global_position = at + Vector3(0, 1.2, 0)
+		player.global_position = _clear_spot(at) + Vector3(0, 1.2, 0)
 	player.velocity = Vector3.ZERO
 	has_waypoint = false
 	close()
+
+
+## A spot to stand at by `at`: `at` itself if his body fits there, else the nearest one round it (rings of
+## 1.5 to 4.5 m) with a floor up to a metre below it and room for him, so a warp to a drop does not stand
+## him on the drop box. Falls back to `at`.
+func _clear_spot(at: Vector3) -> Vector3:
+	var space := player.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = player.body_shape.shape
+	q.exclude = [player.get_rid()]
+	for r: float in [0.0, 1.5, 2.5, 3.5, 4.5]:
+		for i in (1 if r == 0.0 else 8):
+			var p := at + Vector3(r, 0, 0).rotated(Vector3.UP, TAU * i / 8.0)
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 2.0, 0), p - Vector3(0, 1.5, 0), 1, [player.get_rid()]))
+			# A floor up to a metre below the spot (a drop's position is its box's middle) and never on top of
+			# something standing there.
+			if hit.is_empty() or hit["position"].y > at.y + 0.25 or hit["position"].y < at.y - 1.0:
+				continue
+			p.y = hit["position"].y
+			q.transform = Transform3D(Basis(), p + Vector3(0, 1.25, 0))
+			if space.intersect_shape(q, 1).is_empty():
+				return p
+	return at
 
 
 # --- drawing helpers -----------------------------------------------------------
@@ -713,6 +742,7 @@ func _draw_home() -> void:
 	draw_rect(Rect2(p + Vector2(w / 2.0 - 14, 116.5), Vector2(28, 3)), MAGENTA)
 
 	_t(MONO, p + Vector2(18, 152), "A P P S", 10, CYAN2)
+	_t(MONO, p + Vector2(0, 152), "S L I V E R", 10, Color(MUTE, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, w - 18.0)   # the handset's name
 	var rows := (APPS.size() + 1) / 2
 	var tile_h := 112.0 if rows <= 2 else (78.0 if rows == 3 else (62.0 if rows == 4 else 50.0))   # five rows still clear the footer
 	var row_gap := 12.0 if rows <= 2 else (6.0 if rows <= 4 else 5.0)

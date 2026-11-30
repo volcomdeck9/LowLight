@@ -89,6 +89,7 @@ class Mount:
 	var owner: Node3D          # what carries it
 	var muzzle := Vector3.ZERO # where rounds leave, in the owner's frame (nose along +Z)
 	var team := 0
+	var street := false        # guns carried on foot: their rounds hit only street machines (targets marked "street")
 	var ammo := {}             # weapon name -> rounds left, -1 for no limit
 	var full := {}             # the loadout as issued, for refill
 	var wait := {}             # weapon name -> seconds until it may fire again
@@ -484,7 +485,7 @@ func _fly_shots(delta: float) -> void:
 		var from := s.pos
 		s.pos += s.vel * step
 		s.life -= step
-		var struck := _strike(from, s.pos, s.team)
+		var struck := _strike(from, s.pos, s.team, s.mount.street)
 		if struck >= 0:
 			var t: Dictionary = targets[struck]
 			(t["hit"] as Callable).call(s.damage, s.pos, "gun", s.mount)
@@ -502,12 +503,12 @@ func _fly_shots(delta: float) -> void:
 
 ## Index in `targets` of the first one on another team that the segment a..b passes within
 ## its radius of, or -1.
-func _strike(a: Vector3, b: Vector3, team: int) -> int:
+func _strike(a: Vector3, b: Vector3, team: int, street := false) -> int:
 	var ab := b - a
 	var len2 := ab.length_squared()
 	for k in targets.size():
 		var t: Dictionary = targets[k]
-		if int(t["team"]) == team:
+		if int(t["team"]) == team or (street and not t.get("street", false)):
 			continue
 		var c: Vector3 = _tpos[k]
 		var u := clampf((c - a).dot(ab) / len2, 0.0, 1.0) if len2 > 0.0 else 0.0

@@ -9,7 +9,7 @@ then work your way up from courier to owning homes and a piece of the city.
 1. Street-level and dense. The city has grown from one district to an island and the Heights, but every
    district should be packed and lived-in rather than big and empty.
 2. Money is the game. Every system feeds earning, spending or owing.
-3. The look is the mood: low-poly shapes with hard pixels, neon, fog, rain.
+3. The look is the mood: Shenmue-era shapes with sharp, detailed surfaces, neon, fog, rain.
 
 ## Core loop (first built in v0.1; home has since moved to the Harbour Tower penthouse)
 - Wake at home at 07:00. The computer shows your account. The day runs to 02:00 (about 9.5 real minutes).
@@ -21,9 +21,11 @@ then work your way up from courier to owning homes and a piece of the city.
 - Debt of 200 cr gets you evicted and the run restarts.
 
 ## Also built
-- The look, second pass (in progress): the 3D view is drawn at 960x720 instead of 320x240, so distance reads
-  clearly, and surfaces are being repainted at 256x256 (first: road, paving, three building faces, street
-  ironwork). Shapes stay low-poly; rain, dither and vertex wobble stay chunky.
+- The look, third pass (in progress): a clean picture since 88cc46f (the user's call after the first playtest):
+  no chunky pixels, wobble, dither or scanlines; the 3D view is drawn at 1280x960 on PC with smooth edges (the
+  Steam Deck fills its 1280x800 screen). Surfaces are repainted at up to 512x512 and props may use ~500
+  triangles: every building face, ground floors, interiors and vending machines are done; furniture, street
+  surfaces and walls, stalls and vehicle skins are next. The cockpit view and flight HUD are still pixel art.
 - Ground floors: every building's street-facing bottom storey is dressed as street life (groundfloor.gd): shopfronts,
   noodle bars, boutiques and glass lobbies downtown, clinics and capsule hotels, roller shutters (some half up),
   loading bays at the docks, doors to stairs, with piers, fascia sign bands of invented glyphs, awnings, canopies,
@@ -41,7 +43,7 @@ then work your way up from courier to owning homes and a piece of the city.
   failing or colour-shifting neon signs, blinking beacons and aircraft strobes, holograms (a turning
   figure over the Crown plaza, a glyph banner on the Spire, a koi over a night market, a brand emblem
   over the harbour), searchlights sweeping the clouds, spray behind fast cars, thruster glow and
-  downwash under the hover craft, and a faint CRT finish (scanlines, edge fringe, vignette, a soft
+  downwash under the hover craft, and a faint screen finish (edge fringe, vignette, a soft
   glow when lightning strikes).
 - The Heights: a hilly island across the water to the north-west, reached by a causeway off the
   expressway ring. A seven-leg switchback (seven hairpins, barriers, lamps) climbs from a small
@@ -135,8 +137,8 @@ then work your way up from courier to owning homes and a piece of the city.
 ## Interface
 Reference points for the HUD and tips. Breath of the Wild and Ghost of Tsushima: the control appears at the thing,
 when it can be used, not in a front-loaded tutorial. Death Stranding: tips are logged and can be read again later.
-Signalis: retro-tech panels, but low-resolution text tires the eye, so LOWLIGHT keeps the world pixelated (a
-960 x 720 view with rain and dither on a chunky 320 x 240 grid) and draws text sharp at window resolution. Metal Gear Solid's codec: framed panels and a CRT finish carry the period.
+Signalis: retro-tech panels, but low-resolution text tires the eye, so LOWLIGHT draws text sharp at window
+resolution (the world itself is a clean picture now, not pixel art). Metal Gear Solid's codec: framed panels and a CRT finish carry the period.
 Cyberpunk 2077: angular frames suit the genre, but a HUD that shows everything at once is noise; ours shows one card
 at a time and only when it applies. Xbox accessibility guidance: say what a control does as well as which button.
 A button letter alone is hard to find on a pad, so pad cards also show where the button is. Our own rules: the
@@ -151,7 +153,7 @@ aircraft to the marker, switch to JET, clear the sky. Targets are always machine
 harmlessly on the city and never touch traffic or people. Losing is never game over: the craft is
 disabled, falls, and is towed to the penthouse pad and patched up for a fee, and the contract
 fails. Landing on any pad rearms for free and mends the hull for credits. Feel goals: readable
-fights in a pixelated view (big target boxes, a lead pipper, one clear warning at a time), energy that
+fights at speed (big target boxes, a lead pipper, one clear warning at a time), energy that
 matters lightly (climbs and hard pulls bleed speed, dives build it), enemies that fly by the same
 rules as the player and miss like people do.
 
@@ -230,11 +232,11 @@ the penthouse rent applies until the lease is paid off, and then the night is
 free.
 
 ## Next steps, in order
-1. Finish the 256x256 texture repaint (20 building faces, ward walls, stalls and markets, roofs, vehicles,
-   signs, terrain, interiors).
+1. Finish the 512 repaint and reshaping: furniture, wall screens and posters, street surfaces and walls,
+   stalls and markets, roofs, vehicle skins, signs, terrain.
 2. Sound effects: in (menus, feet, guns, engines, rain, city hum); still to come: tyres, traffic, thunder, room sounds.
 3. Tune by hand: jet controls, combat difficulty, gun feel and aim assist.
-4. Guns, next: machines that fight back, ammo to buy, a gripping hand, tips for guns and pest control.
+4. Guns, next: machines that fight back, ammo to buy, a gripping hand.
 5. Shop interiors and an inventory: buy goods low, sell high between vendors.
 6. A bonus for each owned home; owning a business: buy a stall, stock it, collect income overnight.
 7. NPC dialogue, a debt collector, and a handful of named characters.

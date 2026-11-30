@@ -27,6 +27,7 @@ var hunger := 100.0
 var energy := 100.0
 var deliveries := 0
 var best_drift := 0
+var best_hover_drift := 0   # hover-car drifts (car.gd `_hover_score`), kept apart: they score far higher
 var poker_wins := 0
 var drops := {}
 var cigs := 0                  # cigarettes carried; the smoke control lights one (player.gd)
@@ -76,6 +77,8 @@ var guns := {"owned": [], "held": ""}
 var pest := -1
 var pest_pay := 0
 var pests_won := 0
+var hulls := {}      # aircraft name -> hull left (combat.gd `_note`); missing means undamaged
+var pest_down := 0   # machines of the open pest contract already shot down (a reload does not bring them back)
 var strays_down := 0
 ## Tutorial tips (tips.gd): ids the player has learned (used the control, or read the card long
 ## enough), and whether new tips pop up at all. Saved; kept through an eviction restart.
@@ -93,8 +96,12 @@ func _ready() -> void:
 ## action in prompts. Actions without a "key" are pad-only (the right stick looks around).
 const BINDINGS := {
 	"move_forward": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0], [JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
-	"move_back": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0], [JOY_AXIS_TRIGGER_LEFT, 1.0]]},
+	"move_back": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},   # stick only: LT does not walk backwards (the user's call, 30 Nov)
 	"move_left": {"key": KEY_A, "pad": [[JOY_AXIS_LEFT_X, -1.0]]},
+	# Ground vehicles and HOVER: gas and brake/reverse on the triggers only, so the left stick
+	# just steers (the user's call, 30 Nov). Walking keeps move_forward / move_back.
+	"drive_gas": {"key": KEY_W, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
+	"drive_brake": {"key": KEY_S, "pad": [[JOY_AXIS_TRIGGER_LEFT, 1.0]]},
 	"move_right": {"key": KEY_D, "pad": [[JOY_AXIS_LEFT_X, 1.0]]},
 	"look_up": {"pad": [[JOY_AXIS_RIGHT_Y, -1.0]]},
 	"look_down": {"pad": [[JOY_AXIS_RIGHT_Y, 1.0]]},
@@ -112,29 +119,28 @@ const BINDINGS := {
 	# Anywhere in play. On a pad it is a held Back (main.gd times it; a short press is still the phone).
 	"music_toggle": {"key": KEY_M, "pad": [], "pad_name": "Hold Back"},
 	# Aircraft only. JET mode flies on these (flight.gd); HOVER keeps the driving actions above.
-	"hover_down": {"key": KEY_SHIFT, "pad": [JOY_BUTTON_LEFT_SHOULDER]},   # HOVER mode; L3 is the drift there
-	"hover_drift": {"key": KEY_CTRL, "pad": [JOY_BUTTON_LEFT_STICK]},
-	# JET on a pad is twin-stick (the user's layout, 29 Nov): right stick pitch (and roll), left stick throttle
-	# (forward faster, back slower and airbrake) and yaw, LB/RB roll, RT gun, LT missile.
-	"fly_pitch_down": {"key": KEY_W, "pad": [[JOY_AXIS_RIGHT_Y, -1.0]]},
-	"fly_pitch_up": {"key": KEY_S, "pad": [[JOY_AXIS_RIGHT_Y, 1.0]]},
+	"hover_down": {"key": KEY_SHIFT, "pad": [JOY_BUTTON_LEFT_SHOULDER]},   # HOVER mode
+	"hover_up": {"key": KEY_SPACE, "pad": [JOY_BUTTON_A]},   # HOVER mode: lift off and climb (RB is the drift there)
+	# HOVER mode, on the ground or in the air: RB (the user's call, 30 Nov), L3 kept for those who learned it.
+	"hover_drift": {"key": KEY_CTRL, "location": KEY_LOCATION_LEFT, "pad": [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_STICK]},   # Left Ctrl only
+	# JET: the layout from before the twin-stick trial (the user asked for it back, 30 Nov): left stick pitch and
+	# roll, RT faster, LT slower and airbrake, LB/RB yaw, right stick looks round. Weapons on B / X as in HOVER.
+	"fly_pitch_down": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0]]},
+	"fly_pitch_up": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},
 	# The paddles are the Steam Deck's back grips (SDL order: R4, L4, R5, L5), seen only with Steam Input off.
-	"fly_roll_left": {"key": KEY_A, "pad": [JOY_BUTTON_LEFT_SHOULDER, [JOY_AXIS_RIGHT_X, -1.0], JOY_BUTTON_PADDLE2]},
-	"fly_roll_right": {"key": KEY_D, "pad": [JOY_BUTTON_RIGHT_SHOULDER, [JOY_AXIS_RIGHT_X, 1.0], JOY_BUTTON_PADDLE1]},
-	"fly_yaw_left": {"key": KEY_Q, "pad": [[JOY_AXIS_LEFT_X, -1.0], JOY_BUTTON_PADDLE4]},
-	"fly_yaw_right": {"key": KEY_E, "pad": [[JOY_AXIS_LEFT_X, 1.0], JOY_BUTTON_PADDLE3]},
-	"fly_throttle": {"key": KEY_SHIFT, "pad": [[JOY_AXIS_LEFT_Y, -1.0]]},
-	"fly_brake": {"key": KEY_CTRL, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},
+	"fly_roll_left": {"key": KEY_A, "pad": [[JOY_AXIS_LEFT_X, -1.0], JOY_BUTTON_PADDLE2]},
+	"fly_roll_right": {"key": KEY_D, "pad": [[JOY_AXIS_LEFT_X, 1.0], JOY_BUTTON_PADDLE1]},
+	"fly_yaw_left": {"key": KEY_Q, "pad": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_PADDLE4]},
+	"fly_yaw_right": {"key": KEY_E, "pad": [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_PADDLE3]},
+	"fly_throttle": {"key": KEY_SHIFT, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
+	"fly_brake": {"key": KEY_CTRL, "pad": [[JOY_AXIS_TRIGGER_LEFT, 1.0]]},
 	"fly_boost": {"key": KEY_SPACE, "pad": [JOY_BUTTON_A, JOY_BUTTON_LEFT_STICK]},
 	"fly_mode": {"key": KEY_F, "pad": [JOY_BUTTON_RIGHT_STICK]},
 	# Weapons (combat.gd), in either mode while airborne. "mouse" adds a mouse button.
 	"fire_gun": {"key": KEY_J, "mouse": MOUSE_BUTTON_LEFT, "pad": [JOY_BUTTON_B]},
 	"fire_missile": {"key": KEY_K, "mouse": MOUSE_BUTTON_RIGHT, "pad": [JOY_BUTTON_X]},
-	# The same weapons in JET mode, where the triggers are free (in HOVER they are the thrust). combat.gd reads both.
-	"jet_gun": {"key": KEY_J, "mouse": MOUSE_BUTTON_LEFT, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
-	"jet_missile": {"key": KEY_K, "mouse": MOUSE_BUTTON_RIGHT, "pad": [[JOY_AXIS_TRIGGER_LEFT, 1.0]]},
 	"flares": {"key": KEY_X, "pad": [JOY_BUTTON_DPAD_DOWN]},
-	"next_target": {"key": KEY_R, "pad": [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]},
+	"next_target": {"key": KEY_R, "pad": [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT], "pad_name": "D-pad L/R"},
 	# Guns on foot (foot.gd). While a gun is out the triggers shoot and aim, so walking reads
 	# the stick-only "walk_" actions instead of move_forward / move_back.
 	"gun_draw": {"key": KEY_Q, "pad": [JOY_BUTTON_DPAD_LEFT]},   # D-pad down is the cigarette
@@ -150,7 +156,7 @@ const BUTTON_NAMES := {
 	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
 	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_LEFT_STICK: "L-stick click",
 	JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start",
-	JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_RIGHT: "D-pad L/R", JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_RIGHT_STICK: "R-stick click",
+	JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_RIGHT: "D-pad right", JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_RIGHT_STICK: "R-stick click",
 	JOY_BUTTON_PADDLE1: "R4", JOY_BUTTON_PADDLE2: "L4", JOY_BUTTON_PADDLE3: "R5", JOY_BUTTON_PADDLE4: "L5",
 }
 const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB"}
@@ -181,6 +187,7 @@ func _setup_input() -> void:
 		if binding.has("key"):
 			var ev := InputEventKey.new()
 			ev.physical_keycode = binding["key"]
+			ev.location = binding.get("location", KEY_LOCATION_UNSPECIFIED)
 			InputMap.action_add_event(action, ev)
 		if binding.has("mouse"):
 			var click := InputEventMouseButton.new()
@@ -383,6 +390,7 @@ func sleep(passed_out := false) -> void:
 	sortie_pay = 0
 	pest = -1
 	pest_pay = 0
+	pest_down = 0
 
 	var due := -1
 	var tree := Engine.get_main_loop() as SceneTree
@@ -426,6 +434,7 @@ func reset_game() -> void:
 	energy = 100.0
 	deliveries = 0
 	best_drift = 0
+	best_hover_drift = 0
 	poker_wins = 0
 	drops = {}
 	comfort_hunger = 1.0
@@ -442,9 +451,11 @@ func reset_game() -> void:
 	guns = {"owned": [], "held": ""}
 	pest = -1
 	pest_pay = 0
+	pest_down = 0
 	pests_won = 0
 	strays_down = 0
 	housing = {"owned": [], "home": "", "layouts": {}}
+	hulls = {}
 
 
 # --- air combat -----------------------------------------------------------------------
@@ -500,6 +511,7 @@ func hold_gun(id: String) -> bool:
 func take_pest(index: int, pay: int) -> void:
 	pest = index
 	pest_pay = pay
+	pest_down = 0
 	save_game()
 
 
@@ -509,6 +521,7 @@ func win_pest() -> void:
 	message.emit("Site clear. Contract paid. +%d cr" % pest_pay)
 	pest = -1
 	pest_pay = 0
+	pest_down = 0
 	save_game()
 
 
@@ -533,9 +546,9 @@ func save_game() -> void:
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
-		"best_drift": best_drift, "poker_wins": poker_wins, "drops": drops,
+		"best_drift": best_drift, "best_hover_drift": best_hover_drift, "poker_wins": poker_wins, "drops": drops,
 		"housing": housing, "audio": audio, "music_on": music_on, "lighting_high": lighting_high, "cheats": cheats, "cigs": cigs,
-		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pests_won": pests_won, "strays_down": strays_down,
+		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pest_down": pest_down, "hulls": hulls, "pests_won": pests_won, "strays_down": strays_down,
 		"tips": tips, "tips_on": tips_on,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -567,6 +580,7 @@ func load_game() -> void:
 	invert_y = bool(data.get("invert_y", invert_y))
 	flight_assist = bool(data.get("flight_assist", flight_assist))
 	best_drift = int(data.get("best_drift", best_drift))
+	best_hover_drift = int(data.get("best_hover_drift", best_hover_drift))
 	poker_wins = int(data.get("poker_wins", poker_wins))
 	cigs = maxi(0, int(data.get("cigs", cigs)))
 	var raw_drops = data.get("drops", {})
@@ -592,6 +606,8 @@ func load_game() -> void:
 		guns = {"owned": owned, "held": held if owned.has(held) else ""}
 	pest = int(data.get("pest", pest))
 	pest_pay = int(data.get("pest_pay", pest_pay))
+	pest_down = int(data.get("pest_down", 0))
+	hulls = data.get("hulls", {}) if data.get("hulls", {}) is Dictionary else {}
 	pests_won = int(data.get("pests_won", pests_won))
 	strays_down = int(data.get("strays_down", strays_down))
 	var learned = data.get("tips", {})

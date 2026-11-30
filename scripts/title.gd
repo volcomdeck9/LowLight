@@ -1,6 +1,7 @@
 extends Control
 ## The title screen: shown over the live city at start (and from the phone's SETTINGS app,
-## QUIT TO TITLE). CONTINUE, SETTINGS (settings.gd, the same rows as the phone) and QUIT.
+## QUIT TO TITLE). CONTINUE, NEW GAME (asks twice, then resets the save and reloads), SETTINGS
+## (settings.gd, the same rows as the phone) and QUIT.
 ## Game time is paused while it is up and music.gd plays the menu track. Keys arrive from
 ## main.gd, pads already turned into keys (D-pad/stick W A S D, A Enter, B Esc, Start Enter).
 ## Skipped when a LOWLIGHT_SHOT picture is being taken or the game runs headless (tests);
@@ -19,10 +20,13 @@ const CYAN_BG := Color("0e2f38")
 const MAGENTA := Color("ff3d9a")
 const AMBER := Color("f2b441")
 const PANEL := Color("0b1020")
-const MAIN := [["continue", "CONTINUE"], ["settings", "SETTINGS"], ["quit", "QUIT"]]
+const MAIN := [["continue", "CONTINUE"], ["new", "NEW GAME"], ["settings", "SETTINGS"], ["quit", "QUIT"]]
+const NEW_ARMED := "START OVER? AGAIN"   # NEW GAME asks once before it wipes the save
 const ROW_H := 54.0
 
+static var skip_once := false   # set by NEW GAME so the reloaded game starts straight in
 var page := "main"      # "main" or "settings"
+var armed := false      # NEW GAME pressed once
 var pick := 0
 var row := 0            # selected settings row (the last is BACK)
 var build_id := ""
@@ -36,6 +40,10 @@ func _ready() -> void:
 
 
 static func wanted() -> bool:
+	if skip_once:   # just started over from NEW GAME
+		skip_once = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return false
 	if OS.get_environment("LOWLIGHT_TITLE") != "":
 		return true
 	return OS.get_environment("LOWLIGHT_SHOT") == "" and DisplayServer.get_name() != "headless"
@@ -44,6 +52,7 @@ static func wanted() -> bool:
 func open() -> void:
 	page = "main"
 	pick = 0
+	armed = false
 	visible = true
 	Game.paused = true
 	queue_redraw()
@@ -72,6 +81,8 @@ func handle_input(event: InputEvent) -> void:
 	var use := key == KEY_E or key == KEY_ENTER or key == KEY_KP_ENTER or key == KEY_SPACE
 	var back := key == KEY_ESCAPE or key == KEY_TAB
 	if page == "main":
+		if up or down:
+			armed = false
 		if up:
 			pick = (pick + MAIN.size() - 1) % MAIN.size()
 		elif down:
@@ -79,6 +90,17 @@ func handle_input(event: InputEvent) -> void:
 		elif use:
 			match str(MAIN[pick][0]):
 				"continue": close()
+				"new":
+					if not armed:
+						armed = true
+					else:
+						# Day 1 again: credits, lease, homes, guns and jobs reset; settings, cheats and learned
+						# tips are kept. The scene is rebuilt so the world and the player start fresh.
+						Game.reset_game()
+						Game.save_game()
+						skip_once = true
+						Game.paused = false
+						get_tree().reload_current_scene()
 				"settings":
 					page = "settings"
 					row = 0
@@ -166,7 +188,7 @@ func _draw_main(at: Vector2) -> void:
 				draw_rect(Rect2(r.end.x - 26, r.position.y + 16, 10, 12), CYAN)
 		else:
 			draw_line(Vector2(r.position.x + 8, r.end.y + 4), Vector2(r.end.x - 60, r.end.y + 4), LINE)
-		var label: String = MAIN[i][1]
+		var label: String = NEW_ARMED if armed and str(MAIN[i][0]) == "new" else MAIN[i][1]
 		_t(HEAD, r.position + Vector2(20, 31), label, 24, FG if chosen else Color(FG, 0.7))
 		_t(MONO, r.position + Vector2(-22, 29), "%02d" % (i + 1), 11, MAGENTA if chosen else LINE2)
 

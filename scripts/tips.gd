@@ -104,6 +104,18 @@ const TIPS := [
 	{"id": "cigs", "tag": "NEEDS", "title": "Cigarettes",
 		"body": "Machines in the ward, the tower lobby and the markets sell packs. Smoke one on foot.",
 		"rows": [[["interact"], "buy a pack"], [["smoke"], "light up / put out"]], "done": ["interact", "smoke"]},
+	{"id": "gun", "tag": "ARMS", "title": "Carrying a gun",
+		"body": "Guns come from the phone's ARMS app. Draw one outdoors; it only hurts machines.",
+		"rows": [[["gun_draw"], "draw / holster"], [["gun_next"], "next gun"]],
+		"done": ["gun_draw", "gun_next"], "delay": 2.0},
+	{"id": "shoot", "tag": "ARMS", "title": "Shooting",
+		"body": "Aim to steady the shot and zoom in. Rounds spark off anything that is not a machine.",
+		"rows": [[["gun_aim"], "aim"], [["gun_fire"], "fire"], [["gun_reload"], "reload"]],
+		"done": ["gun_fire", "gun_aim", "gun_reload"], "after": "gun"},
+	{"id": "pest", "tag": "JOBS", "title": "Pest control",
+		"body": "Feral drones nest at the site on your phone's MAP. Clear them all on foot before the night is out.",
+		"rows": [[["phone"], "phone: MAP"], [["gun_draw"], "draw a gun"], [["gun_fire"], "fire"]],
+		"done": ["gun_fire"], "delay": 1.0},
 	{"id": "computer", "tag": "HOME", "title": "The home deck",
 		"body": "Your lease and stats, contracts to choose from, poker for credits, homes for sale.",
 		"rows": [[["interact"], "sit down"]], "done": ["interact"]},
@@ -115,9 +127,9 @@ const TIPS := [
 		"rows": [[["interact"], "get in"], [["phone"], "garage"]], "done": ["interact"]},
 	{"id": "drive", "tag": "DRIVING", "title": "Behind the wheel",
 		"body": "Cars keep their momentum. Hills slow them; open ground slows them more.",
-		"rows": [[["move_left", "move_right"], "steer"], [["move_forward"], "gas"], [["move_back"], "brake"],
+		"rows": [[["move_left", "move_right"], "steer"], [["drive_gas"], "gas"], [["drive_brake"], "brake"],
 			[["camera"], "view"], [["interact"], "get out"]],
-		"done": ["move_forward"], "delay": 0.5},
+		"done": ["drive_gas"], "delay": 0.5},
 	{"id": "drift", "tag": "DRIVING", "title": "Drifting",
 		"body": "Throw the car into a bend on the handbrake and hold the slide. Long slides score.",
 		"rows": [[["jump"], "handbrake"], [["move_left", "move_right"], "catch the slide"]],
@@ -127,33 +139,32 @@ const TIPS := [
 		"rows": [[["interact"], "board"]], "done": ["interact"]},
 	{"id": "hover", "tag": "HOVER", "title": "Lifting off",
 		"body": "Hover flight: climb, thrust and turn like a car in the air. Land and stop to get out.",
-		"rows": [[["jump"], "up"], [["hover_down"], "down"], [["move_forward", "move_back"], "thrust"],
+		"rows": [[["hover_up"], "up"], [["hover_down"], "down"], [["drive_gas", "drive_brake"], "thrust"],
 			[["move_left", "move_right"], "turn"], [["camera"], "cockpit"]],
-		"done": ["jump"], "delay": 0.5},
-	{"id": "hover_drift", "tag": "HOVER", "title": "Hover drift",
+		"done": ["hover_up"], "delay": 0.5},
+	{"id": "hover_drift2", "tag": "HOVER", "title": "Hover drift",
 		"body": "Hold at speed: the nose swings round while the car slides on. Long slides score.",
 		"rows": [[["hover_drift"], "hold: drift"], [["move_left", "move_right"], "swing the nose"]],
 		"done": ["hover_drift"], "after": "hover", "delay": 1.0},
 	{"id": "airborne", "tag": "HOVER", "title": "Jet mode",
 		"body": "In the air, switch to JET for fast flight: bank and pull like a fighter.",
 		"rows": [[["fly_mode"], "jet / hover"]], "done": ["fly_mode"], "after": "hover", "delay": 2.0},
-	{"id": "jet2", "tag": "JET", "title": "Flying fast",
+	{"id": "jet3", "tag": "JET", "title": "Flying fast",
 		"body": "Speed comes from the throttle; climbs bleed it, dives build it. Too slow and it stalls.",
-		"rows": [[["fly_pitch_down", "fly_pitch_up"], "pitch"], [["fly_throttle", "fly_brake"], "faster / slower"],
-			[["fly_roll_left", "fly_roll_right"], "roll"], [["fly_yaw_left", "fly_yaw_right"], "yaw"],
+		"rows": [[["fly_pitch_down", "fly_pitch_up", "fly_roll_left", "fly_roll_right"], "pitch and roll"],
+			[["fly_yaw_left", "fly_yaw_right"], "yaw"], [["fly_throttle"], "faster"], [["fly_brake"], "slower"],
 			[["fly_boost"], "boost"]],
-		"done": ["fly_boost", "fly_throttle", "fly_roll_left", "fly_roll_right"], "delay": 0.8},
+		"done": ["fly_boost", "fly_throttle"], "delay": 0.8},
 	{"id": "deck_grips", "tag": "JET", "title": "Back grips",
-		"body": "The grips behind the Deck roll and yaw too, so your thumbs can stay on the sticks.",
+		"body": "The grips behind the Deck roll and yaw, so the left stick can stay on pitch.",
 		"rows": [[[{"key": "fly_roll_left", "pad": JOY_BUTTON_PADDLE2}, {"key": "fly_roll_right", "pad": JOY_BUTTON_PADDLE1}], "roll"],
 			[[{"key": "fly_yaw_left", "pad": JOY_BUTTON_PADDLE4}, {"key": "fly_yaw_right", "pad": JOY_BUTTON_PADDLE3}], "yaw"]],
-		"done": ["fly_roll_left", "fly_roll_right", "fly_yaw_left", "fly_yaw_right"], "after": "jet2"},
-	{"id": "weapons2", "tag": "COMBAT", "title": "Weapons",
+		"done": ["fly_roll_left", "fly_roll_right", "fly_yaw_left", "fly_yaw_right"], "after": "jet3"},
+	{"id": "weapons3", "tag": "COMBAT", "title": "Weapons",
 		"body": "Only machines can be hit. Lead the target with the pipper; flares pull missiles off you.",
-		"rows": [[["fire_gun"], "gun"], [["fire_missile"], "missile"],
-			[[{"key": "fire_gun", "pad": "jet_gun"}, {"key": "fire_missile", "pad": "jet_missile"}], "the same in JET"],
-			[["flares"], "flares"], [["next_target"], "next target"]],
-		"done": ["fire_gun", "fire_missile", "jet_gun", "jet_missile"]},
+		"rows": [[["fire_gun"], "gun"], [["fire_missile"], "missile"], [["flares"], "flares"],
+			[["next_target"], "next target"]],
+		"done": ["fire_gun", "fire_missile"]},
 	{"id": "home_door", "tag": "HOMES", "title": "Homes for sale",
 		"body": "Look around inside before you buy. A home you own can be where you wake.",
 		"rows": [[["interact"], "view or enter"]], "done": ["interact"]},
@@ -245,18 +256,26 @@ func _wanted() -> Array:
 			want.append("hungry")
 		if Game.has_parcel:
 			want.append("parcel")
+		var foot = main.world.get("foot")
+		if foot != null and not bool(player.get_meta("seated", false)):
+			if Game.pest >= 0:
+				want.append("pest")
+			if foot.drawn:
+				want.append("shoot")
+			elif not (Game.guns["owned"] as Array).is_empty() and not main.world.indoors(player.global_position):
+				want.append("gun")
 		if not bool(player.get_meta("seated", false)):
 			want.append_array(["move", "run_jump", "free_look", "phone"])
 		return want
 	if car.flyer:
 		if car.jet.mode == "hover" and car.kmh() > 35:
-			want.append("hover_drift")
+			want.append("hover_drift2")
 		if car.is_on_floor():
 			want.append("hover")
 		else:
 			if main.world.combat != null and (main.world.combat.live or Game.sortie >= 0):
-				want.append("weapons2")
-			want.append("jet2" if car.jet.mode == "jet" else "airborne")
+				want.append("weapons3")
+			want.append("jet3" if car.jet.mode == "jet" else "airborne")
 			if car.jet.mode == "jet" and Game.deck_grips():
 				want.append("deck_grips")
 	else:
@@ -316,6 +335,8 @@ func _process(delta: float) -> void:
 				replaying -= delta
 				if replaying <= 0.0:
 					state = "out"
+			elif learned(current):
+				state = "out"   # learned some other way while it was up (the TIPS app, another card)
 			else:
 				away = 0.0 if want.has(current) else away + delta
 				if _used(current) or read >= READ_TIME:
@@ -337,6 +358,15 @@ func _process(delta: float) -> void:
 	visible = current != ""
 	if visible:
 		queue_redraw()
+
+
+## Whether a D-pad arm is one of the named controls ("D-pad L/R" lights both side arms).
+static func _dpad_lit(arm: Vector2, names) -> bool:   # an Array or a Dictionary of names
+	match arm:
+		Vector2.UP: return names.has("D-pad up")
+		Vector2.DOWN: return names.has("D-pad down")
+		Vector2.LEFT: return names.has("D-pad left") or names.has("D-pad L/R")
+		_: return names.has("D-pad right") or names.has("D-pad L/R")
 
 
 func _used(id: String) -> bool:
@@ -552,11 +582,10 @@ func _glyph(at: Vector2, name: String, colour: Color) -> float:
 			var label := name.substr(0, 1) + ("3" if name.ends_with("click") else "")
 			_t(MONO, Vector2(at.x, mid + 4.0), label, 10, colour, HORIZONTAL_ALIGNMENT_CENTER, 22.0)
 			return 22.0
-		"D-pad up", "D-pad down", "D-pad L/R":
+		"D-pad up", "D-pad down", "D-pad L/R", "D-pad left", "D-pad right":
 			var c := Vector2(at.x + 11.0, mid)
 			for arm: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-				var lit := (arm == Vector2.UP and name == "D-pad up") or (arm == Vector2.DOWN and name == "D-pad down") \
-					or (arm.y == 0.0 and name == "D-pad L/R")
+				var lit := _dpad_lit(arm, [name])
 				var box := Rect2(c + arm * 7.0 - Vector2(3.5, 3.5), Vector2(7, 7))
 				draw_rect(box, colour if lit else CYAN_BG)
 				draw_rect(box, colour, false, 1.0)
@@ -621,8 +650,7 @@ func _pad_map(r: Rect2, t: Dictionary, done: bool) -> void:
 	stick.call(p.call(76, 52), ["R-stick", "R-stick click"])
 	var dc: Vector2 = p.call(44, 52)
 	for arm: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		var on := (arm == Vector2.UP and lit.has("D-pad up")) or (arm == Vector2.DOWN and lit.has("D-pad down")) \
-			or (arm.y == 0.0 and lit.has("D-pad L/R"))
+		var on := _dpad_lit(arm, lit)
 		var box := Rect2(dc + arm * 5.0 - Vector2(2.5, 2.5), Vector2(5, 5))
 		if on:
 			draw_rect(box, ink)
@@ -677,6 +705,11 @@ func audit() -> void:
 			problems.append("unknown tip '%s' at %s" % [n.get_meta("tip"), n.get_path()])
 		else:
 			seen[str(n.get_meta("tip"))] = int(seen.get(str(n.get_meta("tip")), 0)) + 1
+	var ids := {}
+	for t: Dictionary in TIPS:
+		if ids.has(t["id"]):
+			problems.append("tip '%s' is listed twice" % t["id"])
+		ids[t["id"]] = true
 	var was := Game.using_pad
 	for pad in [false, true]:
 		Game.using_pad = pad

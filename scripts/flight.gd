@@ -4,9 +4,8 @@ extends RefCounted
 ## disabled and falling, DOWN) this flies the craft and returns true.
 ##
 ## JET is arcade jet-fighter flight: the craft always flies along its nose at a speed the
-## throttle sets (cruise with it released, `max` with it forward, `min` with it back), with a
-## boost on a short tank. Stick or keys pitch and roll (which control does what is in Game.BINDINGS: on a pad
-## the right stick pitches, the left is the throttle, LB/RB roll); banking and pulling turns. A mild
+## triggers set (cruise with them released, `max` with RT held, `min` with LT held), with a
+## boost on a short tank. The left stick rolls and pitches (Game.BINDINGS); banking and pulling turns. A mild
 ## auto-coordination turns the craft a little with bank alone, and with `Game.flight_assist`
 ## the roll eases back to wings-level once the stick is let go. Climbs, hard pulls and the
 ## airbrake bleed speed, dives build it; below `min` the nose drops and the controls soften.
@@ -347,7 +346,9 @@ func _yaw_of(b: Basis) -> float:
 
 
 func _camera(delta: float) -> void:
-	var look_in := Vector2.ZERO     # no free look in JET: the right stick is the pitch (twin-stick layout)
+	var look_in := Vector2.ZERO
+	if car.driver != null:
+		look_in = Vector2(Input.get_axis("look_left", "look_right"), Input.get_axis("look_down", "look_up"))
 	look = look.lerp(Vector2(-look_in.x * LOOK_YAW, look_in.y * LOOK_PITCH), 1.0 - exp(-LOOK_EASE * delta))
 	if car.in_cockpit:
 		car.cockpit_cam.rotation = Vector3(look.y, PI + look.x, 0.0)
