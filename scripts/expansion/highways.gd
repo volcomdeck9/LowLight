@@ -106,6 +106,94 @@ static func routes() -> Array:
 	]
 
 
+## Piece 2 (Kiln Stack, to the north). Kiln's portals give the heading a street leaves the district along, so these
+## routes arrive the opposite way (`_into`): their last spans lie on the portal street's line, ending at the portal.
+## Each 3+3 highway narrows to KILN_STREET over its last NARROW_LEN (the third lanes end), so it meets the deck street
+## flush, edge to edge.
+const KILN_STREET := Plan.KILN_STREET
+const NARROW_LEN := 30.0
+# Where a diverge's run ends, its centre line is already heading out from the route it leaves by atan(half the width
+# / taper) (12 degrees for the north bridge, 15.5 for the kiln link): each bend starts on that heading, so it meets
+# the run without a kink.
+const NB_C := Vector2(-63.34, -408.42)      # the north bridge's left sweep off the ring (radius NB_R, 78.2 to 18 degrees)
+const NB_R := 146.55
+const NB_A0 := 78.23
+const LINK_START := Vector3(572.65, NAN, -157.0)   # the kiln link: where its run beside the spur ends; 156 m straight on
+const LINK_C := Vector2(303.67, -254.72)    # ... then a left bend of LINK_R (-13.1 to -72 degrees) over the water
+const LINK_R := 239.76
+const LINK_A0 := -13.12
+const CW_C1 := Vector2(520.0, -345.15)      # the causeway: a left bend of 80 m out of the bridgehead (0 to -114 degrees) ...
+const CW_C2 := Vector2(454.92, -491.31)     # ... and a right bend of 80 m (66 to 108) onto the line of Kiln's street
+const CW_R := 80.0
+const CW_TOP := 2.0          # the causeway's deck over the water (the sea is at -0.45)
+const CW_WALL := -338.0      # z of the Saltflats' seawall where the causeway leaves it
+
+
+static func kiln_routes() -> Array:
+	var south: Array = Plan.portal("kiln mid south")
+	var east: Array = Plan.portal("kiln mid east")
+	var ground: Array = Plan.portal("kiln ground east")
+	var hw_w := [HW, KILN_STREET, KILN_STREET]
+	var nb_arc := _arc(NB_C, NB_R, NB_A0, 18.0, 12.0)
+	var link_arc := _arc(LINK_C, LINK_R, LINK_A0, -72.0, 9.0)
+	var link_pts := [LINK_START, LINK_START.lerp(link_arc[0], 0.5)] + link_arc
+	var cw_arcs := _arc(CW_C1, CW_R, 0.0, -114.0, 12.0) + _arc(CW_C2, CW_R, 66.0, 108.0, 10.5).slice(1)
+	cw_arcs[0].y = FOOT        # level under the street until the bend starts, 7 m past the wall
+	for i in range(2, cw_arcs.size()):
+		cw_arcs[i].y = CW_TOP
+	return [
+		{
+			"name": "north bridge", "width": HW, "lanes": Plan.HW_LANES, "lane_w": 3.5, "median": 1.0,
+			"diverge": "ring", "taper": 60.0, "grade": true, "bank": 6.0, "flat_ends": [false, true],
+			"pylons": 30.0, "lamps": 30.0, "light": "cool", "neon": 1,
+			# Off the ring's north side going east, a left sweep of 147 m round to the deck street's line, level at 14.
+			"points": [Vector3(nb_arc[0].x, MID, nb_arc[0].z)] + nb_arc.slice(1) + _into(south),
+			"widths": _widths(nb_arc.size(), hw_w),
+		},
+		{
+			"name": "kiln link", "width": HW, "lanes": Plan.HW_LANES, "lane_w": 3.5, "median": 1.0,
+			"diverge": "north spur stub", "taper": 45.0, "grade": true, "bank": 6.0, "flat_ends": [false, true],
+			"pylons": 30.0, "lamps": 30.0, "light": "cool", "neon": 3,
+			# Off the spur's west side going north (just past where the knot flyover joins it), straight on north-north-
+			# west over the Saltflats' north-west corner, then a long left bend of 240 m over the water and the
+			# causeway onto Kiln's deck street v = 0. It leaves the spur at about 11 m and climbs back to 14.
+			"points": link_pts + _into(east),
+			"widths": _widths(link_pts.size(), hw_w),
+		},
+		{
+			"name": "kiln causeway", "width": 14.0, "lanes": 4, "lane_w": 3.4, "median": 0.4,
+			"grade": true, "bank": 4.0, "flat_ends": [true, true], "vcurve": 30.0,
+			"pylons": 0.0, "lamps": 30.0, "light": "warm", "neon": 2,
+			# From the Saltflats' x = 600 street (under its surface) out through the seawall, a left bend of 80 m and a
+			# right one back onto the line of Kiln's ground street v = 48, low over the water, down to the shore.
+			"points": [Vector3(600, FOOT, CW_WALL + 20.0), Vector3(600, FOOT, CW_WALL)] + cw_arcs + _into(ground, true),
+		},
+	]
+
+
+## The last control points of a route arriving at a Kiln portal, after the bend that brings it onto the portal
+## street's line: (for a highway) where the narrowing starts and ends, and the portal itself. A ground road levels
+## off at FOOT 10 m out.
+static func _into(portal: Array, ground := false) -> Array:
+	var at: Vector3 = portal[1]
+	var h := deg_to_rad(float(portal[2]))
+	var out := Vector3(sin(h), 0.0, -cos(h))          # along the street, away from the district
+	if ground:
+		var foot := Vector3(at.x, FOOT, at.z)
+		return [foot + out * 10.0, foot]
+	var y := at.y
+	return [Vector3(at.x, y, at.z) + out * (NARROW_LEN + 15.0),
+		Vector3(at.x, y, at.z) + out * 15.0, Vector3(at.x, y, at.z)]
+
+
+## Widths per control point: `n` points of full width, then those of `_into`.
+static func _widths(n: int, tail: Array) -> Array:
+	var out: Array = []
+	for i in n:
+		out.append(HW)
+	return out + tail
+
+
 ## Points every `step` degrees round a circle (centre c, radius r) from angle a0 to a1 (degrees; 0 is
 ## +x, 90 is +z), heights left to the profile (NAN).
 static func _arc(c: Vector2, r: float, a0: float, a1: float, step: float) -> Array:
@@ -119,3 +207,5 @@ static func _arc(c: Vector2, r: float, a0: float, a1: float, step: float) -> Arr
 
 ## The routes traffic runs along end to end (traffic.gd): the arterial through-line.
 const THROUGH := ["east bridge", "arterial south stub"]
+## Piece 2's: each its own chain (both start in a diverge, so the first HIDE_START metres stay empty).
+const KILN_THROUGH := [["north bridge"], ["kiln link"]]
