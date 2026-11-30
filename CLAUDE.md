@@ -18,7 +18,7 @@ Aircraft (HALCYON, PETREL, ARCLIGHT, HALBERD, SCYTHE) fly in two modes; R-stick 
 | | pad | keys |
 |---|---|---|
 | HOVER (as before) | L-stick steer, RT/LT thrust, A or RB up, LB down, hold L3 drift | W/S thrust, A/D turn, Space up, Shift down, hold Ctrl drift |
-| JET | L-stick pitch (pull back = nose up) and roll, RT faster, LT slower and airbrake, LB/RB yaw, A or L3 boost, R-stick look | W/S pitch, A/D roll, Q/E yaw, Shift faster, Ctrl slower/airbrake, Space boost |
+| JET (twin-stick, the user's layout) | R-stick pitch (pull back = nose up; sideways also rolls), L-stick forward faster / back slower and airbrake, sideways yaw, LB/RB roll, A or L3 boost, RT gun, LT missile; no free look | W/S pitch, A/D roll, Q/E yaw, Shift faster, Ctrl slower/airbrake, Space boost |
 | weapons (both modes, airborne) | B gun (hold), X missile, D-pad down flares, D-pad left/right next target | LMB or J gun, RMB or K missile, X flares, R next target |
 On foot with a gun (bought on the phone's ARMS app; outdoors only): D-pad left / Q draws and holsters, RT / LMB or J fires,
 LT / RMB or K aims, B / R reloads, D-pad right / F picks the next gun. While a gun is out the triggers no longer walk
@@ -218,7 +218,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
   from cross-section tables, shared neon trim, chase camera. Ground cars keep momentum
   (`vel`) separate from heading; sideways grip drops when the tyres let go (handbrake or a
-  hard throw), which is the drift. Slopes (`_grade_pull`, `_traction`, `_speed_cap`, `_holds`, `_roll`,
+  hard throw), which is the drift. Sliding, the nose's swing (`spin`) has momentum: it grows at once but is
+  slowed or reversed only at SPIN_SHED, and tyres that hook up while it still swings toward the line of travel whip it
+  on (SNAP_KICK for SNAP_TIME: the snapback, which can throw the car into a slide the other way). Gripping, steering is
+  as before. Slopes (`_grade_pull`, `_traction`, `_speed_cap`, `_holds`, `_roll`,
   `_side_slip`): gravity pulls along the floor, the tyres drive up to the recipe's `hill` grade, uphill top
   speed falls, downhill it may run OVERSPEED over, open ground (`off_road`, `_on_open_ground`) slows it by
   `rough`. Jumps: `_keep_or_launch` snaps over small crests and flies (`_air`, ballistic) where the ground
@@ -236,7 +239,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   Speed along the nose set by the triggers (`min`/`cruise`/`max`, `boost` on a tank), rates from the stick,
   auto-coordination (`COORD`), assist roll-to-level (`Game.flight_assist`), energy (`GRAVITY_SHARE`,
   `TURN_BLEED`), stall below `min` * STALL_SHARE, crash over CRASH_SPEED (signal `crashed`, back to HOVER),
-  chase camera with partial roll and free look. Tuning: DEFAULTS, overridden per aircraft by the recipe's "jet".
+  chase camera with partial roll (`_cam_bank`: the tilt eases back to level past 90 degrees, so a full roll does not
+  flip it; free look is gone since the right stick became the pitch). Tuning: DEFAULTS, overridden per aircraft by the recipe's "jet".
 - `scripts/weapons.gd` - every weapon and projectile: the `WEAPONS` table (kinds gun, missile, decoy), mounts
   (`make_mount(owner, muzzle, loadout, team)`: any node can carry one; `fire`, `refill`, `incoming`), tracer
   rounds (one ray at firing says where they stop on the world), homing missiles with smoke trails, flares that

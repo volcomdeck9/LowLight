@@ -110,20 +110,25 @@ const BINDINGS := {
 	# Aircraft only. JET mode flies on these (flight.gd); HOVER keeps the driving actions above.
 	"hover_down": {"key": KEY_SHIFT, "pad": [JOY_BUTTON_LEFT_SHOULDER]},   # HOVER mode; L3 is the drift there
 	"hover_drift": {"key": KEY_CTRL, "pad": [JOY_BUTTON_LEFT_STICK]},
-	"fly_pitch_down": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0]]},
-	"fly_pitch_up": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},
+	# JET on a pad is twin-stick (the user's layout, 29 Nov): right stick pitch (and roll), left stick throttle
+	# (forward faster, back slower and airbrake) and yaw, LB/RB roll, RT gun, LT missile.
+	"fly_pitch_down": {"key": KEY_W, "pad": [[JOY_AXIS_RIGHT_Y, -1.0]]},
+	"fly_pitch_up": {"key": KEY_S, "pad": [[JOY_AXIS_RIGHT_Y, 1.0]]},
 	# The paddles are the Steam Deck's back grips (SDL order: R4, L4, R5, L5), seen only with Steam Input off.
-	"fly_roll_left": {"key": KEY_A, "pad": [[JOY_AXIS_LEFT_X, -1.0], JOY_BUTTON_PADDLE2]},
-	"fly_roll_right": {"key": KEY_D, "pad": [[JOY_AXIS_LEFT_X, 1.0], JOY_BUTTON_PADDLE1]},
-	"fly_yaw_left": {"key": KEY_Q, "pad": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_PADDLE4]},
-	"fly_yaw_right": {"key": KEY_E, "pad": [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_PADDLE3]},
-	"fly_throttle": {"key": KEY_SHIFT, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
-	"fly_brake": {"key": KEY_CTRL, "pad": [[JOY_AXIS_TRIGGER_LEFT, 1.0]]},
+	"fly_roll_left": {"key": KEY_A, "pad": [JOY_BUTTON_LEFT_SHOULDER, [JOY_AXIS_RIGHT_X, -1.0], JOY_BUTTON_PADDLE2]},
+	"fly_roll_right": {"key": KEY_D, "pad": [JOY_BUTTON_RIGHT_SHOULDER, [JOY_AXIS_RIGHT_X, 1.0], JOY_BUTTON_PADDLE1]},
+	"fly_yaw_left": {"key": KEY_Q, "pad": [[JOY_AXIS_LEFT_X, -1.0], JOY_BUTTON_PADDLE4]},
+	"fly_yaw_right": {"key": KEY_E, "pad": [[JOY_AXIS_LEFT_X, 1.0], JOY_BUTTON_PADDLE3]},
+	"fly_throttle": {"key": KEY_SHIFT, "pad": [[JOY_AXIS_LEFT_Y, -1.0]]},
+	"fly_brake": {"key": KEY_CTRL, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},
 	"fly_boost": {"key": KEY_SPACE, "pad": [JOY_BUTTON_A, JOY_BUTTON_LEFT_STICK]},
 	"fly_mode": {"key": KEY_F, "pad": [JOY_BUTTON_RIGHT_STICK]},
 	# Weapons (combat.gd), in either mode while airborne. "mouse" adds a mouse button.
 	"fire_gun": {"key": KEY_J, "mouse": MOUSE_BUTTON_LEFT, "pad": [JOY_BUTTON_B]},
 	"fire_missile": {"key": KEY_K, "mouse": MOUSE_BUTTON_RIGHT, "pad": [JOY_BUTTON_X]},
+	# The same weapons in JET mode, where the triggers are free (in HOVER they are the thrust). combat.gd reads both.
+	"jet_gun": {"key": KEY_J, "mouse": MOUSE_BUTTON_LEFT, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
+	"jet_missile": {"key": KEY_K, "mouse": MOUSE_BUTTON_RIGHT, "pad": [[JOY_AXIS_TRIGGER_LEFT, 1.0]]},
 	"flares": {"key": KEY_X, "pad": [JOY_BUTTON_DPAD_DOWN]},
 	"next_target": {"key": KEY_R, "pad": [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT]},
 	# Guns on foot (foot.gd). While a gun is out the triggers shoot and aim, so walking reads

@@ -4,8 +4,9 @@ extends RefCounted
 ## disabled and falling, DOWN) this flies the craft and returns true.
 ##
 ## JET is arcade jet-fighter flight: the craft always flies along its nose at a speed the
-## triggers set (cruise with them released, `max` with RT held, `min` with LT held), with a
-## boost on a short tank. The left stick rolls and pitches; banking and pulling turns. A mild
+## throttle sets (cruise with it released, `max` with it forward, `min` with it back), with a
+## boost on a short tank. Stick or keys pitch and roll (which control does what is in Game.BINDINGS: on a pad
+## the right stick pitches, the left is the throttle, LB/RB roll); banking and pulling turns. A mild
 ## auto-coordination turns the craft a little with bank alone, and with `Game.flight_assist`
 ## the roll eases back to wings-level once the stick is let go. Climbs, hard pulls and the
 ## airbrake bleed speed, dives build it; below `min` the nose drops and the controls soften.
@@ -346,9 +347,7 @@ func _yaw_of(b: Basis) -> float:
 
 
 func _camera(delta: float) -> void:
-	var look_in := Vector2.ZERO
-	if car.driver != null:
-		look_in = Vector2(Input.get_axis("look_left", "look_right"), Input.get_axis("look_down", "look_up"))
+	var look_in := Vector2.ZERO     # no free look in JET: the right stick is the pitch (twin-stick layout)
 	look = look.lerp(Vector2(-look_in.x * LOOK_YAW, look_in.y * LOOK_PITCH), 1.0 - exp(-LOOK_EASE * delta))
 	if car.in_cockpit:
 		car.cockpit_cam.rotation = Vector3(look.y, PI + look.x, 0.0)
@@ -363,7 +362,7 @@ func _camera(delta: float) -> void:
 	var flat_up := Vector3.UP - nose * nose.y
 	var w := clampf((1.0 - absf(nose.y)) / 0.3, 0.0, 1.0)
 	if flat_up.length() > 0.01:
-		var rolled := flat_up.normalized().rotated(nose, bank() * CAM_ROLL)
+		var rolled := flat_up.normalized().rotated(nose, _cam_bank(bank()))
 		up = up.lerp(rolled, w).normalized()
 	var dir := nose.rotated(up, look.x)
 	dir = dir.rotated(dir.cross(up).normalized(), look.y) if dir.cross(up).length() > 0.01 else dir
@@ -382,6 +381,14 @@ func _camera(delta: float) -> void:
 	var share := clampf((speed - float(tune["min"])) / maxf(float(tune["max"]) - float(tune["min"]), 1.0), 0.0, 1.0)
 	var fov := FOV_BASE + FOV_SPEED * share + (FOV_BOOST if boosting else 0.0)
 	car.cam.fov = lerpf(car.cam.fov, fov, 1.0 - exp(-3.0 * delta))
+
+
+## The camera's share of the bank. Up to a 90 degree bank the horizon tilts with it; past that it eases
+## back, level again when the craft is inverted. `bank()` jumps from +PI to -PI there, and a camera that
+## followed it straight flipped over in the middle of every barrel roll.
+func _cam_bank(b: float) -> float:
+	var a := absf(b)
+	return signf(b) * CAM_ROLL * (a if a <= PI * 0.5 else PI - a)
 
 
 # --- read-outs -----------------------------------------------------------------------------

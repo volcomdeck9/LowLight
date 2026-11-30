@@ -19,6 +19,10 @@ const HOVER_GRIP_BACK := 5.0     # and once let go, until it lines up again
 const HOVER_DRIFT_DRAG := 14.0   # m/s per s of speed lost when sliding fully sideways
 const HANDBRAKE := 5.0     # how hard the handbrake slows a car that can drift
 const SLIP_START := 4.5    # sideways speed (m/s) at which gripping tyres break loose
+const SPIN_SHED := 5.0     # sliding, the tail's swing can only be slowed or reversed this fast (x the car's turn rate, per s)
+const SNAP_KICK := 1.5     # tyres hooking up while the nose is still swinging back whip it on this much harder (snapback)
+const SNAP_GRIP := 0.6     # share of the grip the tyres have for that time (so a held lock throws it the other way)
+const SNAP_TIME := 0.4     # s after they hook up that the swing still carries on
 const SLIP_END := 1.2      # sideways speed below which sliding tyres hook up again
 const GRAVITY := 18.0
 const CANOPY_POINTS := 13
@@ -77,6 +81,9 @@ var jet                   # flight.gd: JET mode and the disabled fall (aircraft 
 var speed := 0.0           # along the nose, signed
 var vel := Vector3.ZERO    # momentum on the ground plane; differs from the nose when sliding
 var sliding := false
+var spin := 0.0            # rad/s the nose is turning; while sliding it has momentum (see SPIN_SHED)
+var _snap := 0.0           # s left of carried swing after the tyres hook up
+var _slide_side := 0.0     # which way the momentum lay off the nose in the slide (+ left)
 var slip := 0.0            # drift angle in degrees
 var hover_slide := false   # HOVER mode drift: moving along `travel` while the nose points elsewhere
 var travel := 0.0          # its line of travel (a heading, like rotation.y)
@@ -738,7 +745,18 @@ func _physics_process(delta: float) -> void:
 	var grounded := is_on_floor() and not _air
 	if _air:
 		yaw *= AIR_YAW
-	rotate_y(yaw * delta)
+	# Gripping, the nose goes where the wheel says at once. Sliding, the swing of the tail has momentum:
+	# more lock in the same direction still whips it round at once (the entry is unchanged), but slowing
+	# or reversing the swing takes time, so a correction has to be started early and let go early.
+	if _air or not can_drift or not (sliding or _snap > 0.0):
+		spin = yaw
+	elif yaw * spin >= 0.0 and absf(yaw) >= absf(spin):
+		spin = yaw
+	else:
+		spin = move_toward(spin, yaw, turn * SPIN_SHED * delta)
+	if not sliding:
+		_snap = maxf(0.0, _snap - delta)
+	rotate_y(spin * delta)
 	forward = global_transform.basis.z
 	var left := global_transform.basis.x
 	along = planar.dot(forward)
@@ -781,12 +799,19 @@ func _physics_process(delta: float) -> void:
 			if (handbrake and pace > 5.0) or absf(side) > SLIP_START:
 				sliding = true
 			elif absf(side) < SLIP_END and not handbrake:
+				# Snapback: the tyres bite while the nose is still swinging toward the line of travel
+				# (opposite lock held too long), and it whips on past it.
+				if sliding and pace > 6.0 and spin * _slide_side > 0.0:
+					spin *= SNAP_KICK
+					_snap = SNAP_TIME
 				sliding = false
+			if sliding and absf(side) > SLIP_END:
+				_slide_side = signf(side)
 		else:
 			sliding = false
 		# Sliding grip scales with speed, so a drift holds a similar angle (and still
 		# makes the corner) whether it is taken slowly or fast.
-		var hold := slide_grip * clampf(pace / 10.0, 0.7, 1.8) if sliding else grip
+		var hold := slide_grip * clampf(pace / 10.0, 0.7, 1.8) if sliding else grip * (SNAP_GRIP if _snap > 0.0 else 1.0)
 		if sliding and handbrake:
 			hold *= 0.6
 		var drift_down := 0.0 if holding else _side_slip(n, left, pace)

@@ -480,7 +480,7 @@ func _air_help(car) -> String:
 		arms = "B gun  X missile  D-pad down flares, L/R target  Y view"   # the pad names, kept short
 	if car.jet.mode == "jet":
 		if Game.using_pad:
-			return "L-stick pitch/roll  RT/LT speed  LB/RB yaw  A boost  %s  R-stick look, click hover" % arms
+			return "R-stick pitch  L-stick speed/yaw  LB/RB roll  A boost  RT gun  LT missile  D-pad down flares, L/R target  Y view  R-stick click hover"
 		return "W/S pitch   A/D roll   Q/E yaw   Shift/Ctrl speed   %s boost   %s   %s hover" % [k.call("fly_boost"), arms, k.call("fly_mode")]
 	if Game.using_pad:
 		return "L-stick steer  RT/LT thrust  A up  LB down  L3 drift  %s  R-stick click jet" % arms
