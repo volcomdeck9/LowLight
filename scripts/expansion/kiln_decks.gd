@@ -46,9 +46,9 @@ const MIDT := 1
 const NEAR := 2
 const RANGE := [0.0, 650.0, 320.0]
 const AMBIENT := [Vector3(0.24, 0.21, 0.34), Vector3(0.30, 0.27, 0.40), Vector3(0.42, 0.44, 0.52)]   # under, Midline, Skyline
-const WARM := [Color(1.0, 0.62, 0.32), Color(1.0, 0.42, 0.58), Color(1.0, 0.75, 0.45)]
-const COOL := Color(0.78, 0.95, 1.0)
-const TEAL := Color(0.35, 1.0, 0.88)
+const WARM := [Color(1.0, 0.62, 0.32), Color(0.85, 0.92, 1.0), Color(1.0, 0.72, 0.42)]   # sodium, tube, sodium
+const COOL := Color(0.8, 0.9, 0.96)
+const TEAL := Color(0.55, 0.85, 0.85)
 ## Lifts: [name, low (u, y, v), high (u, y, v), low facing (u, v), high facing (u, v)]. The Sump pair stand in a Sump
 ## helix block's corner (the ground there is the helix's) and on the deck crossing's corner diagonal from it.
 const LIFTS := [
@@ -562,25 +562,32 @@ func _light_mats(mats: Array, at: Vector3, level: int) -> void:
 
 
 func _materials() -> void:
+	# The palette (30 Nov 2026): no violet in the concrete, grey steel, smoky glass that does not glow, white (not
+	# teal) light bands, planting from textures_hd.gd's `lawn` and `foliage`. The old noise textures are still made
+	# first, in order, so `rng` draws what it drew before.
+	var G := func(tex: Texture2D, profile: String) -> Texture2D: return Tex.Hd.gritted(tex, profile)
+	var hd := Tex.Hd.size() > 0
 	var concrete: Texture2D = island.defs["concrete"]["tex"]
 	var paving: Texture2D = island.defs["paving"]["tex"]
-	island._def("kd_under", concrete, 0.0, Color(0.5, 0.47, 0.55))
-	island._def("kd_sky_under", concrete, 0.0, Color(0.95, 0.97, 1.02))
-	island._def("kd_sky_pave", paving, 0.0, Color(1.25, 1.22, 1.18))
-	island._def("kd_slab", concrete, 0.0, Color(0.85, 0.83, 0.88))
-	island._def("kd_grass", Tex.noise(rng, Color(0.14, 0.28, 0.13), 0.14))
-	island._def("kd_leaf", Tex.noise(rng, Color(0.10, 0.24, 0.14), 0.18))
-	island._def("kd_bark", Tex.noise(rng, Color(0.20, 0.15, 0.11), 0.08))
-	island._def("kd_water", Tex.water(rng), 0.25, Color(0.55, 0.9, 1.0))
-	island._def("kd_glass", Tex.noise(rng, Color(0.22, 0.40, 0.46), 0.04), 0.12)
-	island._def("kd_steel", Tex.noise(rng, Color(0.52, 0.55, 0.60), 0.05))
-	island._def("kd_rust", Tex.noise(rng, Color(0.30, 0.19, 0.12), 0.12))
+	island._def("kd_under", concrete, 0.0, Color(0.5, 0.48, 0.46))
+	island._def("kd_sky_under", concrete, 0.0, Color(0.95, 0.96, 0.97))
+	island._def("kd_sky_pave", paving, 0.0, Color(1.12, 1.1, 1.07))
+	island._def("kd_slab", concrete, 0.0, Color(0.85, 0.84, 0.82))
+	var grass: Texture2D = Tex.noise(rng, Color(0.14, 0.28, 0.13), 0.14)
+	island._def("kd_grass", Tex.Hd.cached("lawn") if hd else grass)
+	var leaf: Texture2D = Tex.noise(rng, Color(0.10, 0.24, 0.14), 0.18)
+	island._def("kd_leaf", Tex.Hd.cached("foliage") if hd else leaf)
+	island._def("kd_bark", G.call(Tex.noise(rng, Color(0.17, 0.14, 0.11), 0.08), "wood"))
+	island._def("kd_water", Tex.water(rng), 0.25, Color(0.5, 0.62, 0.66))
+	island._def("kd_glass", Tex.noise(rng, Color(0.17, 0.2, 0.21), 0.04), 0.03)
+	island._def("kd_steel", G.call(Tex.noise(rng, Color(0.45, 0.46, 0.47), 0.05), "metal"))
+	island._def("kd_rust", G.call(Tex.noise(rng, Color(0.30, 0.19, 0.12), 0.12), "metal"))
 	island._def("kd_stain", Tex.noise(rng, Color(0.08, 0.07, 0.06), 0.1))
 	island._def("kd_warm", Tex.noise(rng, Color(1.0, 0.68, 0.38), 0.0), 1.0)
-	island._def("kd_white", Tex.noise(rng, Color(0.88, 0.96, 1.0), 0.0), 1.0)
-	island._def("kd_teal", Tex.noise(rng, Color(0.3, 1.0, 0.85), 0.0), 1.0)
-	island._def("kd_amber", Tex.noise(rng, Color(0.78, 0.6, 0.18), 0.06))
-	island._def("kd_mesh", Tex.noise(rng, Color(0.16, 0.16, 0.18), 0.1))
+	island._def("kd_white", Tex.noise(rng, Color(0.88, 0.93, 0.96), 0.0), 1.0)
+	island._def("kd_teal", Tex.noise(rng, Color(0.78, 0.92, 0.96), 0.0), 1.0)   # the name is old: a cold white now
+	island._def("kd_amber", Tex.noise(rng, Color(0.66, 0.54, 0.24), 0.06))
+	island._def("kd_mesh", G.call(Tex.noise(rng, Color(0.16, 0.16, 0.16), 0.1), "metal"))
 
 
 # --- slabs ------------------------------------------------------------------------------------
@@ -608,11 +615,11 @@ func _slabs(level: int) -> void:
 			if set.has(t + d):
 				continue
 			wall("kd_slab", s[1], s[2], y - SLAB, y + KERB_Y, Vector2(d), FAR, 4.0)
-			# A neon line low on the edge, so the deck's outline reads from the Sump and the air.
+			# A reflective stripe low on the edge (a neon line until 30 Nov), so the outline catches the lamps.
 			var a: Vector2 = s[1]
 			var b: Vector2 = s[2]
 			var out := Vector2(d) * 0.03
-			wall("neon%d" % (2 if level == 1 else 1), a + out, b + out, y - 0.55, y - 0.45, Vector2(d), MIDT, 4.0)
+			wall("road_stripe%d" % (2 if level == 1 else 1), a + out, b + out, y - 0.55, y - 0.45, Vector2(d), MIDT, 4.0)
 
 
 ## Railings on every open edge, cut round the mouths: posts, rails and a mesh panel on the Midline, glass on the Skyline.

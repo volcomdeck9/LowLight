@@ -29,10 +29,7 @@ static func size() -> int:
 ## A painter's texture from the cache, painting (and storing) it on a miss. The key is the painter, its arguments,
 ## the size and a hash of this script, so any change to the painting repaints it; stale files are removed once a run.
 static func cached(painter: String, args := []) -> ImageTexture:
-	if _stamp == "":
-		var src := FileAccess.get_file_as_string("res://scripts/textures_hd.gd")
-		_stamp = "%x" % (src.hash() if src != "" else 1)
-		_prune()
+	_ensure_stamp()
 	var key := "%s_%d_%x_%s" % [painter, size(), str(args).hash(), _stamp]
 	var path := CACHE + key + ".res"
 	if FileAccess.file_exists(path):
@@ -41,9 +38,18 @@ static func cached(painter: String, args := []) -> ImageTexture:
 			return hit
 	var script: GDScript = load("res://scripts/textures_hd.gd")
 	var tex: ImageTexture = script.callv(painter, args)
+	if GRADE.has(painter):
+		tex = graded(tex, GRADE[painter])
 	DirAccess.make_dir_recursive_absolute(CACHE)
 	ResourceSaver.save(tex, path)
 	return tex
+
+
+static func _ensure_stamp() -> void:
+	if _stamp == "":
+		var src := FileAccess.get_file_as_string("res://scripts/textures_hd.gd")
+		_stamp = "%x" % (src.hash() if src != "" else 1)
+		_prune()
 
 
 static func _prune() -> void:
@@ -222,6 +228,647 @@ static func _window(img: Image, rng: RandomNumberGenerator, x: int, y: int, w: i
 		_rect(img, x, y + h * b / (bars_y + 1), w, f, frame.darkened(0.2))
 
 
+# --- the palette (30 Nov 2026) ------------------------------------------------------
+## Grounded, adult, low-budget: big surfaces are grey, brown, rust and wet black; colour comes from light (sodium,
+## fluorescent white) and from small dense neon accents. Every surface shows wear. Two tools apply it:
+## - `GRADE`: a painter here (or in facades_hd.gd's FGRADE) has its opaque pixels graded as it is cached:
+##   [saturation cap, value scale, warmth]. Self-lit pixels (alpha 0) keep their colour.
+## - `gritted(tex, profile)`: an old 64 px (or 32 px) texture repainted at 512: graded at its own size, scaled up
+##   smoothly (wrapped, so a tiling texture still tiles), then worn by its profile in `GRIT` (grain, grime at the
+##   bottom, rain streaks, stains, rust bleeding from fixings, scuffs, sun fade). The layout, the tile and the
+##   self-lit pixels stay where they were (alpha is re-cut at 0.5). No random numbers are drawn from anyone else:
+##   the wear's RNG is seeded from the profile and the source's pixels. Cached like `cached`.
+
+const GRADE := {
+	"road": [0.08, 0.95, 0.04], "paving": [0.10, 0.92, 0.04], "grate": [0.12, 1.0, 0.0], "manhole": [0.12, 1.0, 0.0],
+	"brick": [0.30, 0.9, 0.0], "tenement": [0.22, 0.9, 0.03], "neon_frames": [0.18, 0.88, 0.03],
+}
+
+## sat / val / warm: the grade. grain: fine variation. grime: dirt gathered at the bottom of the tile. streaks: rain
+## runs from the top. stain: soft dark blotches. rust: runs from fixings. scuff: worn-through scratches. fade: the
+## top bleached by sun and rain. lit: wear on self-lit pixels (a dirty lightbox, dead patches).
+const GRIT := {
+	"wall": {"sat": 0.25, "val": 0.9, "warm": 0.03, "grain": 0.07, "grime": 0.38, "streaks": 0.3, "stain": 0.22, "rust": 0.0, "scuff": 0.0, "fade": 0.0, "lit": 0.3},
+	"paint": {"sat": 0.33, "val": 0.86, "warm": 0.03, "grain": 0.07, "grime": 0.32, "streaks": 0.22, "stain": 0.18, "rust": 0.55, "scuff": 0.45, "fade": 0.12, "lit": 0.3},
+	"metal": {"sat": 0.22, "val": 0.9, "warm": 0.04, "grain": 0.08, "grime": 0.3, "streaks": 0.25, "stain": 0.2, "rust": 0.85, "scuff": 0.3, "fade": 0.0, "lit": 0.3},
+	"cloth": {"sat": 0.32, "val": 0.84, "warm": 0.04, "grain": 0.06, "grime": 0.28, "streaks": 0.15, "stain": 0.45, "rust": 0.0, "scuff": 0.0, "fade": 0.4, "lit": 0.2},
+	"plastic": {"sat": 0.34, "val": 0.84, "warm": 0.02, "grain": 0.05, "grime": 0.3, "streaks": 0.1, "stain": 0.25, "rust": 0.0, "scuff": 0.5, "fade": 0.25, "lit": 0.2},
+	"wood": {"sat": 0.3, "val": 0.85, "warm": 0.02, "grain": 0.08, "grime": 0.3, "streaks": 0.2, "stain": 0.3, "rust": 0.15, "scuff": 0.2, "fade": 0.15, "lit": 0.2},
+	"ground": {"sat": 0.16, "val": 0.92, "warm": 0.04, "grain": 0.08, "grime": 0.0, "streaks": 0.0, "stain": 0.4, "rust": 0.0, "scuff": 0.0, "fade": 0.0, "lit": 0.2},
+	"sign": {"sat": 0.25, "val": 0.85, "warm": 0.02, "grain": 0.05, "grime": 0.3, "streaks": 0.3, "stain": 0.2, "rust": 0.4, "scuff": 0.2, "fade": 0.0, "lit": 0.6},
+	"lamp": {"sat": 1.0, "val": 1.0, "warm": 0.0, "grain": 0.03, "grime": 0.0, "streaks": 0.0, "stain": 0.0, "rust": 0.0, "scuff": 0.0, "fade": 0.0, "lit": 0.45},
+	"leaf": {"sat": 0.3, "val": 0.8, "warm": 0.05, "grain": 0.12, "grime": 0.0, "streaks": 0.0, "stain": 0.3, "rust": 0.0, "scuff": 0.0, "fade": 0.0, "lit": 0.0},
+}
+
+const RUST := Color(0.30, 0.15, 0.07)
+const BARE := Color(0.42, 0.41, 0.39)   # steel or primer under scuffed paint
+
+static var _grit_mem := {}
+static var _fields: Array = []           # shared smooth noise, made once a run: big, mid, fine
+
+
+## Grades `img` in place: opaque pixels' saturation capped at `sat` (keeping their lightness), value scaled by `val`,
+## a little warmth (red up, blue down) so the old violet greys read as stained concrete. Self-lit pixels are left
+## alone unless `lit_sat` < 1, which caps their saturation only.
+static func grade(img: Image, sat: float, val := 1.0, warm := 0.0, lit_sat := 1.0) -> void:
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	var data := img.get_data()
+	for p in range(0, w * h * 4, 4):
+		var lit := data[p + 3] < 128
+		if lit and lit_sat >= 1.0:
+			continue
+		var r := data[p] / 255.0
+		var g := data[p + 1] / 255.0
+		var b := data[p + 2] / 255.0
+		var mx := maxf(r, maxf(g, b))
+		var cap := lit_sat if lit else sat
+		if mx > 0.004:
+			var s := (mx - minf(r, minf(g, b))) / mx
+			if s > cap:
+				var l := 0.3 * r + 0.59 * g + 0.11 * b
+				var k := cap / s
+				r = l + (r - l) * k
+				g = l + (g - l) * k
+				b = l + (b - l) * k
+		if lit:   # light keeps its brightness: only its colour is calmed
+			data[p] = int(clampf(r, 0.0, 1.0) * 255.0)
+			data[p + 1] = int(clampf(g, 0.0, 1.0) * 255.0)
+			data[p + 2] = int(clampf(b, 0.0, 1.0) * 255.0)
+			continue
+		data[p] = int(clampf(r * val * (1.0 + warm), 0.0, 1.0) * 255.0)
+		data[p + 1] = int(clampf(g * val, 0.0, 1.0) * 255.0)
+		data[p + 2] = int(clampf(b * val * (1.0 - warm), 0.0, 1.0) * 255.0)
+	img.set_data(w, h, false, Image.FORMAT_RGBA8, data)
+
+
+static func graded(tex: Texture2D, g: Array) -> ImageTexture:
+	var img := tex.get_image()
+	img.clear_mipmaps()
+	grade(img, g[0], g[1], g[2])
+	return _finish(img)
+
+
+static func _shared_fields() -> Array:
+	if _fields.is_empty():
+		var rng := _rng("grit fields")
+		_fields = [_noise(rng, 4, T), _noise(rng, 11, T), _noise(rng, 40, T)]
+	return _fields
+
+
+## An old texture repainted at 512 with the wear of `profile` (see GRIT). LOWLIGHT_TEX=64 gives the old one back.
+static func gritted(tex: Texture2D, profile: String) -> Texture2D:
+	if size() == 0 or tex == null:
+		return tex
+	var src := tex.get_image()
+	src.clear_mipmaps()
+	if src.get_format() != Image.FORMAT_RGBA8:
+		src.convert(Image.FORMAT_RGBA8)
+	_ensure_stamp()
+	var key := "grit_%s_%d_%dx%d_%x_%s" % [profile, size(), src.get_width(), src.get_height(), hash(src.get_data()), _stamp]
+	if _grit_mem.has(key):
+		return _grit_mem[key]
+	var path := CACHE + key + ".res"
+	var out: ImageTexture = null
+	if FileAccess.file_exists(path):
+		var hit = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		if hit is ImageTexture:
+			out = hit
+	if out == null:
+		out = _finish(_grit(src, profile, hash(src.get_data())))
+		DirAccess.make_dir_recursive_absolute(CACHE)
+		ResourceSaver.save(out, path)
+	_grit_mem[key] = out
+	return out
+
+
+static func _grit(src: Image, profile: String, seed_v: int) -> Image:
+	var pr: Dictionary = GRIT[profile]
+	grade(src, pr["sat"], pr["val"], pr["warm"])
+	var sw := src.get_width()
+	var sh := src.get_height()
+	var f := maxi(1, size() / maxi(sw, sh))
+	var w := sw * f
+	var h := sh * f
+	# Scale up from a 3 x 3 tiling of the source, so the smooth scaling wraps at the edges.
+	var big := Image.create(sw * 3, sh * 3, false, Image.FORMAT_RGBA8)
+	for j in 3:
+		for i in 3:
+			big.blit_rect(src, Rect2i(0, 0, sw, sh), Vector2i(i * sw, j * sh))
+	big.resize(sw * 3 * f, sh * 3 * f, Image.INTERPOLATE_CUBIC)
+	var img := big.get_region(Rect2i(w, h, w, h))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(profile) ^ seed_v
+	var fl := _shared_fields()
+	var fb: PackedFloat32Array = fl[0]
+	var fm: PackedFloat32Array = fl[1]
+	var ff: PackedFloat32Array = fl[2]
+	var ox := rng.randi() % T
+	var oy := rng.randi() % T
+	var k := maxi(1, w / 64)
+	# Sparse marks: rain streaks (dark), rust (amount), scuffs (amount), each a float per pixel.
+	var dark := PackedFloat32Array()
+	dark.resize(w * h)
+	var rust := PackedFloat32Array()
+	rust.resize(w * h)
+	var scuff := PackedFloat32Array()
+	scuff.resize(w * h)
+	var n_streak := int(float(pr["streaks"]) * 40.0)
+	for n in n_streak:
+		var x := rng.randi() % w
+		var y0 := rng.randi() % h if rng.randf() < 0.6 else 0
+		var length := rng.randi_range(4 * k, 22 * k)
+		var width := rng.randi_range(1, maxi(1, k / 2 + 1))
+		var s := rng.randf_range(0.18, 0.42)
+		var wob := 0.0
+		for i in length:
+			wob += rng.randf_range(-0.15, 0.15)
+			var fade := 1.0 - float(i) / float(length)
+			for ww in width:
+				var xx := posmod(x + ww + int(wob), w)
+				var yy := posmod(y0 + i, h)
+				dark[yy * w + xx] = maxf(dark[yy * w + xx], s * fade * rng.randf_range(0.6, 1.0))
+	var n_rust := int(float(pr["rust"]) * 24.0)
+	for n in n_rust:
+		var x := rng.randi() % w
+		var y := rng.randi() % h
+		var r := rng.randi_range(1, maxi(1, k / 2))
+		for yy in range(-r, r + 1):
+			for xx in range(-r, r + 1):
+				if xx * xx + yy * yy <= r * r:
+					var q := posmod(y + yy, h) * w + posmod(x + xx, w)
+					rust[q] = 0.9
+		var length := rng.randi_range(4 * k, 20 * k)
+		var spread := maxi(1, k / 3)
+		var wob := 0.0
+		for i in length:
+			wob += rng.randf_range(-0.2, 0.2)
+			var fade := 1.0 - float(i) / float(length)
+			for ww in range(-spread, spread + 1):
+				var a := fade * (0.85 if absi(ww) < spread else 0.4) * rng.randf_range(0.6, 1.0)
+				var q := posmod(y + r + i, h) * w + posmod(x + ww + int(wob), w)
+				rust[q] = maxf(rust[q], a)
+	var n_scuff := int(float(pr["scuff"]) * 30.0)
+	for n in n_scuff:
+		var x := rng.randi() % w
+		var y := rng.randi() % h
+		var length := rng.randi_range(k, 8 * k)
+		var slope := rng.randf_range(-0.4, 0.4)
+		for i in length:
+			var q := posmod(y + int(slope * i), h) * w + posmod(x + i, w)
+			scuff[q] = maxf(scuff[q], rng.randf_range(0.4, 1.0))
+	# Chipped corners: patches of bare metal or primer where paint has gone.
+	for n in int(float(pr["scuff"]) * 6.0):
+		var x := rng.randi() % w
+		var y := rng.randi() % h
+		var r := rng.randi_range(k / 2 + 1, 2 * k)
+		for yy in range(-r, r + 1):
+			for xx in range(-r, r + 1):
+				var d := Vector2(xx, yy * 1.4).length()
+				if d <= r and ff[posmod(y + yy + oy, T) * T + posmod(x + xx + ox, T)] > 0.35:
+					var q := posmod(y + yy, h) * w + posmod(x + xx, w)
+					scuff[q] = maxf(scuff[q], 0.8)
+	var grain: float = pr["grain"]
+	var grime: float = pr["grime"]
+	var stain: float = pr["stain"]
+	var fade_top: float = pr["fade"]
+	var lit_wear: float = pr["lit"]
+	var data := img.get_data()
+	for y in h:
+		var yy := float(y) / float(h)
+		var g_bot := grime * smoothstep(0.55, 1.0, yy)
+		var g_top := fade_top * (1.0 - smoothstep(0.0, 0.6, yy))
+		var ny := posmod(y + oy, T) * T
+		for x in w:
+			var i := y * w + x
+			var p := i * 4
+			var nx := posmod(x + ox, T)
+			var b_ := fb[ny + nx]
+			var m_ := fm[ny + nx]
+			var f_ := ff[ny + nx]
+			var r := data[p] / 255.0
+			var g := data[p + 1] / 255.0
+			var b := data[p + 2] / 255.0
+			if data[p + 3] < 128:
+				# Self-lit: an uneven, dirty lightbox; now and then a dead patch.
+				var lw := 1.0 - lit_wear * (0.35 * (1.0 - b_) + 0.2 * (1.0 - f_) + (0.5 if m_ > 0.78 else 0.0))
+				lw *= 1.0 - dark[i] * lit_wear * 1.5
+				data[p] = int(clampf(r * lw, 0.0, 1.0) * 255.0)
+				data[p + 1] = int(clampf(g * lw, 0.0, 1.0) * 255.0)
+				data[p + 2] = int(clampf(b * lw, 0.0, 1.0) * 255.0)
+				data[p + 3] = 0
+				continue
+			var v := 1.0 + (f_ - 0.5) * grain * 2.0 + (m_ - 0.5) * grain * 1.2 + rng.randf_range(-grain, grain) * 0.5
+			# Stains: soft dark blotches where the big and mid noise agree.
+			var st := smoothstep(0.5, 0.78, b_ * 0.6 + m_ * 0.4) * stain
+			v *= 1.0 - st * 0.55 - dark[i] - g_bot * (0.6 + 0.4 * m_)
+			r *= v
+			g *= v
+			b *= v
+			if g_bot > 0.0 or st > 0.0:   # dirt is brown, not black
+				var dirt := (g_bot * 0.5 + st * 0.4)
+				r = lerpf(r, 0.13, dirt * 0.4)
+				g = lerpf(g, 0.11, dirt * 0.4)
+				b = lerpf(b, 0.08, dirt * 0.4)
+			if g_top > 0.0:               # bleached: paler, greyer
+				var l := 0.3 * r + 0.59 * g + 0.11 * b
+				var a := g_top * (0.5 + 0.5 * m_)
+				r = lerpf(r, l * 1.15, a)
+				g = lerpf(g, l * 1.15, a)
+				b = lerpf(b, l * 1.12, a)
+			if scuff[i] > 0.0:
+				r = lerpf(r, BARE.r, scuff[i] * 0.7)
+				g = lerpf(g, BARE.g, scuff[i] * 0.7)
+				b = lerpf(b, BARE.b, scuff[i] * 0.7)
+			if rust[i] > 0.0:
+				var a := rust[i] * (0.6 + 0.4 * f_)
+				r = lerpf(r, RUST.r, a)
+				g = lerpf(g, RUST.g, a)
+				b = lerpf(b, RUST.b, a)
+			data[p] = int(clampf(r, 0.0, 1.0) * 255.0)
+			data[p + 1] = int(clampf(g, 0.0, 1.0) * 255.0)
+			data[p + 2] = int(clampf(b, 0.0, 1.0) * 255.0)
+			data[p + 3] = 255
+	img.set_data(w, h, false, Image.FORMAT_RGBA8, data)
+	return img
+
+
+# --- signs (30 Nov 2026) -------------------------------------------------------------
+## Worn lightboxes with dense invented script, in place of the old clean glyph tiles. Drawn white-ish on a dim face
+## (or dark on a lit face) for a tinted, self-lit material: the tint is the neon colour. No real letters or words.
+
+## An invented alphabet: each glyph a few strokes on a 3 x 4 grid of nodes (unit coordinates).
+static func _alphabet(rng: RandomNumberGenerator, n: int) -> Array:
+	var out: Array = []
+	var nodes: Array[Vector2] = []
+	for gy in 4:
+		for gx in 3:
+			nodes.append(Vector2(gx / 2.0, gy / 3.0))
+	for g in n:
+		var strokes: Array = []
+		# A spine: a long vertical or horizontal stroke.
+		if rng.randf() < 0.6:
+			var x: float = [0.0, 0.5, 1.0][rng.randi() % 3]
+			strokes.append([Vector2(x, rng.randf_range(0.0, 0.34)), Vector2(x, 1.0)])
+		else:
+			var y: float = [0.0, 0.34, 0.67][rng.randi() % 3]
+			strokes.append([Vector2(0.0, y), Vector2(1.0, y)])
+		for s in rng.randi_range(3, 5):
+			var a: Vector2 = nodes[rng.randi() % nodes.size()]
+			var b: Vector2 = nodes[rng.randi() % nodes.size()]
+			if a.distance_to(b) < 0.3 or a.distance_to(b) > 1.05:
+				b = a + Vector2(0.5 if a.x < 0.75 else -0.5, 0.0)
+			strokes.append([a, b])
+		if rng.randf() < 0.3:   # a tick or a dot
+			var d: Vector2 = nodes[rng.randi() % nodes.size()]
+			strokes.append([d, d + Vector2(0.12, -0.1)])
+		out.append(strokes)
+	return out
+
+
+static func _stroke(img: Image, a: Vector2, b: Vector2, wd: float, c: Color) -> void:
+	var length := a.distance_to(b)
+	var steps := maxi(1, int(length / maxf(0.5, wd * 0.35)))
+	var r := maxf(0.5, wd / 2.0)
+	var ri := int(ceil(r))
+	var w := img.get_width()
+	var h := img.get_height()
+	for i in steps + 1:
+		var p := a.lerp(b, float(i) / float(steps))
+		for yy in range(-ri, ri + 1):
+			for xx in range(-ri, ri + 1):
+				if xx * xx + yy * yy <= r * r:
+					var px := int(p.x) + xx
+					var py := int(p.y) + yy
+					if px >= 0 and py >= 0 and px < w and py < h:
+						img.set_pixel(px, py, c)
+
+
+## One glyph of `alpha` in the box (x, y, gw, gh), strokes `wd` pixels wide.
+static func _glyph_at(img: Image, glyph: Array, x: float, y: float, gw: float, gh: float, wd: float, c: Color) -> void:
+	for st in glyph:
+		var a: Vector2 = st[0]
+		var b: Vector2 = st[1]
+		_stroke(img, Vector2(x + a.x * gw, y + a.y * gh), Vector2(x + b.x * gw, y + b.y * gh), wd, c)
+
+
+## A run of glyphs across (x0..x1) at y, height gh; returns nothing. Words are split by gaps.
+static func _script_line(img: Image, rng: RandomNumberGenerator, alpha: Array, x0: float, x1: float, y: float, gh: float, wd: float, c: Color, aspect := 0.62) -> void:
+	var gw := gh * aspect
+	var x := x0
+	while x + gw <= x1:
+		var word := rng.randi_range(2, 6)
+		for i in word:
+			if x + gw > x1:
+				break
+			_glyph_at(img, alpha[rng.randi() % alpha.size()], x, y, gw, gh, wd, c)
+			x += gw * 1.18
+		x += gw * 0.55
+
+
+## The worn face of a lightbox: a dim diffuser lit unevenly by tubes behind it, a steel frame, dirt and rain.
+## `lit_face` makes the face bright and the script dark.
+static func _box_face(img: Image, rng: RandomNumberGenerator, lit_face: bool, tubes_vertical: bool) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	var big := _noise(rng, 4, T)
+	var fine := _noise(rng, 30, T)
+	var base := 0.72 if lit_face else 0.2
+	var tubes := 2 + rng.randi() % 2
+	for y in h:
+		for x in w:
+			var i := (y * T / h) * T + (x * T / w)
+			var u := float(x) / float(w)
+			var v := float(y) / float(h)
+			var along := u if tubes_vertical else v
+			var tube := 0.0
+			for t in tubes:   # tubes behind the diffuser: soft bright bands
+				var at := (float(t) + 0.5) / float(tubes)
+				tube = maxf(tube, 1.0 - minf(1.0, absf(along - at) * float(tubes) * 1.6))
+			var edge := minf(minf(u, 1.0 - u), minf(v, 1.0 - v))
+			var val := base * (0.72 + 0.28 * tube) * (0.8 + 0.4 * big[i]) * (0.94 + 0.12 * fine[i])
+			val *= 0.65 + 0.35 * smoothstep(0.0, 0.12, edge)   # the corners are darker
+			img.set_pixel(x, y, Color(val, val, val * 0.97, 0.0))
+	# A tube gone: one band dimmer along part of the box.
+	if rng.randf() < 0.5:
+		var at := (float(rng.randi() % tubes) + 0.5) / float(tubes)
+		var from := rng.randf_range(0.0, 0.6)
+		for y in h:
+			for x in w:
+				var u := float(x) / float(w)
+				var v := float(y) / float(h)
+				var along := u if tubes_vertical else v
+				var across := v if tubes_vertical else u
+				if absf(along - at) < 0.5 / float(tubes) and across > from and across < from + 0.4:
+					var c := img.get_pixel(x, y)
+					img.set_pixel(x, y, Color(c.r * 0.6, c.g * 0.6, c.b * 0.6, 0.0))
+
+
+## Frame, dirt and rain on a face already painted: the frame is dark steel (still self-lit through the material,
+## so it is painted very dark), rain runs down from the top, specks of dirt.
+static func _box_wear(img: Image, rng: RandomNumberGenerator, frame: int) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	for y in h:
+		for x in w:
+			if x < frame or y < frame or x >= w - frame or y >= h - frame:
+				var lip := x == frame - 1 or y == frame - 1
+				var c := Color(0.1, 0.095, 0.09, 0.0) if not lip else Color(0.03, 0.03, 0.03, 0.0)
+				if y < 2 or x < 2:
+					c = Color(0.16, 0.15, 0.14, 0.0)
+				img.set_pixel(x, y, _shade(c, rng.randf_range(-0.04, 0.03)))
+	for n in 26:   # rain runs from the top edge and from the frame
+		var x := rng.randi_range(frame, w - frame - 1)
+		var y0 := frame if rng.randf() < 0.7 else rng.randi_range(frame, h / 2)
+		var length := rng.randi_range(h / 8, h / 2)
+		var s := rng.randf_range(0.15, 0.4)
+		for i in length:
+			var y := y0 + i
+			if y >= h - frame:
+				break
+			var c := img.get_pixel(x, y)
+			var f := 1.0 - s * (1.0 - float(i) / float(length))
+			img.set_pixel(x, y, Color(c.r * f, c.g * f, c.b * f, 0.0))
+			if rng.randf() < 0.25:
+				x = clampi(x + (1 if rng.randf() < 0.5 else -1), frame, w - frame - 1)
+	for n in w * h / 220:  # dirt specks, dead insects
+		var x := rng.randi_range(frame, w - frame - 1)
+		var y := rng.randi_range(frame, h - frame - 1)
+		var c := img.get_pixel(x, y)
+		var f := rng.randf_range(0.35, 0.8)
+		img.set_pixel(x, y, Color(c.r * f, c.g * f, c.b * f, 0.0))
+	# Grime gathers along the bottom of the face.
+	for y in range(h - frame - h / 6, h - frame):
+		var f := 1.0 - 0.45 * float(y - (h - frame - h / 6)) / float(h / 6)
+		for x in range(frame, w - frame):
+			var c := img.get_pixel(x, y)
+			img.set_pixel(x, y, Color(c.r * f, c.g * f, c.b * f, 0.0))
+
+
+## A wide shop sign (world.sign_tex, stretched over a sign box; tinted by its neon): a main line of big invented
+## glyphs and a line or two of small script under it.
+static func lightbox(variant: int) -> ImageTexture:
+	var t := size()
+	var rng := _rng("lightbox%d" % variant)
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var lit_face := rng.randf() < 0.45
+	_box_face(img, rng, lit_face, false)
+	var alpha := _alphabet(rng, 18)
+	var ink := Color(0.05, 0.05, 0.05, 0.0) if lit_face else Color(0.98, 0.97, 0.94, 0.0)
+	var frame := t / 28
+	var big_h := t * rng.randf_range(0.36, 0.46)
+	var top := float(frame) + t * 0.1
+	_script_line(img, rng, alpha, frame + t * 0.05, t - frame - t * 0.04, top, big_h, t / 30.0, ink, 0.3)
+	var small_h := t * 0.11
+	var y := top + big_h + t * 0.08
+	while y + small_h < t - frame - t * 0.04:
+		var sink := ink if lit_face else Color(0.75, 0.74, 0.7, 0.0)
+		_script_line(img, rng, alpha, frame + t * 0.06, t - frame - t * rng.randf_range(0.06, 0.4), y, small_h, t / 110.0, sink, 0.32)
+		y += small_h * 1.5
+	_box_wear(img, rng, frame)
+	return _finish(img)
+
+
+## A blade sign (stalls' vsign: a tall narrow face): a column of glyphs and a strip of small script beside it.
+static func blade(variant: int) -> ImageTexture:
+	var t := size()
+	var rng := _rng("blade%d" % variant)
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var lit_face := rng.randf() < 0.35
+	_box_face(img, rng, lit_face, true)
+	var alpha := _alphabet(rng, 14)
+	var ink := Color(0.05, 0.05, 0.05, 0.0) if lit_face else Color(0.98, 0.97, 0.94, 0.0)
+	var frame := t / 16
+	# The face is about 4.5 times taller than wide: glyphs drawn squat here come out upright in the world.
+	var gh := t * 0.16
+	var y := float(frame) + t * 0.03
+	var x0 := frame + t * 0.08
+	var gw := t * 0.6
+	while y + gh < t - frame:
+		_glyph_at(img, alpha[rng.randi() % alpha.size()], x0, y, gw, gh, t / 22.0, ink)
+		y += gh * 1.3
+	var sink := ink if lit_face else Color(0.75, 0.74, 0.7, 0.0)
+	var sy := float(frame) + t * 0.05
+	while sy + t * 0.04 < t - frame:   # a strip of small script down the right edge
+		_glyph_at(img, alpha[rng.randi() % alpha.size()], t - frame - t * 0.2, sy, t * 0.14, t * 0.04, t / 120.0, sink)
+		sy += t * 0.06
+	_box_wear(img, rng, frame)
+	return _finish(img)
+
+
+# --- planting (30 Nov 2026) -------------------------------------------------------
+## Muted, dark greens for the Skyline's beds and trees: city planting at night, tired and a little dusty.
+
+## Grass in a bed (tiles every 3-4 m): tufts of blades in dark olive greens, worn and dead patches, soil showing,
+## litter of leaves; light from the upper left on each tuft.
+static func lawn() -> ImageTexture:
+	var t := size()
+	var k := t / 64
+	var rng := _rng("lawn")
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var big := _noise(rng, 4, t)
+	var mid := _noise(rng, 12, t)
+	var soil := Color(0.13, 0.11, 0.08)
+	for y in t:
+		for x in t:
+			var i := y * t + x
+			var wear := big[i] * 0.7 + mid[i] * 0.3
+			var c := Color(0.10, 0.125, 0.075).lerp(Color(0.15, 0.16, 0.09), mid[i])
+			if wear > 0.66:                                  # trodden thin: soil through the grass
+				c = c.lerp(soil, minf(1.0, (wear - 0.66) * 4.0))
+			elif wear < 0.3:                                 # a lush, darker patch
+				c = c.darkened(0.2)
+			img.set_pixel(x, y, _shade(c, rng.randf_range(-0.05, 0.05)))
+	# Blades: short strokes, a light tip and a dark root.
+	for n in t * t / 14:
+		var x := rng.randi() % t
+		var y := rng.randi() % t
+		var length := rng.randi_range(k, 3 * k)
+		var lean := rng.randf_range(-0.5, 0.5)
+		var dead := mid[y * t + x] > 0.7 and rng.randf() < 0.5
+		var tone := Color(0.17, 0.19, 0.1) if not dead else Color(0.26, 0.23, 0.14)
+		tone = _shade(tone, rng.randf_range(-0.1, 0.12))
+		for i in length:
+			var f := float(i) / float(length)
+			_p(img, x + int(lean * i), y - i, _shade(tone, -0.35 * (1.0 - f) + 0.12 * f))
+	# Fallen leaves and litter.
+	for n in 40:
+		var x := rng.randi() % t
+		var y := rng.randi() % t
+		var c := Color(0.24, 0.17, 0.09) if rng.randf() < 0.8 else Color(0.5, 0.48, 0.44)
+		_rect(img, x, y, rng.randi_range(2, k), rng.randi_range(1, k / 2 + 1), _shade(c, rng.randf_range(-0.1, 0.05)))
+	return _finish(img)
+
+
+## Leaves for an opaque crown (kiln_sky.gd `_clump`): overlapping leaf clusters, dark between them, catching light at
+## the top of the tile (v = 0 is the top of a clump) and in shade under it.
+static func foliage() -> ImageTexture:
+	var t := size()
+	var k := t / 64
+	var rng := _rng("foliage")
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.035, 0.045, 0.03))
+	var mid := _noise(rng, 8, t)
+	for n in t * t / 90:
+		var x := rng.randi() % t
+		var y := rng.randi() % t
+		var lit := 1.0 - float(y) / float(t)                 # the top of the clump faces the sky
+		var tone := Color(0.09, 0.12, 0.065).lerp(Color(0.17, 0.2, 0.1), mid[y * t + x])
+		if rng.randf() < 0.08:
+			tone = Color(0.2, 0.18, 0.09)                     # a yellowing leaf
+		tone = _shade(tone, -0.25 + 0.35 * lit + rng.randf_range(-0.08, 0.08))
+		var lw := rng.randi_range(k, 2 * k)
+		var lh := rng.randi_range(k / 2 + 1, k + k / 2)
+		var ang := rng.randf_range(0.0, PI)
+		var ca := cos(ang)
+		var sa := sin(ang)
+		for yy in range(-lw, lw + 1):
+			for xx in range(-lw, lw + 1):
+				var u := (xx * ca + yy * sa) / float(lw)
+				var v := (-xx * sa + yy * ca) / float(lh)
+				var dd := u * u + v * v
+				if dd <= 1.0:
+					# Lit upper-left edge, darker toward the stem.
+					var edge := 0.08 if (xx < 0 and yy < 0 and dd > 0.5) else (-0.12 if dd > 0.7 else 0.0)
+					_p(img, x + xx, y + yy, _shade(tone, edge))
+	return _finish(img)
+
+
+# --- containers (30 Nov 2026) ----------------------------------------------------------
+## A shipping container's side, one 2.6 m tile (island and Saltflats stacks tile it; Kiln's yards stretch it): top and
+## bottom rails, trapezoid corrugations lit on their left faces, faded paint, scrapes to primer and steel, rust along
+## the bottom rail and running from the top, dents, and a stencilled block of invented characters. `paint` is muted.
+static func container(paint: Color) -> ImageTexture:
+	var t := size()
+	var k := t / 64
+	var rng := _rng("container" + str(paint))
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var big := _noise(rng, 4, t)
+	var mid := _noise(rng, 14, t)
+	var rib := 8 * k                                   # eight corrugations a tile
+	var rail := 4 * k
+	for y in t:
+		var v := float(y) / float(t)
+		for x in t:
+			var i := y * t + x
+			var c := _shade(paint, (big[i] - 0.5) * 0.24 + (mid[i] - 0.5) * 0.1 + rng.randf_range(-0.025, 0.025))
+			c = c.lerp(Color(c.v, c.v, c.v * 0.98), 0.35 * (1.0 - v))  # the sun has bleached the top
+			var lx := x % rib
+			if lx < k:                                     # the rib's lit face
+				c = c.lightened(0.12)
+			elif lx < 2 * k:
+				c = c.lightened(0.05)
+			elif lx >= rib - k:                            # its shaded face
+				c = c.darkened(0.3)
+			elif lx >= rib - 2 * k:
+				c = c.darkened(0.12)
+			if y < rail:                                   # top rail
+				c = _shade(paint.darkened(0.25), (mid[i] - 0.5) * 0.2)
+				if y == rail - 1:
+					c = c.darkened(0.4)
+				elif y < k / 2 + 1:
+					c = c.lightened(0.15)
+			elif y >= t - rail:                            # bottom rail, rusted
+				c = _shade(paint.darkened(0.3), (mid[i] - 0.5) * 0.2).lerp(RUST, 0.3 + 0.5 * big[i])
+				if y == t - rail:
+					c = c.lightened(0.12)
+			img.set_pixel(x, y, c)
+	# Rust: along the bottom rail and creeping up the ribs, and running from the top rail's joints.
+	for x in t:
+		var up := int((big[(t - rail) * t + x] * 0.6 + rng.randf() * 0.4) * 7.0 * k)
+		for i in up:
+			_mix(img, x, t - rail - i, RUST, 0.6 * (1.0 - float(i) / float(up + 1)))
+	for n in 14:
+		var x := rng.randi() % t
+		var length := rng.randi_range(6 * k, 26 * k)
+		for i in length:
+			for ww in maxi(1, k / 3):
+				_mix(img, x + ww, rail + i, RUST.lightened(0.05), 0.55 * (1.0 - float(i) / float(length)))
+	# Scrapes to primer and steel: long horizontal gouges where something was dragged along.
+	for n in 6:
+		var x := rng.randi() % t
+		var y := rng.randi_range(rail + 4 * k, t - rail - 4 * k)
+		var length := rng.randi_range(10 * k, 40 * k)
+		var drift := 0.0
+		for i in length:
+			drift += rng.randf_range(-0.12, 0.12)
+			var col := BARE if rng.randf() < 0.6 else Color(0.36, 0.22, 0.17)
+			for ww in rng.randi_range(1, maxi(1, k / 2)):
+				_mix(img, x + i, y + int(drift) + ww, col, 0.7)
+	# Dents: dark smudges on a couple of ribs.
+	for n in 3:
+		var cx := rng.randi() % t
+		var cy := rng.randi_range(rail + 6 * k, t - rail - 6 * k)
+		var r := rng.randi_range(3 * k, 6 * k)
+		for yy in range(-r, r + 1):
+			for xx in range(-r, r + 1):
+				var dd := sqrt(float(xx * xx + yy * yy)) / float(r)
+				if dd < 1.0:
+					_dim(img, cx + xx, cy + yy, -0.18 * (1.0 - dd) * (1.0 if xx > 0 else 0.4))
+	# A stencilled block: owner's code and numbers in invented characters, faded and part scraped off.
+	var alpha := _alphabet(rng, 10)
+	var ink := Color(0.78, 0.76, 0.7)
+	var sx := float(6 * k)
+	var sy := float(rail + 5 * k)
+	var stencil := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	stencil.fill(Color(0, 0, 0, 0))
+	for row in 3:
+		var gh := float(5 * k if row == 0 else 3 * k)
+		var n := 4 if row == 0 else rng.randi_range(5, 8)
+		var x := sx
+		for g in n:
+			_glyph_at(stencil, alpha[rng.randi() % alpha.size()], x, sy, gh * 0.6, gh, maxf(1.5, float(k) * (0.9 if row == 0 else 0.55)), Color(1, 1, 1, 1))
+			x += gh * 0.85
+		sy += gh + 2.0 * k
+	for y in t:
+		for x in t:
+			if stencil.get_pixel(x, y).a > 0.5 and mid[y * t + x] < 0.78:
+				_mix(img, x, y, ink, 0.55 + 0.25 * big[y * t + x])
+	return _finish(img)
+
+
 # --- ground --------------------------------------------------------------------
 
 ## Plain asphalt. Grates and manhole covers are separate pieces (`grate`, `manhole`),
@@ -231,8 +878,8 @@ static func road() -> ImageTexture:
 	var k := t / 64
 	var rng := _rng("road")
 	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
-	var base := Color(0.20, 0.19, 0.24)
-	var wet := Color(0.08, 0.09, 0.16)
+	var base := Color(0.20, 0.195, 0.19)
+	var wet := Color(0.07, 0.075, 0.08)
 	var big := _noise(rng, 5, t)
 	var mid := _noise(rng, 13, t)
 	var fine := _noise(rng, 36, t)
@@ -351,7 +998,7 @@ static func paving() -> ImageTexture:
 	var k := t / 64
 	var rng := _rng("paving")
 	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
-	var base := Color(0.36, 0.35, 0.40)
+	var base := Color(0.35, 0.34, 0.32)
 	var stain := _noise(rng, 5, t)
 	var mid := _noise(rng, 16, t)
 	var slab := 16 * k
@@ -501,7 +1148,7 @@ static func tenement(wall: Color) -> ImageTexture:
 				if (y / k) % 3 == 0 or ((x / k) + (y / (3 * k)) * 3) % 6 == 0:
 					c = c.darkened(0.25)
 			img.set_pixel(x, y, c)
-	var lights := [Color(1.0, 0.82, 0.5), Color(0.55, 0.75, 1.0), Color(1.0, 0.55, 0.7), Color(0.75, 1.0, 0.7)]
+	var lights := [Color(1.0, 0.8, 0.5), Color(0.82, 0.9, 1.0), Color(1.0, 0.68, 0.42), Color(0.9, 0.95, 0.85)]   # tungsten, tube
 	for wy in 2:
 		for wx in 2:
 			var ox := (wx * 32 + 5) * k
@@ -582,14 +1229,18 @@ static func neon_frames(wall: Color, neon: Color, lit: Color) -> ImageTexture:
 				c = wall.lightened(0.3)
 			img.set_pixel(x, y, c)
 	var lit_pane := rng.randi() % 5   # one pane in four lit at most, as the old face had it
+	# The palette (30 Nov): neon is a small accent, so one frame in four still has a working tube; the others are
+	# dead sleeves, grey and grimy.
+	var live_tube := hash(str(neon)) % 4
 	for wy in 2:
 		for wx in 2:
 			var ox := (wx * 32 + 6) * k
 			var oy := (wy * 32 + 7) * k
 			var w := 20 * k
 			var h := 16 * k
+			var live := wy * 2 + wx == live_tube
 			# The tube's light on the wall round it, painted in.
-			var reach := 3 * k
+			var reach := 3 * k if live else 0
 			for yy in range(-reach - k, h + reach + k):
 				for xx in range(-reach - k, w + reach + k):
 					var dx := maxi(maxi(-k - xx, xx - (w + k - 1)), 0)
@@ -610,7 +1261,10 @@ static func neon_frames(wall: Color, neon: Color, lit: Color) -> ImageTexture:
 					step += 1
 					var inner := (xx == -e or xx == w + e - 1 or yy == -e or yy == h + e - 1) if k > 1 else true
 					var c := neon.lightened(0.25) if inner else neon.darkened(0.3)
-					if dead >= 0 and absi(step % (2 * (w + h)) - dead) < 5 * k:
+					if not live:
+						var sleeve := Color(0.24, 0.23, 0.22) if inner else Color(0.12, 0.115, 0.11)
+						_p(img, ox + xx, oy + yy, _shade(sleeve, rng.randf_range(-0.06, 0.04)))
+					elif dead >= 0 and absi(step % (2 * (w + h)) - dead) < 5 * k:
 						_p(img, ox + xx, oy + yy, wall.darkened(0.3))
 					else:
 						_p(img, ox + xx, oy + yy, _glow(c))

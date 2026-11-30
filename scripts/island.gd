@@ -236,20 +236,34 @@ func _materials() -> void:
 	if Tex.Hd.size() > 0:
 		_def("road_grate", Tex.Hd.cached("grate"))
 		_def("road_manhole", Tex.Hd.cached("manhole"))
-	_def("roof", Tex.roof(rng))
-	_def("concrete", Tex.noise(rng, Color(0.36, 0.36, 0.40), 0.05))
-	_def("metal", Tex.noise(rng, Color(0.10, 0.10, 0.12)))
-	_def("rust", Tex.noise(rng, Color(0.32, 0.18, 0.11), 0.06))
+	# The palette (30 Nov 2026): muted colours, every plain material worn at 512 (textures_hd.gd GRIT). The
+	# painters still draw from `rng` in the same order; only colours changed.
+	var G := func(tex: Texture2D, profile: String) -> Texture2D: return Tex.Hd.gritted(tex, profile)
+	_def("roof", G.call(Tex.roof(rng), "ground"))
+	_def("concrete", G.call(Tex.noise(rng, Color(0.36, 0.355, 0.345), 0.05), "wall"))
+	_def("metal", G.call(Tex.noise(rng, Color(0.10, 0.10, 0.11)), "metal"))
+	_def("rust", G.call(Tex.noise(rng, Color(0.32, 0.18, 0.11), 0.06), "metal"))
 	_def("marking", Tex.noise(rng, Color(0.42, 0.42, 0.38), 0.08))
-	_def("crane", Tex.noise(rng, Color(0.62, 0.42, 0.08), 0.05))
+	_def("crane", G.call(Tex.noise(rng, Color(0.5, 0.4, 0.17), 0.05), "paint"))
 	_def("lamp", Tex.noise(rng, Color(1.0, 0.78, 0.5), 0.0), 1.0)
 	_def("lamp_cool", Tex.noise(rng, Color(0.6, 0.9, 1.0), 0.0), 1.0)
 	_def("beacon", Tex.noise(rng, Color(1.0, 0.12, 0.1), 0.0), 1.0)
+	# The boxes are shipping containers (here, the Saltflats, Kiln's yards): since 30 Nov a 512 px container side in
+	# muted paint (textures_hd.gd `container`); the old casing painter still runs for its random numbers.
+	var boxes := [Color(0.36, 0.17, 0.13), Color(0.17, 0.24, 0.29), Color(0.44, 0.37, 0.18), Color(0.2, 0.26, 0.2)]
 	for i in 4:
-		_def("box%d" % i, Tex.panel(rng, [Color(0.5, 0.16, 0.12), Color(0.12, 0.3, 0.42), Color(0.5, 0.4, 0.1), Color(0.2, 0.36, 0.22)][i], Color(0.1, 0.1, 0.12)))
+		var casing: Texture2D = Tex.panel(rng, boxes[i], Color(0.1, 0.1, 0.12))
+		_def("box%d" % i, Tex.Hd.cached("container", [boxes[i]]) if Tex.Hd.size() > 0 else casing)
 	for i in w.NEON.size():
 		_def("neon%d" % i, Tex.noise(rng, (w.NEON[i] as Color).darkened(0.25), 0.0), 1.0)
 		_def("sign%d" % i, w.sign_tex[i % w.sign_tex.size()], 1.0, w.NEON[i])
+	# Edge stripes where neon lines used to run along the raised roads and decks (roads.gd, kiln_decks.gd): a dull
+	# reflective paint, a faint memory of the route's colour, lit only by the lamps. Own RNG: draws nothing from `rng`.
+	var srng := RandomNumberGenerator.new()
+	srng.seed = 30112026
+	for i in w.NEON.size():
+		var c: Color = (w.NEON[i] as Color).lerp(Color(0.62, 0.6, 0.56), 0.78)
+		_def("road_stripe%d" % i, G.call(Tex.noise(srng, c, 0.04), "paint"))
 
 
 func _chunk(p: Vector3) -> Dictionary:

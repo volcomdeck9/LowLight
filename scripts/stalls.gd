@@ -148,70 +148,75 @@ func _spread(cells: Array[Vector2i], goal: int, kind: String) -> void:
 
 
 func _materials() -> void:
+	# The palette (30 Nov 2026): faded, stained, hand-painted, rusted. Colours are muted here and every texture is
+	# repainted at 512 with wear (`Hd.gritted`, profile per material). The painters still run first, in the same
+	# order with the same arguments that matter to them, so the random numbers stay in step.
 	var neon: Array = w.NEON
-	for c in [Color(0.34, 0.40, 0.38), Color(0.46, 0.38, 0.26), Color(0.40, 0.24, 0.24)]:
+	var G := func(tex: Texture2D, profile: String) -> Texture2D: return Tex.Hd.gritted(tex, profile)
+	for c in [Color(0.30, 0.30, 0.29), Color(0.32, 0.28, 0.23), Color(0.30, 0.24, 0.21)]:
 		var key := "stall_wall%d" % wall_keys.size()
-		isl._def(key, Tex.plaster(rng, c))
+		isl._def(key, G.call(Tex.plaster(rng, c), "wall"))
 		wall_keys.append(key)
 	upper_keys = isl.by_zone["mid"]
-	var glass := [Color(1.0, 0.92, 0.75), Color(0.75, 0.95, 1.0), Color(1.0, 0.85, 0.9), Color(0.85, 1.0, 0.8)]
+	var glass := [Color(1.0, 0.9, 0.72), Color(0.85, 0.93, 1.0), Color(1.0, 0.86, 0.7), Color(0.92, 0.96, 0.88)]
 	var kinds := ["bottles", "tech", "produce", "snacks"]
 	for i in 4:
-		isl._def("stall_shelf%d" % i, Tex.shop_shelves(rng, glass[i], kinds[i]))
-	isl._def("stall_shutter0", Tex.shutter(rng, Color(0.42, 0.43, 0.46), true))
-	isl._def("stall_shutter1", Tex.shutter(rng, Color(0.38, 0.30, 0.24), false))
-	var cloth := [[Color(0.14, 0.16, 0.36), Color(0.9, 0.88, 0.8)], [Color(0.55, 0.1, 0.1), Color(0.95, 0.92, 0.85)],
-		[Color(0.08, 0.08, 0.09), Color(0.95, 0.75, 0.3)]]
+		isl._def("stall_shelf%d" % i, G.call(Tex.shop_shelves(rng, glass[i], kinds[i]), "lamp"))
+	isl._def("stall_shutter0", Tex.shutter(rng, Color(0.40, 0.40, 0.40), true))    # worn by the painter itself
+	isl._def("stall_shutter1", Tex.shutter(rng, Color(0.36, 0.30, 0.25), false))
+	var cloth := [[Color(0.13, 0.15, 0.22), Color(0.82, 0.8, 0.72)], [Color(0.38, 0.12, 0.10), Color(0.85, 0.82, 0.75)],
+		[Color(0.08, 0.08, 0.09), Color(0.8, 0.62, 0.3)]]
 	for i in 3:
-		isl._def("stall_noren%d" % i, Tex.noren(rng, cloth[i][0], cloth[i][1]))
-	isl._def("stall_menu0", Tex.menu_board(rng, neon[2]))
-	isl._def("stall_menu1", Tex.menu_board(rng, neon[0]))
+		isl._def("stall_noren%d" % i, G.call(Tex.noren(rng, cloth[i][0], cloth[i][1]), "cloth"))
+	isl._def("stall_menu0", G.call(Tex.menu_board(rng, neon[2]), "sign"))
+	isl._def("stall_menu1", G.call(Tex.menu_board(rng, neon[0]), "sign"))
 	var tarps := [
-		[Color(0.62, 0.12, 0.12), Color(0.82, 0.8, 0.72), true], [Color(0.1, 0.32, 0.5), Color(0.8, 0.82, 0.8), true],
-		[Color(0.2, 0.42, 0.18), Color(0.85, 0.7, 0.15), true], [Color(0.75, 0.38, 0.08), Color(0.0, 0.0, 0.0), false],
-		[Color(0.12, 0.3, 0.55), Color(0.0, 0.0, 0.0), false], [Color(0.16, 0.38, 0.32), Color(0.0, 0.0, 0.0), false]]
+		[Color(0.40, 0.14, 0.11), Color(0.62, 0.6, 0.55), true], [Color(0.13, 0.22, 0.30), Color(0.6, 0.6, 0.58), true],
+		[Color(0.22, 0.27, 0.17), Color(0.55, 0.48, 0.25), true], [Color(0.45, 0.3, 0.14), Color(0.0, 0.0, 0.0), false],
+		[Color(0.15, 0.22, 0.30), Color(0.0, 0.0, 0.0), false], [Color(0.2, 0.26, 0.24), Color(0.0, 0.0, 0.0), false]]
 	for i in tarps.size():
-		isl._def("stall_tarp%d" % i, Tex.tarp(rng, tarps[i][0], tarps[i][1], tarps[i][2]))
+		isl._def("stall_tarp%d" % i, G.call(Tex.tarp(rng, tarps[i][0], tarps[i][1], tarps[i][2]), "cloth"))
 	for i in 3:
-		isl._def("stall_cloth%d" % i, Tex.fabric(rng, [Color(0.5, 0.12, 0.16), Color(0.12, 0.22, 0.4), Color(0.3, 0.3, 0.28)][i]))
-	isl._def("stall_crate0", Tex.crate(rng, "wood", Color(0.42, 0.3, 0.18)))
-	isl._def("stall_crate1", Tex.crate(rng, "plastic", Color(0.12, 0.3, 0.6)))
-	isl._def("stall_crate2", Tex.crate(rng, "plastic", Color(0.7, 0.5, 0.1)))
-	isl._def("stall_crate3", Tex.crate(rng, "foam", Color(0.78, 0.8, 0.82)))
-	var banners := [[Color(0.75, 0.12, 0.12), Color(0.95, 0.92, 0.85)], [Color(0.9, 0.78, 0.2), Color(0.15, 0.1, 0.1)],
-		[Color(0.12, 0.3, 0.6), Color(0.95, 0.95, 0.95)], [Color(0.9, 0.88, 0.84), Color(0.7, 0.1, 0.1)]]
+		isl._def("stall_cloth%d" % i, G.call(Tex.fabric(rng, [Color(0.36, 0.14, 0.14), Color(0.14, 0.18, 0.26), Color(0.3, 0.3, 0.28)][i]), "cloth"))
+	isl._def("stall_crate0", G.call(Tex.crate(rng, "wood", Color(0.40, 0.3, 0.2)), "wood"))
+	isl._def("stall_crate1", G.call(Tex.crate(rng, "plastic", Color(0.16, 0.24, 0.34)), "plastic"))
+	isl._def("stall_crate2", G.call(Tex.crate(rng, "plastic", Color(0.5, 0.4, 0.18)), "plastic"))
+	isl._def("stall_crate3", G.call(Tex.crate(rng, "foam", Color(0.62, 0.62, 0.6)), "plastic"))
+	var banners := [[Color(0.5, 0.14, 0.12), Color(0.85, 0.82, 0.75)], [Color(0.62, 0.54, 0.25), Color(0.15, 0.1, 0.1)],
+		[Color(0.15, 0.22, 0.36), Color(0.85, 0.85, 0.82)], [Color(0.7, 0.68, 0.64), Color(0.5, 0.12, 0.1)]]
 	for i in banners.size():
-		isl._def("stall_banner%d" % i, Tex.vbanner(rng, banners[i][0], banners[i][1]))
+		isl._def("stall_banner%d" % i, G.call(Tex.vbanner(rng, banners[i][0], banners[i][1]), "cloth"))
 	for i in neon.size():
 		isl._def("stall_vsign%d" % i, Tex.vsign(rng), 1.0, neon[i])
 		isl._def("stall_vend%d" % i, Tex.vending(rng, neon[i]))   # still drawn: the random numbers are shared; the machines are vending.gd's now
 	for key in Vend.keys():
 		isl._def(key, Vend.texture(key))
-	var papers := [Color(1.0, 0.3, 0.22), Color(1.0, 0.72, 0.35), Color(1.0, 0.95, 0.85)]
+	var papers := [Color(0.95, 0.38, 0.22), Color(1.0, 0.72, 0.38), Color(1.0, 0.9, 0.75)]
 	for i in papers.size():
-		isl._def("stall_lantern%d" % i, Tex.lantern(rng, papers[i]))
-	isl._def("stall_kiosk0", Tex.panel(rng, Color(0.36, 0.14, 0.12), neon[2]))
-	isl._def("stall_kiosk1", Tex.panel(rng, Color(0.12, 0.3, 0.28), neon[0]))
-	isl._def("stall_kiosk2", Tex.panel(rng, Color(0.1, 0.1, 0.13), neon[1]))      # the sleek one, for downtown
-	isl._def("stall_ac", Tex.panel(rng, Color(0.42, 0.43, 0.45), Color(0.22, 0.24, 0.26)))
-	isl._def("stall_rack", Tex.rack(rng))
+		isl._def("stall_lantern%d" % i, G.call(Tex.lantern(rng, papers[i]), "lamp"))
+	isl._def("stall_kiosk0", G.call(Tex.panel(rng, Color(0.30, 0.18, 0.15), neon[2]), "paint"))
+	isl._def("stall_kiosk1", G.call(Tex.panel(rng, Color(0.16, 0.22, 0.21), neon[0]), "paint"))
+	isl._def("stall_kiosk2", G.call(Tex.panel(rng, Color(0.1, 0.1, 0.11), neon[1]), "paint"))      # the sleek one, for downtown
+	isl._def("stall_ac", G.call(Tex.panel(rng, Color(0.40, 0.40, 0.40), Color(0.22, 0.24, 0.26)), "metal"))
+	isl._def("stall_rack", G.call(Tex.rack(rng), "plastic"))
 	var piles := ["produce", "produce", "fish", "tech", "bottles"]
 	for i in piles.size():
 		isl._def("stall_goods%d" % i, Tex.goods(rng, piles[i]))
-	isl._def("stall_floor", Tex.market_floor(rng))
-	isl._def("stall_mat0", Tex.floor_mat(rng, Color(0.12, 0.13, 0.12)))
-	isl._def("stall_mat1", Tex.floor_mat(rng, Color(0.38, 0.3, 0.2)))
+	isl._def("stall_floor", G.call(Tex.market_floor(rng), "ground"))
+	isl._def("stall_mat0", G.call(Tex.floor_mat(rng, Color(0.12, 0.12, 0.11)), "ground"))
+	isl._def("stall_mat1", G.call(Tex.floor_mat(rng, Color(0.34, 0.29, 0.22)), "ground"))
 	for i in 3:
 		isl._def("stall_ad%d" % i, Tex.ad_screen(rng, neon[i], neon[(i + 3) % neon.size()]))
-	var paints := [Color(0.62, 0.12, 0.1), Color(0.52, 0.28, 0.16), Color(0.75, 0.6, 0.12),
-		Color(0.14, 0.32, 0.18), Color(0.1, 0.42, 0.45), Color(0.72, 0.72, 0.7)]
+	# Painted steel and timber: oxide red, brown, ochre, bottle green, teal and grey, all chipped and weathered.
+	var paints := [Color(0.34, 0.14, 0.11), Color(0.36, 0.25, 0.17), Color(0.48, 0.4, 0.18),
+		Color(0.17, 0.24, 0.18), Color(0.14, 0.26, 0.27), Color(0.5, 0.5, 0.48)]
 	for i in paints.size():
-		isl._def("stall_paint%d" % i, Tex.noise(rng, paints[i], 0.04))
-	isl._def("stall_leaf", Tex.noise(rng, Color(0.16, 0.36, 0.14), 0.1))
-	isl._def("stall_wood", Tex.planks(rng, Color(0.4, 0.28, 0.17)))
+		isl._def("stall_paint%d" % i, G.call(Tex.noise(rng, paints[i], 0.04), "paint"))
+	isl._def("stall_leaf", G.call(Tex.noise(rng, Color(0.15, 0.22, 0.13), 0.1), "leaf"))
+	isl._def("stall_wood", G.call(Tex.planks(rng, Color(0.38, 0.28, 0.19)), "wood"))
 	isl._def("stall_coal", Tex.noise(rng, Color(1.0, 0.36, 0.08), 0.15), 1.0)
 	isl._def("stall_steam", Tex.noise(rng, Color(0.36, 0.35, 0.38), 0.06), 0.15)
-	counter_mat = w.mat(Tex.panel(rng, Color(0.30, 0.20, 0.20), neon[0]), w.face_uv(1, 1))
+	counter_mat = w.mat(G.call(Tex.panel(rng, Color(0.26, 0.21, 0.19), neon[0]), "paint"), w.face_uv(1, 1))
 
 
 # --- frame and primitives -------------------------------------------------------
