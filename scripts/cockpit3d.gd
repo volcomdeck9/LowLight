@@ -28,6 +28,7 @@ static func build(car, w, eye: Vector3, glow: Color) -> Node3D:
 		"yellow": [w.mat(Cabin._flat("yellow", Color(0.95, 0.85, 0.3)), Vector2.ONE, Color.WHITE, 1.0), SurfaceTool.new()],
 		"glow": [w.mat(Cabin._flat("glow", glow), Vector2.ONE, Color.WHITE, 1.0), SurfaceTool.new()],
 		"key": [w.mat(Cabin._flat("key", Color(0.26, 0.28, 0.35))), SurfaceTool.new()],
+		"decal": [w.mat(Cabin._decal_sheet(car.shell), Vector2.ONE, Color.WHITE, 0.35), SurfaceTool.new()],
 	}
 	for k in parts:
 		parts[k][1].begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -41,78 +42,114 @@ static func build(car, w, eye: Vector3, glow: Color) -> Node3D:
 	var Y: SurfaceTool = parts["yellow"][1]
 	var G: SurfaceTool = parts["glow"][1]
 	var K: SurfaceTool = parts["key"][1]
+	var DC: SurfaceTool = parts["decal"][1]
 
 	# --- glareshield and instrument panel --------------------------------------------------
-	# Placed so the screens sit where the old flat dash had them: their middles about 28 degrees under the
-	# line of sight, 0.6 m out; the face leans back 20 degrees.
-	var c := eye + Vector3(0.0, -0.29, 0.55)                 # the face's middle (on the centre line)
-	var up := Vector3(0.0, cos(deg_to_rad(20.0)), sin(deg_to_rad(20.0)))
-	var n := Vector3(0.0, up.z, -up.y)                        # facing the pilot
-	var t_pt := c + up * 0.135                                # top of the face
-	var b_pt := c - up * 0.45                                 # bottom, below the edge of view
+	# Three panel sections: the centre one square to the pilot, the two side ones swung 15 degrees in toward him
+	# (a wraparound panel). The screens' middles sit about 28 degrees under the line of sight, 0.6 m out, where the
+	# old flat dash had them; every face leans back 20 degrees. Each screen is sunk under its own hood.
+	var c := eye + Vector3(0.0, -0.29, 0.55)                 # the centre face's middle
+	var tilt := deg_to_rad(20.0)                              # local: x across, y up the face, z into the panel
+	var face_basis := Basis(Vector3.RIGHT, Vector3(0.0, cos(tilt), sin(tilt)), Vector3(0.0, -sin(tilt), cos(tilt)))
+	var up: Vector3 = face_basis.y
+	var n: Vector3 = -face_basis.z                            # facing the pilot
+	var t_pt := c + up * 0.135                                # top of the faces
 	var top := t_pt.y + 0.05                                  # the glareshield's top
-	var tz := t_pt.z - 0.02                                   # its lip, toward the pilot
+	var tz := t_pt.z - 0.02                                   # its lip
 	var half := 0.8
-	# Glareshield: a suede hood with a rolled lip, running forward under the glass.
+	# Glareshield over the centre section: suede, a rolled lip, a raised hood with cheeks, a carbon strip on the lip.
 	Cabin._extrude(S, [Vector2(tz + 0.6, top - 0.03), Vector2(tz + 0.03, top), Vector2(tz - 0.015, top - 0.015),
 		Vector2(tz - 0.01, top - 0.05), Vector2(tz + 0.6, top - 0.09)], -half, half)
-	# A raised hood over the centre instruments, with chamfered cheeks.
 	Cabin._extrude(S, [Vector2(tz + 0.45, top + 0.0), Vector2(tz + 0.02, top + 0.04), Vector2(tz - 0.035, top + 0.034),
 		Vector2(tz - 0.03, top + 0.005)], -0.21, 0.21)
 	for sd in [-1.0, 1.0]:
 		Cabin._cbox(S, Cabin._xf(Vector3(0.215 * sd, top - 0.01, tz + 0.03)), Vector3(0.026, 0.09, 0.13), 0.01)
-	# Panel face, from under the lip down out of sight.
-	Cabin._extrude(P, [Vector2(t_pt.z, t_pt.y), Vector2(b_pt.z, b_pt.y), Vector2(b_pt.z + 0.45, b_pt.y), Vector2(t_pt.z + 0.45, t_pt.y)], -half + 0.02, half - 0.02)
-	# A short lit seam under the lip, over the centre screen.
-	var basis := Basis(Vector3.RIGHT, up, -n)                 # boxes on the face: local z is into the panel
-	Cabin._obox(G, Transform3D(basis, t_pt - up * 0.01 + n * 0.004), Vector3(0.36, 0.004, 0.003))
+	Cabin._plate(DC, Vector3(0.0, top + 0.02, tz - 0.039), Vector3(0, 0.25, -1), Vector3.UP, Vector2(0.4, 0.02), "carbon")
+	Cabin._obox(G, Transform3D(face_basis, t_pt - up * 0.012 + n * 0.004), Vector3(0.36, 0.004, 0.003))   # lit seam
 
-	# Screens on the face, each in a bezel: [part, x, height on the face from its middle, size, pixels].
-	var on_face := func(x: float, off: float, out: float) -> Vector3:
-		return c + up * off + n * out + Vector3(x, 0, 0)
-	var screens := [
-		["radar", 0.4, 0.0, Vector2(0.3, 0.16), Vector2i(640, 336)],
-		["centre", 0.0, -0.02, Vector2(0.31, 0.235), Vector2i(640, 480)],
-		["status", -0.4, 0.0, Vector2(0.3, 0.16), Vector2i(640, 336)],
+	# The sections: [pivot, yaw, u from, u to, screen part, screen u, screen v, screen size, pixels].
+	var sections := [
+		[c, 0.0, -0.2, 0.2, "centre", 0.0, -0.02, Vector2(0.31, 0.235), Vector2i(640, 480)],
+		[c + Vector3(0.2, 0, 0), deg_to_rad(15.0), 0.0, 0.6, "radar", 0.21, 0.0, Vector2(0.28, 0.15), Vector2i(640, 336)],
+		[c + Vector3(-0.2, 0, 0), deg_to_rad(-15.0), -0.6, 0.0, "status", -0.21, 0.0, Vector2(0.28, 0.15), Vector2i(640, 336)],
 	]
 	var centre_panel: Control = null
-	for sc in screens:
-		var at: Vector3 = on_face.call(sc[1], sc[2], 0.0)
-		var size: Vector2 = sc[3]
-		Cabin._cbox(K, Transform3D(basis, at + n * 0.006), Vector3(size.x + 0.03, size.y + 0.03, 0.02), 0.008)   # bezel
-		Cabin._cbox(F, Transform3D(basis, at + n * 0.012), Vector3(size.x + 0.008, size.y + 0.008, 0.012), 0.003)  # inner lip
-		var panel := _screen(car, w, root, sc[0], sc[4], at + n * 0.0195, size, n, up)
-		if sc[0] == "centre":
+	for sec in sections:
+		var xf := Transform3D(Basis(Vector3.UP, sec[1]) * face_basis, sec[0])
+		var u0: float = sec[2]
+		var u1: float = sec[3]
+		var b := xf.basis
+		var at_l := func(u: float, v: float, w: float) -> Vector3:   # local u across, v up the face, w into the panel
+			return xf * Vector3(u, v, w)
+		# The section's body: a deep chamfered block, its face at w = 0, running down out of sight.
+		Cabin._cbox(P, Transform3D(b, at_l.call((u0 + u1) / 2.0, -0.16, 0.24)), Vector3(u1 - u0, 0.6, 0.4), 0.012)   # face at w = 0.04
+		# A suede cap along its top, so the swung-in sides close under the glareshield.
+		Cabin._cbox(S, Transform3D(b, at_l.call((u0 + u1) / 2.0, 0.15, 0.08)), Vector3(u1 - u0 + 0.01, 0.03, 0.2), 0.01)
+		# The screen, sunk 4 cm into a hooded bezel: a frame, a lid and two cheeks standing proud of the face.
+		var su: float = sec[5]
+		var sv: float = sec[6]
+		var size: Vector2 = sec[7]
+		var sink := 0.04
+		for e in [[0.0, 1.0], [0.0, -1.0], [1.0, 0.0], [-1.0, 0.0]]:   # bezel: a frame standing proud round the well
+			var horiz: bool = e[0] == 0.0
+			var bar := Vector3(size.x + 0.05, 0.025, 0.02) if horiz else Vector3(0.025, size.y + 0.05, 0.02)
+			Cabin._cbox(K, Transform3D(b, at_l.call(su + e[0] * (size.x / 2.0 + 0.0125), sv + e[1] * (size.y / 2.0 + 0.0125), -0.002)), bar, 0.006)
+		Cabin._cbox(F, Transform3D(b, at_l.call(su, sv + size.y / 2.0 + 0.006, sink / 2.0 - 0.02)), Vector3(size.x + 0.012, 0.012, sink), 0.003)   # well walls
+		Cabin._cbox(F, Transform3D(b, at_l.call(su, sv - size.y / 2.0 - 0.006, sink / 2.0 - 0.02)), Vector3(size.x + 0.012, 0.012, sink), 0.003)
+		for sd in [-1.0, 1.0]:
+			Cabin._cbox(F, Transform3D(b, at_l.call(su + sd * (size.x / 2.0 + 0.006), sv, sink / 2.0 - 0.02)), Vector3(0.012, size.y + 0.012, sink), 0.003)
+		Cabin._cbox(P, Transform3D(b, at_l.call(su, sv + size.y / 2.0 + 0.03, -0.045)), Vector3(size.x + 0.07, 0.014, 0.09), 0.005)   # hood lid
+		for sd in [-1.0, 1.0]:
+			Cabin._cbox(P, Transform3D(b, at_l.call(su + sd * (size.x / 2.0 + 0.03), sv + 0.01, -0.035)), Vector3(0.014, size.y + 0.06, 0.07), 0.005)
+		var panel := _screen(car, w, root, sec[4], sec[8], at_l.call(su, sv, sink - 0.02), size, -b.z, b.y)
+		if sec[4] == "centre":
 			centre_panel = panel
-		else:   # soft keys under the side screens
+			# Switch labels and a warning plate under the centre screen.
+			Cabin._plate(DC, at_l.call(0.0, sv - size.y / 2.0 - 0.06, -0.002), -b.z, b.y, Vector2(0.26, 0.032), "switches")
+			for i in 5:
+				Cabin._cbox(M, Transform3D(b, at_l.call(-0.1 + 0.05 * float(i), sv - size.y / 2.0 - 0.1, -0.012)), Vector3(0.03, 0.02, 0.02), 0.004)
+		else:
+			# Soft keys under the side screen, and a grille beside it toward the outer edge.
 			for i in 6:
-				var kx: float = sc[1] + (float(i) - 2.5) * 0.045
-				var key_at: Vector3 = on_face.call(kx, sc[2] - size.y / 2.0 - 0.035, 0.012)
-				Cabin._cbox(A if i % 3 == 0 else K, Transform3D(basis, key_at), Vector3(0.03, 0.012, 0.012), 0.003)
+				var ku: float = su + (float(i) - 2.5) * 0.045
+				Cabin._cbox(A if i % 3 == 0 else K, Transform3D(b, at_l.call(ku, sv - size.y / 2.0 - 0.06, -0.008)), Vector3(0.03, 0.012, 0.014), 0.003)
+			var gu: float = su + signf(su) * (size.x / 2.0 + 0.1)
+			Cabin._plate(DC, at_l.call(gu, sv, -0.002), -b.z, b.y, Vector2(0.09, 0.09), "grille")
+			Cabin._plate(DC, at_l.call(su, sv - size.y / 2.0 - 0.11, -0.002), -b.z, b.y, Vector2(0.2, 0.05), "warning")
 	centre_panel.set_meta("root", root)
-
-	# --- side consoles: buttons, a throttle, switches ----------------------------------------
+	# Posts where the sections meet: they close the joints and frame the centre screen.
 	for sd in [-1.0, 1.0]:
-		var cx: float = 0.66 * sd
-		var cy := eye.y - 0.5
-		Cabin._cbox(P, Cabin._xf(Vector3(cx, cy, eye.z + 0.05)), Vector3(0.2, 0.14, 0.75), 0.02)
-		Cabin._cbox(M, Cabin._xf(Vector3(cx - 0.1 * sd, cy + 0.07, eye.z + 0.05)), Vector3(0.012, 0.012, 0.75), 0.003)   # trim
-		var tones := [K, A, Y, K]
-		for i in 4:
-			Cabin._cbox(tones[i], Cabin._xf(Vector3(cx, cy + 0.075, eye.z + 0.3 - float(i) * 0.07)), Vector3(0.07, 0.012, 0.045), 0.005)
+		var post := Transform3D(face_basis, c + Vector3(0.2 * sd, 0, 0))
+		Cabin._cbox(P, Transform3D(post.basis, post * Vector3(0.0, -0.15, 0.17)), Vector3(0.06, 0.62, 0.42), 0.015)
+		Cabin._cbox(M, Transform3D(post.basis, post * Vector3(0.0, -0.15, -0.045)), Vector3(0.012, 0.56, 0.006), 0.002)   # a metal inlay
+
+	# --- cockpit sills and side consoles, reaching forward into the lower corners of the view --------------
+	for sd in [-1.0, 1.0]:
+		# Sill: a long padded rail along the canopy's edge, with a carbon top and a lit strip on its inner face.
+		var sx: float = 0.6 * sd
+		var sy := eye.y - 0.33
+		Cabin._cbox(P, Cabin._xf(Vector3(sx, sy - 0.05, eye.z + 0.05)), Vector3(0.12, 0.14, 1.1), 0.02)
+		Cabin._cbox(S, Cabin._xf(Vector3(sx, sy + 0.03, eye.z + 0.05)), Vector3(0.13, 0.03, 1.1), 0.012)
+		Cabin._plate(DC, Vector3(sx, sy + 0.046, eye.z + 0.05), Vector3.UP, Vector3.BACK, Vector2(0.08, 0.9), "carbon")
+		Cabin._obox(G, Cabin._xf(Vector3(sx - 0.061 * sd, sy - 0.03, eye.z + 0.05)), Vector3(0.003, 0.005, 1.0))
+		# Console below the sill: a block with buttons, toward the panel.
+		var cx: float = 0.5 * sd
+		var cy := eye.y - 0.46
+		Cabin._cbox(P, Cabin._xf(Vector3(cx, cy, eye.z + 0.2), Vector3(0.0, 0.0, -0.12 * sd)), Vector3(0.18, 0.1, 0.62), 0.02)
+		var tones := [K, A, Y, K, A]
+		for i in 5:
+			Cabin._cbox(tones[i], Cabin._xf(Vector3(cx - 0.01 * sd, cy + 0.056, eye.z + 0.42 - float(i) * 0.07), Vector3(0.0, 0.0, -0.12 * sd)), Vector3(0.07, 0.012, 0.045), 0.005)
 		if sd > 0.0:   # throttle on the pilot's left: a slotted quadrant, a lever with a lit knob
-			Cabin._cbox(F, Cabin._xf(Vector3(cx, cy + 0.072, eye.z - 0.15)), Vector3(0.05, 0.01, 0.22), 0.003)
-			var lever := Cabin._xf(Vector3(cx, cy + 0.15, eye.z - 0.13), Vector3(-0.35, 0.0, 0.0))
+			Cabin._cbox(F, Cabin._xf(Vector3(cx, cy + 0.055, eye.z - 0.05)), Vector3(0.05, 0.01, 0.2), 0.003)
+			var lever := Cabin._xf(Vector3(cx, cy + 0.13, eye.z - 0.03), Vector3(-0.35, 0.0, 0.0))
 			Cabin._obox(M, lever, Vector3(0.018, 0.17, 0.018))
-			var knob: Vector3 = lever * Vector3(0.0, 0.1, 0.0)
-			Cabin._cbox(P, Transform3D(lever.basis, knob), Vector3(0.05, 0.05, 0.07), 0.012)
+			Cabin._cbox(P, Transform3D(lever.basis, lever * Vector3(0.0, 0.1, 0.0)), Vector3(0.05, 0.05, 0.07), 0.012)
 			Cabin._obox(A, Transform3D(lever.basis, lever * Vector3(0.0, 0.127, 0.0)), Vector3(0.025, 0.003, 0.025))
-		else:          # switch block and a knob on the right
+		else:          # switch block on the right
 			for i in 3:
-				var sw := Cabin._xf(Vector3(cx - 0.04 + float(i) * 0.04, cy + 0.09, eye.z - 0.12), Vector3(-0.4, 0.0, 0.0))
+				var sw := Cabin._xf(Vector3(cx - 0.04 + float(i) * 0.04, cy + 0.07, eye.z - 0.02), Vector3(-0.4, 0.0, 0.0))
 				Cabin._obox(M, sw, Vector3(0.008, 0.04, 0.008))
 				Cabin._cbox([K, A, Y][i], Transform3D(sw.basis, sw * Vector3(0, 0.022, 0)), Vector3(0.016, 0.012, 0.016), 0.003)
-			Cabin._cbox(A, Cabin._xf(Vector3(cx, cy + 0.085, eye.z - 0.28)), Vector3(0.05, 0.025, 0.05), 0.015)
 
 	# --- canopy frame: the geodesic pattern laid on a dome round the eye --------------------
 	# The nodes are where the old pixel-art frame had them on screen, pushed out along those view rays,
