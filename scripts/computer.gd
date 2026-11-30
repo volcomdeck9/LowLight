@@ -272,6 +272,8 @@ func _draw() -> void:
 		draw_line(Vector2(0, y), Vector2(size.x, y), Color(CYAN, 0.04))
 		y += 32.0
 
+	# The panels are laid out for a 1280-wide canvas; a wider one (the Steam Deck) centres them.
+	draw_set_transform(Vector2(floorf((size.x - 1280.0) / 2.0), 0.0))
 	_draw_bar()
 	_draw_side()
 	_module(MAIN, 18.0, Color(PANEL2, 0.95), LINE2)
@@ -284,6 +286,7 @@ func _draw() -> void:
 		_draw_poker()
 	_draw_keys()
 
+	draw_set_transform(Vector2.ZERO)
 	# Scanlines over everything.
 	y = 0.0
 	while y < size.y:

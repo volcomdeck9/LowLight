@@ -38,10 +38,14 @@ func _ready() -> void:
 func _draw() -> void:
 	if homes == null or homes.ui == "":
 		return
+	# Laid out for a 1280-wide canvas; a wider one (the Steam Deck) centres it.
+	var centre := Vector2(floorf((size.x - 1280.0) / 2.0), 0.0)
 	if homes.ui == "place":
+		draw_set_transform(centre)
 		_place_bar()
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55))
+	draw_set_transform(centre)
 	if homes.ui == "listings":
 		_listings()
 	elif homes.ui == "shop":

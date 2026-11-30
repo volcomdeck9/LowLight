@@ -582,6 +582,9 @@ autoload is not ready there). Runs over 2 minutes go in the background writing t
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames (`LOWLIGHT_FRAMES=n` to change that) and quits. `LOWLIGHT_RES="320,240"` sets the 3D
 view's size and `LOWLIGHT_TEX=64` brings back the old 64x64 textures (`LOWLIGHT_TEX=256` paints the repainted ones at 256) (and removes the street ironwork), for before/after pictures.
+Steam Deck build: an export preset with custom feature `deck` (main.gd `deck()`; `LOWLIGHT_DECK=1` tries it in the editor, run with
+`--resolution 1280x800`). Full screen at 1280x800, canvas 1536x960 (keep height), 3D view 1280x800, post grid 320x200, ps1.gdshader
+widens `snap_res` to match; the computer, housing board and cockpit stay 1280-wide (4:3) and centred. The PC build is unchanged.
 `tools/layout_dump.gd` lists every mesh in the world; run it before and after touching generation to prove nothing moved. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
 `LOWLIGHT_PAD=1` shows pad prompts and help line from the start,
 `LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` / `map` / `arms` / `tips` / `cheats` opens that app),

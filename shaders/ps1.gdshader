@@ -158,7 +158,13 @@ void vertex() {
 	vec4 clip = PROJECTION_MATRIX * view_pos;
 	if (clip.w > 0.0) {   // vertices behind the camera are left alone so big polygons clip cleanly
 		vec3 ndc = clip.xyz / clip.w;
-		ndc.xy = floor(ndc.xy * snap_res + 0.5) / snap_res;
+		// snap_res is laid out for a 4:3 view; a wider one (the Steam Deck's 16:10) gets more columns so cells stay square.
+		vec2 sr = snap_res;
+		float wide = (VIEWPORT_SIZE.x / VIEWPORT_SIZE.y) * snap_res.y / snap_res.x;
+		if (abs(wide - 1.0) > 0.01) {
+			sr.x *= wide;
+		}
+		ndc.xy = floor(ndc.xy * sr + 0.5) / sr;
 		clip.xyz = ndc * clip.w;
 	}
 	POSITION = clip;

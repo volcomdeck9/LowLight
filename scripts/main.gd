@@ -17,6 +17,15 @@ const POST := preload("res://shaders/post.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
 const VIEW_SIZE := Vector2i(960, 720)     # the 3D view; a whole number of screen pixels each on 1440- and 2160-line screens
 const WINDOW_SIZE := Vector2(1280, 960)   # project.godot's window, which the HUD is laid out in
+# The Steam Deck build (export feature "deck", or LOWLIGHT_DECK=1 to try it here): full screen at the Deck's
+# 1280x800, no bars. The canvas keeps its 960-unit height and widens to 1536, and the 3D view is 1280x800,
+# one view pixel per screen pixel. The rain and dither grid becomes 320x200 (four screen pixels a cell).
+const DECK_VIEW := Vector2i(1280, 800)
+const DECK_CANVAS := Vector2(1536, 960)
+
+
+static func deck() -> bool:
+	return OS.has_feature("deck") or OS.get_environment("LOWLIGHT_DECK") == "1"
 const LOOK_RATE := 900.0     # right stick at full tilt turns like a mouse moving this many pixels a second
 const FLICK_ON := 0.7        # a left-stick push past this is one d-pad press in a menu
 const FLICK_OFF := 0.4       # and it must fall back below this before it can press again
@@ -62,16 +71,25 @@ func _ready() -> void:
 	container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	# LOWLIGHT_RES="w,h" overrides the 3D view's size, for comparison pictures.
 	var view_size := VIEW_SIZE
+	var canvas := WINDOW_SIZE
+	if deck():
+		get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP_HEIGHT
+		if OS.has_feature("deck"):
+			get_window().mode = Window.MODE_FULLSCREEN
+		view_size = DECK_VIEW
+		canvas = DECK_CANVAS
 	var res := OS.get_environment("LOWLIGHT_RES")
 	if res != "":
 		view_size = Vector2i(int(res.get_slice(",", 0)), int(res.get_slice(",", 1)))
 	container.stretch = false
-	container.scale = WINDOW_SIZE / Vector2(view_size)
+	container.scale = canvas / Vector2(view_size)
 	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var post := ShaderMaterial.new()
 	post.shader = POST
 	container.material = post
+	if deck():
+		post.set_shader_parameter("grid", Vector2(320.0, 200.0))
 	post_material = post
 	add_child(container)
 

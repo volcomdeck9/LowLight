@@ -32,7 +32,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	pit_view = SubViewportContainer.new()
-	pit_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# 4:3 and centred, so the 320x240 cockpit art keeps its shape on a wider canvas (the Steam Deck).
+	pit_view.anchor_left = 0.5
+	pit_view.anchor_right = 0.5
+	pit_view.anchor_bottom = 1.0
+	pit_view.offset_left = -640.0
+	pit_view.offset_right = 640.0
 	pit_view.stretch = true
 	pit_view.stretch_shrink = 4
 	pit_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
