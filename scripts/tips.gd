@@ -17,7 +17,7 @@ extends Control
 ##
 ## Look: the phone and computer's palette and fonts; chamfered card, amber accent while new,
 ## green once learned, cyan when replayed. Bottom-left on foot (clear of the prompt and the
-## phone), bottom-right in a vehicle (clear of the flight HUD). Drawn in window units at 960
+## phone), bottom-right in a vehicle (clear of the flight HUD; left while the phone is up there). Drawn in window units at 960
 ## high, scaled like the phone.
 
 const HEAD := preload("res://fonts/ChakraPetch-SemiBold.ttf")
@@ -73,6 +73,10 @@ const TIPS := [
 		"body": "Summon any vehicle to the nearest street, set a waypoint on the map, browse homes.",
 		"rows": [[["phone"], "pull up the phone"]],
 		"done": ["phone"], "after": "run_jump", "delay": 20.0},
+	{"id": "phone_ride", "tag": "PHONE", "title": "Phone at the wheel",
+		"body": "The phone works from the seat. Time stops while it is up, even mid-air. Get out to summon another ride.",
+		"rows": [[["phone"], "pull up the phone"]],
+		"done": ["phone"], "delay": 30.0},
 	{"id": "phone_nav", "tag": "PHONE", "title": "Using the phone",
 		"body": "Time stops while it is up. Pick an app, then back out to put it away.",
 		"rows": [[[{"key": "move_forward", "pad": JOY_BUTTON_DPAD_UP}, {"key": "move_back", "pad": JOY_BUTTON_DPAD_DOWN}], "select"],
@@ -259,6 +263,7 @@ func _wanted() -> Array:
 		if car.kmh() > 45:
 			want.append("drift")
 		want.append("drive")
+	want.append("phone_ride")
 	if Game.has_parcel:
 		want.append("parcel")
 	return want
@@ -390,8 +395,9 @@ func _draw() -> void:
 	var left := AT.x * s - slide_x
 	var bottom := AT.y
 	if main != null and main.player.vehicle != null:
-		left = size.x - (AT.x + CARD_W) * s + slide_x
 		bottom = AT_VEHICLE
+		if not main.phone.is_open:   # the phone slides up bottom-right, so with it up the card keeps left
+			left = size.x - (AT.x + CARD_W) * s + slide_x
 	var origin := Vector2(left, size.y - bottom * s - h * s)
 	modulate.a = e
 	draw_set_transform(origin.round(), 0.0, Vector2(s, s))

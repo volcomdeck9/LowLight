@@ -332,10 +332,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _phone_pressed() -> void:
-	if player.vehicle != null:
-		_show_toast("Park first.")
-	else:
-		phone.open()
+	phone.open()   # on foot or at the controls: time stops while it is up, so a moving vehicle waits
 
 
 ## True when the interact control is doing a flight job instead: in the air, a pad's X fires
@@ -425,11 +422,11 @@ func _help_line(driving: bool, flying: bool) -> String:
 		if flying:
 			if player.vehicle.in_cockpit:
 				return "%s outside view" % k.call("camera")
-			return "L-stick steer   RT/LT thrust   %s up   %s down   L3 drift   %s view   %s get out (stopped on the ground)" % [
-				k.call("jump"), k.call("hover_down"), k.call("camera"), k.call("interact")]
+			return "L-stick steer   RT/LT thrust   %s up   %s down   L3 drift   %s view   %s phone   %s get out (stopped on the ground)" % [
+				k.call("jump"), k.call("hover_down"), k.call("camera"), k.call("phone"), k.call("interact")]
 		if driving:
-			return "L-stick steer   RT gas   LT brake   %s handbrake (drift)   %s view   %s get out" % [
-				k.call("jump"), k.call("camera"), k.call("interact")]
+			return "L-stick steer   RT gas   LT brake   %s handbrake (drift)   %s view   %s phone   %s get out" % [
+				k.call("jump"), k.call("camera"), k.call("phone"), k.call("interact")]
 		if world.foot.drawn:
 			return "L-stick move  R-stick look  %s  %s run  %s jump  %s use" % [
 				_gun_help(), k.call("sprint"), k.call("jump"), k.call("interact")]
@@ -446,9 +443,9 @@ func _help_line(driving: bool, flying: bool) -> String:
 	if flying:
 		if player.vehicle.in_cockpit:
 			return "C outside view"
-		return "W/S thrust   A/D turn   Space up   Shift down   Ctrl drift   C view   E get out (stopped on the ground)"
+		return "W/S thrust   A/D turn   Space up   Shift down   Ctrl drift   C view   Tab phone   E get out (stopped on the ground)"
 	if driving:
-		return "WASD drive   S brake   Space handbrake (drift)   E get out"
+		return "WASD drive   S brake   Space handbrake (drift)   C view   Tab phone   E get out"
 	if world.foot.drawn:
 		return "WASD move  %s  %s run  %s jump  %s use" % [_gun_help(), k.call("sprint"), k.call("jump"), k.call("interact")]
 	if not Game.guns["owned"].is_empty():
@@ -481,11 +478,11 @@ func _air_help(car) -> String:
 		arms = "B gun  X missile  D-pad down flares, L/R target  Y view"   # the pad names, kept short
 	if car.jet.mode == "jet":
 		if Game.using_pad:
-			return "R-stick pitch  L-stick speed/yaw  LB/RB roll  A boost  RT gun  LT missile  D-pad down flares, L/R target  Y view  R-stick click hover"
-		return "W/S pitch   A/D roll   Q/E yaw   Shift/Ctrl speed   %s boost   %s   %s hover" % [k.call("fly_boost"), arms, k.call("fly_mode")]
+			return "R-stick pitch  L-stick speed/yaw  LB/RB roll  A boost  RT gun  LT missile  D-pad down flares, L/R target  Y view  R-stick click hover  D-pad up phone"
+		return "W/S pitch   A/D roll   Q/E yaw   Shift/Ctrl speed   %s boost   %s   %s hover   %s phone" % [k.call("fly_boost"), arms, k.call("fly_mode"), k.call("phone")]
 	if Game.using_pad:
-		return "L-stick steer  RT/LT thrust  A up  LB down  L3 drift  %s  R-stick click jet" % arms
-	return "W/S thrust   A/D turn   Space up   Shift down   Ctrl drift   %s   %s jet" % [arms, k.call("fly_mode")]
+		return "L-stick steer  RT/LT thrust  A up  LB down  L3 drift  %s  R-stick click jet  D-pad up phone" % arms
+	return "W/S thrust   A/D turn   Space up   Shift down   Ctrl drift   %s   %s jet   %s phone" % [arms, k.call("fly_mode"), k.call("phone")]
 
 
 # --- development aids -----------------------------------------------------

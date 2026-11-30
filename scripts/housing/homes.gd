@@ -1130,6 +1130,9 @@ func _key_list(key: int) -> void:
 		buy(order[list_i], true)
 	elif key == KEY_ENTER or key == KEY_KP_ENTER:
 		var id := order[list_i]
+		if player != null and player.vehicle != null:
+			note = "PARK FIRST"     # opened from the phone at the wheel: a visit would leave the vehicle behind
+			return
 		_close_ui()
 		enter(id)
 	elif key == KEY_H:

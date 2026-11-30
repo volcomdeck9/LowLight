@@ -554,11 +554,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   JOBS with three courier contracts, the combat contract and the pest-control contract (five rows), POKER, and HOMES, which hands over to the housing board) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
   chamfered panels, brackets and meters follow the user's "Exosuit Command Deck" artifact;
   keep new modules in that style. Fonts are in `fonts/` (Chakra Petch, IBM Plex Mono, OFL).
-- `scripts/phone.gd` - the phone (Tab, on foot): a handset drawn with `_draw` in the computer's
+- `scripts/phone.gd` - the phone (Tab / D-pad up / Back, on foot or in a vehicle, even mid-air; time stops while it is up, so the vehicle waits and its engine idles): a handset drawn with `_draw` in the computer's
   palette that slides up from the bottom-right; home screen of app tiles: GARAGE
   (lists `world.cars`, SUMMON calls `world.summon_vehicle`), MAP, HOMES (opens the housing board), ARMS, TIPS (tips.gd's log),
   SETTINGS (settings.gd's rows, then QUIT TO TITLE through `to_title`) and CHEATS work;
-  MESSAGES and BANK are placeholders. Pauses the game while up; keys are
+  MESSAGES and BANK are placeholders. In a vehicle GARAGE's SUMMON says GET OUT FIRST, the housing board's visit (Enter) says PARK FIRST,
+  and WARP TO WAYPOINT moves the vehicle with him, stopped; the `phone_ride` tip teaches it. Pauses the game while up; keys are
   forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen.
   The ARMS app lists foot.gd's `GUNS` (buy with `Game.buy_gun`, choose with `Game.hold_gun`) and has the PRACTICE DRONES row;
   CHEATS has ALL GUNS. The handset itself is

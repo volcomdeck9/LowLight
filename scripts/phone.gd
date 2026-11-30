@@ -1,6 +1,6 @@
 extends Control
 ## The player's phone: a slim handset that slides up from the bottom-right corner
-## (Tab, on foot). A home screen of app tiles (`APPS`): GARAGE
+## (Tab, on foot or at the controls of a vehicle). A home screen of app tiles (`APPS`): GARAGE
 ## lists every vehicle and has it brought to the nearest street
 ## (`world.summon_vehicle`); HOMES opens the housing board; ARMS sells the guns carried on foot
 ## (foot.gd's `GUNS`), chooses the one in hand and puts out practice drones (strays.gd);
@@ -279,7 +279,9 @@ func handle_input(event: InputEvent) -> void:
 			pick = (pick + 1) % count
 			note = ""
 		elif use:
-			if world.summon_vehicle(world.cars[pick]):
+			if player != null and player.vehicle != null:
+				note = "GET OUT FIRST"     # a summoned car would be dropped onto the one he sits in
+			elif world.summon_vehicle(world.cars[pick]):
 				close()
 			else:
 				note = "CANNOT DELIVER HERE"
@@ -395,7 +397,21 @@ func _warp() -> void:
 	if at.y < 0.5:
 		var ground: float = world.ground_at(at)
 		at.y = 0.0 if is_nan(ground) else ground
-	player.global_position = at + Vector3(0, 1.2, 0)
+	var car = player.vehicle
+	if car != null:
+		# At the controls the vehicle goes too, stopped, keeping its heading (the player rides along in it).
+		car.global_position = at + Vector3(0, 0.6 if car.flyer and not car.is_on_floor() else 0.3, 0)
+		car.speed = 0.0
+		car.vel = Vector3.ZERO
+		car.velocity = Vector3.ZERO
+		car.vy = 0.0
+		car.sliding = false
+		car.slip = 0.0
+		car.drift_points = 0.0
+		car.reset_physics_interpolation()
+		player.global_position = car.global_position
+	else:
+		player.global_position = at + Vector3(0, 1.2, 0)
 	player.velocity = Vector3.ZERO
 	has_waypoint = false
 	close()

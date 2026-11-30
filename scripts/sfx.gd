@@ -445,6 +445,8 @@ func _vehicle() -> void:
 	if kind != "ground":
 		top = maxf(top, 40.0)
 	var share := clampf(car.velocity.length() / top, 0.0, 1.0)
+	if Game.paused:
+		share = 0.0   # a screen is up (the phone at the wheel): time has stopped, so the engine idles
 	_engine.global_position = car.global_position
 	_engine.volume_db = lerpf(row[1], row[2], share)
 	_engine.pitch_scale = lerpf(row[3], row[4], share)
