@@ -643,13 +643,22 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `tools/swap_hero.gd` - builds `models/hero.scn` (the current body, since 29 Nov: a Meshy model in a black
   jacket) from `models/hero_src/hero.fbx` (rigged, Mixamo bone names) and the front picture
   `tools/ref/hero2_front.png`, keeping every clip the old hero.scn had. Raises the skeleton so the soles sit at y = 0
-  (Meshy puts the origin at the hips), moves the mesh into rest space, paints vertex colours by laying the picture
-  over the model bone by bone (`JOINTS`: each joint's pixel on the picture; sides and back take plain colours from
-  `SWATCH`), retargets each clip by every bone's turn from rest in scene space (both rigs rest in an A pose), scales
+  (Meshy puts the origin at the hips), moves the mesh into rest space, paints vertex colours with `tools/hero_paint.gd`
+  (below), retargets each clip by every bone's turn from rest in scene space (both rigs rest in an A pose), scales
   the hips, `speed` and `travel` by hip height, and stores each clip standing on the floor. Reads the clips from
   hero.scn itself, so to rerun it from scratch restore the pre-swap hero.scn from git first. To put on another body:
-  replace the FBX and picture, re-mark `JOINTS` on the new picture. New clips still go in with import_anims.gd (same
+  replace the FBX and picture, re-mark `JOINTS` (in hero_paint.gd) on the new picture and re-measure its head rules. New clips still go in with import_anims.gd (same
   bone axis convention, Y along the bone).
+- `tools/hero_paint.gd` - the hero's paint (29 Nov repaint). The Meshy model has no UVs, one fused shell, wrap-around
+  shades and a high collar that the picture lacks, so laying the photo over the head smeared the face. Now the head,
+  neck and hands are painted from rules in the hero's own space (metres, standing at the origin facing +Z): skin
+  (`SKIN`), hair above a hairline arching from forehead to nape, shades (dark lenses and arms with a teal rim glint),
+  ears left skin, lips a shade darker, collar (`_collar`) and shirt (`_shirt`) cut out by position. Clothes are plain
+  `CLOTH` colours with grain; on front faces the picture only adds its folds (brightness against `SWATCH`) and teal
+  piping. Every colour gets a soft baked light from above and in front. Head measurements come from front and side
+  renders of this model; a new body needs them re-measured.
+  `tools/paint_hero.gd` repaints models/hero.scn in place with it (mesh, skeleton and clips untouched, ~1 s):
+  `godot --headless --path . -s res://tools/paint_hero.gd` (`OUT=res://...` writes elsewhere).
 - `tools/bake_hero.gd` - (the body before 29 Nov) built `models/hero.scn` from the rigged source GLB (not in the
   repo): projects `tools/ref/hero_front.png` onto the model as vertex colours and keeps
   an idle pose, walk and run loops and a jump (run and jump are converted from separate

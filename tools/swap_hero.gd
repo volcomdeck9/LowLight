@@ -11,44 +11,18 @@ extends SceneTree
 ##   measured in its rest pose and the skeleton is raised so the soles sit at y = 0.
 ## - Moves the mesh into the skeleton's rest space (metres, Y-up) with plain bind poses, so its
 ##   bounds are real (the FBX stores it in centimetre bind space with a tiny box).
-## - Paints it: the front reference picture is laid over the model bone by bone. Each joint has
-##   a spot on the picture (JOINTS); every vertex is carried to the picture by its own bone
-##   weights (2D skinning), so shoulders, hands and boots land on the right part of the
-##   drawing even where the model's proportions differ. Faces turned away from the viewer take
-##   a plain colour of their part (hair, jacket, trousers, boots, skin) from SWATCH.
+## - Paints it with tools/hero_paint.gd (rules for face, hair, shades and skin; the reference
+##   picture only for the folds and piping on the front of the clothes).
 ## - Retargets every clip: each bone's turn away from its rest pose, in the scene's space, is
 ##   carried over to the new bone (the two rigs both rest in an A pose); the hips' movement is
 ##   scaled by the ratio of hip heights, and so are the "speed" and "travel" metas.
 ## The sources (the FBX and the picture) are kept in the repo: models/hero_src/, tools/ref/.
 
 const SRC := "res://models/hero_src/hero.fbx"
-const REF := "res://tools/ref/hero2_front.png"
 const CLIPS := "res://models/hero.scn"   # clips are taken from the current hero
 const OUT := "res://models/hero.scn"
 
-## Joint positions on the reference picture (pixels of tools/ref/hero2_front.png, 522 x 512).
-## Image right is the character's left (he faces the viewer).
-const JOINTS := {
-	"Hips": Vector2(260, 235), "Spine": Vector2(260, 205), "Spine1": Vector2(260, 168),
-	"Spine2": Vector2(260, 128), "Neck": Vector2(260, 98), "Head": Vector2(260, 69),
-	"HeadTop_End": Vector2(260, 21),
-	"LeftShoulder": Vector2(278, 112), "LeftArm": Vector2(325, 122), "LeftForeArm": Vector2(339, 192),
-	"LeftHand": Vector2(333, 262), "LeftHandIndex1": Vector2(333, 278), "LeftHandIndex2": Vector2(332, 285),
-	"LeftHandIndex3": Vector2(331, 291), "LeftHandIndex4": Vector2(330, 296),
-	"RightShoulder": Vector2(242, 112), "RightArm": Vector2(198, 122), "RightForeArm": Vector2(183, 192),
-	"RightHand": Vector2(186, 262), "RightHandIndex1": Vector2(187, 278), "RightHandIndex2": Vector2(188, 285),
-	"RightHandIndex3": Vector2(188, 291), "RightHandIndex4": Vector2(189, 296),
-	"LeftUpLeg": Vector2(284, 258), "LeftLeg": Vector2(300, 365), "LeftFoot": Vector2(313, 457),
-	"LeftToeBase": Vector2(320, 485), "LeftToe_End": Vector2(326, 493),
-	"RightUpLeg": Vector2(236, 258), "RightLeg": Vector2(222, 365), "RightFoot": Vector2(210, 457),
-	"RightToeBase": Vector2(204, 485), "RightToe_End": Vector2(198, 493),
-}
-## Plain colours for the faces the picture cannot see, sampled from the picture: part -> spot.
-const SWATCH := {"hair": Vector2(262, 24), "skin": Vector2(186, 272), "jacket": Vector2(300, 175),
-	"trousers": Vector2(240, 330), "boots": Vector2(208, 475)}
-const GAIN := 1.3    # the picture is lit for a dark studio; a touch brighter reads better in the street
-const WIDTH := 1.15   # sideways stretch of limbs and body on the picture, against the height scale
-
+const HeroPaint := preload("res://tools/hero_paint.gd")
 
 func _init() -> void:
 	var src: Node3D = load(SRC).instantiate()
@@ -107,80 +81,11 @@ func _init() -> void:
 	print("## soles at ", low, " m below the rig's origin; raising the skeleton by that")
 	sk.position.y = -low
 
-	# --- Paint from the reference picture.
-	var img := Image.load_from_file(ProjectSettings.globalize_path(REF))
-	img.convert(Image.FORMAT_RGBA8)
-	var sample := func(at: Vector2) -> Color:
-		var sum := Color(0, 0, 0)
-		for dy in range(-1, 2):
-			for dx in range(-1, 2):
-				sum += img.get_pixel(clampi(int(at.x) + dx, 0, img.get_width() - 1), clampi(int(at.y) + dy, 0, img.get_height() - 1))
-		return Color(sum.r / 9.0, sum.g / 9.0, sum.b / 9.0)
-	var swatch := {}
-	for part in SWATCH:
-		swatch[part] = sample.call(SWATCH[part])
-	# Height scale: whole figure on the picture against the model's rest height.
+	# --- Paint (tools/hero_paint.gd).
 	var top := -INF
 	for v in verts:
 		top = maxf(top, v.y)
-	var px_per_m: float = (JOINTS["RightToe_End"].y + 2.0 - JOINTS["HeadTop_End"].y) / (top - low)
-	# One 2D transform per bone: its joint to its child's joint on the model (front view, x right,
-	# y up) onto the same two spots on the picture; across the bone, a fixed scale.
-	var xf: Array[Transform2D] = []
-	var part_of: Array[String] = []
-	for b in sk.get_bone_count():
-		var name := _short(sk.get_bone_name(b))
-		var child := _child(sk, b)
-		var a := _front(rest_g[b].origin)
-		var a_img: Vector2 = JOINTS[name]
-		var t := Transform2D.IDENTITY
-		if child >= 0 and (_front(rest_g[child].origin) - a).length() > 0.03:
-			var d := _front(rest_g[child].origin) - a
-			var d_img: Vector2 = JOINTS[_short(sk.get_bone_name(child))] - a_img
-			var along := d.normalized()
-			var across := Vector2(-along.y, along.x)
-			var along_img := d_img.normalized()
-			var across_img := Vector2(-along_img.y, along_img.x)
-			var s_len := d_img.length() / d.length()
-			var s_w := s_len if name.begins_with("Head") else px_per_m * WIDTH   # the face keeps its proportions
-			# model point q -> a_img + along_img * (dot(q - a, along) * s_len) + across_img * (dot(q - a, across) * s_w)
-			var basis_x := along_img * (along.x * s_len) + across_img * (across.x * s_w)
-			var basis_y := along_img * (along.y * s_len) + across_img * (across.y * s_w)
-			t = Transform2D(basis_x, basis_y, a_img - basis_x * a.x - basis_y * a.y)
-		else:
-			# End bones and bones seen end-on (toes): the parent's stretch, pinned at this joint.
-			var pt: Transform2D = xf[sk.get_bone_parent(b)] if sk.get_bone_parent(b) >= 0 else Transform2D.IDENTITY
-			t = Transform2D(pt.x, pt.y, a_img - pt.x * a.x - pt.y * a.y)
-		xf.append(t)
-		part_of.append(_part(name))
-	var ear_y := rest_g[sk.find_bone("mixamorig_Head")].origin.y + 0.06   # hair above, skin below
-	var colours := PackedColorArray()
-	colours.resize(verts.size())
-	for i in verts.size():
-		var q := _front(verts[i])
-		var at := Vector2()
-		var best := 0.0
-		var part := "jacket"
-		for k in per:
-			var w := weights[i * per + k]
-			if w <= 0.0:
-				continue
-			var b := bones[i * per + k]
-			at += (xf[b] * q) * w
-			if w > best:
-				best = w
-				part = part_of[b]
-		var c: Color = sample.call(at)
-		# Faces turned from the picture's viewer (sides and back) take their part's plain colour.
-		var facing := norms[i].z   # +1 toward the viewer of the picture
-		var behind: Color = swatch.get(part, swatch["jacket"])
-		var edge := 0.35   # below this the picture's colour gives way to the plain one
-		if part == "head":
-			behind = swatch["hair"] if verts[i].y > ear_y else swatch["skin"]
-			edge = 0.65   # the face is drawn flat on: keep its eyes off the sides of the head
-		c = c.lerp(behind, clampf((edge - facing) / 0.55, 0.0, 1.0))
-		c = Color(minf(c.r * GAIN, 1.0), minf(c.g * GAIN, 1.0), minf(c.b * GAIN, 1.0))
-		colours[i] = c.srgb_to_linear()   # the shader works in linear colour
+	var colours := HeroPaint.paint(sk, verts, norms, bones, weights)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = norms
 	arrays[Mesh.ARRAY_BONES] = bones
