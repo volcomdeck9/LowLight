@@ -8,7 +8,7 @@ Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the gam
 ## Run
 Open the folder in Godot and press F5. The title screen (CONTINUE, SETTINGS, QUIT) comes up over the city first;
 in play all settings are on the phone's SETTINGS app. M (pad: hold Back) turns the music off or on anywhere. Controls: WASD, Shift, Space, E, Esc, G smoke (pad D-pad down, on foot); C switches
-view (third/first person on foot, outside/cockpit in the hover car). Hold Alt (pad: hold R-stick click) on foot for free
+view (third/first person on foot, outside/cockpit in the aircraft, chase/driver's seat in every road car but the KESTREL and DUNE RAT). Hold Alt (pad: hold R-stick click) on foot for free
 look: the camera moves, he keeps his heading and walking direction; let go and it eases back behind him (off with a gun out). Tab pulls up the phone
 (on foot): W/S select, E or Enter choose, Esc back, Tab puts it away.
 Gamepad (any standard pad, used alongside keyboard and mouse): left stick move/steer, right stick
@@ -459,6 +459,22 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   costs speed; scored like the cars (`_hover_score`), rear-pod marks on the ground (`_hover_marks`). Not drifting,
   the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`. Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
+- `scripts/cabin.gd` - road cars' 3D cabins (30 Nov 2026): `auto(spec)` works each one out from the recipe's glasshouse
+  and body (eye 0.55 of the way from the glass's base to the roof, 1.36 m behind the windscreen's base; seat, floor, inner
+  width, single-seater under 0.6 m of glass, a raised dash 0.45 m under the eye in tall cabs, view fov 68 and pitch);
+  a recipe's own "cabin" dictionary overrides any key, `"no_cabin": true` opts out (KESTREL, DUNE RAT). car.gd builds it
+  for every non-flyer and sets "cockpit" to its eye; road cars still start in the chase view (Y / C swaps). The body's
+  deck is cut away under the glass (`deck_hole`, car_shape.gd `flat_skin`'s `opening`), so from inside the cabin is
+  closed by its own door cards, sill shelf, headliner, pillars on the glass edge and a rear bulkhead. Parts: suede dash
+  with vents and a lit seam, binnacle, centre stack (switches and the centre screen flush on its face), tunnel, lever,
+  knee panel, door cards, contoured bucket seats (`_sweep`), tube steering wheel (`_tube_ring`), mirror, pedals, mats.
+  Everything double-sided (`_tri`), chamfered boxes (`_cbox`), 256 px textures painted by rule. No random numbers.
+  Decals: thin plates (`_plate`) mapped onto `cabin_decals.gd`'s 1024 sheet (one SubViewport drawn once, shared): carbon
+  strip, the car's name badge (`Decals.badge(title)`), switch labels, wheel emblem, window switches, headrest chevron,
+  speaker grilles, mats, pedals, engine plate, ARC CELL sticker. Two live screens (`cabin_screen.gd`, SubViewports redrawn
+  only while the driver looks from the seat): the cluster (rev bars, speed, gear, drift or clock, the car's name) and the
+  centre screen (heading tape, time, credits). In the seat view no rain is drawn (main.gd). `LOWLIGHT_VIEW=cabin` starts a
+  `LOWLIGHT_DRIVE` car in the seat view; `LOWLIGHT_CABIN_LOOK="yaw,pitch"` turns it (degrees) for pictures.
 - `scripts/car_shape.gd` - the 80s wedge look (30 Nov 2026) for every vehicle: bodies lofted straight between
   stations (no smoothing) with a flat-shaded wedge section (undercut sill, sharp character line, tucked upper flank,
   chamfered shoulder, flat deck); wheel wells cut exactly out of the side panels (`flat_skin` clips them in side

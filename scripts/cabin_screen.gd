@@ -73,22 +73,32 @@ func _cluster() -> void:
 
 func _centre() -> void:
 	var heading := fposmod(rad_to_deg(car.rotation.y if car != null else 0.0), 360.0)
-	draw_string(mono, Vector2(14, 28), "NAV", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, CYAN)
-	draw_string(mono, Vector2(0, 28), Game.clock_text(), HORIZONTAL_ALIGNMENT_RIGHT, 242, 16, FG)
-	draw_line(Vector2(12, 40), Vector2(244, 40), LINE, 2.0)
-	# Heading strip: ticks every 15 degrees, letters at the cardinals, the car's heading in the middle.
+	draw_string(mono, Vector2(16, 30), "NAV", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, CYAN)
+	draw_string(mono, Vector2(0, 30), Game.clock_text(), HORIZONTAL_ALIGNMENT_RIGHT, 240, 16, FG)
+	draw_line(Vector2(12, 42), Vector2(244, 42), LINE, 2.0)
+	# Heading tape: a tick every 5 degrees, taller every 15, letters at the cardinals and between them,
+	# laid out by each mark's angle off the heading (wrapped), so nothing doubles up or jumps.
 	var mid := 128.0
-	for d in range(-90, 91, 15):
-		var deg := fposmod(heading + float(d), 360.0)
-		var snapped := int(round(deg / 15.0)) * 15
-		var x := mid + (float(snapped) - deg + float(d)) * 1.3
-		if x < 10.0 or x > 246.0:
+	var px := 2.2                                   # pixels per degree: 100 degrees across the tape
+	var tape := Rect2(18, 52, 220, 70)
+	draw_rect(tape, Color(LINE, 0.35))
+	var first := int(floor((heading - 50.0) / 5.0)) * 5
+	var names := {0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW"}
+	for k in range(first, first + 105, 5):
+		var off := wrapf(float(k) - heading, -180.0, 180.0)
+		var x := mid + off * px
+		if x < tape.position.x + 4.0 or x > tape.end.x - 4.0:
 			continue
-		var big := snapped % 90 == 0
-		draw_line(Vector2(x, 70), Vector2(x, 70.0 + (16.0 if big else 8.0)), FG if big else MUTE, 2.0)
-		if big:
-			var names := {0: "N", 90: "E", 180: "S", 270: "W"}
-			draw_string(head, Vector2(x - 20, 112), names.get(snapped % 360, ""), HORIZONTAL_ALIGNMENT_CENTER, 40, 22, FG)
-	draw_colored_polygon(PackedVector2Array([Vector2(mid - 8, 56), Vector2(mid + 8, 56), Vector2(mid, 68)]), MAGENTA)
-	draw_string(head, Vector2(0, 156), "%03d°" % int(heading), HORIZONTAL_ALIGNMENT_CENTER, 256, 30, CYAN)
+		var deg := posmod(k, 360)
+		var fade := clampf(1.0 - absf(off) / 50.0, 0.25, 1.0)
+		var tall := deg % 15 == 0
+		draw_line(Vector2(x, tape.position.y), Vector2(x, tape.position.y + (14.0 if tall else 7.0)), Color(FG if tall else MUTE, fade), 2.0)
+		if names.has(deg):
+			var big := deg % 90 == 0
+			draw_string(head, Vector2(x - 24, tape.position.y + 44), names[deg], HORIZONTAL_ALIGNMENT_CENTER, 48,
+				22 if big else 15, Color(FG if big else MUTE, fade))
+	draw_colored_polygon(PackedVector2Array([Vector2(mid - 7, tape.position.y - 6), Vector2(mid + 7, tape.position.y - 6),
+		Vector2(mid, tape.position.y + 5)]), MAGENTA)
+	draw_line(Vector2(mid, tape.position.y + 5), Vector2(mid, tape.end.y), Color(MAGENTA, 0.5), 1.0)
+	draw_string(head, Vector2(0, 156), "%03d°" % (int(round(heading)) % 360), HORIZONTAL_ALIGNMENT_CENTER, 256, 30, CYAN)
 	draw_string(mono, Vector2(0, 182), "CR %d" % Game.credits, HORIZONTAL_ALIGNMENT_CENTER, 256, 14, AMBER)

@@ -144,6 +144,10 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 
 	var body: Array = spec["body"]
 	var canopy: Array = spec["canopy"]
+	if not flyer and not spec.get("no_cabin", false):
+		# Every road car with a glasshouse gets a 3D cabin and a driver's seat view (cabin.gd), sized from its shape.
+		spec["cabin"] = Cabin.auto(spec)
+		spec["cockpit"] = spec["cabin"]["eye"]
 	var wheels: Array = spec.get("wheels", [])
 	var nose: Array = body[0]
 	var tail_st: Array = body[body.size() - 1]

@@ -24,19 +24,37 @@ const REGIONS := {
 	"plate": Rect2(480, 600, 512, 96),
 }
 
+## Car names on badges: each cabin registers its title (`badge`) before the sheet is drawn; slots of 256 x 64
+## from y = 704, four to a row.
+static var names: Array = []
+
 var head := preload("res://fonts/ChakraPetch-SemiBold.ttf")
 var mono := preload("res://fonts/IBMPlexMono-Medium.ttf")
 
 
+static func badge(title: String) -> String:
+	if not names.has(title):
+		names.append(title)
+	return "badge:%d" % names.find(title)
+
+
+static func region(name: String) -> Rect2:
+	if name.begins_with("badge:"):
+		var i := int(name.substr(6))
+		return Rect2(256 * (i % 4), 704 + 64 * (i / 4), 256, 64)
+	return REGIONS[name]
+
+
 static func uv(name: String) -> Rect2:
-	var r: Rect2 = REGIONS[name]
+	var r: Rect2 = region(name)
 	return Rect2(r.position / 1024.0, r.size / 1024.0)
 
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 1024, 1024), Color(0.08, 0.08, 0.09))
 	_carbon(REGIONS["carbon"])
-	_badge(REGIONS["badge"])
+	for i in names.size():
+		_badge(region("badge:%d" % i), str(names[i]))
 	_switches(REGIONS["switches"])
 	_chevron(REGIONS["chevron"])
 	_warning(REGIONS["warning"])
@@ -70,11 +88,12 @@ func _brushed(r: Rect2, base: Color) -> void:
 		draw_line(r.position + Vector2(0, k * 3 + 1), r.position + Vector2(r.size.x, k * 3 + 1), base.lightened(0.04 + 0.05 * t), 1.0)
 
 
-func _badge(r: Rect2) -> void:
+func _badge(r: Rect2, title: String) -> void:
 	_brushed(r, Color(0.07, 0.075, 0.09))
-	draw_string(head, r.position + Vector2(0, 82), "VESPER GT", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 64, CYAN)
-	draw_line(r.position + Vector2(120, 98), r.position + Vector2(392, 98), MAGENTA, 3.0)
-	draw_rect(r.grow(-3), Color(0.25, 0.27, 0.32), false, 3.0)
+	var fs := 30 if title.length() <= 10 else 24
+	draw_string(head, r.position + Vector2(0, 41), title, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, CYAN)
+	draw_line(r.position + Vector2(60, 50), r.position + Vector2(196, 50), MAGENTA, 2.0)
+	draw_rect(r.grow(-2), Color(0.25, 0.27, 0.32), false, 2.0)
 
 
 func _switches(r: Rect2) -> void:
@@ -150,7 +169,8 @@ func _mat(r: Rect2) -> void:
 		var n := int((side[0] as Vector2).distance_to(side[1]) / 10.0)
 		for i in range(0, n, 2):
 			draw_line((side[0] as Vector2).lerp(side[1], float(i) / n), (side[0] as Vector2).lerp(side[1], float(i + 1) / n), Color(CYAN, 0.7), 2.0)
-	draw_string(head, r.position + Vector2(0, 48), "VESPER", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 28, Color(CYAN, 0.8))
+	var m := r.position + Vector2(r.size.x / 2.0, 44)
+	draw_polyline(PackedVector2Array([m + Vector2(-26, -12), m + Vector2(0, 12), m + Vector2(26, -12)]), Color(CYAN, 0.8), 4.0)
 
 
 func _pedal(r: Rect2) -> void:
