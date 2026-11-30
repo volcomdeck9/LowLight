@@ -64,7 +64,10 @@ static func width_at(stations: Array, z: float) -> float:
 ## Flat-shaded skin over grid[row][column] (rows along the body, columns round it; `closed` joins the last
 ## column to the first). Normals point away from the line y = axis_y. `cuts` are openings in side view
 ## (z, y polygons): side-facing panels further out than cut_min_x lose whatever lies inside them.
-static func flat_skin(grid: Array, uvs: Array, closed: bool, axis_y: float, cuts: Array = [], cut_min_x := 0.0) -> ArrayMesh:
+## `opening`, when given, is a hole in the top seen from above (x, z): upward faces lose what lies inside it
+## (a road car's cabin opens its deck under the glass, cabin.gd).
+static func flat_skin(grid: Array, uvs: Array, closed: bool, axis_y: float, cuts: Array = [], cut_min_x := 0.0,
+		opening := PackedVector2Array()) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rows := grid.size()
@@ -85,7 +88,9 @@ static func flat_skin(grid: Array, uvs: Array, closed: bool, axis_y: float, cuts
 				if n.dot(centre - Vector3(0.0, axis_y, centre.z)) < 0.0:
 					n = -n
 				n = n.normalized()
-				if not cuts.is_empty() and absf(n.x) > 0.35 and absf(centre.x) > cut_min_x:
+				if not opening.is_empty() and n.y > 0.6:
+					_clipped(st, p, q, n, [opening], true)
+				elif not cuts.is_empty() and absf(n.x) > 0.35 and absf(centre.x) > cut_min_x:
 					_clipped(st, p, q, n, cuts)
 				else:
 					_emit(st, p, q, n)
@@ -105,8 +110,11 @@ static func _emit(st: SurfaceTool, p: Array, q: Array, n: Vector3) -> void:
 
 ## A side panel triangle minus the openings, in side view (z, y); what is left is mapped back onto the
 ## triangle's own plane, its UVs interpolated the same way.
-static func _clipped(st: SurfaceTool, p: Array, q: Array, n: Vector3, cuts: Array) -> void:
+## With `top`, the same in top view (x, z).
+static func _clipped(st: SurfaceTool, p: Array, q: Array, n: Vector3, cuts: Array, top := false) -> void:
 	var tri := PackedVector2Array([Vector2(p[0].z, p[0].y), Vector2(p[1].z, p[1].y), Vector2(p[2].z, p[2].y)])
+	if top:
+		tri = PackedVector2Array([Vector2(p[0].x, p[0].z), Vector2(p[1].x, p[1].z), Vector2(p[2].x, p[2].z)])
 	var lo := Vector2(minf(tri[0].x, minf(tri[1].x, tri[2].x)), minf(tri[0].y, minf(tri[1].y, tri[2].y)))
 	var hi := Vector2(maxf(tri[0].x, maxf(tri[1].x, tri[2].x)), maxf(tri[0].y, maxf(tri[1].y, tri[2].y)))
 	var pieces: Array = [tri]
@@ -120,9 +128,17 @@ static func _clipped(st: SurfaceTool, p: Array, q: Array, n: Vector3, cuts: Arra
 		for piece in pieces:
 			var left: Array = Geometry2D.clip_polygons(piece, cut)
 			var holed := false
-			for poly in left:
-				if Geometry2D.is_polygon_clockwise(poly) != Geometry2D.is_polygon_clockwise(piece):
-					holed = true     # the opening lies wholly inside the panel: leave the panel whole
+			if top:
+				# The deck's opening is larger than its triangles: a hole only if all of it lies inside one.
+				holed = true
+				for c in cut:
+					if not Geometry2D.is_point_in_polygon(c, piece):
+						holed = false
+						break
+			else:
+				for poly in left:
+					if Geometry2D.is_polygon_clockwise(poly) != Geometry2D.is_polygon_clockwise(piece):
+						holed = true     # the opening lies wholly inside the panel: leave the panel whole
 			if holed:
 				next.append(piece)
 			else:

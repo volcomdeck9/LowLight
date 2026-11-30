@@ -226,7 +226,7 @@ static func all() -> Array:
 			"spot": [14.0, 30.0, PI / 2.0],
 		},
 		{
-			"name": "DUNE RAT", "kind": "buggy",
+			"no_cabin": true, "name": "DUNE RAT", "kind": "buggy",
 			"rim": ["spoke", Color(0.90, 0.90, 0.92)], "tread": "knobbly",
 			"paint": Color(0.50, 0.85, 0.10), "glow": Color(1.0, 0.25, 0.6),
 			"slide": 13.0, "max_speed": 20.0, "accel": 10.0, "turn": 2.2, "top_ratio": 0.78,
@@ -260,7 +260,7 @@ static func all() -> Array:
 			"spot": [26.0, -42.0, 0.0],
 		},
 		{
-			"name": "KESTREL", "kind": "motorcycle",
+			"no_cabin": true, "name": "KESTREL", "kind": "motorcycle",
 			"rim": ["turbine", Color(0.85, 0.68, 0.30)], "greenhouse": "bubble",
 			"paint": Color(0.10, 0.45, 1.0), "glow": Color(0.2, 0.95, 1.0),
 			"drift": false, "max_speed": 26.0, "accel": 13.0, "turn": 2.3, "top_ratio": 0.70, "lean": 0.5,

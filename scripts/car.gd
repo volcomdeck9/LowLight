@@ -5,6 +5,7 @@ extends CharacterBody3D
 ## The player gets in with E (see player.gd), drives with WASD, brakes with
 ## Space and gets out with E. The camera follows from behind while driving.
 
+const Cabin := preload("res://scripts/cabin.gd")
 const Tex := preload("res://scripts/textures.gd")
 const Flight := preload("res://scripts/flight.gd")
 const Shape := preload("res://scripts/car_shape.gd")
@@ -143,6 +144,10 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 
 	var body: Array = spec["body"]
 	var canopy: Array = spec["canopy"]
+	if not flyer and not spec.get("no_cabin", false):
+		# Every road car with a glasshouse gets a 3D cabin and a driver's seat view (cabin.gd), sized from its shape.
+		spec["cabin"] = Cabin.auto(spec)
+		spec["cockpit"] = spec["cabin"]["eye"]
 	var wheels: Array = spec.get("wheels", [])
 	var nose: Array = body[0]
 	var tail_st: Array = body[body.size() - 1]
@@ -247,7 +252,10 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			ring_uv.append(Vector2(u, _ring_v(j, last, facet)))
 		grid.append(ring)
 		uvs.append(ring_uv)
-	_add_array_mesh(Shape.flat_skin(grid, uvs, true, (float(mid[2]) + float(mid[4])) / 2.0, cuts, 0.4 * float(mid[1])), skin)
+	var deck_hole := PackedVector2Array()
+	if spec.has("cabin"):
+		deck_hole = Cabin.deck_hole(canopy, spec["cabin"])
+	_add_array_mesh(Shape.flat_skin(grid, uvs, true, (float(mid[2]) + float(mid[4])) / 2.0, cuts, 0.4 * float(mid[1]), deck_hole), skin)
 	_cap(grid[0], Vector3(0, 0, 1), mats["trim"])
 	_cap(grid[grid.size() - 1], Vector3(0, 0, -1), tail_panel)
 
@@ -326,12 +334,24 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		cockpit_cam.near = 0.05
 		cockpit_cam.far = 1400.0
 		shell.add_child(cockpit_cam)
-		var screen: ShaderMaterial = w.mat(Tex.screen(rng, glow_colour), w.face_uv(1, 1))
-		var eye: Vector3 = spec["cockpit"]
-		w.box(eye + Vector3(0.0, -0.3, 0.62), Vector3(0.92, 0.2, 0.3), mats["trim"], false, shell)   # dash
-		for s in [-1.0, 1.0]:
-			w.box(eye + Vector3(0.22 * s, -0.21, 0.465), Vector3(0.3, 0.13, 0.02), screen, false, shell)  # displays
-			w.box(eye + Vector3(0.44 * s, -0.3, 0.1), Vector3(0.1, 0.1, 0.9), mats["trim"], false, shell)  # side consoles
+		if spec.has("cabin"):
+			# A road car's 3D cabin (cabin.gd). Draws nothing from the world's RNG, unlike the craft dash below.
+			cockpit_cam.rotation.x = float(spec["cabin"].get("pitch", -0.08))
+			cockpit_cam.fov = float(spec["cabin"].get("fov", 78.0))
+			var look := OS.get_environment("LOWLIGHT_CABIN_LOOK")   # "yaw,pitch" degrees: turn the seat view, for pictures
+			if look != "":
+				var lp := look.split_floats(",")
+				cockpit_cam.rotation.y += deg_to_rad(lp[0])
+				if lp.size() > 1:
+					cockpit_cam.rotation.x += deg_to_rad(lp[1])
+			Cabin.build(self, w, spec, mats, glow_colour)
+		else:
+			var screen: ShaderMaterial = w.mat(Tex.screen(rng, glow_colour), w.face_uv(1, 1))
+			var eye: Vector3 = spec["cockpit"]
+			w.box(eye + Vector3(0.0, -0.3, 0.62), Vector3(0.92, 0.2, 0.3), mats["trim"], false, shell)   # dash
+			for s in [-1.0, 1.0]:
+				w.box(eye + Vector3(0.22 * s, -0.21, 0.465), Vector3(0.3, 0.13, 0.02), screen, false, shell)  # displays
+				w.box(eye + Vector3(0.44 * s, -0.3, 0.1), Vector3(0.1, 0.1, 0.9), mats["trim"], false, shell)  # side consoles
 
 	# Wheels: [z, x, radius, width]. x = 0 is a single centre wheel.
 	for wh in wheels:
@@ -630,7 +650,7 @@ func enter(who: Node3D) -> void:
 	view_yaw = rotation.y
 	cam.global_position = global_transform * cam_offset
 	_aim_camera()
-	in_cockpit = cockpit_cam != null
+	in_cockpit = cockpit_cam != null and (flyer or OS.get_environment("LOWLIGHT_VIEW") == "cabin")   # road cars start in the chase view
 	_use_camera()
 	Game.message.emit("%s  //  %s" % [title, str(spec["kind"]).to_upper()])
 
