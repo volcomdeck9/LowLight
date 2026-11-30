@@ -31,6 +31,11 @@ const FOOT := -0.08          # a ramp's foot sits this far under the street, so 
 const LANDING := 22.0        # and runs level for this long before it, so the grade has eased off at the street
 const LOOP_C := Vector2(540.0, 130.0)
 const LOOP_R := 50.0
+const BRIDGE_C := Vector2(402.0, 80.0)      # the east bridge's quarter turn off the ring
+const BRIDGE_R := 80.0
+const FLY_R := 56.0                         # the flyover's sweep, from the heading its diverge run ends on
+const FLY_A0 := 107.0                       # (the bridge's 23.5 degrees, less the run's drift outward)
+const FLY_C := Vector2(500.0 + 0.292 * FLY_R, 7.5 - 0.956 * FLY_R)
 
 
 static func routes() -> Array:
@@ -38,10 +43,8 @@ static func routes() -> Array:
 	var east: Vector3 = Plan.portal("flats knot east")[1]
 	var north: Vector3 = Plan.portal("flats north")[1]
 	var south: Vector3 = Plan.portal("flats south")[1]
-	var loop: Array = [Vector3(590, L3, 110), Vector3(590, NAN, 130)]
-	for a in [0, 45, 90, 135, 180, 225, 270]:
-		var t := deg_to_rad(float(a))
-		loop.append(Vector3(LOOP_C.x + LOOP_R * cos(t), NAN, LOOP_C.y + LOOP_R * sin(t)))
+	var loop: Array = [Vector3(590, L3, 110)]
+	loop.append_array(_arc(LOOP_C, LOOP_R, 0.0, 270.0, 11.25))
 	loop.append_array([Vector3(575, L1, 82), Vector3(640, NAN, 86),
 		Vector3(east.x - LANDING, FOOT, east.z), Vector3(east.x, FOOT, east.z)])
 	return [
@@ -49,16 +52,18 @@ static func routes() -> Array:
 			"name": "east bridge", "width": HW, "lanes": Plan.HW_LANES, "lane_w": 3.5, "median": 1.0,
 			"diverge": "ring", "taper": 90.0, "grade": true, "bank": 6.0, "flat_ends": [false, true],
 			"pylons": 30.0, "lamps": 30.0, "light": "cool", "neon": 1,
-			"points": [Vector3(322, MID, 100), Vector3(326, MID, 45), Vector3(345, MID, 10), Vector3(385, MID, -8),
-				Vector3(440, MID, 0), Vector3(500, NAN, 26), Vector3(560, L2, 55), Vector3(590, L2, 68),
-				Vector3(620, L2, 79)],
+			# Off the ring's east side going north, then a quarter turn of 80 m radius out over the water.
+			"points": [Vector3(322, MID, 100)] + _arc(BRIDGE_C, BRIDGE_R, 180.0, 270.0, 11.25) + [
+				Vector3(445, MID, 6), Vector3(500, NAN, 26), Vector3(560, L2, 55), Vector3(590, L2, 68), Vector3(620, L2, 79)],
 		},
 		{
 			"name": "arterial south stub", "width": HW, "lanes": Plan.HW_LANES, "lane_w": 3.5, "median": 1.0,
 			"grade": true, "bank": 6.0, "flat_ends": [true, true],
 			"pylons": 30.0, "lamps": 30.0, "light": "cool", "neon": 1,
-			"points": [Vector3(620, L2, 79), Vector3(650, L2, 90), Vector3(680, NAN, 115), Vector3(693, NAN, 160),
-				Vector3(693, NAN, 220), Vector3(south.x, FOOT, south.z - LANDING), Vector3(south.x, FOOT, south.z)],
+			# Straight on from the bridge, a 75 m radius sweep to the south, then down to the street.
+			"points": [Vector3(620, L2, 79), Vector3(650, L2, 90), Vector3(670.2, NAN, 101), Vector3(685.9, NAN, 117.5),
+				Vector3(696, NAN, 138), Vector3(699.5, NAN, 160.5), Vector3(698, NAN, 200), Vector3(693, NAN, 240),
+				Vector3(south.x, FOOT, south.z - LANDING), Vector3(south.x, FOOT, south.z)],
 		},
 		{
 			"name": "north spur stub", "width": Plan.SPUR_WIDTH, "lanes": Plan.HW_LANES, "lane_w": 3.3, "median": 0.8,
@@ -77,17 +82,28 @@ static func routes() -> Array:
 			"name": "knot flyover", "width": 12.0, "lanes": 2, "grade": true, "bank": 6.0,
 			"diverge": "east bridge", "merge": "north spur stub", "taper": 51.0,
 			"pylons": 26.0, "lamps": 26.0, "light": "cool", "neon": 3,
-			"points": [Vector3(500, 0, 8), Vector3(528, NAN, 9), Vector3(552, NAN, -6), Vector3(566, NAN, -28),
-				Vector3(573, 0, -50)],
+			# A left-hand sweep of FLY_R from the bridge's heading round to north, then the merge.
+			"points": [Vector3(500, 0, 7.5)] + _arc(FLY_C, FLY_R, FLY_A0, 0.0, 7.13).slice(1) + [Vector3(573, 0, -58)],
 		},
 		{
 			"name": "flats west ramp", "width": Plan.RAMP_WIDTH, "lanes": 2, "grade": true, "bank": 4.0,
 			"diverge": "east bridge", "taper": 51.0,
 			"pylons": 26.0, "lamps": 26.0, "light": "warm", "neon": 2,
-			"points": [Vector3(384, 0, 9), Vector3(420, NAN, 24), Vector3(455, NAN, 65), Vector3(467, NAN, 110),
+			"points": [Vector3(378, 0, 22), Vector3(405, NAN, 29), Vector3(432, NAN, 42), Vector3(452, NAN, 70), Vector3(465, NAN, 108),
 				Vector3(west.x, FOOT, west.z - LANDING), Vector3(west.x, FOOT, west.z)],
 		},
 	]
+
+
+## Points every `step` degrees round a circle (centre c, radius r) from angle a0 to a1 (degrees; 0 is
+## +x, 90 is +z), heights left to the profile (NAN).
+static func _arc(c: Vector2, r: float, a0: float, a1: float, step: float) -> Array:
+	var out: Array = []
+	var n := maxi(1, roundi(absf(a1 - a0) / step))
+	for i in n + 1:
+		var t := deg_to_rad(lerpf(a0, a1, float(i) / float(n)))
+		out.append(Vector3(c.x + r * cos(t), NAN, c.y + r * sin(t)))
+	return out
 
 
 ## The routes traffic runs along end to end (traffic.gd): the arterial through-line.

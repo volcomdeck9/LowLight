@@ -58,13 +58,26 @@ const Heights := preload("res://scripts/heights.gd")
 const Highways := preload("res://scripts/expansion/highways.gd")
 const Plan := preload("res://scripts/expansion/plan.gd")
 
+# Made by rounding a polygon's corners (radii 115 to 260 m; the harbour bridge is the straight
+# through its towers): corners (-196, -240) R170, (159, -240) R115, (296.5, 8.6) R260, (297, 262) R115,
+# (40, 262) R160, (-90, 302) R180, (-262, 160) R190, (-244, -50) R200.
 const RING_POINTS := [
-	Vector3(-100, 14, -236), Vector3(0, 14, -241), Vector3(100, 14, -240), Vector3(168, 14, -226),
-	Vector3(205, 14, -157), Vector3(242, 14, -90), Vector3(280, 14, -24), Vector3(296, 14, 50),
-	Vector3(297, 14, 120), Vector3(284, 14, 196), Vector3(242, 14, 248), Vector3(172, 14, 264),
-	Vector3(60, 14, 263), Vector3(-20, 14, 270), Vector3(-72, 14, 294), Vector3(-126, 14, 282),
-	Vector3(-180, 14, 245), Vector3(-230, 14, 200), Vector3(-262, 14, 132), Vector3(-262, 14, 40),
-	Vector3(-240, 14, -40), Vector3(-226, 14, -110), Vector3(-192, 14, -176), Vector3(-150, 14, -218),
+	Vector3(-228.4, 14, -111.6), Vector3(-221.5, 14, -133.0), Vector3(-211.8, 14, -153.3), Vector3(-199.5, 14, -172.1),
+	Vector3(-184.8, 14, -189.2), Vector3(-168.1, 14, -204.1), Vector3(-149.4, 14, -216.7), Vector3(-129.3, 14, -226.8),
+	Vector3(-108.1, 14, -234.1), Vector3(-86.0, 14, -238.5), Vector3(-63.6, 14, -240.0), Vector3(-12.0, 14, -240.0),
+	Vector3(39.6, 14, -240.0), Vector3(91.2, 14, -240.0), Vector3(115.5, 14, -237.4), Vector3(138.7, 14, -229.7),
+	Vector3(159.8, 14, -217.3), Vector3(177.8, 14, -200.7), Vector3(191.8, 14, -180.7), Vector3(215.9, 14, -137.1),
+	Vector3(240.0, 14, -93.5), Vector3(264.2, 14, -49.9), Vector3(275.6, 14, -26.4), Vector3(284.7, 14, -1.9),
+	Vector3(291.3, 14, 23.5), Vector3(295.3, 14, 49.3), Vector3(296.6, 14, 75.4), Vector3(296.7, 14, 111.1),
+	Vector3(296.8, 14, 146.8), Vector3(294.6, 14, 169.2), Vector3(288.1, 14, 190.9), Vector3(277.5, 14, 210.8),
+	Vector3(263.2, 14, 228.2), Vector3(245.7, 14, 242.6), Vector3(225.8, 14, 253.2), Vector3(204.2, 14, 259.8),
+	Vector3(181.8, 14, 262.0), Vector3(122.9, 14, 262.0), Vector3(64.1, 14, 262.0), Vector3(40.3, 14, 263.8),
+	Vector3(17.0, 14, 269.1), Vector3(2.7, 14, 273.5), Vector3(-18.9, 14, 278.7), Vector3(-41.0, 14, 281.2),
+	Vector3(-63.2, 14, 281.0), Vector3(-85.2, 14, 278.0), Vector3(-106.7, 14, 272.3), Vector3(-127.4, 14, 264.1),
+	Vector3(-146.8, 14, 253.3), Vector3(-164.8, 14, 240.2), Vector3(-185.1, 14, 223.4), Vector3(-201.9, 14, 207.8),
+	Vector3(-216.7, 14, 190.3), Vector3(-229.2, 14, 171.1), Vector3(-239.4, 14, 150.5), Vector3(-247.0, 14, 128.9),
+	Vector3(-251.9, 14, 106.5), Vector3(-254.1, 14, 83.6), Vector3(-253.5, 14, 60.7), Vector3(-249.4, 14, 13.4),
+	Vector3(-245.4, 14, -33.8), Vector3(-243.4, 14, -49.9), Vector3(-240.0, 14, -65.7),
 ]
 
 ## The ring as it was until 30 Nov 2026: 11 m, 2+2 lanes, about 20 m off the coast. Planned only
@@ -353,6 +366,9 @@ func _add_merge(spec: Dictionary, pts: Array[Vector3], widths: Array[float], tar
 	widths.pop_back()
 	var top := pts.size()
 	var count := int(float(spec.get("taper", MERGE_LENGTH)) / SAMPLE)
+	if level:
+		var start := tpos[k] + tright[k] * side * (thalf[k] + float(spec["width"]) / 2.0 - OVERLAP)
+		_settle(pts, start - last, top - 1, -1, last)
 	var flat: PackedByteArray = target["flat"]
 	for m in range(-MERGE_FLAT, count + MERGE_FLAT + 1):
 		flat[_wrap(target, k + step * m)] = 1
@@ -394,10 +410,29 @@ func _add_diverge(spec: Dictionary, pts: Array[Vector3], widths: Array[float]) -
 		var wm := width * (1.0 - float(m) / float(count))
 		run.append(tpos[kk] + tright[kk] * side * (thalf[kk] + wm / 2.0 - OVERLAP))
 		run_w.append(wm)
+	_settle(pts, run[run.size() - 1] - first, 0, 1, first)
 	for i in run.size():
 		pts.insert(i, run[i])
 		widths.insert(i, run_w[i])
 	return count
+
+
+## The run beside the other route starts or ends where that route's edge really is, a little off the
+## control point given for it: move the route's own points next to it by the same amount, fading
+## out over VCURVE, so the curve meets the run without a jink. From index `from`, walking `dir`.
+func _settle(pts: Array[Vector3], delta: Vector3, from: int, dir: int, anchor: Vector3) -> void:
+	delta.y = 0.0
+	var walked := 0.0
+	var i := from
+	var prev := anchor
+	while i >= 0 and i < pts.size():
+		walked += Vector2(pts[i].x - prev.x, pts[i].z - prev.z).length()
+		prev = pts[i]
+		var f := 1.0 - walked / VCURVE
+		if f <= 0.0:
+			break
+		pts[i] += delta * f
+		i += dir
 
 
 ## Section index k on route r, wrapped round a closed route, held to the ends of an open one.
@@ -410,7 +445,7 @@ func _wrap(r: Dictionary, k: int) -> int:
 ## rounded over VCURVE (a moving average, which turns each corner of the profile into a
 ## parabola), flat beyond the end anchors. Where the route runs alongside another (the diverge
 ## run before `own`, the merge run after `top`) it takes that route's height exactly, and the
-## difference that makes where the run ends fades out over VCURVE, so there is no step.
+## difference that makes where the run ends fades out over twice VCURVE, so there is no step.
 func _profile(spec: Dictionary, pts: Array[Vector3], heights: Array[float], line: Dictionary, own: int, top: int) -> void:
 	var pos: PackedVector3Array = line["pos"]
 	var dist: PackedFloat32Array = line["s"]
@@ -431,6 +466,36 @@ func _profile(spec: Dictionary, pts: Array[Vector3], heights: Array[float], line
 		if not is_nan(y):
 			a_s.append(at[i])
 			a_y.append(y)
+	# Where the route still runs close beside the other one after a diverge's run (or before a
+	# merge's), it keeps to that route's height too, so the two never touch at different heights.
+	var hold := PackedByteArray()
+	hold.resize(n)
+	if not div.is_empty():
+		var k := 0
+		var hint := 0
+		while k < n and dist[k] <= at[own]:
+			k += 1
+		while k < n:
+			hint = nearest_section(div, pos[k], hint)
+			if _gap_to(div, hint, pos[k], float(line["width"][k]) / 2.0) > 1.0:
+				break
+			hold[k] = 1
+			k += 1
+		if k > 0 and k < n:
+			_insert_anchor(a_s, a_y, dist[k - 1], _height_on(div, pos[k - 1]))
+	if not mer.is_empty():
+		var k := n - 1
+		var hint := 0
+		while k >= 0 and dist[k] >= at[top]:
+			k -= 1
+		while k >= 0:
+			hint = nearest_section(mer, pos[k], hint)
+			if _gap_to(mer, hint, pos[k], float(line["width"][k]) / 2.0) > 1.0:
+				break
+			hold[k] = 2
+			k -= 1
+		if k >= 0 and k < n - 1:
+			_insert_anchor(a_s, a_y, dist[k + 1], _height_on(mer, pos[k + 1]))
 	var lin := PackedFloat32Array()
 	lin.resize(n)
 	var j := 0
@@ -444,6 +509,9 @@ func _profile(spec: Dictionary, pts: Array[Vector3], heights: Array[float], line
 			lin[k] = a_y[a_y.size() - 1]
 		else:
 			lin[k] = lerpf(a_y[j], a_y[j + 1], (s - a_s[j]) / maxf(a_s[j + 1] - a_s[j], 0.001))
+	for k in n:
+		if hold[k] != 0:
+			lin[k] = _height_on(div if hold[k] == 1 else mer, pos[k])
 	var step := dist[1] - dist[0]
 	var m := maxi(1, roundi(float(spec.get("vcurve", VCURVE)) / 2.0 / step))
 	for k in n:
@@ -460,7 +528,7 @@ func _profile(spec: Dictionary, pts: Array[Vector3], heights: Array[float], line
 			pos[k].y = _height_on(div, pos[k])
 		var err := pos[end].y - smooth
 		for k in range(end + 1, n):
-			pos[k].y += err * maxf(0.0, 1.0 - (dist[k] - dist[end]) / VCURVE)
+			pos[k].y += err * maxf(0.0, 1.0 - (dist[k] - dist[end]) / (2.0 * VCURVE))
 	if not mer.is_empty():
 		var start := n - 1
 		while start > 0 and dist[start - 1] >= at[top]:
@@ -470,7 +538,15 @@ func _profile(spec: Dictionary, pts: Array[Vector3], heights: Array[float], line
 			pos[k].y = _height_on(mer, pos[k])
 		var err := pos[start].y - smooth
 		for k in start:
-			pos[k].y += err * maxf(0.0, 1.0 - (dist[start] - dist[k]) / VCURVE)
+			pos[k].y += err * maxf(0.0, 1.0 - (dist[start] - dist[k]) / (2.0 * VCURVE))
+
+
+func _insert_anchor(a_s: Array[float], a_y: Array[float], s: float, y: float) -> void:
+	var i := 0
+	while i < a_s.size() and a_s[i] < s:
+		i += 1
+	a_s.insert(i, s)
+	a_y.insert(i, y)
 
 
 ## Height of route r's centre line nearest p (its sections, straight between them).
