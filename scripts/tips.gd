@@ -139,6 +139,11 @@ const TIPS := [
 			[["fly_yaw_left", "fly_yaw_right"], "yaw"], [["fly_throttle"], "faster"], [["fly_brake"], "slower"],
 			[["fly_boost"], "boost"]],
 		"done": ["fly_boost", "fly_throttle"], "delay": 0.8},
+	{"id": "deck_grips", "tag": "JET", "title": "Back grips",
+		"body": "The grips behind the Deck roll and yaw, so the left stick can stay on pitch.",
+		"rows": [[[{"key": "fly_roll_left", "pad": JOY_BUTTON_PADDLE2}, {"key": "fly_roll_right", "pad": JOY_BUTTON_PADDLE1}], "roll"],
+			[[{"key": "fly_yaw_left", "pad": JOY_BUTTON_PADDLE4}, {"key": "fly_yaw_right", "pad": JOY_BUTTON_PADDLE3}], "yaw"]],
+		"done": ["fly_roll_left", "fly_roll_right", "fly_yaw_left", "fly_yaw_right"], "after": "jet"},
 	{"id": "weapons", "tag": "COMBAT", "title": "Weapons",
 		"body": "Only machines can be hit. Lead the target with the pipper; flares pull missiles off you.",
 		"rows": [[["fire_gun"], "gun"], [["fire_missile"], "missile"], [["flares"], "flares"],
@@ -247,6 +252,8 @@ func _wanted() -> Array:
 			if main.world.combat != null and (main.world.combat.live or Game.sortie >= 0):
 				want.append("weapons")
 			want.append("jet" if car.jet.mode == "jet" else "airborne")
+			if car.jet.mode == "jet" and Game.deck_grips():
+				want.append("deck_grips")
 	else:
 		if car.kmh() > 45:
 			want.append("drift")

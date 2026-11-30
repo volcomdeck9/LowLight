@@ -112,10 +112,11 @@ const BINDINGS := {
 	"hover_drift": {"key": KEY_CTRL, "pad": [JOY_BUTTON_LEFT_STICK]},
 	"fly_pitch_down": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0]]},
 	"fly_pitch_up": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},
-	"fly_roll_left": {"key": KEY_A, "pad": [[JOY_AXIS_LEFT_X, -1.0]]},
-	"fly_roll_right": {"key": KEY_D, "pad": [[JOY_AXIS_LEFT_X, 1.0]]},
-	"fly_yaw_left": {"key": KEY_Q, "pad": [JOY_BUTTON_LEFT_SHOULDER]},
-	"fly_yaw_right": {"key": KEY_E, "pad": [JOY_BUTTON_RIGHT_SHOULDER]},
+	# The paddles are the Steam Deck's back grips (SDL order: R4, L4, R5, L5), seen only with Steam Input off.
+	"fly_roll_left": {"key": KEY_A, "pad": [[JOY_AXIS_LEFT_X, -1.0], JOY_BUTTON_PADDLE2]},
+	"fly_roll_right": {"key": KEY_D, "pad": [[JOY_AXIS_LEFT_X, 1.0], JOY_BUTTON_PADDLE1]},
+	"fly_yaw_left": {"key": KEY_Q, "pad": [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_PADDLE4]},
+	"fly_yaw_right": {"key": KEY_E, "pad": [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_PADDLE3]},
 	"fly_throttle": {"key": KEY_SHIFT, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
 	"fly_brake": {"key": KEY_CTRL, "pad": [[JOY_AXIS_TRIGGER_LEFT, 1.0]]},
 	"fly_boost": {"key": KEY_SPACE, "pad": [JOY_BUTTON_A, JOY_BUTTON_LEFT_STICK]},
@@ -141,12 +142,21 @@ const BUTTON_NAMES := {
 	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_LEFT_STICK: "L-stick click",
 	JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start",
 	JOY_BUTTON_DPAD_DOWN: "D-pad down", JOY_BUTTON_DPAD_RIGHT: "D-pad L/R", JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_RIGHT_STICK: "R-stick click",
+	JOY_BUTTON_PADDLE1: "R4", JOY_BUTTON_PADDLE2: "L4", JOY_BUTTON_PADDLE3: "R5", JOY_BUTTON_PADDLE4: "L5",
 }
 const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "LMB", MOUSE_BUTTON_RIGHT: "RMB"}
 const AXIS_NAMES := {
 	JOY_AXIS_LEFT_X: "L-stick", JOY_AXIS_LEFT_Y: "L-stick", JOY_AXIS_RIGHT_X: "R-stick", JOY_AXIS_RIGHT_Y: "R-stick",
 	JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT",
 }
+
+## True when a Steam Deck's own controls are connected with Steam Input off (its back grips are then usable).
+func deck_grips() -> bool:
+	for id in Input.get_connected_joypads():
+		if Input.get_joy_name(id).to_lower().contains("steam deck"):
+			return true
+	return false
+
 
 ## True while the last input came from a pad; prompts and help lines then name pad buttons.
 var using_pad := false
