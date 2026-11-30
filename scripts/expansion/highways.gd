@@ -28,6 +28,9 @@ const L1: float = Plan.KNOT_LEVELS[1]
 const L2: float = Plan.KNOT_LEVELS[2]
 const L3: float = Plan.KNOT_LEVELS[3]
 const FOOT := -0.08          # a ramp's foot sits this far under the street, so it meets it flush
+const WEST_OVER := 7.4       # the flats west ramp's height where it crosses the Perimeter Loop
+const TOUCHDOWN := 103.0     # z where it reaches the ground, north of the street on z = 120
+const WEST_C := Vector2(402.0, 80.0)        # the flats west ramp's first curve: concentric with the bridge's turn
 const LANDING := 22.0        # and runs level for this long before it, so the grade has eased off at the street
 const LOOP_C := Vector2(540.0, 130.0)
 const LOOP_R := 50.0
@@ -89,7 +92,15 @@ static func routes() -> Array:
 			"name": "flats west ramp", "width": Plan.RAMP_WIDTH, "lanes": 2, "grade": true, "bank": 4.0,
 			"diverge": "east bridge", "taper": 51.0,
 			"pylons": 26.0, "lamps": 26.0, "light": "warm", "neon": 2,
-			"points": [Vector3(378, 0, 22), Vector3(405, NAN, 29), Vector3(432, NAN, 42), Vector3(452, NAN, 70), Vector3(465, NAN, 108),
+			# Off the inside of the bridge's quarter turn on a 60 m circle (WEST_C), over the Perimeter
+			# Loop's west side high enough to clear it (WEST_OVER at x = 455), a right turn of 34 m round to
+			# south beside the Loop, and down; it touches the ground north of the street on z = 120
+			# (TOUCHDOWN) and runs on at street level (under the district's road surface) to the portal.
+			# The portal is 9 m east of the Loop's carriageway, so that last turn cannot be wider.
+			"vcurve": 24.0,
+			"points": [Vector3(357.4, 0, 35.4)] + _arc(WEST_C, 60.0, 236.0, 290.0, 13.5) + [Vector3(438, NAN, 29.3),
+				Vector3(455, WEST_OVER, 35.5), Vector3(465.3, NAN, 41.5), Vector3(472.8, NAN, 50.5), Vector3(476.9, NAN, 61.6),
+				Vector3(477.2, NAN, 70), Vector3(475.5, NAN, 85), Vector3(west.x + 1.0, FOOT, TOUCHDOWN),
 				Vector3(west.x, FOOT, west.z - LANDING), Vector3(west.x, FOOT, west.z)],
 		},
 	]
