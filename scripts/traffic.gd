@@ -1,8 +1,13 @@
 extends Node3D
-## Cars and lorries on one raised road (roads.gd), as scenery that behaves: they stay in
+## Cars and lorries on raised roads (roads.gd), as scenery that behaves: they stay in
 ## their lanes, hold their own pace, queue behind slower ones and brake for the player's
 ## vehicle. To put traffic on another route, add `Traffic.new()` with
-## `setup(world, "route name")` in world.gd; the route needs `lanes` in its table.
+## `setup(world, "route name")` in world.gd; the route needs `lanes` in its table. An open road
+## can be a chain of routes joined end to end (`setup(world, ["east bridge", "arterial south
+## stub"])`): vehicles run its length and come round again out of sight (hidden in the first
+## HIDE_START metres, where a diverge is still tapering, the last HIDE_END and an unseen GAP).
+## Lanes come from roads.gd `lane_offsets` (3 + 3 on the highways); speeds rise from the
+## outer lane in.
 ##
 ## Cheap on purpose. Every vehicle is one instance of a MultiMesh (a body mesh and a
 ## lamp mesh per kind), placed straight from the route's sections each frame; there is
@@ -13,10 +18,10 @@ extends Node3D
 
 const Tex := preload("res://scripts/textures.gd")
 
-const PER_KM := 38.0               # vehicles per kilometre of route, all lanes together
+const PER_LANE_KM := 8.5           # vehicles per kilometre of each lane
 const BODIES := 8                  # collision boxes, reused on the vehicles nearest the player
 const COLLIDE_RANGE := 60.0        # only vehicles this close to the player get a box
-const LANE_SPEED := [Vector2(14.0, 19.0), Vector2(17.0, 24.0)]   # m/s: outer lane, inner lane
+const LANE_SPEED := [Vector2(14.0, 19.0), Vector2(18.0, 24.0), Vector2(22.0, 29.0)]   # m/s: outer, middle, inner lane
 const TRUCK_SPEED := Vector2(13.0, 17.0)
 const TRUCK_SHARE := 0.2
 const ACCEL := 3.0                 # m/s^2
@@ -30,12 +35,16 @@ const WEDGE_TIME := 2.0            # s held still beside the player's vehicle be
 const ALONGSIDE := 1.0             # m: a bumper gap to the player under this is beside it, not queueing behind
 const RELIGHT := 0.25              # seconds between refreshes of the lamps' light on the bodies
 const SEED := 4151
+const HIDE_START := 100.0          # an open chain: metres at its start where no vehicle shows (a diverge's taper)
+const HIDE_END := 4.0              # and at its end (a ramp foot: they drive off into the street)
+const GAP := 150.0                 # unseen road after the end, so vehicles leave and come back at even spacing
 
 ## Body colours: lit only by ambient and the lamps, so they are brighter than they look.
 const PAINT := [
 	Color(0.75, 0.16, 0.2), Color(0.2, 0.4, 0.75), Color(0.75, 0.75, 0.8), Color(0.25, 0.6, 0.55),
 	Color(0.85, 0.55, 0.15), Color(0.45, 0.28, 0.7), Color(0.4, 0.4, 0.45),
 ]
+const HIDDEN := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3(0.0, -500.0, 0.0))
 const HEAD := Color(1.0, 0.95, 0.8)
 const TAIL := Color(1.0, 0.1, 0.08)
 
@@ -60,9 +69,14 @@ const KINDS := [
 
 var w
 var roads: Node3D
-var route: Dictionary
-var total := 0.0                   # route length: the wrap-around for distances
+var route: Dictionary              # the first route of the chain
+var chain: Array = []              # the routes, end to end
+var starts := PackedFloat32Array() # distance along the chain where each route begins
+var length := 0.0                  # the chain's road length
+var total := 0.0                   # the wrap-around for distances: the length, plus GAP on an open chain
+var closed := true
 var lanes: Array[float] = []       # across-fraction of each lane's centre, -1 (left edge) to 1
+var hints := PackedInt32Array()    # per chain route, the player's nearest section last time
 
 # One entry per vehicle.
 var count := 0
@@ -96,14 +110,22 @@ var near_i := PackedInt32Array()
 var near_d := PackedFloat32Array()
 
 
-func setup(world, route_name: String) -> void:
+func setup(world, route_names) -> void:
 	w = world
 	roads = w.roads
-	route = roads.route(route_name)
-	total = route["length"]
-	var n_lanes: int = route["spec"].get("lanes", 2)
-	for j in n_lanes:
-		lanes.append((2.0 * j + 1.0) / float(n_lanes) - 1.0)
+	var names: Array = route_names if route_names is Array else [route_names]
+	for name in names:
+		var r: Dictionary = roads.route(name)
+		starts.append(length)
+		length += float(r["length"])
+		chain.append(r)
+		hints.append(0)
+	route = chain[0]
+	closed = chain.size() == 1 and route["closed"]
+	total = length if closed else length + GAP
+	var spec: Dictionary = route["spec"]
+	for off in roads.lane_offsets(spec):
+		lanes.append(off / (float(spec["width"]) / 2.0))
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
@@ -115,7 +137,7 @@ func setup(world, route_name: String) -> void:
 ## Fills every lane with vehicles spread round the route, each in the order it would meet
 ## them driving, so `lead` is just the next one.
 func _populate(rng: RandomNumberGenerator) -> void:
-	var per_lane := maxi(2, roundi(PER_KM * total / 1000.0 / float(lanes.size())))
+	var per_lane := maxi(2, roundi(PER_LANE_KM * total / 1000.0))
 	count = per_lane * lanes.size()
 	for arr in [kind, slot, lane, lead]:
 		arr.resize(count)
@@ -126,7 +148,8 @@ func _populate(rng: RandomNumberGenerator) -> void:
 	var kind_counts: Array[int] = [0, 0]
 	for j in lanes.size():
 		var heading := 1.0 if lanes[j] > 0.0 else -1.0
-		var outer := absf(lanes[j]) > 0.5
+		var rank := _rank(j)                   # 0: the outer lane
+		var outer := rank == 0
 		for m in per_lane:
 			var i := j * per_lane + m
 			var travelled := (float(m) + rng.randf_range(-0.2, 0.2)) * spacing
@@ -138,10 +161,18 @@ func _populate(rng: RandomNumberGenerator) -> void:
 			kind[i] = 1 if truck else 0
 			slot[i] = kind_counts[kind[i]]
 			kind_counts[kind[i]] += 1
-			var band: Vector2 = TRUCK_SPEED if truck else LANE_SPEED[0 if outer else 1]
+			var band: Vector2 = TRUCK_SPEED if truck else LANE_SPEED[rank]
 			cruise[i] = rng.randf_range(band.x, band.y)
 			speed[i] = cruise[i]
 	kind_counts_by = kind_counts
+
+
+## How far lane j is from the outer edge of its side, as an index into LANE_SPEED (the innermost
+## lane is always the fastest band, however many lanes a side has).
+func _rank(j: int) -> int:
+	var side := lanes.size() / 2
+	var from_out := j if j < side else lanes.size() - 1 - j
+	return from_out + (LANE_SPEED.size() - side)
 
 
 func _build_instances(rng: RandomNumberGenerator) -> void:
@@ -150,8 +181,9 @@ func _build_instances(rng: RandomNumberGenerator) -> void:
 	for i in count:
 		colours.append(PAINT[rng.randi() % PAINT.size()])
 	var bounds := AABB(route["pos"][0], Vector3.ZERO)
-	for p in route["pos"]:
-		bounds = bounds.expand(p)
+	for r in chain:
+		for p in r["pos"]:
+			bounds = bounds.expand(p)
 	bounds = bounds.grow(60.0)
 	for k in KINDS.size():
 		var spec: Dictionary = KINDS[k]
@@ -275,29 +307,32 @@ func _physics_process(delta: float) -> void:
 	_place_bodies(focus)
 
 
-## Finds where the player's vehicle is on the route, and whether it is in the way.
+## Finds where the player's vehicle is on the road, and whether it is in the way.
 func _watch_player() -> Vector3:
 	var vehicle = w.player.vehicle
 	var p: Vector3 = w.player.global_position if vehicle == null else vehicle.global_position
 	block = false
 	if vehicle == null:
 		return p
-	var pos: PackedVector3Array = route["pos"]
-	var right: PackedVector3Array = route["right"]
-	near_hint = roads.nearest_section(route, p, near_hint)
-	var k := near_hint
-	var off := p - pos[k]
-	var across := off.x * right[k].x + off.z * right[k].z
-	var along := off.x * right[k].z - off.z * right[k].x
-	var half: float = (route["half"] as PackedFloat32Array)[k]
-	var deck: float = pos[k].y - across * (route["tilt"] as PackedFloat32Array)[k]
-	if absf(across) > half + 2.0 or absf(p.y - deck) > 3.0:
+	for c in chain.size():
+		var r: Dictionary = chain[c]
+		var pos: PackedVector3Array = r["pos"]
+		var right: PackedVector3Array = r["right"]
+		hints[c] = roads.nearest_section(r, p, hints[c])
+		var k := hints[c]
+		var off := p - pos[k]
+		var across := off.x * right[k].x + off.z * right[k].z
+		var along := off.x * right[k].z - off.z * right[k].x
+		var half: float = (r["half"] as PackedFloat32Array)[k]
+		var deck: float = pos[k].y - across * (r["tilt"] as PackedFloat32Array)[k]
+		if absf(across) > half + 2.0 or absf(p.y - deck) > 3.0:
+			continue
+		block = true
+		block_s = fposmod(starts[c] + (r["s"] as PackedFloat32Array)[k] + along, total)
+		block_across = across / (float(r["spec"]["width"]) / 2.0)
+		var v: Vector3 = vehicle.velocity
+		block_speed = v.x * right[k].z - v.z * right[k].x
 		return p
-	block = true
-	block_s = fposmod((route["s"] as PackedFloat32Array)[k] + along, total)
-	block_across = across / half
-	var v: Vector3 = vehicle.velocity
-	block_speed = v.x * right[k].z - v.z * right[k].x
 	return p
 
 
@@ -344,8 +379,29 @@ func _length(i: int) -> float:
 
 ## Half width of the road at vehicle i.
 func _half_at(i: int) -> float:
-	var half: PackedFloat32Array = route["half"]
-	return half[mini(int(s[i] / float(route["step"])), half.size() - 1)]
+	var c := _which(s[i])
+	var r: Dictionary = chain[c]
+	var half: PackedFloat32Array = r["half"]
+	return half[clampi(int((s[i] - starts[c]) / float(r["step"])), 0, half.size() - 1)]
+
+
+## The chain route distance `at` falls on.
+func _which(at: float) -> int:
+	var c := chain.size() - 1
+	while c > 0 and at < starts[c]:
+		c -= 1
+	return c
+
+
+## Vehicle i's pose at distance `at` along the chain, or null where it is out of sight (an open
+## chain's hidden start and end, and the gap after it).
+func _pose(i: int, at: float):
+	if not closed:
+		at = fposmod(at, total)
+		if at < HIDE_START or at > length - HIDE_END:
+			return null
+	var c := _which(at)
+	return roads.lane_pose(chain[c], at - starts[c], lanes[lane[i]], dir[i] > 0.0)
 
 
 ## Moves the collision boxes onto the vehicles nearest the player (within COLLIDE_RANGE).
@@ -354,7 +410,10 @@ func _place_bodies(focus: Vector3) -> void:
 	for i in count:
 		if passing[i] == 1:
 			continue
-		var pose := roads.lane_pose(route, s[i], lanes[lane[i]], dir[i] > 0.0) as Transform3D
+		var seen = _pose(i, s[i])
+		if seen == null:
+			continue
+		var pose: Transform3D = seen
 		var d := pose.origin.distance_squared_to(focus)
 		if d > COLLIDE_RANGE * COLLIDE_RANGE:
 			continue
@@ -381,7 +440,7 @@ func _place_bodies(focus: Vector3) -> void:
 		if body_kind[b] != kind[i]:
 			body_kind[b] = kind[i]
 			shapes[b].size = Vector3(spec["width"], spec["height"], spec["length"])
-		var pose := roads.lane_pose(route, s[i], lanes[lane[i]], dir[i] > 0.0) as Transform3D
+		var pose: Transform3D = _pose(i, s[i])
 		pose.origin += pose.basis.y * (float(spec["height"]) / 2.0 + 0.1)
 		bodies[b].global_transform = pose
 
@@ -393,7 +452,8 @@ func _process(delta: float) -> void:
 	# by the time since the last tick so its motion stays smooth.
 	var ahead := Engine.get_physics_interpolation_fraction() / float(Engine.physics_ticks_per_second)
 	for i in count:
-		var pose := roads.lane_pose(route, s[i] + dir[i] * speed[i] * ahead, lanes[lane[i]], dir[i] > 0.0) as Transform3D
+		var seen = _pose(i, s[i] + dir[i] * speed[i] * ahead)
+		var pose: Transform3D = HIDDEN if seen == null else seen
 		multis[kind[i]].set_instance_transform(slot[i], pose)
 		lamp_multis[kind[i]].set_instance_transform(slot[i], pose)
 	relight -= delta

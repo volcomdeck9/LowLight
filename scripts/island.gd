@@ -25,7 +25,7 @@ const CORE := Vector2(6.4, 6.0)     # lattice position of the downtown core
 const SPIRE := Vector2i(6, 6)       # the megatower's block
 const ZIGGURAT := Vector2i(-2, 5)   # the stepped arcology's block
 const HOME := Vector2i(9, 5)        # Harbour Tower, with the player's penthouse on top (home.gd)
-const AIRSPACE := 920.0      # how far from the island centre vehicles may go: the Heights (heights.gd) and well beyond
+const AIRSPACE := 1500.0     # how far from the island centre vehicles may go: the Heights, the new districts (expansion/plan.gd) and beyond
 const SEA_Y := -0.45
 
 var w                        # the world

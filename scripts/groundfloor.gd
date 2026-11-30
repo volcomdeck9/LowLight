@@ -81,6 +81,9 @@ var _ward_mats := {}       # key -> ShaderMaterial (ward)
 var _sts := {}             # key -> SurfaceTool for the face being drawn (from _sink)
 var _detail                # detail.gd while dressing the ward
 var _by_cell := {}         # Vector2i -> [note] for the test of what stands in front of a face
+## Every bay drawn, for whoever needs to know what a wall shows (homes.gd sets its street doors into them). Only a
+## record: nothing reads it back here. {"o", "n", "t", "b0", "b1", "d0", "d1", "name", "zone", "h", "room", "step", "over"}
+var bays: Array = []
 
 
 static func enabled() -> bool:
@@ -277,8 +280,41 @@ func ward(detail) -> void:
 			var key := Vector3(roundf(pos.x * 4.0), 7 if face == "x" else 8, roundf(pos.z * 4.0))
 			_face(origin, n, t, width, "mid", key, 0.7, holes, 0.6, "ward", 3.2)
 	avoids.clear()
+	w.set_meta("gf_ward_bays", bays)   # this instance is not kept: the ward's bay record goes to the world
+	w.set_meta("gf_ward_posts", _ward_posts(detail))
 	if OS.get_environment("LOWLIGHT_GF_STATS") != "":
 		print("GROUND FLOORS ward: ", stats)
+
+
+## Where the ward's street lamp posts stand. detail.gd draws them without collision and keeps no list, so they are
+## read back from its lamp-head glow boxes (4.38 m up, 1.25 m out over the road from the post). Only reads.
+func _ward_posts(detail) -> Array:
+	var posts: Array = []
+	var st: SurfaceTool = detail.batches.get(detail.m.get("lamp"))
+	if st == null:
+		return posts
+	var verts: PackedVector3Array = st.commit_to_arrays()[Mesh.ARRAY_VERTEX]
+	var heads: Array = []      # [sum, count]
+	for v in verts:
+		if v.y < 4.25 or v.y > 4.5:
+			continue
+		var found := false
+		for hd in heads:
+			if (hd[0] / hd[1]).distance_to(v) < 0.8:
+				hd[0] += v
+				hd[1] += 1
+				found = true
+				break
+		if not found:
+			heads.append([v, 1])
+	for hd in heads:
+		var head: Vector3 = hd[0] / hd[1]
+		var cell: Vector2i = w.cell_at(head)
+		var off := head - Vector3(w.block_centre(cell.x), head.y, w.block_centre(cell.y))
+		var out := Vector3(signf(off.x), 0, 0) if absf(off.x) > absf(off.z) else Vector3(0, 0, signf(off.z))
+		var foot := head - out * 1.25
+		posts.append(Vector3(foot.x, 0.0, foot.z))
+	return posts
 
 
 func _ward_batch(key: String) -> SurfaceTool:
@@ -426,6 +462,7 @@ func _bay(o: Vector3, n: Vector3, t: Vector3, b0: float, b1: float, h: float, na
 	var door: String = v["door"]
 	var d0 := 0.0
 	var d1 := 0.0
+	var stepped := false
 	if door != "" and i1 - i0 > (2.2 if door != "lobby" else 3.0):
 		var dw := 2.0 if door == "lobby" else (1.0 if door != "dock" else 1.1)
 		if door == "lobby":
@@ -443,6 +480,7 @@ func _bay(o: Vector3, n: Vector3, t: Vector3, b0: float, b1: float, h: float, na
 		_lbox("gf_kit", o, n, t, d0 - 0.06, d0, PAVE_Y, PAVE_Y + dh, 0.0, OUT + 0.06, TRIM["metal"], TRIM["metal"])
 		_lbox("gf_kit", o, n, t, d1, d1 + 0.06, PAVE_Y, PAVE_Y + dh, 0.0, OUT + 0.06, TRIM["metal"], TRIM["metal"])
 		if room.x >= 0.4:
+			stepped = true
 			_lbox("gf_kit", o, n, t, d0 - 0.15, d1 + 0.15, 0.0, PAVE_Y + 0.12, 0.0, 0.38, TRIM["concrete"], TRIM["concrete"])
 	elif door == "stair" and i1 - i0 > 1.1:
 		d0 = (i0 + i1) / 2.0 - 0.5
@@ -485,6 +523,9 @@ func _bay(o: Vector3, n: Vector3, t: Vector3, b0: float, b1: float, h: float, na
 		var len_share := clampf((b1 - b0 - 0.3) / 4.0, 0.35, 1.0)
 		band.size.x *= len_share
 		_panel("gf_kit", o, n, t, b0 + 0.12, b1 - 0.12, h - FASCIA + 0.07, h - 0.07, fd + 0.005, band)
+	var rec := {"o": o, "n": n, "t": t, "b0": b0, "b1": b1, "d0": d0, "d1": d1, "name": name, "zone": zone, "h": h,
+		"room": room, "step": stepped, "over": ""}
+	bays.append(rec)
 	# Something over the door or the window.
 	var awning: float = v.get("awning", 0.0)
 	var canopy: float = v.get("canopy", 0.0)
@@ -497,13 +538,16 @@ func _bay(o: Vector3, n: Vector3, t: Vector3, b0: float, b1: float, h: float, na
 		var c1 := d1 + 0.3 if d1 > d0 else i1
 		_lbox("gf_kit", o, n, t, c0, c1, under - 0.16, under, 0.0, cd, TRIM["metal"], TRIM["metal"], true)
 		_panel_down("gf_kit", o, n, t, c0 + 0.1, c1 - 0.1, under - 0.165, cd - 0.25, cd - 0.1, TRIM["cool" if zone == "core" else "warm"])
+		rec["over"] = "canopy"
 	elif awning > r2 and room.y >= 0.5:
 		_awning(o, n, t, i0 - 0.1, i1 + 0.1, under, minf(room.y - 0.05, 0.75), (roll >> 23) % AWNINGS)
+		rec["over"] = "awning"
 	elif pict_p > r2 and room.y >= 0.6 and v.has("pict"):
 		var picts: Array = v["pict"]
 		var p: int = picts[(roll >> 23) % picts.size()]
 		var at := i1 - 0.1 if (roll >> 7) % 2 == 0 else i0 + 0.1
 		_pict_box(o, n, t, at, under - 0.75, p)
+		rec["over"] = "pict"
 	if not v["lit"] or v.get("dim", false):
 		return Color.BLACK
 	stats["lit"] += 1
