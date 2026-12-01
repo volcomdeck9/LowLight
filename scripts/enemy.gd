@@ -25,7 +25,7 @@ const HOLD_MAX := 7.0
 const LOST_MOVE := 3.5
 const REACT := 0.55          # s from first seeing him to the first round
 const BURST := [3, 6]
-const BURST_GAP := [0.5, 1.3]
+const BURST_GAP := [0.8, 1.8]
 const MAX_RATE := 6.0        # rounds a second at most, whatever the gun
 const EYE := 1.55
 const CHEST := 1.25
@@ -371,7 +371,7 @@ func _shoot(delta: float, chest: Vector3, p) -> void:
 func _aim_error(chest: Vector3, p) -> Vector3:
 	var dist := global_position.distance_to(chest)
 	var moving: float = (p.velocity as Vector3).length() if p.get("velocity") != null else 0.0
-	var r := (0.25 + dist * 0.045) * (1.0 + moving * 0.18) * float(SIDES[side]["skill"]) / (1.0 + minf(_seen_for, 6.0) * 0.12)
+	var r := (0.45 + dist * 0.06) * (1.0 + moving * 0.18) * float(SIDES[side]["skill"]) / (1.0 + minf(_seen_for, 6.0) * 0.12)
 	return Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.6, 0.8), rng.randf_range(-1, 1)) * r
 
 

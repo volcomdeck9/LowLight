@@ -18,7 +18,7 @@ const Enemy := preload("res://scripts/enemy.gd")
 
 const PEOPLE_RANGE := 70.0        # m: street people this near the player are targets
 const PEOPLE_EVERY := 0.3         # s between refreshes of that list
-const BODY_R := 0.3               # m: a body's capsule radius as a target
+const BODY_R := 0.38              # m: a body's capsule radius as a target (more than enemy.gd's 0.3 collision: a round stops on that)
 const BODY_TALL := 1.78           # m
 const HEAD_FROM := 1.48           # m above the feet: a hit this high is a head shot
 const HEAD_MULT := 2.5
@@ -644,4 +644,8 @@ func _test_hook() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var side := OS.get_environment("LOWLIGHT_ENEMY_SIDE")
-	spawn_squad(side if side in ["law", "street"] else "street", int(n), w.player.global_position, true)
+	var centre: Vector3 = w.player.global_position
+	if OS.get_environment("LOWLIGHT_ENEMY_AHEAD") != "":   # on the crosshair's line: from the camera, not his feet
+		var c: Vector3 = w.player.cam.global_position
+		centre = Vector3(c.x, centre.y, c.z)
+	spawn_squad(side if side in ["law", "street"] else "street", int(n), centre, true)
