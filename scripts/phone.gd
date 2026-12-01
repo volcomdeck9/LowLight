@@ -15,6 +15,8 @@ const HEAD := preload("res://fonts/ChakraPetch-SemiBold.ttf")
 const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
 const Foot := preload("res://scripts/foot.gd")
 const Settings := preload("res://scripts/settings.gd")
+const FishData := preload("res://scripts/fish_data.gd")
+const FishMesh := preload("res://scripts/fish_mesh.gd")
 
 const BG := Color("04050b")
 const PANEL := Color("0b1020")
@@ -57,7 +59,7 @@ const ARRIVE_VEHICLE := 20.0                # ... and this close in a vehicle
 const ZONE_TINT := {"ward": Color("1d5f6b"), "core": Color("5a2a66"), "mid": Color("26354f"), "dock": Color("5a4a22")}
 const COMPASS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ## Home screen tiles: [app, label, live].
-const APPS := [["jobs", "JOBS", true], ["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOMES", true], ["arms", "ARMS", true],
+const APPS := [["jobs", "JOBS", true], ["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOMES", true], ["arms", "ARMS", true], ["fish", "FISH", true],
 	["settings", "SETTINGS", true], ["tips", "TIPS", true], ["cheats", "CHEATS", true], ["mail", "MESSAGES", false],
 	["bank", "BANK", true]]
 ## The CHEATS app, for testing: [id, label, kind]. "do" rows act once, "switch" rows flip a
@@ -68,7 +70,8 @@ const CHEATS := [
 	["jobs", "UNLOCK ALL JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"], ["guns", "ALL GUNS", "do"], ["cast", "MEET THE CAST", "do"],
 	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
-	["perf", "PERF READOUT", "switch"], ["body", "UNKILLABLE ON FOOT", "switch"], ["die", "DIE (TEST REPRINT)", "do"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"]]
+	["perf", "PERF READOUT", "switch"], ["body", "UNKILLABLE ON FOOT", "switch"], ["die", "DIE (TEST REPRINT)", "do"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"],
+	["fishkit", "GIVE ROD + BAIT", "do"], ["bite", "INSTANT BITE", "switch"], ["fishlog", "FILL FISH JOURNAL", "do"]]
 ## The BANK app's rows: [id, label]. Amounts are wallet <-> bank, fee on the phone (Game.BANK_FEE).
 const BANK_ROWS := [["dep_all", "DEPOSIT ALL"], ["dep100", "DEPOSIT 100"], ["wd100", "WITHDRAW 100"],
 	["wd500", "WITHDRAW 500"], ["debt", "PAY DEBT FROM BANK"], ["fines", "PAY LAW FINES"], ["tribute", "PAY STREET TRIBUTE"]]
@@ -79,6 +82,8 @@ const SKIES := ["OLD PLANET", "AURORA", "NEBULA", "ORBITAL RING"]   # sky.gdshad
 const TARGETS := ["", "drones", "interceptors", "gunship"]
 const CHEAT_H := 32.0                       # cheat row height
 const CHEAT_ROWS := 14                      # CHEATS rows on screen at once (the list scrolls)
+const FISH_ROW := 38.0                      # FISH app: a journal or cooler row
+const FISH_ROWS := 8                        # ...and how many show at once
 const ARM_H := 59.0                         # ARMS: a gun's row height...
 const ARM_LAST_H := 44.0                    # ...and the practice row's
 const ARM_ROWS := 6                         # gun rows on screen at once (the list scrolls)
@@ -97,6 +102,10 @@ var arm_top := 0           # first gun row shown in ARMS
 var cheat := 0             # selected row in CHEATS
 var bank_row := 0          # selected row in BANK
 var job_row := 0           # selected row in JOBS: three courier offers, then the combat and pest contracts
+var cheat_top := 0         # first CHEATS row shown
+var fish_tab := 0          # FISH app: 0 the journal, 1 the cooler
+var fish_pick := 0         # ...its selected row
+var fish_top := 0          # ...and the first row shown
 var setting := 0           # selected row in SETTINGS: settings.gd's ROWS, then QUIT TO TITLE
 var to_title: Callable     # set by main.gd: opens the title screen
 var sky: ShaderMaterial    # set by main.gd: the sky, for the NIGHT SKY cheat (tries the looks; not saved)
@@ -300,6 +309,31 @@ func handle_input(event: InputEvent) -> void:
 			note = ""
 		elif use:
 			_cheat(str(CHEATS[cheat][0]), str(CHEATS[cheat][2]))
+		cheat_top = clampi(cheat_top, cheat - CHEAT_ROWS + 1, cheat)
+		cheat_top = clampi(cheat_top, 0, maxi(0, CHEATS.size() - CHEAT_ROWS))
+	elif app == "fish":
+		var count := _fish_count()
+		if back:
+			app = "home"
+			note = ""
+		elif key == KEY_A or key == KEY_LEFT or key == KEY_D or key == KEY_RIGHT:
+			fish_tab = 1 - fish_tab
+			fish_pick = 0
+			fish_top = 0
+			note = ""
+		elif count == 0:
+			pass
+		elif up:
+			fish_pick = (fish_pick + count - 1) % count
+			note = ""
+		elif down:
+			fish_pick = (fish_pick + 1) % count
+			note = ""
+		elif use and fish_tab == 1 and world != null:
+			note = world.fishing.eat(fish_pick)
+		fish_pick = clampi(fish_pick, 0, maxi(0, _fish_count() - 1))
+		fish_top = clampi(fish_top, fish_pick - FISH_ROWS + 1, fish_pick)
+		fish_top = clampi(fish_top, 0, maxi(0, _fish_count() - FISH_ROWS))
 	else:
 		var count: int = world.cars.size() if world != null else 0
 		if back:
@@ -538,6 +572,12 @@ func _cheat(id: String, kind: String) -> void:
 						Game.pests_won = maxi(Game.pests_won, int(e["unlock"]))
 					if Game.pest < 0:
 						strays.make_offer()
+			"fishkit":
+				if world != null:
+					world.fishing.give_kit()
+			"fishlog":
+				if world != null:
+					world.fishing.fill_journal()
 			"guns":
 				var owned: Array = Game.guns["owned"]
 				for gun: String in Foot.ORDER:
@@ -758,6 +798,8 @@ func _draw() -> void:
 		_draw_bank()
 	elif app == "jobs":
 		_draw_jobs()
+	elif app == "fish":
+		_draw_fish()
 	else:
 		_draw_home()
 
@@ -957,6 +999,7 @@ func _draw_home() -> void:
 			"tips": _tips_glyph(c, ink)
 			"jobs": _jobs_glyph(c, ink)
 			"settings": _settings_glyph(c, ink)
+			"fish": _fish_glyph(c, 34.0, "rustscale", ink)
 			_: _bank_glyph(c, ink)
 		var label_y := 86.0 if tile_h > 90.0 else (tile_h - 22.0 if tile_h > 70.0 else tile_h - 8.0)
 		if compact:
@@ -1206,10 +1249,10 @@ func _draw_cheats() -> void:
 	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), MAGENTA)
 	var list := p + Vector2(12, 56)
 	var queued: String = world.combat.queued if world != null and world.combat != null else ""
-	var top := clampi(cheat - CHEAT_ROWS + 2, 0, maxi(0, CHEATS.size() - CHEAT_ROWS))   # keep the chosen row in view
-	for i in range(top, mini(CHEATS.size(), top + CHEAT_ROWS)):
+	for n in mini(CHEAT_ROWS, CHEATS.size()):
+		var i := cheat_top + n
 		var chosen := i == cheat
-		var r := Rect2(list + Vector2(0, CHEAT_H * float(i - top)), Vector2(w - 24.0, CHEAT_H - 4.0))
+		var r := Rect2(list + Vector2(0, CHEAT_H * float(n)), Vector2(w - 30.0, CHEAT_H - 4.0))
 		if chosen:
 			_module(r, 8.0, CYAN_BG, CYAN, 1.5)
 			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 8.0)), CYAN)
@@ -1230,6 +1273,11 @@ func _draw_cheats() -> void:
 				state = SKIES[int(sky.get_shader_parameter("style"))] if sky != null else ""
 		if state != "":
 			_t(MONO, r.position + Vector2(0, 19), state, 12, GREEN if lit else MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+	if CHEATS.size() > CHEAT_ROWS:   # where the shown rows sit in the whole list
+		var track := Rect2(p.x + w - 13.0, list.y, 3, CHEAT_H * CHEAT_ROWS - 4.0)
+		draw_rect(track, LINE)
+		var span := track.size.y * float(CHEAT_ROWS) / float(CHEATS.size())
+		draw_rect(Rect2(track.position + Vector2(0, (track.size.y - span) * float(cheat_top) / float(CHEATS.size() - CHEAT_ROWS)), Vector2(3, span)), CYAN)
 	if note != "":
 		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 56.0), note, 10, AMBER, HORIZONTAL_ALIGNMENT_CENTER, w)
 	_hints("[D-PAD] SELECT  [A] USE  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] USE  [ESC] BACK")
@@ -1289,6 +1337,129 @@ func _draw_bank() -> void:
 	if note != "":
 		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 56.0), note, 10, AMBER, HORIZONTAL_ALIGNMENT_CENTER, w)
 	_hints("[D-PAD] SELECT  [A] USE  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] USE  [ESC] BACK")
+
+
+# --- fish -----------------------------------------------------------------------
+
+func _fish_count() -> int:
+	return FishData.SPECIES.size() if fish_tab == 0 else (Game.fishing["cooler"] as Array).size()
+
+
+## A fish's side view (fish_mesh.gd's outline), `wide` across, centred on `c`.
+func _fish_glyph(c: Vector2, wide: float, id: String, colour: Color) -> void:
+	var pts := FishMesh.outline(id)
+	var x0 := INF
+	var x1 := -INF
+	for q in pts:
+		x0 = minf(x0, q.x)
+		x1 = maxf(x1, q.x)
+	var k := wide / maxf(x1 - x0, 0.01)
+	var out := PackedVector2Array()
+	for q in pts:
+		out.append(c + Vector2((q.x - (x0 + x1) * 0.5) * k, q.y * k))
+	if Geometry2D.triangulate_polygon(out).size() >= 3:
+		draw_colored_polygon(out, colour)
+
+
+## The FISH app: the journal (every species; the ones not caught yet are dark shapes with a hint of where and
+## when) and the cooler (what he carries; choose one to eat it). Left / right swaps the two.
+func _draw_fish() -> void:
+	var p := SCREEN.position + Vector2(0, 28)
+	var w := SCREEN.size.x
+	var st: Dictionary = Game.fishing
+	var journal: Dictionary = st["journal"]
+	var cooler: Array = st["cooler"]
+	_fish_glyph(p + Vector2(34, 27), 34.0, "rustscale", CYAN)
+	_t(HEAD, p + Vector2(60, 34), "FISH", 22, FG)
+	_t(MONO, p + Vector2(0, 32), "%d / %d SPECIES" % [journal.size(), FishData.SPECIES.size()], 11, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, w - 18.0)
+	draw_line(p + Vector2(1, 48), p + Vector2(w - 1, 48), LINE2)
+	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), MAGENTA)
+	var tabs := ["JOURNAL", "COOLER %d/%d" % [cooler.size(), FishData.COOLER]]
+	for i in 2:
+		var tr := Rect2(p + Vector2(12.0 + 144.0 * i, 56), Vector2(138, 24))
+		_module(tr, 7.0, CYAN_BG if i == fish_tab else Color(1, 1, 1, 0.025), CYAN if i == fish_tab else LINE, 1.5 if i == fish_tab else 1.0)
+		_t(HEAD, tr.position + Vector2(0, 17), tabs[i], 13, FG if i == fish_tab else MUTE, HORIZONTAL_ALIGNMENT_CENTER, tr.size.x)
+	var list := p + Vector2(12, 88)
+	var inks := [MUTE, GREEN, CYAN, AMBER, MAGENTA]
+	var count := _fish_count()
+	for n in mini(FISH_ROWS, count):
+		var i := fish_top + n
+		var chosen := i == fish_pick
+		var r := Rect2(list + Vector2(0, FISH_ROW * float(n)), Vector2(w - 34.0, FISH_ROW - 4.0))
+		if chosen:
+			_module(r, 8.0, CYAN_BG, CYAN, 1.5)
+			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 8.0)), CYAN)
+		else:
+			draw_line(Vector2(r.position.x + 6, r.end.y + 2.0), Vector2(r.end.x, r.end.y + 2.0), LINE)
+		if fish_tab == 0:
+			var s: Dictionary = FishData.SPECIES[i]
+			var known := journal.has(s["id"])
+			_fish_glyph(r.position + Vector2(34, 17), 46.0, str(s["id"]), inks[int(s["rar"])] if known else LINE2)
+			if known:
+				var row: Dictionary = journal[s["id"]]
+				_t(HEAD, r.position + Vector2(66, 15), str(s["name"]), 14, FG if chosen else Color(FG, 0.85))
+				_t(MONO, r.position + Vector2(66, 29), "x%d   BEST %.1f CM" % [int(row.get("count", 0)), float(row.get("best_cm", 0.0))], 9, CYAN if chosen else MUTE)
+			else:
+				_t(HEAD, r.position + Vector2(66, 15), "? ? ?", 14, MUTE)
+				_t(MONO, r.position + Vector2(66, 29), "%s  %s" % [FishData.HABITATS[s["hab"][0]], FishData.TIMES[s["time"]]], 9, Color(MUTE, 0.8))
+		else:
+			var f: Dictionary = cooler[i]
+			var s := FishData.by_id(str(f["id"]))
+			var junk := FishData.is_junk(str(f["id"]))
+			_fish_glyph(r.position + Vector2(34, 17), 46.0, str(f["id"]), MUTE if junk else inks[int(s["rar"])])
+			_t(HEAD, r.position + Vector2(66, 15), str(s["name"]), 14, FG if chosen else Color(FG, 0.85))
+			_t(MONO, r.position + Vector2(66, 29), "SCRAP" if junk else "%.1f CM  %.2f KG" % [float(f["cm"]), float(f["kg"])], 9, CYAN if chosen else MUTE)
+			_t(MONO, r.position + Vector2(0, 21), "%d CR" % int(f["value"]), 11, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 8.0)
+	var track := Rect2(p.x + w - 15.0, list.y, 3, FISH_ROW * FISH_ROWS - 4.0)
+	draw_rect(track, LINE)
+	if count > FISH_ROWS:
+		var span := track.size.y * float(FISH_ROWS) / float(count)
+		draw_rect(Rect2(track.position + Vector2(0, (track.size.y - span) * float(fish_top) / float(count - FISH_ROWS)), Vector2(3, span)), CYAN)
+	# What is known of the chosen one.
+	var box := Rect2(list + Vector2(0, FISH_ROW * FISH_ROWS + 4.0), Vector2(w - 24.0, 112))
+	_module(box, 9.0, Color(1, 1, 1, 0.025), LINE2, 1.0)
+	var lines: Array = []
+	if fish_tab == 0 and count > 0:
+		var s: Dictionary = FishData.SPECIES[clampi(fish_pick, 0, count - 1)]
+		if journal.has(s["id"]):
+			var row: Dictionary = journal[s["id"]]
+			_t(MONO, box.position + Vector2(10, 16), "%s  //  %s" % [FishData.RARITY[int(s["rar"])], FishData.HABITATS[str(row.get("where", s["hab"][0]))]], 9, inks[int(s["rar"])])
+			lines = _fish_wrap(str(s["line"]), box.size.x - 20.0)
+			_t(MONO, box.position + Vector2(10, 102), "FIRST: DAY %d, %s   BEST %.2f KG" % [int(row.get("first_day", 1)), str(FishData.TIMES[str(row.get("time", "any"))]).to_lower(), float(row.get("best_kg", 0.0))], 9, MUTE)
+		else:
+			_t(MONO, box.position + Vector2(10, 16), "NOT CAUGHT YET", 9, MUTE)
+			var needs := "Needs the %s or better." % str(FishData.RODS[int(s["rod"])]["name"]).to_lower() if int(s["rod"]) > 1 else "Any rod will do."
+			lines = _fish_wrap("%s %s %s" % [FishData.HAB_HINT[s["hab"][0]], needs, "Cast far out." if float(s["far"]) >= 12.0 else ""], box.size.x - 20.0)
+	elif fish_tab == 1:
+		_t(MONO, box.position + Vector2(10, 16), "CARRIED: %d CR AT ANY TACKLE KIOSK" % (world.fishing.cooler_value() if world != null else 0), 9, AMBER)
+		var rod := int(st.get("equip", 0))
+		var bait := str(st.get("use_bait", ""))
+		lines = ["Rod: %s" % (str(FishData.RODS[rod]["name"]) if rod > 0 else "none. Kiosks stand on the quays."),
+			"Hook: %s" % ("%s x%d" % [FishData.BAITS[bait]["name"], int((st["bait"] as Dictionary).get(bait, 0))] if bait != "" else "bare"),
+			"Landed %d   lost %d   sold for %d cr" % [int(st.get("caught", 0)), int(st.get("lost", 0)), int(st.get("earned", 0))]]
+	for i in mini(lines.size(), 5):
+		_t(MONO, box.position + Vector2(10, 34.0 + 14.0 * i), lines[i], 10, Color(FG, 0.8))
+	if note != "":
+		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 50.0), note, 10, AMBER, HORIZONTAL_ALIGNMENT_CENTER, w)
+	if Game.using_pad:
+		_hints("[D-PAD] SELECT  [L/R] TAB%s  [B] BACK" % ("  [A] EAT" if fish_tab == 1 else ""))
+	else:
+		_hints("[W/S] SELECT  [A/D] TAB%s  [ESC] BACK" % ("  [E] EAT" if fish_tab == 1 else ""))
+
+
+func _fish_wrap(text: String, width: float) -> Array:
+	var lines := []
+	var cur := ""
+	for word in text.split(" ", false):
+		var trial := word if cur == "" else cur + " " + word
+		if MONO.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x > width and cur != "":
+			lines.append(cur)
+			cur = word
+		else:
+			cur = trial
+	if cur != "":
+		lines.append(cur)
+	return lines
 
 
 # --- the map --------------------------------------------------------------------
@@ -1397,6 +1568,8 @@ func _destinations() -> Array:
 				out.append_array(d.map_marks())
 	if world.get("cast") != null:
 		out.append_array(world.cast.marks())   # people you know, where they are now
+	if world.get("fishing") != null:
+		out.append_array(world.fishing.map_marks())   # the nearest tackle kiosk; tonight's hotspots once he has a rod
 	var from: Vector3 = player.global_position if player != null else Vector3.ZERO
 	var best := INF
 	var market := Vector3.ZERO

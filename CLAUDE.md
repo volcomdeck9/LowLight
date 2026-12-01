@@ -558,6 +558,38 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/cig_machines.gd` - the cigarette machines (13): ward noodle stall, Harbour Tower lobby, one by each
   usable market counter. Placed after the world is built at the first clear spot from a fixed list (physics
   overlap test, no RNG draws), so nothing else moves.
+- Fishing (30 Nov 2026, experimental branch; the user asked for fishing in the spirit of Nivalis, all of it invented):
+  - `scripts/fishing.gd` - `world.fishing`: the mode. On foot, rod owned, at open water's edge (`world.terrain_at` NAN
+    ahead; the Heights reservoir is fresh water), "use" starts it. States ready -> charge (hold `fish_reel`) -> flight
+    (the float's arc) -> wait (nibbles, then a bite; rumble) -> bite (strike window, wider with a better rod) -> fight ->
+    card. The fight: `tension` (hold reel to raise it, fish surges by behaviour steady/darting/diving/thrashing, lean the
+    left stick against the run), snap over max for a moment, slack throws the hook, `progress` full lands it. Water height
+    in one place (`_water_y`: `island.sea.height_at` when the sea has it, else SEA_Y). Habitat from the cast point
+    (harbour, open, sump, fresh), night/dusk/day and rain bias the pick; HOTSPOTS (fixed list, a few lit per night by a hash
+    of the day) raise rare odds. Own RNG (`LOWLIGHT_FISH_SEED`). Gestures fishing_idle / fishing_cast / fishing_reel are
+    played if hero.scn has them (not yet: the user will download Mixamo clips), else a still pose.
+  - `scripts/fish_data.gd` - `SPECIES` (24, four habitats, one legend each) and `JUNK`; the journal, kiosk, card and mesh
+    all follow from it. `scripts/fish_mesh.gd` - a low-poly fish per species (lofted profile, flat fins, 256 x 128 skin),
+    cached; `outline(id)` for 2D. `scripts/fishing_ui.gd` - the fight gauge, the catch card (fish on a small stage) and
+    the kiosk menu (RODS, BAIT, SELL). `scripts/tackle.gd` - the tackle kiosks (five, waterfront sites, first clear spot by
+    an overlap test, no RNG draws); tip "tackle".
+  - State `Game.fishing` (rod tiers 1-3, bait, cooler of 10, journal, totals; old saves load defaults). Actions
+    `fish_reel` (RT / A, Space / LMB) and `fish_quit` (B, Esc). Phone: FISH app (JOURNAL, COOLER: eat one), CHEATS GIVE
+    ROD + BAIT, INSTANT BITE (`bite`), FILL FISH JOURNAL. Tips: fishing, strike, fight, tackle, journal.
+  - Test hooks: `LOWLIGHT_FISH=1` (on the west dock quay, rod ready), `=wait`, `=bite`, `=fight`, `=card`, `=menu`,
+    `=kiosk`; `LOWLIGHT_FISH_ID=<species>`. Bot fights: /home/claude/fishtests/fights.gd (BOT=good|none|hold, IDS, RUNS,
+    ROD; headless `--fixed-fps 60 -s`), saveload.gd (STEP=write|read|old), lineup.gd (fish meshes), shot.sh.
+  - Not done: noodle counters do not buy fish; no fishing animations yet.
+- `scripts/boats.gd` - `world.boats` (30 Nov 2026, experimental branch; the user asked for "a few futuristic boats"): four
+  invented designs built in code (lofted hull from `HULLS` stations, lofted cabin, boxes): SKIMMER hydrofoil water taxi,
+  BARGEHAND crewless container barge, NETWINCH night trawler, WARDEN patrol hydrofoil (`KINDS`: size, speed, colours).
+  Seven boats on ellipse loops (`ROUTES`); `_clear_route` checks every route at start (open water with room either side,
+  no highway column, no deck too low for the mast) and leaves a failing one out. They ride `island.sea.height_at` (pitch
+  and roll from four points; hydrofoils lift 0.75 m and ride flatter), leave spray puffs and `sea.ripple` near the camera,
+  carry their own lamps in their material light lists (`_relight`, 4x a second, plus the nearest city lights), and are
+  AnimatableBody3D boxes (cars hit them; the barge can be landed on). Made after fishing in world.gd; own numbers only.
+  Hooks: `LOWLIGHT_BOAT_T=0..1`, `LOWLIGHT_BOAT_HOLD=1`, `LOWLIGHT_BOAT_STATS=1`. Tests: /home/claude/boattests (probe.gd
+  water map, run.gd 60 s run, shot.sh pictures). Not done: boat lamps do not light the water, no boarding or driving.
 - `scripts/vending.gd` - the vending machines: the user's three models (`models/vending/vm<n>.res`; 1 drinks 1.09 m wide,
   2 drinks with a lit top sign 1.14 m, 3 hot food 0.74 m; all about 1.9 m tall, 142-202 triangles) in nine repainted skins (`vm<n>_<skin>.res`, island material keys of the same name, defined by
   stalls.gd). They stand wherever a box machine used to: the bodega recess (`stalls._machine`), vending rows (`_vending`

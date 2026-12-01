@@ -12,6 +12,7 @@ const Music := preload("res://scripts/music.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Tips := preload("res://scripts/tips.gd")
 const Title := preload("res://scripts/title.gd")
+const FishingUI := preload("res://scripts/fishing_ui.gd")
 const PERF_EVERY := 0.25    # s between performance readout updates
 const PERF_WINDOW := 5.0     # s of frame times the 1% low is taken over
 const BACK_HOLD := 0.6       # s holding a pad's Back that turns the music off or on (a shorter press is the phone)
@@ -97,6 +98,7 @@ var cross: Label   # the crosshair
 var music: Node    # music.gd: the user's tracks by mood
 var sfx: Node      # sfx.gd: sound effects (menus, feet, guns, engines)
 var title: Control  # title.gd: the start screen
+var fish_ui: Control   # fishing_ui.gd: the fishing gauge, catch card and tackle kiosk menu
 var view3d: SubViewport   # the 3D view, for the performance readout's counts
 var view_box: SubViewportContainer   # holds view3d, scaled onto the canvas (`_fit_view`)
 var fixed_view := Vector2i.ZERO      # LOWLIGHT_RES: a fixed 3D view size for comparison pictures
@@ -215,7 +217,11 @@ func _ready() -> void:
 	world.add_child(housing)
 	housing.setup(player, self)
 	# The guns on foot poll their controls; this tells them when a screen has the input instead.
-	world.foot.menu_up = func() -> bool: return computer.visible or phone.is_open or housing.blocking()
+	fish_ui = FishingUI.new()
+	fish_ui.fishing = world.fishing
+	world.fishing.ui = fish_ui
+	add_child(fish_ui)
+	world.foot.menu_up = func() -> bool: return computer.visible or phone.is_open or housing.blocking() or fish_ui.menu
 	music = Music.new()
 	music.name = "Music"
 	music.main = self
@@ -235,6 +241,7 @@ func _ready() -> void:
 	sfx.main = self
 	add_child(sfx)
 	sfx.attach()
+	world.fishing.sfx = sfx
 
 
 func _label(size: int, colour: Color) -> Label:
@@ -415,6 +422,12 @@ func _input(event: InputEvent) -> void:
 				return
 		title.handle_input(event)
 		return
+	if fish_ui.menu:   # the tackle kiosk's menu: pads as keys, like the phone
+		if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+			event = _pad_key(event)
+		if event != null:
+			fish_ui.menu_input(event)
+		return
 	if (computer.visible or phone.is_open) and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		event = _pad_key(event)
 		if event == null:
@@ -439,6 +452,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("phone"):
 		_phone_pressed()
+		return
+	if world.fishing.handle_input(event):   # the rod is out, or this press takes it out
 		return
 	if event is InputEventJoypadButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
 			and not event.is_action("ui_cancel"):
@@ -521,6 +536,8 @@ func _process(delta: float) -> void:
 		lines.append(gun)
 	# The crosshair takes the colour of the gun's rounds while it is out.
 	cross.label_settings.font_color = Color(1.0, 0.85, 0.45, 0.95) if world.foot.drawn else Color(1, 1, 1, 0.7)
+	if world.fishing.active():
+		cross.visible = false
 	var way: String = phone.waypoint_hint(player)
 	if way != "":
 		lines.append(way)
@@ -535,6 +552,8 @@ func _process(delta: float) -> void:
 	flight_hud.show_for(player.vehicle if flying else null)
 	stats.text = "\n".join(lines)
 	var asked: String = player.prompt()
+	if asked == "":
+		asked = world.fishing.prompt()
 	if asked.begins_with("E:"):   # prompts are written for the keyboard; name the pad button instead
 		asked = Game.prompt_key("interact") + asked.substr(1)
 	prompt.text = asked
@@ -557,6 +576,8 @@ func _process(delta: float) -> void:
 func _help_line(driving: bool, flying: bool) -> String:
 	if housing != null and housing.blocking():
 		return housing.help_line()
+	if world.fishing.active() and not phone.is_open:
+		return world.fishing.help_line()
 	var k := Game.prompt_key
 	if Game.using_pad:
 		if phone.is_open:
@@ -674,7 +695,7 @@ func _apply_debug_camera() -> void:
 	var ph := OS.get_environment("LOWLIGHT_PHONE")
 	if ph != "":
 		(func() -> void:
-			phone.open(ph if ph in ["garage", "map", "cheats", "arms", "tips", "settings", "bank", "jobs"] else "home")
+			phone.open(ph if ph in ["garage", "map", "cheats", "arms", "tips", "settings", "bank", "jobs", "fish"] else "home")
 			phone.slide = 1.0).call_deferred()   # already up, for a picture
 	if OS.get_environment("LOWLIGHT_JOB") != "":   # start with a contract accepted
 		world.accept_offer.call_deferred(0)

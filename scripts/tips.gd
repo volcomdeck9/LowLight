@@ -187,6 +187,24 @@ const TIPS := [
 	{"id": "shop", "tag": "HOMES", "title": "Furniture stalls",
 		"body": "Catalogue prices, and each purchase pays for one placement in a home you own.",
 		"rows": [[["interact"], "browse"]], "done": ["interact"]},
+	{"id": "tackle", "tag": "FISHING", "title": "Tackle kiosk",
+		"body": "Rods and bait are sold on the quays, and the same kiosks buy whatever you pull up.",
+		"rows": [[["interact"], "browse"]], "done": ["interact"]},
+	{"id": "fish_cast", "tag": "FISHING", "title": "Casting",
+		"body": "Face open water with a rod. Hold to swing the power up and down, let go to cast near or far.",
+		"rows": [[["interact"], "take the rod out"], [["fish_reel"], "hold, then let go: cast"],
+			[["look_left", "look_right"], "aim"], [["fish_quit"], "pack up"]],
+		"done": ["fish_reel", "interact"]},
+	{"id": "fish_bite", "tag": "FISHING", "title": "The bite",
+		"body": "Small dips are nibbles. When the float goes right under, strike at once.",
+		"rows": [[["fish_reel"], "strike"]], "done": []},
+	{"id": "fish_fight", "tag": "FISHING", "title": "Playing a fish",
+		"body": "Reel to win line. When it runs, ease off or lean the other way, or the line parts.",
+		"rows": [[["fish_reel"], "hold: reel"], [["move_left", "move_right"], "lean against the run"]],
+		"done": [], "delay": 0.5},
+	{"id": "fish_journal", "tag": "FISHING", "title": "The cooler and the journal",
+		"body": "The phone's FISH app lists every species and what you carry. Sell at a kiosk, or eat one.",
+		"rows": [[["phone"], "phone: FISH"]], "done": ["phone"]},
 	{"id": "use", "tag": "WORLD", "title": "Something to use",
 		"body": "When a prompt shows under the crosshair, the use control does what it says.",
 		"rows": [[["interact"], "use"]], "done": ["interact"]},
@@ -253,7 +271,19 @@ func _wanted() -> Array:
 		want.append("phone_nav")
 		return want
 	var car = player.vehicle
+	var fishing = main.world.get("fishing")
+	if fishing != null and (fishing.active() or fishing.menu_open()):
+		if fishing.menu_open():
+			return want
+		match str(fishing.state):
+			"fight": want.append("fish_fight")
+			"wait", "bite": want.append("fish_bite")
+			"card": want.append("fish_journal")
+		want.append("fish_cast")
+		return want
 	if car == null:
+		if fishing != null and fishing.can and player.focus == null:
+			want.append("fish_cast")
 		if player.focus != null:
 			want.append(str(player.focus.get_meta("tip", "use")))
 		if Game.hunger < 30.0:

@@ -108,7 +108,7 @@ var music_on := true   # the music on/off switch (M, holding Back, or SETTINGS);
 ## never run out or jam), `boost` (the JET boost tank stays full), `armour` (the player's
 ## aircraft take no damage), `needs` (hunger and energy stand still).
 ## `perf` shows the performance readout (main.gd: frame rate, 1% low, frame time, draw calls, triangles, place).
-const CHEAT_DEFAULTS := {"ammo": false, "boost": false, "armour": false, "needs": false, "perf": false, "body": false}
+const CHEAT_DEFAULTS := {"ammo": false, "boost": false, "armour": false, "needs": false, "perf": false, "body": false, "bite": false}
 var cheats := CHEAT_DEFAULTS.duplicate()
 # Guns carried on foot (foot.gd): the ids owned (keys of foot.gd's GUNS) and the one in hand
 # ("" for none). They only ever hit machines (strays.gd), never the city, traffic or people.
@@ -128,6 +128,12 @@ var tips_on := true
 ## The named people and everything the game remembers about them (GAMEPLAY.md "People and interactions"): bond,
 ## trust, reputation per side, deeds, texts, meets, story flags. Built and repaired by cast.gd; saved under "social".
 var social: Dictionary = Cast.fresh()
+## Fishing (fishing.gd is the only writer): `rod` the best tier owned (0 none), `equip` the one in hand, `bait`
+## counts by id, `use_bait` the one on the hook, `cooler` the catch carried ({id, cm, kg, value}), `journal` per
+## species ({count, best_cm, best_kg, first_day, where, time}) and totals. Saves without it load these defaults.
+const FISHING_DEFAULTS := {"rod": 0, "equip": 0, "bait": {}, "use_bait": "", "cooler": [], "journal": {},
+	"caught": 0, "sold": 0, "earned": 0, "lost": 0, "junk": 0}
+var fishing := FISHING_DEFAULTS.duplicate(true)
 
 
 func _ready() -> void:
@@ -197,6 +203,10 @@ const BINDINGS := {
 	"gun_reload": {"key": KEY_R, "pad": [JOY_BUTTON_B]},
 	"walk_forward": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0]]},
 	"walk_back": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},
+	# Fishing (fishing.gd), only while the rod is out: one control casts (hold and let go), strikes and reels;
+	# the use control does the same, and the left stick (move_left / move_right) leans against a run.
+	"fish_reel": {"key": KEY_SPACE, "mouse": MOUSE_BUTTON_LEFT, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0], JOY_BUTTON_A]},
+	"fish_quit": {"key": KEY_ESCAPE, "pad": [JOY_BUTTON_B]},
 }
 const STICK_DEADZONE := 0.25
 const BUTTON_NAMES := {
@@ -566,6 +576,7 @@ func reset_game() -> void:
 	housing = {"owned": [], "home": "", "layouts": {}}
 	hulls = {}
 	social = Cast.fresh()
+	fishing = FISHING_DEFAULTS.duplicate(true)
 
 
 # --- air combat -----------------------------------------------------------------------
@@ -793,7 +804,7 @@ func save_game() -> void:
 		"best_drift": best_drift, "best_hover_drift": best_hover_drift, "poker_wins": poker_wins, "drops": drops,
 		"housing": housing, "audio": audio, "music_on": music_on, "lighting_high": lighting_high, "fullscreen": fullscreen, "cheats": cheats, "cigs": cigs,
 		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pest_down": pest_down, "hulls": hulls, "pests_won": pests_won, "strays_down": strays_down,
-		"tips": tips, "tips_on": tips_on, "social": social,
+		"tips": tips, "tips_on": tips_on, "social": social, "fishing": fishing,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -867,6 +878,16 @@ func load_game() -> void:
 	tips = learned if typeof(learned) == TYPE_DICTIONARY else {}
 	tips_on = bool(data.get("tips_on", true))
 	social = Cast.repair(data.get("social"))   # a save from before the cast gets a fresh one
+	var fish = data.get("fishing", {})
+	fishing = FISHING_DEFAULTS.duplicate(true)
+	if typeof(fish) == TYPE_DICTIONARY:
+		for k in FISHING_DEFAULTS:
+			if not fish.has(k):
+				continue
+			if FISHING_DEFAULTS[k] is int:
+				fishing[k] = int(fish[k])
+			elif typeof(fish[k]) == typeof(FISHING_DEFAULTS[k]):
+				fishing[k] = fish[k]
 	var saved = data.get("housing", {})
 	if typeof(saved) == TYPE_DICTIONARY:
 		housing = saved

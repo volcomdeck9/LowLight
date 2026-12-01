@@ -43,6 +43,9 @@ var third := true
 var jump_pressed := false   # set by main.gd when the jump control goes down in the game (not in a menu)
 var foot                    # the guns carried on foot (world.foot), set in add_body
 var world = null
+var fishing := false        # fishing.gd has the rod out: no walking, the body faces the water
+var fish_pose := ""         # the clip fishing wants held (played only if the body has it)
+var look_locked := false    # fishing: the cast is out, so mouse and stick no longer turn him
 
 ## Gestures: clips the body plays for what the player does. Each is played only if the body
 ## has it (tools/import_anims.gd adds them); without it the action simply happens. Names:
@@ -109,6 +112,8 @@ func toggle_view() -> void:
 
 
 func look(rel: Vector2) -> void:
+	if look_locked:
+		return
 	rel *= cam.fov / FOV   # a zoomed view turns slower in proportion, so a far target stays easy to hold (mouse and stick)
 	if free_looking():
 		# The camera swings round on its own; his heading (and the way he walks) stays put.
@@ -166,6 +171,9 @@ func _physics_process(delta: float) -> void:
 		"walk_back" if armed else "move_back")
 	if armed and smoking > 0.0:
 		_put_out()   # the gun hand is the smoking hand
+	if fishing:
+		input = Vector2.ZERO
+		jump_now = false
 	if act != "":
 		act_left -= delta
 		if act_left <= 0.0 or (not act_lock and input.length() > 0.2):
@@ -225,8 +233,8 @@ func _physics_process(delta: float) -> void:
 	if hero != null:
 		# First person with a gun out: his arms hold it in view (the head is shrunk away, hero.gd `headless`).
 		hero.headless = not third and armed
-		hero.visible = third or hero.headless
-		if armed:
+		hero.visible = third or hero.headless or fishing
+		if armed or fishing:
 			# Gun out: he faces where the camera looks and steps sideways and backwards.
 			hero.rotation.y = lerp_angle(hero.rotation.y, PI, minf(1.0, 14.0 * delta))
 		elif moving:
@@ -243,6 +251,8 @@ func _physics_process(delta: float) -> void:
 			pass   # in the air, or landed and standing: let the jump play out (its last 0.3 s is the landing)
 		elif act != "":
 			pass   # a gesture is playing
+		elif fishing:
+			hero.play(fish_pose if hero.has(fish_pose) else "idle", 1.0)
 		elif gun["clip"] != "":
 			if gun["move"]:
 				hero.move(gun["clip"], sp)
