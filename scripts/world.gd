@@ -487,6 +487,8 @@ func indoors(p: Vector3) -> bool:
 	var q := p - APT
 	if q.x > -6.2 and q.x < 4.0 and absf(q.z) < 6.2 and q.y > -0.5 and q.y < 3.6:
 		return true
+	if story != null and story.covers(p):
+		return true     # a story site's interior (story/sites.gd)
 	var housing := get_node_or_null("Housing")
 	return housing != null and housing.covers(p)
 

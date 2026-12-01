@@ -441,6 +441,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   it). No pylons and no roads.gd lamps (they would stand on or poke into the turns); barrier gaps where a deck end
   meets a street (and along the first 8 m of a Skyline helix's foot, which lies on the Midline). Least gap between
   turns 6.45 m (headroom 5.65 with roads.gd's 0.8 m slab).
+- `scripts/story/pike.gd` (+ `pike_kit.gd`: bevelled-box/plate/cylinder batches and the small painted textures) - Sgt.
+  Pike's flat: a street door covering one shopfront bay of the Midline building on block (-3, 0)'s north face (local
+  about (-110.6, 9.5), found from kiln_deck_build.gd's bay rule), teleporting to the one-bedroom at interior slot 6 (own
+  light list; its steady lights also in the island pool). Uses: sofa, TV, lights, coffee, leftovers, bed (lie_down),
+  flavour reads, and four clues that set Game.social["story"]["pike_clue_cash|phone|ledger|roan"] (all four:
+  "pike_bent_known"). sites.gd `covers` (and world.gd `indoors`) count its interior as indoors. Spots: pike_flat,
+  pike_door, pike_sofa, pike_bed, pike_kitchen. Check: /home/claude/stests_pike/check.gd.
 - `scripts/traffic.gd` - scenery traffic on raised roads: PER_LANE_KM vehicles per lane-km as MultiMesh
   instances (car and lorry, body plus lamp meshes), lanes from roads.gd `lane_offsets` (3 + 3 on the
   highways), right-hand traffic, speed bands rising from the outer lane in (LANE_SPEED: outer, middle,

@@ -108,6 +108,15 @@ func spot(place: String):
 	return null
 
 
+## True inside any site's interior (world.gd `indoors`: no rain, the home music, guns stay holstered). A site opts
+## in with `covers(p)`.
+func covers(p: Vector3) -> bool:
+	for id in sites:
+		if sites[id].has_method("covers") and sites[id].covers(p):
+			return true
+	return false
+
+
 func map_marks() -> Array:
 	var out: Array = []
 	for id in sites:
