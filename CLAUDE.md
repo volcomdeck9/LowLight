@@ -107,6 +107,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   benches, short lamps, hedges and shrubs on the lawns (`_hedges`), and a swing frame, a public toilet or a small shrine) or a coin car park (`_coin_parking`:
   asphalt, bays with lock plates and wheel stops, parked cars, a lit P sign and pay machine, floodlights; docks are
   always car parks).
+- `scripts/deck_fronts.gd` - (1 Dec 2026) ground floors on the Crown's deck (y = 12): where a downtown tier or slab wall
+  meets a raised street or plaza (points 0.7 m out are `upper.on_deck` and outside every tower part), groundfloor.gd's
+  `_face` lays its bays at deck level. Its avoid and obstacle tests are fed the deck-level ones (moved down by DECK) and
+  its `bays` record is cut back afterwards, so homes' doors and the crowds still see street-level bays only. Runs right
+  after `gf.dress()`. No random numbers. `LOWLIGHT_DECKFRONTS=off` / `LOWLIGHT_DECKFRONTS_STATS=1` (21 runs).
 - `scripts/facade_kit.gd` - (1 Dec 2026) real shapes on the street faces of every ordinary block's buildings (the
   boulevards.gd `lots` cells), drawn after groundfloor.gd from its notes: a string course over the shop storey, a
   cornice under the parapet, a downpipe, and by a hash of the building one of "flats" (balconies with solid parapets
@@ -459,7 +464,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   nothing else moves. Nothing is solid; a bay goes flat where a prop, lamp post or column stands close (`_room`).
   Faces at least `STREET_FACE` from the block centre front a street (avenues strips: if open ground is ahead).
   Lights: one island `_light` per `LIGHT_EVERY` faces with a lit bay; none in the ward. `LOWLIGHT_GF=off` leaves them
-  out (before/after pictures), `LOWLIGHT_GF_STATS=1` prints counts and timings. Not done: the Crown deck's level (y = 12).
+  out (before/after pictures), `LOWLIGHT_GF_STATS=1` prints counts and timings. The Crown deck's level (y = 12): deck_fronts.gd.
 - `scripts/facades.gd` - the 23 building face textures, each tagged with the districts it
   suits. The ward uses the `mid` ones. Add new faces here and list them in `all()`. These are the old 64 px
   painters; every one now hands over at its end to a 512 px repaint (brick, tenement, neon_frames in

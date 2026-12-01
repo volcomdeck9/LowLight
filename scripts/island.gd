@@ -22,6 +22,7 @@ const FacadeKit := preload("res://scripts/facade_kit.gd")
 const StreetKit := preload("res://scripts/street_kit.gd")
 const DecoKit := preload("res://scripts/deco_kit.gd")
 const RoofKit := preload("res://scripts/roof_kit.gd")
+const DeckFronts := preload("res://scripts/deck_fronts.gd")
 
 const LO := -6               # first and last lattice cell on each axis
 const HI := 11
@@ -105,6 +106,7 @@ func build(world) -> void:
 	avenues.finish()
 	upper.build()
 	gf.dress()
+	DeckFronts.new().build(self)  # ground floors on the Crown's deck (y = 12) where tower walls meet it
 	FacadeKit.new().build(self)   # balconies, AC units, sign stacks, ledges on the ordinary blocks' street faces
 	StreetKit.new().build(self)   # utility poles and wires, vending machines in the gaps, traffic mirrors
 	DecoKit.new().build(self)     # art-deco crowns on downtown's towers
