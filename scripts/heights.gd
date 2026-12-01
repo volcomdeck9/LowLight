@@ -640,10 +640,16 @@ func _dam() -> void:
 ## The reservoir behind the dam: a level sheet of water over the bowl, stopping at the
 ## dam's upstream face. Cells where the ground stands above the water are left out.
 func _reservoir() -> void:
-	var m: ShaderMaterial = w.mat(Tex.water(rng), Vector2(1.0 / 8.0, 1.0 / 8.0))
-	m.set_shader_parameter("uv_scroll", Vector2(0.004, 0.007))
-	m.set_shader_parameter("affine", 0.0)
-	m.set_shader_parameter("ambient", Vector3(0.5, 0.45, 0.62))
+	# The sea's water (sea.gd), almost still. The old texture is still painted: its numbers come from this RNG.
+	var old_tex := Tex.water(rng)
+	var m: ShaderMaterial
+	if island.sea != null:
+		m = island.sea.sheet()
+	else:
+		m = w.mat(old_tex, Vector2(1.0 / 8.0, 1.0 / 8.0))
+		m.set_shader_parameter("uv_scroll", Vector2(0.004, 0.007))
+		m.set_shader_parameter("affine", 0.0)
+		m.set_shader_parameter("ambient", Vector3(0.5, 0.45, 0.62))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var face_x := DAM_X - 3.5

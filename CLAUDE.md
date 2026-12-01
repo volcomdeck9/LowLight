@@ -146,6 +146,26 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   beacon; on each slab a cornice and a stepped parapet. Inside the top's footprint (the cornice is flush where a landing
   pad hangs off that roof, `_lip`); not `_mark`ed, so upper.gd and combat.gd's tower grid do not know it (machines may
   clip a crown). No random numbers. `LOWLIGHT_DECO=off` / `LOWLIGHT_DECO_STATS=1` (15 towers, 14 slabs).
+- `scripts/sea.gd` + `shaders/sea.gdshader` - the sea (30 Nov 2026; in main since 1 Dec): built by island.gd `_sea()`
+  and kept as `world.island.sea` (the old scrolling texture is still painted and dropped for its RNG draws; the
+  collision box under the surface is unchanged). One camera-following grid (about 23,000 triangles, 2/4/8 m cells out
+  to 200 m, flat beyond; snapped to 8 m so no vertex swims). Four sine waves (`WAVES` in sea.gd = `WAVE_*` in the
+  shader: change both) on the script's own clock (`time` -> `sea_time`), calmed to a quarter against the land.
+  Queries: `height_at(xz)`, `normal_at(xz)` (the drawn surface, now), `shore_dist(xz)` (metres to land, up to 32),
+  `LEVEL`, `ripple(pos, strength)` (eight live rings, drawn only), `sheet(state)` (the same water for another level
+  surface: the Heights' reservoir), `set_state` (swell height, 1 = normal). Baked maps over the 2048 m square at
+  `MAP_ORIGIN`: the shore map (1024 px; land = `world.terrain_at` or a StaticBody3D under 2.6 m, so piers, pylons
+  and the causeway count, AnimatableBody3D boats do not; baked three physics ticks after the world is built, about 2 to 5 s, then kept in
+  user://texcache/sea/ until one of `STAMP_FILES` changes) and the light map (512 px, every light in the island pool
+  and the ward's list, plus one warm glow per building noted by groundfloor.gd, by height, standing in for its lit
+  windows; rebuilt each run in milliseconds). The shader: fresnel between black water and the sky's
+  horizon, the light map smeared along the sight line into reflections (6 samples on LIGHTING LOW, 10 on HIGH, plus
+  sharp streaks from the six per-pixel lights on HIGH), six short wind ripples (plain sines bent and gusted by one soft
+  noise: a normal-map texture read as cracked paving, do not bring one back), rain rings within 38 m, foam within about
+  4 m of land, and the city's smog (same maths and `fog_color`, but thinned to 30% on the mirrored share so the far sea
+  carries the horizon's glow and the sea meets the sky at a visible line). The sea may be brighter than the old flat one. A district added outside the map's square
+  needs `MAP_ORIGIN` / `MAP_SIZE` widened; new land anywhere needs its script in `STAMP_FILES` or the cached shore
+  map goes stale. `LOWLIGHT_SEA_STATS=1` prints the bake times.
 - `scripts/roads.gd` - raised and sloped roads from a route table (`all()`, then `Highways.routes()`
   appended): the expressway ring offshore at 14 m (since 30 Nov 2026 a 3+3 highway, 25 m: plan.gd
   HW_WIDTH / HW_LANES, `lane_w` 3.5, `median` 1.0; a rounded polygon, `RING_POINTS`, corner radii
@@ -1358,7 +1378,9 @@ on the deck (not island neon0; source not traced); the green accent fin still re
   the worst.
 - Doors people use are doors.gd: a painted leaf (`Doors.leaf("flat" | "lift", trim)`) on the usable body plus
   `Doors.frame(...)`. Do not stand a textured block in for a door.
-- Every 3D surface uses `ps1.gdshader` through `world.mat()`. No StandardMaterial3D.
+- Every 3D surface uses `ps1.gdshader` through `world.mat()`. No StandardMaterial3D. The exceptions are the sky
+  (sky.gdshader) and the water (sea.gdshader: the sea and the Heights' reservoir, through sea.gd), which share the smog's
+  colour and maths. Water stays near black: deep colour and foam are grey-teal, never blue; its colour is reflected light.
 - The target (since 29 Nov) is late PS1 / early PS2: low-poly meshes with real shape, 512x512 textures, hard
   pixels, vertex snap. Everything already built is being upgraded to it. Environment textures are being repainted
   from 64x64 to 512x512 (textures_hd.gd; the painters there went from 256 to 512); plain-colour and character
