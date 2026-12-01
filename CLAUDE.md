@@ -388,6 +388,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     (2+2 of 3.5 m), garden walks on u = +-48 (no cars: trees, benches, bollards, a small fountain), glass towers 60-160 m
     (curtain wall, braced glass, fins; up to three tiers with lit bands; the two tallest carry a landing pad, the rest a
     mast), two gardens (`GARDENS`: lawns, trees, fountain), downlights and beams under it over the Midline's streets.
+    Art deco (1 Dec 2026): bronze pilasters up the top tier's corners on every tower, and on the towers without a pad a
+    stepped crown (`_crown`: bronze cornice, three stone setbacks with ribs and warm slots, a stepped needle and beacon in
+    the old mast's place, from the same `tall` draw); materials `ks_*` on their own RNG (`_deco_materials`).
   - `kiln_deck_helix.gd` - the helices' structure: a core wall inside each one's inner barrier (cylinder collision),
     corner posts with a bracket under each passing turn (left out where the entry or exit straight runs), lights on the
     core under the turn above; and the Midline surface of a Skyline helix's block, cut away under the helix's foot.

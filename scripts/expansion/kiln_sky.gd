@@ -12,6 +12,7 @@ extends RefCounted
 const Plan := preload("res://scripts/expansion/plan.gd")
 const Props := preload("res://scripts/expansion/flats_props.gd")
 const Build := preload("res://scripts/expansion/kiln_deck_build.gd")
+const Tex := preload("res://scripts/textures.gd")
 
 const HALF := 7.0
 const GARDENS := [Vector2i(-1, 0), Vector2i(0, -1)]
@@ -32,6 +33,7 @@ static func street_kind(t: Vector2i) -> String:
 
 
 static func build(d) -> void:
+	_deco_materials(d)
 	var towers: Array = []
 	for t: Vector2i in d.sky:
 		var r: Rect2 = d.rect_of(t)
@@ -277,8 +279,8 @@ static func _tower(d, spec: Dictionary, pad: bool) -> void:
 		d.light_at(d.wp(Vector3(top.x, y0 + 3.0, top.y)), d.COOL, 1.0)
 	else:
 		var tall := rng.randf_range(8.0, 18.0)
-		Props.cyl(d, "kd_steel", d.wp(Vector3(top.x, y0, top.y)), 0.35, tall, 8, d.FAR, 4.0, 4.0, "kd_steel", 0.0, 0.12)
-		d.lbox("beacon", Vector3(top.x, y0 + tall + 0.3, top.y), Vector3(0.5, 0.5, 0.5), d.FAR, false, 0.0)
+		_crown(d, rect, y0, tall)
+	_pilasters(d, rect, y0, (y0 - base) * 0.38, pad)
 	d.light_at(d.wp(Vector3(c.x, base + 6.0, c.y - d0 / 2.0 - 3.0)), d.COOL, 0.7)
 	d.light_at(d.wp(Vector3(c.x, base + 6.0, c.y + d0 / 2.0 + 3.0)), d.COOL, 0.7)
 	# Planters at the plaza's corners.
@@ -304,3 +306,71 @@ static func _downlight(d, r: Rect2) -> void:
 		var o := Vector3(s * (d.HS - 0.3), 0, 0) if along_v else Vector3(0, 0, s * (d.HS - 0.3))
 		var size := Vector3(0.6, 0.5, r.size.y) if along_v else Vector3(r.size.x, 0.5, 0.6)
 		d.lbox("kd_sky_under", Vector3(c.x, y - 0.25, c.y) + o, size, d.MIDT, false, 2.0, "", 4.0, true)
+
+
+## Art-deco touches (1 Dec 2026; the user: "art-deco futurism for high society"). Own RNG for the textures only.
+static func _deco_materials(d) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 120128
+	var G := func(tex: Texture2D, profile: String) -> Texture2D: return Tex.Hd.gritted(tex, profile) if Tex.Hd.size() > 0 else tex
+	d.island._def("ks_stone", G.call(Tex.noise(rng, Color(0.6, 0.57, 0.51), 0.04), "wall"))
+	d.island._def("ks_rib", G.call(Tex.noise(rng, Color(0.7, 0.67, 0.6), 0.03), "wall"))
+	d.island._def("ks_bronze", G.call(Tex.noise(rng, Color(0.36, 0.28, 0.18), 0.06), "metal"))
+	d.island._def("ks_slot", Tex.noise(rng, Color(1.0, 0.84, 0.58), 0.0), 1.0)
+
+
+## A stepped crown on a tower's top (local rect `r`, roof at `y`): bronze cornice, three stone setbacks with ribs and
+## warm slots, and a stepped bronze needle `tall` high with a beacon (where the plain mast used to stand).
+static func _crown(d, r: Rect2, y: float, tall: float) -> void:
+	var c := r.get_center()
+	d.lbox("ks_bronze", Vector3(c.x, y + 0.25, c.y), Vector3(r.size.x + 0.5, 0.5, r.size.y + 0.5), d.FAR, false, 2.0)
+	y += 0.5
+	var k := clampf(minf(r.size.x, r.size.y) / 14.0, 0.7, 1.3)
+	var shares := [0.84, 0.64, 0.44]
+	var tall_steps := [4.0, 3.4, 3.0]
+	for t in 3:
+		var sx: float = r.size.x * shares[t]
+		var sz: float = r.size.y * shares[t]
+		var h: float = tall_steps[t] * k
+		d.lbox("ks_stone", Vector3(c.x, y + h / 2.0, c.y), Vector3(sx, h, sz), d.FAR, false, 3.0, "roof")
+		_ribs(d, Vector3(c.x, y, c.y), sx, sz, h, t > 0)
+		d.lbox("ks_bronze", Vector3(c.x, y + h + 0.1, c.y), Vector3(sx + 0.3, 0.2, sz + 0.3), d.MIDT, false, 2.0)
+		y += h + 0.2
+	var n := minf(r.size.x, r.size.y) * 0.44 * 0.2
+	var parts := [[1.0, 0.3], [0.6, 0.3], [0.3, 0.4]]
+	for p: Array in parts:
+		var nl: float = tall * p[1]
+		d.lbox("ks_bronze", Vector3(c.x, y + nl / 2.0, c.y), Vector3(n * p[0], nl, n * p[0]), d.FAR, false, 2.0)
+		y += nl
+	d.lbox("beacon", Vector3(c.x, y + 0.3, c.y), Vector3(0.5, 0.5, 0.5), d.FAR, false, 0.0)
+	d.light_at(d.wp(Vector3(c.x + r.size.x * 0.5, y - tall - 6.0, c.y + r.size.y * 0.5)), Color(1.0, 0.8, 0.55), 1.0)
+
+
+## Pilaster ribs up the four faces of a setback (local, `foot` at its base), warm slots between alternate ribs if `lit`.
+static func _ribs(d, foot: Vector3, sx: float, sz: float, h: float, lit: bool) -> void:
+	for side in 4:
+		var n: Vector3 = [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)][side]
+		var along := Vector3(absf(n.z), 0, absf(n.x))
+		var span := sz if n.x != 0.0 else sx
+		var depth := sx if n.x != 0.0 else sz
+		var count := maxi(3, int(span / 1.4))
+		var pitch := span / float(count + 1)
+		var face := foot + n * (depth / 2.0)
+		for i in count:
+			var u := (float(i) - float(count - 1) / 2.0) * pitch
+			d.lbox("ks_rib", face + along * u + n * 0.12 + Vector3(0, h / 2.0, 0), along * 0.28 + n.abs() * 0.24 + Vector3(0, h, 0), d.MIDT, false, 3.0)
+			if lit and i < count - 1 and i % 2 == 0:
+				d.lbox("ks_slot", face + along * (u + pitch / 2.0) + n * 0.02 + Vector3(0, h * 0.55, 0), along * 0.22 + n.abs() * 0.06 + Vector3(0, h * 0.6, 0), d.MIDT, false, 0.0)
+
+
+## Bronze pilasters up the corners of the top tier (local rect `r`, roof at `top`, `h` down from it), with a stepped cap.
+static func _pilasters(d, r: Rect2, top: float, h: float, pad: bool) -> void:
+	var c := r.get_center()
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var p := Vector3(c.x + sx * (r.size.x / 2.0 + 0.1), top - h / 2.0, c.y + sz * (r.size.y / 2.0 + 0.1))
+			d.lbox("ks_bronze", p, Vector3(0.55, h, 0.55), d.MIDT, false, 3.0)
+			if not pad:
+				for j in 2:
+					var e := 0.55 - 0.18 * float(j)
+					d.lbox("ks_bronze", Vector3(p.x, top + 0.6 + 0.9 * float(j), p.z), Vector3(e, 0.9, e), d.MIDT, false, 2.0)
