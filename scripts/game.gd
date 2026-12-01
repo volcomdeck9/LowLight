@@ -16,12 +16,23 @@ const LEASE_STEP := 250
 ## Courier ranks: [deliveries needed, title]. Each rank adds 15% to every fee.
 const RANKS := [[0, "RUNNER"], [4, "COURIER"], [10, "PILOT"], [20, "FIXER"], [35, "LEGEND"]]
 const EVICT_DEBT := 200
-const MINUTES_PER_SECOND := 2.0  # a 19-hour waking day lasts about 9.5 real minutes
+## A whole day lasts about 24 real minutes (GAMEPLAY.md; it was 9.5 for the waking part). There is no hard cutoff any
+## more: fatigue sends you to bed. Energy runs out after about 20 waking hours; past that you have EXHAUST_GRACE game
+## minutes before you pass out where you stand.
+const MINUTES_PER_SECOND := 1.0
 const WAKE_MINUTE := 7.0 * 60.0
-const PASS_OUT_MINUTE := 26.0 * 60.0  # 02:00
+const ENERGY_DRAIN := 100.0 / (20.0 * 60.0)   # per game minute: a full bar lasts 20 game hours
+const HUNGER_DRAIN := 100.0 / (14.0 * 60.0)   # per game minute: a full belly lasts 14 game hours
+const EXHAUST_GRACE := 45.0                   # game minutes on an empty energy bar before passing out
+## The bank (GAMEPLAY.md: a wallet and bank split). `credits` is the wallet: cash on hand, what every shop takes and
+## what a reprint loses. `bank` is safe. Moving money from the phone costs BANK_FEE (at least 1 cr) either way.
+const BANK_FEE := 0.02
 
 var credits := 60
+var bank := 0
 var debt := 0
+var _exhausted := 0.0   # game minutes spent on an empty energy bar (not saved: sleeping clears it)
+var _warned_tired := false
 var day := 1
 var minutes := WAKE_MINUTE
 var hunger := 100.0
@@ -247,17 +258,25 @@ func prompt_for(spec) -> String:
 func _process(delta: float) -> void:
 	if paused:
 		return
-	minutes += delta * MINUTES_PER_SECOND
+	var mins := delta * MINUTES_PER_SECOND
+	minutes += mins
 	if not cheats["needs"]:
-		hunger = maxf(0.0, hunger - delta * 0.12 * comfort_hunger)
-		energy = maxf(0.0, energy - delta * 0.10)
+		hunger = maxf(0.0, hunger - mins * HUNGER_DRAIN * comfort_hunger)
+		energy = maxf(0.0, energy - mins * ENERGY_DRAIN)
 	if has_parcel and parcel_clock > 0.0:
 		parcel_clock = maxf(0.0, parcel_clock - delta)
 		if parcel_clock == 0.0:
 			message.emit("Express window missed. Standard fee only.")
-	if minutes >= PASS_OUT_MINUTE:
-		message.emit("You pass out in the street.")
-		sleep(true)
+	if energy <= 15.0 and not _warned_tired:
+		_warned_tired = true
+		message.emit("You're fading. Find a bed.")
+	if energy <= 0.0:
+		_exhausted += mins
+		if _exhausted >= EXHAUST_GRACE:
+			message.emit("You pass out where you stand.")
+			sleep(true)
+	else:
+		_exhausted = 0.0
 
 
 func clock_text() -> String:
@@ -389,6 +408,8 @@ func sleep(passed_out := false) -> void:
 	day += 1
 	minutes = WAKE_MINUTE + (180.0 if passed_out else 0.0)
 	energy = 60.0 if passed_out else 100.0
+	_exhausted = 0.0
+	_warned_tired = false
 	hunger = maxf(0.0, hunger - 20.0)
 	has_parcel = false
 	parcel_pay = 0
@@ -413,17 +434,14 @@ func sleep(passed_out := false) -> void:
 	var note := ""
 	if due <= 0:
 		note = "No rent due. The place is yours." if owns_home() and not service else "No charge for the night."
-	elif credits >= due:
-		credits -= due
+	elif credits + bank >= due:
+		pay_bill(due)
 		note = ("Service charge. -%d cr" if service else "Rent paid. -%d cr") % due
 	else:
-		debt += due - credits
-		credits = 0
+		debt += pay_bill(due)
 		note = "Short for the night. Debt is now %d cr" % debt
-	if debt > 0 and credits > 0:
-		var pay := mini(credits, debt)
-		credits -= pay
-		debt -= pay
+	if debt > 0 and credits + bank > 0:
+		debt = pay_bill(debt)
 
 	if debt >= EVICT_DEBT:
 		reset_game()
@@ -436,6 +454,7 @@ func sleep(passed_out := false) -> void:
 
 func reset_game() -> void:
 	credits = 60
+	bank = 0
 	debt = 0
 	day = 1
 	minutes = WAKE_MINUTE
@@ -543,6 +562,52 @@ func charge(fee: int) -> void:
 	debt = maxi(debt, mini(debt + fee - paid, EVICT_DEBT - 1))
 
 
+# --- the bank -----------------------------------------------------------------------------
+
+## The phone's fee for moving `amount` between wallet and bank.
+func bank_fee(amount: int) -> int:
+	return 0 if amount <= 0 else maxi(1, int(round(float(amount) * BANK_FEE)))
+
+
+## Puts up to `amount` of the wallet in the bank (the fee comes off what arrives). Returns what was banked.
+func deposit(amount: int) -> int:
+	amount = mini(amount, credits)
+	if amount <= 1:
+		return 0
+	var fee := bank_fee(amount)
+	credits -= amount
+	bank += amount - fee
+	save_game()
+	return amount - fee
+
+
+## Takes up to `amount` out of the bank into the wallet, fee on top (it comes out of the bank). Returns what was drawn.
+func withdraw(amount: int) -> int:
+	var fee := bank_fee(amount)
+	if amount + fee > bank:
+		amount = int(floor(float(bank) / (1.0 + BANK_FEE)))
+		fee = bank_fee(amount)
+		while amount > 0 and amount + fee > bank:
+			amount -= 1
+			fee = bank_fee(amount)
+	if amount <= 0:
+		return 0
+	bank -= amount + fee
+	credits += amount
+	save_game()
+	return amount
+
+
+## Pays a bill from the wallet first, then the bank. Returns what could not be covered.
+func pay_bill(due: int) -> int:
+	var from_wallet := mini(due, credits)
+	credits -= from_wallet
+	due -= from_wallet
+	var from_bank := mini(due, bank)
+	bank -= from_bank
+	return due - from_bank
+
+
 ## The music on/off switch, from the key, the held pad button or a settings screen.
 func toggle_music() -> void:
 	music_on = not music_on
@@ -552,7 +617,7 @@ func toggle_music() -> void:
 
 func save_game() -> void:
 	var data := {
-		"credits": credits, "debt": debt, "day": day, "minutes": minutes,
+		"credits": credits, "bank": bank, "debt": debt, "day": day, "minutes": minutes,
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
@@ -576,6 +641,7 @@ func load_game() -> void:
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	credits = int(data.get("credits", credits))
+	bank = maxi(0, int(data.get("bank", 0)))   # saves from before the bank have none
 	debt = int(data.get("debt", debt))
 	day = int(data.get("day", day))
 	minutes = float(data.get("minutes", minutes))

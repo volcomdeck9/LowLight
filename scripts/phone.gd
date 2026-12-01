@@ -59,7 +59,7 @@ const COMPASS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ## Home screen tiles: [app, label, live].
 const APPS := [["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOMES", true], ["arms", "ARMS", true],
 	["settings", "SETTINGS", true], ["tips", "TIPS", true], ["cheats", "CHEATS", true], ["mail", "MESSAGES", false],
-	["bank", "BANK", false]]
+	["bank", "BANK", true]]
 ## The CHEATS app, for testing: [id, label, kind]. "do" rows act once, "switch" rows flip a
 ## `Game.cheats` entry of the same id, "targets" steps through TARGETS (combat.gd's `queue`).
 const CHEATS := [
@@ -69,6 +69,11 @@ const CHEATS := [
 	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
 	["perf", "PERF READOUT", "switch"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"]]
+## The BANK app's rows: [id, label]. Amounts are wallet <-> bank, fee on the phone (Game.BANK_FEE).
+const BANK_ROWS := [["dep_all", "DEPOSIT ALL"], ["dep100", "DEPOSIT 100"], ["wd100", "WITHDRAW 100"],
+	["wd500", "WITHDRAW 500"], ["debt", "PAY DEBT FROM BANK"]]
+const BANK_H := 34.0
+const Cast := preload("res://scripts/cast.gd")
 const SKIES := ["OLD PLANET", "AURORA", "NEBULA", "ORBITAL RING"]   # sky.gdshader `style`, in order
 const TARGETS := ["", "drones", "interceptors", "gunship"]
 const CHEAT_H := 32.0                       # cheat row height
@@ -88,6 +93,7 @@ var app := "home"          # "home", "garage", "map", "arms", "settings", "tips"
 var arm := 0               # selected row in ARMS: a gun of Foot.ORDER, then the practice row
 var arm_top := 0           # first gun row shown in ARMS
 var cheat := 0             # selected row in CHEATS
+var bank_row := 0          # selected row in BANK
 var setting := 0           # selected row in SETTINGS: settings.gd's ROWS, then QUIT TO TITLE
 var to_title: Callable     # set by main.gd: opens the title screen
 var sky: ShaderMaterial    # set by main.gd: the sky, for the NIGHT SKY cheat (tries the looks; not saved)
@@ -255,6 +261,18 @@ func handle_input(event: InputEvent) -> void:
 			_tip_row(tip_pick)
 		tip_top = clampi(tip_top, tip_pick - TIP_ROWS + 1, tip_pick)
 		tip_top = clampi(tip_top, 0, maxi(0, count - TIP_ROWS))
+	elif app == "bank":
+		if back:
+			app = "home"
+			note = ""
+		elif up:
+			bank_row = (bank_row + BANK_ROWS.size() - 1) % BANK_ROWS.size()
+			note = ""
+		elif down:
+			bank_row = (bank_row + 1) % BANK_ROWS.size()
+			note = ""
+		elif use:
+			_bank_use(str(BANK_ROWS[bank_row][0]))
 	elif app == "cheats":
 		if back:
 			app = "home"
@@ -290,6 +308,28 @@ func handle_input(event: InputEvent) -> void:
 		top = clampi(top, pick - ROWS + 1, pick)
 		top = clampi(top, 0, maxi(0, count - ROWS))
 	queue_redraw()
+
+
+# --- bank -----------------------------------------------------------------------
+
+func _bank_use(id: String) -> void:
+	var moved := 0
+	match id:
+		"dep_all", "dep100":
+			moved = Game.deposit(Game.credits if id == "dep_all" else 100)
+			note = "BANKED %d CR" % moved if moved > 0 else "NOTHING TO BANK"
+		"wd100", "wd500":
+			moved = Game.withdraw(100 if id == "wd100" else 500)
+			note = "DREW %d CR" % moved if moved > 0 else "BANK IS EMPTY"
+		"debt":
+			if Game.debt <= 0:
+				note = "NO DEBT"
+			else:
+				var pay := mini(Game.debt, Game.bank)
+				Game.bank -= pay
+				Game.debt -= pay
+				Game.save_game()
+				note = "PAID %d CR OF DEBT" % pay if pay > 0 else "BANK IS EMPTY"
 
 
 # --- arms -----------------------------------------------------------------------
@@ -582,6 +622,8 @@ func _draw() -> void:
 		_draw_cheats()
 	elif app == "tips":
 		_draw_tips()
+	elif app == "bank":
+		_draw_bank()
 	else:
 		_draw_home()
 
@@ -1052,6 +1094,58 @@ func _draw_cheats() -> void:
 				state = SKIES[int(sky.get_shader_parameter("style"))] if sky != null else ""
 		if state != "":
 			_t(MONO, r.position + Vector2(0, 19), state, 12, GREEN if lit else MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+	if note != "":
+		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 56.0), note, 10, AMBER, HORIZONTAL_ALIGNMENT_CENTER, w)
+	_hints("[D-PAD] SELECT  [A] USE  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] USE  [ESC] BACK")
+
+
+func _draw_bank() -> void:
+	var p := SCREEN.position + Vector2(0, 28)
+	var w := SCREEN.size.x
+	_bank_glyph(p + Vector2(32, 26), CYAN)
+	_t(HEAD, p + Vector2(60, 34), "BANK", 22, FG)
+	_t(MONO, p + Vector2(0, 32), "DUSK MUTUAL", 11, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, w - 18.0)
+	draw_line(p + Vector2(1, 48), p + Vector2(w - 1, 48), LINE2)
+	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), MAGENTA)
+	# Balances: the wallet is at risk (a reprint loses it), the bank is not.
+	var b := Rect2(p + Vector2(12, 58), Vector2(w - 24.0, 92))
+	_module(b, 10.0, PANEL, LINE2, 1.0)
+	_t(MONO, b.position + Vector2(14, 22), "WALLET", 10, MUTE)
+	_t(HEAD, b.position + Vector2(14, 48), "%d CR" % Game.credits, 22, AMBER)
+	_t(MONO, b.position + Vector2(0, 22), "BANK", 10, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, b.size.x - 14.0)
+	_t(HEAD, b.position + Vector2(0, 48), "%d CR" % Game.bank, 22, GREEN, HORIZONTAL_ALIGNMENT_RIGHT, b.size.x - 14.0)
+	var sub := "DEBT %d CR" % Game.debt if Game.debt > 0 else "NO DEBT"
+	_t(MONO, b.position + Vector2(14, 74), sub, 10, MAGENTA if Game.debt > 0 else MUTE)
+	_t(MONO, b.position + Vector2(0, 74), "WALLET IS LOST ON A REPRINT", 9, Color(MUTE, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, b.size.x - 14.0)
+	# Actions.
+	var list := p + Vector2(12, 160)
+	for i in BANK_ROWS.size():
+		var chosen := i == bank_row
+		var r := Rect2(list + Vector2(0, BANK_H * float(i)), Vector2(w - 24.0, BANK_H - 4.0))
+		if chosen:
+			_module(r, 8.0, CYAN_BG, CYAN, 1.5)
+			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 8.0)), CYAN)
+		else:
+			draw_line(Vector2(r.position.x + 6, r.end.y + 2.0), Vector2(r.end.x, r.end.y + 2.0), LINE)
+		_t(HEAD, r.position + Vector2(13, 21), str(BANK_ROWS[i][1]), 15, FG if chosen else Color(FG, 0.8))
+		var amt := 0
+		match str(BANK_ROWS[i][0]):
+			"dep_all": amt = Game.credits
+			"dep100": amt = mini(100, Game.credits)
+			"wd100": amt = 100
+			"wd500": amt = 500
+		if amt > 0:
+			_t(MONO, r.position + Vector2(0, 20), "FEE %d" % Game.bank_fee(amt), 10, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+	# Standing: reputation per side as words (GAMEPLAY.md: never numbers).
+	var y := list.y + BANK_H * float(BANK_ROWS.size()) + 14.0
+	_t(MONO, Vector2(p.x + 18, y), "S T A N D I N G", 10, CYAN2)
+	var rep: Dictionary = Game.social.get("rep", {})
+	var sides := [["law", "LAW"], ["street", "STREET"], ["spire", "SPIRE"], ["racing", "THE RUN"]]
+	for i in sides.size():
+		var ry := y + 22.0 + 20.0 * float(i)
+		_t(HEAD, Vector2(p.x + 18, ry), str(sides[i][1]), 13, FG)
+		_t(MONO, Vector2(p.x, ry), Cast.rep_word(int(rep.get(sides[i][0], 0))).to_upper(), 11, AMBER,
+			HORIZONTAL_ALIGNMENT_RIGHT, w - 18.0)
 	if note != "":
 		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 56.0), note, 10, AMBER, HORIZONTAL_ALIGNMENT_CENTER, w)
 	_hints("[D-PAD] SELECT  [A] USE  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] USE  [ESC] BACK")

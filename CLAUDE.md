@@ -43,7 +43,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   title screen and the phone; add a setting here and both show it. Each change saves.
 - `scripts/music.gd` - the music player: the user's tracks in `audio/music/<mood>/`, chosen by place (see Sound).
 - `scripts/sfx.gd` - sound effects (main.gd's child Sfx): menus, footsteps, guns, hits, blasts, the player's engine (see Sound).
-- `scripts/game.gd` - autoload `Game`: clock, credits, hunger, energy, rent, courier rank and
+- `scripts/game.gd` - autoload `Game`: clock (a day is about 24 real minutes, `MINUTES_PER_SECOND` 1; no 02:00 cutoff:
+  an empty energy bar for EXHAUST_GRACE game minutes passes you out), credits (the wallet: lost on a reprint) and `bank`
+  (safe; `deposit` / `withdraw` with the phone's BANK_FEE, `pay_bill` takes wallet then bank: rent and debt), hunger, energy, rent, courier rank and
   fees, the express clock, the lease buy-out (the goal), save file, and the input table
   `BINDINGS` (key and pad inputs per action). `Game.prompt_key(action)` names the control for
   the device in use ("E" or "X"); use it for any text that mentions a key.
@@ -657,7 +659,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   palette that slides up from the bottom-right; home screen of app tiles: GARAGE
   (lists `world.cars`, SUMMON calls `world.summon_vehicle`), MAP, HOMES (opens the housing board), ARMS, TIPS (tips.gd's log),
   SETTINGS (settings.gd's rows, then QUIT TO TITLE through `to_title`) and CHEATS work;
-  MESSAGES and BANK are placeholders. In a vehicle GARAGE's SUMMON says GET OUT FIRST, the housing board's visit (Enter) says PARK FIRST,
+  MESSAGES is a placeholder. BANK (`_draw_bank`, `BANK_ROWS`): wallet and bank balances, deposit / withdraw with the fee,
+  pay debt from the bank, and STANDING (reputation words per side from `Game.social`, Cast.rep_word). In a vehicle GARAGE's SUMMON says GET OUT FIRST, the housing board's visit (Enter) says PARK FIRST,
   and WARP TO WAYPOINT moves the vehicle with him, stopped; the `phone_ride` tip teaches it. Pauses the game while up; keys are
   forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen.
   The ARMS app lists foot.gd's `GUNS` (buy with `Game.buy_gun`, choose with `Game.hold_gun`) and has the PRACTICE DRONES row;

@@ -486,7 +486,7 @@ func _process(delta: float) -> void:
 	post_material.set_shader_parameter("rain", 0.0 if dry else 1.0)
 	var lines := [
 		"DAY %d   %s" % [Game.day, Game.clock_text()],
-		"CR %d" % Game.credits + ("   DEBT %d" % Game.debt if Game.debt > 0 else ""),
+		"CR %d" % Game.credits + ("   BANK %d" % Game.bank if Game.bank > 0 else "") + ("   DEBT %d" % Game.debt if Game.debt > 0 else ""),
 		"FOOD %d   ENERGY %d" % [int(Game.hunger), int(Game.energy)],
 	]
 	var hint: String = world.delivery_hint(player)
@@ -656,7 +656,7 @@ func _apply_debug_camera() -> void:
 	var ph := OS.get_environment("LOWLIGHT_PHONE")
 	if ph != "":
 		(func() -> void:
-			phone.open(ph if ph in ["garage", "map", "cheats", "arms", "tips", "settings"] else "home")
+			phone.open(ph if ph in ["garage", "map", "cheats", "arms", "tips", "settings", "bank"] else "home")
 			phone.slide = 1.0).call_deferred()   # already up, for a picture
 	if OS.get_environment("LOWLIGHT_JOB") != "":   # start with a contract accepted
 		world.accept_offer.call_deferred(0)
