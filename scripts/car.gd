@@ -10,6 +10,7 @@ const Cockpit3D := preload("res://scripts/cockpit3d.gd")
 const Tex := preload("res://scripts/textures.gd")
 const Flight := preload("res://scripts/flight.gd")
 const Shape := preload("res://scripts/car_shape.gd")
+const Contour := preload("res://scripts/car_contour.gd")
 const VTex := preload("res://scripts/vehicle_tex.gd")
 
 const REVERSE_SPEED := 7.0
@@ -122,6 +123,13 @@ var _length := 1.0
 var _box_front := 1.0      # how far the collision box reaches ahead of and behind the origin
 var _box_back := 1.0
 var _top_ratio := 0.8
+# A contoured body (car_contour.gd; recipe "contour"): its params, lofted rows, and what the section needs.
+var _contour := {}
+var _contour_rows: Array = []
+var _contour_wheels: Array = []
+var _glass_front := 0.0
+var _glass_rear := 0.0
+var _tail_z := 0.0
 
 # Lamps (`_lamps`): the "lamp" and "tail" materials, where the beams start (body space), and what is lit now.
 var _lamp_mat: ShaderMaterial = null
@@ -236,6 +244,13 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		m.set_shader_parameter("ambient", Vector3(0.45, 0.42, 0.52))
 	glass.set_shader_parameter("ambient", Vector3(0.6, 0.6, 0.7))
 
+	if spec.has("contour") and not facet:
+		_contour = Contour.params(spec)
+		_contour_rows = Contour.loft(body)
+		_contour_wheels = wheels
+		_glass_front = float(canopy[0][0])
+		_glass_rear = float(canopy[canopy.size() - 1][0])
+		_tail_z = float(body[body.size() - 1][0])
 	# Wheel wells: road vehicles with arches get openings cut in the body's sides, lined, with an arch lip.
 	var wells: bool = not flyer and not wheels.is_empty() and skin_opts.get("arches", true)
 	var cuts: Array = []
@@ -246,34 +261,46 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			var parts := Shape.arch(wh[0], wh[2], float(mid[2]), lip)
 			cuts.append(parts[0])
 			var inner: float = float(wh[1]) - float(wh[3]) / 2.0 - 0.05
-			var out: float = 0.06 if spec.get("flares", false) else 0.028
+			var out: float = 0.06 if spec.get("flares", false) else (0.012 if not _contour.is_empty() else 0.028)   # a contoured fender rolls its edge
 			var lip_mat: ShaderMaterial = mats["trim"] if spec.get("flares", false) else mats["paint"]
 			for sd in [-1.0, 1.0]:
-				_arch_surround(parts[1], inner, out, lip_mat, mats["trim"], sd)   # lip and well tunnel, on the body's curve
+				_arch_surround(parts[1], inner, out, lip_mat, mats["trim"], sd, _contour.is_empty() or spec.get("flares", false))   # lip and well tunnel, on the body's curve
 				_prism(parts[3], 0.01, mats["trim"], sd * inner)                 # the well's back wall
 
 	# Body skin.
 	var grid: Array = []
 	var uvs: Array = []
-	var sections: Array = _smooth(body, 6) if facet else Shape.loft(body, 0.8)
+	var contoured := not _contour.is_empty()
+	var sections: Array = _smooth(body, 6) if facet else (_contour_rows if contoured else Shape.loft(body, 0.8))
 	for st in sections:
-		var half := _half_ring(st[1], st[2], st[3], st[4], true) if facet else Shape.wedge_ring(st[1], st[2], st[3], st[4], _top_ratio)
+		var half: PackedVector2Array
+		var vs := PackedFloat32Array()
+		if contoured:
+			var r := Contour.ring(st, _top_ratio, wheels, _contour, _glass_front, _glass_rear, _nose_z, _tail_z)
+			half = r[0]
+			vs = r[1]
+		else:
+			half = _half_ring(st[1], st[2], st[3], st[4], true) if facet else Shape.wedge_ring(st[1], st[2], st[3], st[4], _top_ratio)
 		var last := half.size() - 1
 		var u := clampf((_nose_z - float(st[0])) / _length, 0.002, 0.998)
 		var ring := PackedVector3Array()
 		var ring_uv := PackedVector2Array()
 		for j in half.size():                    # right side, floor to roof
 			ring.append(Vector3(half[j].x, half[j].y, st[0]))
-			ring_uv.append(Vector2(u, _ring_v(j, last, facet)))
+			ring_uv.append(Vector2(u, clampf(vs[j], 0.004, 0.996) if contoured else _ring_v(j, last, facet)))
 		for j in range(last - 1, 0, -1):          # left side, roof back to floor
 			ring.append(Vector3(-half[j].x, half[j].y, st[0]))
-			ring_uv.append(Vector2(u, _ring_v(j, last, facet)))
+			ring_uv.append(Vector2(u, clampf(vs[j], 0.004, 0.996) if contoured else _ring_v(j, last, facet)))
 		grid.append(ring)
 		uvs.append(ring_uv)
 	var deck_hole := PackedVector2Array()
 	if spec.has("cabin"):
 		deck_hole = Cabin.deck_hole(canopy, spec["cabin"])
-	_add_array_mesh(Shape.flat_skin(grid, uvs, true, (float(mid[2]) + float(mid[4])) / 2.0, cuts, 0.4 * float(mid[1]), deck_hole), skin)
+	var axis_y := (float(mid[2]) + float(mid[4])) / 2.0
+	if contoured:
+		_add_array_mesh(Contour.skin(grid, uvs, axis_y, cuts, 0.4 * float(mid[1]), deck_hole), skin)
+	else:
+		_add_array_mesh(Shape.flat_skin(grid, uvs, true, axis_y, cuts, 0.4 * float(mid[1]), deck_hole), skin)
 	_cap(grid[0], Vector3(0, 0, 1), mats["trim"])
 	_cap(grid[grid.size() - 1], Vector3(0, 0, -1), tail_panel)
 
@@ -585,6 +612,13 @@ func _nacelle(spin: Node3D, r: float, mats: Dictionary) -> void:
 
 ## Flat end cap over a ring of points, textured edge to edge.
 func _cap(ring: PackedVector3Array, facing: Vector3, material: ShaderMaterial) -> void:
+	var kept := PackedVector3Array()     # a contoured ring doubles its crease points: one of each will do
+	for v in ring:
+		if kept.is_empty() or kept[kept.size() - 1].distance_squared_to(v) > 1e-10:
+			kept.append(v)
+	if kept.size() > 2 and kept[0].distance_squared_to(kept[kept.size() - 1]) < 1e-10:
+		kept.remove_at(kept.size() - 1)
+	ring = kept
 	var flat := PackedVector2Array()
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
@@ -612,6 +646,8 @@ func _cap(ring: PackedVector3Array, facing: Vector3, material: ShaderMaterial) -
 ## Extrudes a side profile (z, y points) across a width centred on x = centre.
 ## The body's half width at (z, y): its wedge section at z, read at height y.
 func _body_x(z: float, y: float) -> float:
+	if not _contour.is_empty():
+		return Contour.half_x(_contour_rows, z, y, _top_ratio, _contour_wheels, _contour, _glass_front, _glass_rear, _nose_z, _tail_z)
 	var ring := Shape.wedge_ring(Cabin._body_at(_body_rows, z, 1), Cabin._body_at(_body_rows, z, 2),
 		Cabin._body_at(_body_rows, z, 3), Cabin._body_at(_body_rows, z, 4), _top_ratio)
 	for i in range(1, ring.size() - 1):
@@ -626,7 +662,7 @@ func _body_x(z: float, y: float) -> float:
 ## height (sunk 2 cm into it, standing `out` proud), so there is no gap where the side tucks in or undercuts,
 ## and the tunnel runs from the well's inner edge right out to the skin, closing the opening's edge.
 ## `band` is Shape.arch's lip outline: the opening's edge (0..5), then the lip's outer edge back (6..11).
-func _arch_surround(band: PackedVector2Array, inner: float, out: float, lip_mat: ShaderMaterial, well_mat: ShaderMaterial, sd: float) -> void:
+func _arch_surround(band: PackedVector2Array, inner: float, out: float, lip_mat: ShaderMaterial, well_mat: ShaderMaterial, sd: float, lip_on := true) -> void:
 	var ins: Array = []
 	var outs: Array = []
 	for i in 5:
@@ -647,11 +683,14 @@ func _arch_surround(band: PackedVector2Array, inner: float, out: float, lip_mat:
 		var p1: Vector2 = ins[i + 1]
 		var q0: Vector2 = outs[i]
 		var q1: Vector2 = outs[i + 1]
+		if not lip_on:      # a contoured fender keeps a crisp cut edge: only the well's tunnel
+			Cabin._quad(well, Vector3(sd * inner, p0.y, p0.x), at.call(p0, -0.005), at.call(p1, -0.005), Vector3(sd * inner, p1.y, p1.x))
+			continue
 		Cabin._quad(lip, at.call(p0, out), at.call(q0, out), at.call(q1, out), at.call(p1, out))       # face
 		Cabin._quad(lip, at.call(p0, -0.02), at.call(p0, out), at.call(p1, out), at.call(p1, -0.02))   # edge at the opening
 		Cabin._quad(lip, at.call(q0, out), at.call(q0, -0.02), at.call(q1, -0.02), at.call(q1, out))   # outer edge
 		Cabin._quad(well, Vector3(sd * inner, p0.y, p0.x), at.call(p0, -0.005), at.call(p1, -0.005), Vector3(sd * inner, p1.y, p1.x))
-	for e in [0, ins.size() - 1]:
+	for e in ([0, ins.size() - 1] if lip_on else []):
 		Cabin._quad(lip, at.call(ins[e], -0.02), at.call(ins[e], out), at.call(outs[e], out), at.call(outs[e], -0.02))
 	_add_mesh(lip, lip_mat)
 	_add_mesh(well, well_mat)

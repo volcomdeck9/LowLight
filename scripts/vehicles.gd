@@ -599,6 +599,7 @@ static func all() -> Array:
 			# Rear-engine sports coupe: short nose, front wheels near it, one long fastback from the roof to a
 			# low tail, wide rear haunches and staggered wheels, a flat tail wing on the engine lid.
 			"name": "STRIX", "kind": "rear-engine coupe", "seed": 5201,
+			"contour": {"haunch": 0.07, "lift": 0.08, "valley": 0.06, "flank": 0.05, "shoulder": 0.04, "crown": 0.04},
 			"rim": ["spoke", Color(0.80, 0.82, 0.86)], "rear_louvres": true,
 			"paint": Color(0.56, 0.60, 0.66), "glow": Color(1.0, 0.22, 0.70),
 			"slide": 12.0, "grip": 29.0, "max_speed": 44.0, "accel": 13.5, "turn": 2.05, "top_ratio": 0.74,
@@ -628,6 +629,7 @@ static func all() -> Array:
 			# Sport saloon: upright three-box glasshouse, a forward-leaning shark nose, squared black arch flares,
 			# a raised boot with a lip spoiler, charcoal lower body and one colour band down the flank.
 			"name": "MARSHAL", "kind": "sport saloon", "seed": 5202,
+			"contour": {"haunch": 0.03, "lift": 0.01, "flank": 0.025, "shoulder": 0.015, "crown": 0.02, "deck_crease": true},
 			"rim": ["mesh", Color(0.78, 0.80, 0.84)], "flares": true, "lower": Color(0.12, 0.12, 0.14),
 			"paint": Color(0.90, 0.90, 0.88), "glow": Color(0.25, 0.60, 1.0),
 			"slide": 14.0, "grip": 31.0, "max_speed": 38.0, "accel": 11.0, "turn": 1.95, "top_ratio": 0.86,
