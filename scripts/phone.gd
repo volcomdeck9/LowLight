@@ -349,6 +349,11 @@ func handle_input(event: InputEvent) -> void:
 		elif down:
 			pick = (pick + 1) % count
 			note = ""
+		elif key == KEY_D or key == KEY_RIGHT:
+			# PARK HOME: a valet drone takes it to a free bay in your garage (housing/garages.gd `send_home`).
+			var housing := world.get_node_or_null("Housing") if world != null else null
+			if housing != null and housing.get("garages") != null:
+				note = housing.garages.send_home(world.cars[pick])
 		elif use:
 			if player != null and player.vehicle != null:
 				note = "GET OUT FIRST"     # a summoned car would be dropped onto the one he sits in
@@ -1052,7 +1057,9 @@ func _draw_garage() -> void:
 	draw_line(p + Vector2(1, 48), p + Vector2(w - 1, 48), LINE2)
 	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), MAGENTA)
 
-	# The list.
+	# The list. Where each one is: near, kept in a garage of yours (housing/garages.gd), or left in the street.
+	var housing := world.get_node_or_null("Housing") if world != null else null
+	var garages = housing.get("garages") if housing != null else null
 	var list := p + Vector2(12, 58)
 	var from: Vector3 = player.global_position if player != null else Vector3.ZERO
 	for n in ROWS:
@@ -1075,7 +1082,9 @@ func _draw_garage() -> void:
 			_pill(Vector2(tx, r.position.y + 5.0), "AIR", MAGENTA, chosen, 9)
 		var dist: float = car.global_position.distance_to(from)
 		_t(MONO, r.position + Vector2(0, 20), "%d m" % int(dist), 14, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
-		_t(MONO, r.position + Vector2(0, 35), "NEAR" if dist < 15.0 else "PARKED", 9, GREEN if dist < 15.0 else Color(MUTE, 0.7),
+		var kept: String = garages.where_label(car) if garages != null else ""
+		var where := kept if kept != "" else ("NEAR" if dist < 15.0 else "STREET")
+		_t(MONO, r.position + Vector2(0, 35), where, 9, CYAN if kept != "" else (GREEN if dist < 15.0 else Color(MUTE, 0.7)),
 			HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
 
 	# Scroll track.
@@ -1096,7 +1105,7 @@ func _draw_garage() -> void:
 		_t(MONO, btn.position + Vector2(0, 29), chosen_title, 12, INK, HORIZONTAL_ALIGNMENT_RIGHT, btn.size.x - 16.0)
 	if note != "":
 		_t(MONO, Vector2(SCREEN.position.x, btn.position.y - 8.0), note, 11, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
-	_hints("[D-PAD] SELECT  [A] SUMMON  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] SUMMON  [ESC] BACK")
+	_hints("[A] SUMMON  [D-PAD >] PARK HOME  [B] BACK" if Game.using_pad else "[E] SUMMON  [D] PARK HOME  [ESC] BACK")
 
 
 ## ARMS: the guns carried on foot. One row a gun (name, maker, what it is, magazine) with its

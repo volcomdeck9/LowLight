@@ -17,6 +17,7 @@ const Finishes := preload("res://scripts/housing/finishes.gd")
 const Trophies := preload("res://scripts/housing/trophies.gd")
 const Tex := preload("res://scripts/textures.gd")
 const Island := preload("res://scripts/island.gd")
+const Garages := preload("res://scripts/housing/garages.gd")
 
 const CATS := ["seating", "beds", "tables", "desks", "storage", "kitchen", "tech", "lights", "signs", "plants", "decor", "small", "bath"]
 const LIGHT_CAP := 12
@@ -73,6 +74,7 @@ var read_title := ""
 var read_body := ""
 var finishes := {}
 var held_tint := ""
+var garages: Node            # garages.gd: each home's parking place (made once the doors are in)
 var finish_kind := "floor"
 var finish_i := 0
 var finish_room := 0
@@ -118,6 +120,10 @@ func _finish_setup() -> void:
 	for id in order:
 		_place_door(places[id])
 	_place_shops(stalls)
+	garages = Garages.new()
+	garages.name = "Garages"
+	add_child(garages)
+	garages.setup(self)
 	var shot := OS.get_environment("LOWLIGHT_HOME")
 	if shot != "" and places.has(shot):
 		_debug_enter(shot)
@@ -162,6 +168,8 @@ func help_line() -> String:
 
 
 func covers(p: Vector3) -> bool:
+	if garages != null and garages.covers(p):
+		return true
 	for id in places:
 		var home: Dictionary = places[id]
 		var local: Vector3 = p - home["root"].global_position

@@ -76,6 +76,9 @@ var lease_paid := 0
 ## Bought homes. Owned ids, the one you wake in, and each home's furniture.
 ## Housing (scripts/housing/) is the only writer.
 var housing := {"owned": [], "home": "", "layouts": {}}
+## Vehicles parked in a home's garage (housing/garages.gd is the only writer): vehicle name -> {"at": garage id,
+## "p": [x, y, z] in the garage's frame, "yaw"}. Old saves have none.
+var garages := {}
 
 var has_parcel := false
 var parcel_pay := 0
@@ -576,6 +579,7 @@ func reset_game() -> void:
 	pests_won = 0
 	strays_down = 0
 	housing = {"owned": [], "home": "", "layouts": {}}
+	garages = {}
 	hulls = {}
 	social = Cast.fresh()
 	social["story"]["act1"] = "nets"   # NEW GAME starts Act 1, THE CATCH (act1.gd); old saves never get this key
@@ -807,7 +811,7 @@ func save_game() -> void:
 		"best_drift": best_drift, "best_hover_drift": best_hover_drift, "poker_wins": poker_wins, "drops": drops,
 		"housing": housing, "audio": audio, "music_on": music_on, "lighting_high": lighting_high, "fullscreen": fullscreen, "cheats": cheats, "cigs": cigs,
 		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pest_down": pest_down, "hulls": hulls, "pests_won": pests_won, "strays_down": strays_down,
-		"tips": tips, "tips_on": tips_on, "social": social, "fishing": fishing,
+		"tips": tips, "tips_on": tips_on, "social": social, "fishing": fishing, "garages": garages,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -891,6 +895,8 @@ func load_game() -> void:
 				fishing[k] = int(fish[k])
 			elif typeof(fish[k]) == typeof(FISHING_DEFAULTS[k]):
 				fishing[k] = fish[k]
+	var parked = data.get("garages", {})
+	garages = parked if typeof(parked) == TYPE_DICTIONARY else {}
 	var saved = data.get("housing", {})
 	if typeof(saved) == TYPE_DICTIONARY:
 		housing = saved
