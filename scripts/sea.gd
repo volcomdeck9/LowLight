@@ -22,15 +22,18 @@ const SHADER := preload("res://shaders/sea.gdshader")
 const LEVEL := -0.45            # = island.gd SEA_Y
 const SEED := 77031
 # Direction (unit), length m, period s, height m. shaders/sea.gdshader WAVE_* must match.
+# 1 Dec 2026: each wave is a Stokes-like shape, sin(x) - sharp * cos(2x): narrow crests, broad flat troughs, the mean
+# level unchanged. [direction, length, period, height, sharp]
 const WAVES := [
-	[Vector2(0.8602, 0.5099), 52.0, 8.6, 0.15],
-	[Vector2(0.5524, 0.8336), 31.0, 6.4, 0.09],
-	[Vector2(0.9798, -0.2000), 14.0, 3.9, 0.04],
-	[Vector2(-0.3015, 0.9535), 8.5, 2.9, 0.022],
+	[Vector2(0.8602, 0.5099), 52.0, 8.6, 0.17, 0.22],
+	[Vector2(0.5524, 0.8336), 31.0, 6.4, 0.10, 0.28],
+	[Vector2(0.9798, -0.2000), 14.0, 3.9, 0.05, 0.34],
+	[Vector2(-0.3015, 0.9535), 8.5, 2.9, 0.025, 0.38],
 ]
 # Where each wave leaves the geometry: metres from the camera along the further axis.
 const WAVE_FADE := [Vector2(110.0, 190.0), Vector2(110.0, 190.0), Vector2(70.0, 100.0), Vector2(28.0, 40.0)]
-const MAX_AMP := 0.302          # the sum of the heights: the surface never leaves LEVEL +- this * sea_state
+const MAX_AMP := 0.43           # the sum of height x (1 + sharp): the surface never leaves LEVEL +- this * sea_state
+const HULLS := 8                 # hulls the shader foams round at once (`hull`), nearest the camera
 const SHORE_RANGE := 32.0       # metres the shore map measures out to
 const SHORE_CALM := 0.25        # share of the swell left right against the land
 const MAP_ORIGIN := Vector2(-820.0, -1100.0)
@@ -41,7 +44,7 @@ const SNAP := 8.0
 const RIPPLES := 8
 const WINDOW_GLOW := Vector3(0.62, 0.44, 0.24)   # a 50 m building's lit windows as one light in the light map
 const CACHE := "user://texcache/sea/"
-const STAMP_FILES := ["sea.gd", "island.gd", "world.gd", "heights.gd", "terrain.gd", "roads.gd",
+const STAMP_FILES := ["sea.gd", "marina.gd", "island.gd", "world.gd", "heights.gd", "terrain.gd", "roads.gd",
 	"expansion/plan.gd", "expansion/highways.gd", "expansion/saltflats.gd", "expansion/flats_props.gd",
 	"expansion/kiln.gd", "expansion/kiln_routes.gd", "expansion/outlands.gd"]
 
@@ -58,6 +61,7 @@ var _wait := 3
 var _ripples := PackedVector4Array()
 var _next_ripple := 0
 var _stats := false
+var _hulls := {}                    # key (the boat node) -> [Vector4(x, z, bow x, bow z), Vector4(half length, half beam, speed, time)]
 
 
 func setup(world: Node3D) -> void:
@@ -104,7 +108,8 @@ func height_at(xz: Vector2) -> float:
 		var keep := 1.0 - smoothstep(WAVE_FADE[i].x, WAVE_FADE[i].y, reach)
 		if keep <= 0.0:
 			continue
-		h += wv[3] * keep * sin((wv[0] as Vector2).dot(xz) * TAU / wv[1] - time * TAU / wv[2])
+		var ph: float = (wv[0] as Vector2).dot(xz) * TAU / wv[1] - time * TAU / wv[2]
+		h += wv[3] * keep * (sin(ph) - wv[4] * cos(2.0 * ph))
 	return LEVEL + h * calm
 
 
@@ -117,7 +122,8 @@ func normal_at(xz: Vector2) -> Vector3:
 		var wv: Array = WAVES[i]
 		var keep := 1.0 - smoothstep(WAVE_FADE[i].x, WAVE_FADE[i].y, reach)
 		var k: float = TAU / wv[1]
-		slope += (wv[0] as Vector2) * (wv[3] * k * keep * cos((wv[0] as Vector2).dot(xz) * k - time * TAU / wv[2]))
+		var ph: float = (wv[0] as Vector2).dot(xz) * k - time * TAU / wv[2]
+		slope += (wv[0] as Vector2) * (wv[3] * k * keep * (cos(ph) + 2.0 * wv[4] * sin(2.0 * ph)))
 	slope *= calm
 	return Vector3(-slope.x, 1.0, -slope.y).normalized()
 
@@ -149,6 +155,36 @@ func ripple(pos: Vector3, strength: float) -> void:
 	material.set_shader_parameter("ripples", _ripples)
 
 
+## A hull on the water this frame (boats.gd, boat_drive.gd): the shader draws foam round its waterline and a wake behind
+## it (a white centre wash and the two arms of the V). Marks older than a third of a second are dropped.
+func hull(key: Object, pos: Vector3, bow: Vector3, half_len: float, half_beam: float, speed: float) -> void:
+	var f := Vector2(bow.x, bow.z).normalized()
+	_hulls[key] = [Vector4(pos.x, pos.z, f.x, f.y), Vector4(half_len, half_beam, speed, time)]
+
+
+func _push_hulls(eye: Vector3) -> void:
+	var live: Array = []
+	for key in _hulls.keys():
+		var e: Array = _hulls[key]
+		if not is_instance_valid(key) or time - (e[1] as Vector4).w > 0.35:
+			_hulls.erase(key)
+			continue
+		var a: Vector4 = e[0]
+		live.append([Vector2(a.x - eye.x, a.y - eye.z).length(), e])
+	live.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var ha := PackedVector4Array()
+	var hb := PackedVector4Array()
+	for i in HULLS:
+		if i < live.size():
+			ha.append(live[i][1][0])
+			hb.append(live[i][1][1])
+		else:
+			ha.append(Vector4.ZERO)
+			hb.append(Vector4.ZERO)
+	material.set_shader_parameter("hull_a", ha)
+	material.set_shader_parameter("hull_b", hb)
+
+
 func set_state(state: float) -> void:
 	sea_state = state
 	material.set_shader_parameter("sea_state", state)
@@ -168,6 +204,7 @@ func _process(delta: float) -> void:
 		# The grid moves in steps; the waves' fade-out is measured from the camera itself, so nothing pops on a step.
 		grid_centre = Vector2(p.x, p.z)
 		mesh_node.global_position = Vector3(snappedf(p.x, SNAP), LEVEL, snappedf(p.z, SNAP))
+		_push_hulls(p)
 	material.set_shader_parameter("sea_time", time)
 	material.set_shader_parameter("grid_centre", grid_centre)
 	for m in sheets:
@@ -279,7 +316,8 @@ func _solid(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D, x:
 	q.from = Vector3(x, 2.6, z)
 	q.to = Vector3(x, LEVEL + 0.05, z)
 	var hit := space.intersect_ray(q)
-	return not hit.is_empty() and hit["collider"] is StaticBody3D and not hit["collider"] is AnimatableBody3D   # boats move: not land
+	# Floating things (the marina's pontoons, group "sea_float") and boats (AnimatableBody3D) ride the water: not land.
+	return not hit.is_empty() and hit["collider"] is StaticBody3D and not hit["collider"] is AnimatableBody3D and not (hit["collider"] as Node).is_in_group("sea_float")
 
 
 func _bake_shore() -> void:

@@ -83,6 +83,7 @@ const ENGINES := {
 	"ground": ["car_engine_0", -15.0, -6.0, 0.7, 1.9],
 	"hover": ["space_engine_low_000", -14.0, -7.0, 0.8, 1.3],
 	"jet": ["space_engine_large_000", -12.0, -4.0, 0.75, 1.4],
+	"boat": ["car_engine_0", -14.0, -5.0, 0.5, 1.45],   # the car file, low and slow (boat_drive.gd `engine_voice` per hull)
 }
 ## Ground vehicles share one engine file; each kind gets its own voice from it: [pitch x, dB +].
 ## Small and light runs high and thin, big and heavy low and loud. Kinds not listed use [1, 0].
@@ -448,6 +449,8 @@ func _vehicle() -> void:
 	var kind := "ground"
 	if car.flyer:
 		kind = "jet" if car.jet != null and car.jet.mode == "jet" else "hover"
+	elif car.get("boat") == true:
+		kind = "boat"
 	if kind != _engine_kind:
 		var row: Array = ENGINES[kind]
 		var s := _stream("%svehicles/%s.ogg" % [ROOT, row[0]])
@@ -470,6 +473,8 @@ func _vehicle() -> void:
 		share = 0.0   # a screen is up (the phone at the wheel): time has stopped, so the engine idles
 	_engine.global_position = car.global_position
 	var voice: Array = ENGINE_VOICE.get(str(car.spec.get("kind", "")), [1.0, 0.0]) if kind == "ground" else [1.0, 0.0]
+	if kind == "boat":
+		voice = car.engine_voice
 	_engine.volume_db = lerpf(row[1], row[2], share) + float(voice[1])
 	_engine.pitch_scale = lerpf(row[3], row[4], share) * float(voice[0])
 

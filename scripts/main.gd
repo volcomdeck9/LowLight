@@ -615,6 +615,9 @@ func _help_line(driving: bool, flying: bool) -> String:
 				return "%s outside view" % k.call("camera")
 			return "L-stick steer   R-stick look   RT/LT thrust   %s up   %s down   RB drift   %s view   %s phone   %s get out (stopped on the ground)" % [
 				k.call("hover_up"), k.call("hover_down"), k.call("camera"), k.call("phone"), k.call("interact")]
+		if driving and player.vehicle.get("boat") == true:
+			return "L-stick steer   R-stick look   RT throttle   LT reverse   %s power slide   %s phone   %s step off (alongside)" % [
+				k.call("jump"), k.call("phone"), k.call("interact")]
 		if driving:
 			return "L-stick steer   R-stick look   RT gas   LT brake   %s handbrake (drift)   %s view   %s phone   %s get out" % [
 				k.call("jump"), k.call("camera"), k.call("phone"), k.call("interact")]
@@ -635,6 +638,10 @@ func _help_line(driving: bool, flying: bool) -> String:
 		if player.vehicle.in_cockpit:
 			return "C outside view"
 		return "W/S thrust   A/D turn   Space up   Shift down   Ctrl drift   C view   Tab phone   E get out (stopped on the ground)"
+	if driving and player.vehicle.get("boat") == true:
+		return "%s/%s steer   %s throttle   %s reverse   %s power slide   %s phone   %s step off (alongside)" % [
+			k.call("move_left"), k.call("move_right"), k.call("drive_gas"), k.call("drive_brake"), k.call("jump"),
+			k.call("phone"), k.call("interact")]
 	if driving:
 		return "WASD drive   S brake   Space handbrake (drift)   C view   Tab phone   E get out"
 	if world.foot.drawn:

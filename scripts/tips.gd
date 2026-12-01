@@ -137,6 +137,18 @@ const TIPS := [
 		"rows": [[["move_left", "move_right"], "steer"], [["drive_gas"], "gas"], [["drive_brake"], "brake"],
 			[["camera"], "view"], [["interact"], "get out"]],
 		"done": ["drive_gas"], "delay": 0.5},
+	{"id": "boat_board", "tag": "BOATS", "title": "The marina",
+		"body": "Every boat here is yours to take out. Bring it back alongside a pontoon to step off.",
+		"rows": [[["interact"], "take the helm"]], "done": ["interact"]},
+	{"id": "boat", "tag": "BOATS", "title": "At the helm",
+		"body": "Boats carry their way and turn on the throttle. Waves lift and roll the hull.",
+		"rows": [[["move_left", "move_right"], "steer"], [["drive_gas"], "throttle"], [["drive_brake"], "reverse"],
+			[["interact"], "step off (alongside)"]],
+		"done": ["drive_gas"], "delay": 0.5},
+	{"id": "boat_slide", "tag": "BOATS", "title": "Power slide",
+		"body": "Hold it into a turn and the stern lets go. Long slides score.",
+		"rows": [[["jump"], "power slide"], [["move_left", "move_right"], "hold the line"]],
+		"done": ["jump"], "after": "boat"},
 	{"id": "drift", "tag": "DRIVING", "title": "Drifting",
 		"body": "Throw the car into a bend on the handbrake and hold the slide. Long slides score.",
 		"rows": [[["jump"], "handbrake"], [["move_left", "move_right"], "catch the slide"]],
@@ -338,6 +350,11 @@ func _wanted() -> Array:
 			want.append("jet3" if car.jet.mode == "jet" else "airborne")
 			if car.jet.mode == "jet" and Game.deck_grips():
 				want.append("deck_grips")
+	elif car.get("boat") == true:
+		if car.kmh() > 40:
+			want.append("boat_slide")
+		want.append("boat")
+		want.append("drive_look")
 	else:
 		if car.kmh() > 45:
 			want.append("drift")
