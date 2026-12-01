@@ -17,6 +17,7 @@ extends Node3D
 ## ahead, so traffic slows for it instead of running it over.
 
 const Tex := preload("res://scripts/textures.gd")
+const TrafficMesh := preload("res://scripts/traffic_mesh.gd")
 
 const PER_LANE_KM := 8.5           # vehicles per kilometre of each lane
 const BODIES := 8                  # collision boxes, reused on the vehicles nearest the player
@@ -264,8 +265,12 @@ func _mesh_from(boxes: Array) -> ArrayMesh:
 	return mesh
 
 
+## The shaped body (traffic_mesh.gd, about 350 triangles a car and 550 a lorry; `parts` were the old two boxes).
 func _body_mesh(spec: Dictionary) -> ArrayMesh:
-	return _mesh_from(spec["parts"])
+	var b = TrafficMesh.new()
+	if float(spec["length"]) > 6.0:
+		return b.lorry(spec["length"], spec["width"], spec["height"])
+	return b.car(spec["length"], spec["width"], spec["height"])
 
 
 ## Two white lamps at the front, two red at the back, standing just clear of the body.

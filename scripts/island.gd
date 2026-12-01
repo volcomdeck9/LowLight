@@ -26,6 +26,7 @@ const RoofKit := preload("res://scripts/roof_kit.gd")
 const RoofPass := preload("res://scripts/roof_pass.gd")
 const DeckFronts := preload("res://scripts/deck_fronts.gd")
 const Props := preload("res://scripts/expansion/flats_props.gd")
+const TrafficMesh := preload("res://scripts/traffic_mesh.gd")
 
 const LO := -6               # first and last lattice cell on each axis
 const HI := 11
@@ -48,7 +49,8 @@ var by_zone := {"core": [], "mid": [], "dock": []}   # facade keys per district
 var chunks := {}             # Vector2i -> {"batches", "mats", "body", "centre"}
 var lights_pos: Array[Vector3] = []
 var lights_col: Array[Vector3] = []
-var traffic: MultiMesh
+var traffic: MultiMesh          # air traffic's bodies
+var traffic_lamps: MultiMesh    # and their lamps (self-lit, tinted per craft)
 var craft: Array = []        # air traffic: [start, direction, speed, phase, span]
 var clock := 0.0
 var relight := 0.0
@@ -125,7 +127,9 @@ func _process(delta: float) -> void:
 	for n in craft.size():
 		var c: Array = craft[n]
 		var p: Vector3 = c[0] + c[1] * fposmod(clock * c[2] + c[3], c[4])
-		traffic.set_instance_transform(n, Transform3D(Basis.looking_at(c[1], Vector3.UP), p))
+		var xf := Transform3D(Basis.looking_at(c[1], Vector3.UP), p)
+		traffic.set_instance_transform(n, xf)
+		traffic_lamps.set_instance_transform(n, xf)
 
 	var player: Node3D = w.player
 	if player == null:
@@ -303,7 +307,7 @@ func _materials() -> void:
 	for warm in [true, false]:
 		var fallback := Tex.noise(rrng, Color(0.6, 0.46, 0.3) if warm else Color(0.42, 0.5, 0.54), 0.0)
 		_def("rf_sky_warm" if warm else "rf_sky_cool", Tex.Hd.cached("skylight", [warm]) if Tex.Hd.size() > 0 else fallback)
-	_def("rf_coping", G.call(Tex.noise(rrng, Color(0.46, 0.45, 0.42), 0.04), "wall"))
+	_def("rf_coping", G.call(Tex.noise(rrng, Color(0.37, 0.36, 0.34), 0.04), "wall"))
 
 
 func _chunk(p: Vector3) -> Dictionary:
@@ -349,6 +353,17 @@ func _cuts(from: float, to: float, vertical: bool) -> PackedFloat32Array:
 ## An axis-aligned box in the batch for `key`. The texture repeats every `tile`
 ## metres (0 stretches it over each face) and storeys line up with the ground.
 ## `top` gives the roof its own material. The underside is never drawn.
+## LOWLIGHT_BOX_NEAR="x,z,r" prints every box drawn within r of (x, z) (finding what a picture shows).
+var _box_log: PackedFloat64Array = OS.get_environment("LOWLIGHT_BOX_NEAR").split_floats(",") if OS.get_environment("LOWLIGHT_BOX_NEAR") != "" else PackedFloat64Array()
+
+
+func _near_log(pos: Vector3) -> bool:
+	for i in range(0, _box_log.size() - 2, 3):
+		if Vector2(pos.x - _box_log[i], pos.z - _box_log[i + 1]).length() < _box_log[i + 2]:
+			return true
+	return false
+
+
 func _box(key: String, pos: Vector3, size: Vector3, tile := 5.0, collide := false, top := "") -> bool:
 	if blvd.on:
 		var fitted := blvd.fit(pos, size)
@@ -356,6 +371,10 @@ func _box(key: String, pos: Vector3, size: Vector3, tile := 5.0, collide := fals
 			return false
 		pos = fitted[0]
 		size = fitted[1]
+	if _box_log.size() >= 3 and _near_log(pos):
+		print("BOX ", key, " ", pos, " ", size, " tile ", tile)
+	if _box_log.size() == 1 and size.y < 0.8 and size.x * size.z > 3.0 and tile == 0.0:
+		print("FLATLIT ", key, " ", pos, " ", size)
 	var half := size / 2.0
 	for axis in 3:
 		for sgn in [-1.0, 1.0]:
@@ -773,7 +792,10 @@ func _stepped(c: Vector3, base: float, height: float, key: String, band: String,
 		var share: float = [0.5, 0.3, 0.2][t] if tiers == 3 else ([0.62, 0.38][t] if tiers == 2 else 1.0)
 		var th: float = height * share
 		_box(key, c + Vector3(0, y + th / 2.0, 0), Vector3(size, th, size), 5.0, true, "roof")
-		_box(band, c + Vector3(0, y + th - 0.3, 0), Vector3(size + 0.3, 0.5, size + 0.3), 0.0)
+		# Under a setback (a tier above, so roof_pass.gd's parapet sits on this edge) the band drops a storey, so it
+		# no longer draws a lit line right under the parapet's coping. The mark stays where it was: upper.gd is unchanged.
+		var drop := 2.8 if t < tiers - 1 else 0.0
+		_box(band, c + Vector3(0, y + th - 0.3 - drop, 0), Vector3(size + 0.3, 0.5, size + 0.3), 0.0)
 		_mark("tier", c + Vector3(0, y + th / 2.0, 0), Vector3(size, th, size))
 		if t == 0:
 			gf.note(c + Vector3(0, th / 2.0, 0), Vector3(size, th, size), "core")
@@ -1064,13 +1086,22 @@ func _ziggurat(cell: Vector2i) -> void:
 # --- air traffic ----------------------------------------------------------------------
 
 func _air_traffic() -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.9, 0.4, 2.6)
+	# A dark pod with lamps (traffic_mesh.gd, detail pass round 2): the whole box used to be self-lit, so from above
+	# every craft read as a glowing beige or red slab. The body is drawn by `traffic`, the lamps by `traffic_lamps`.
+	var tm = TrafficMesh.new()
+	var mesh: ArrayMesh = tm.pod()
+	var lamp_mesh: ArrayMesh = TrafficMesh.new().pod_lamps()
+	var flat := Tex.noise(rng, Color.WHITE, 0.0)
 	var m := ShaderMaterial.new()
 	m.shader = w.SHADER
-	m.set_shader_parameter("albedo_tex", Tex.noise(rng, Color.WHITE, 0.0))
+	m.set_shader_parameter("albedo_tex", flat)
 	m.set_shader_parameter("emission", 1.0)
 	m.set_shader_parameter("fog_color", w.FOG)
+	var body_mat := ShaderMaterial.new()
+	body_mat.shader = w.SHADER
+	body_mat.set_shader_parameter("albedo_tex", flat)
+	body_mat.set_shader_parameter("emission", 0.0)
+	body_mat.set_shader_parameter("fog_color", w.FOG)
 
 	# High lanes: craft crossing the whole sky in straight lines at fixed heights.
 	var tints: Array = []
@@ -1087,6 +1118,7 @@ func _air_traffic() -> void:
 			craft.append([mid - dir * 700.0 + side, dir, rng.randf_range(16.0, 34.0), rng.randf_range(0.0, 1400.0), 1400.0])
 			tints.append([Color(1.0, 0.9, 0.7), Color(0.4, 0.95, 1.0)][rng.randi() % 2])
 
+	var high_lanes := craft.size()
 	# Street lanes: slower traffic threading between the buildings, above every
 	# other street, from one coast to the other. White going one way, red the other.
 	for axis_i in 2:
@@ -1116,17 +1148,26 @@ func _air_traffic() -> void:
 
 	traffic = MultiMesh.new()
 	traffic.transform_format = MultiMesh.TRANSFORM_3D
-	traffic.use_colors = true
 	traffic.mesh = mesh
 	traffic.instance_count = craft.size()
+	traffic_lamps = MultiMesh.new()
+	traffic_lamps.transform_format = MultiMesh.TRANSFORM_3D
+	traffic_lamps.use_colors = true
+	traffic_lamps.mesh = lamp_mesh
+	traffic_lamps.instance_count = craft.size()
 	for n in craft.size():
-		traffic.set_instance_color(n, tints[n])
+		# Street lanes used to be white one way and red the other: now every pod shows white heads and a red tail, so
+		# the old tints only colour the high lanes' lamps.
+		var tint: Color = tints[n] if n < high_lanes else Color.WHITE
+		traffic_lamps.set_instance_color(n, tint)
 		traffic.set_instance_transform(n, Transform3D(Basis.IDENTITY, craft[n][0]))
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = traffic
-	node.material_override = m
-	node.custom_aabb = AABB(Vector3(-1500, 0, -1500), Vector3(3000, 400, 3000))
-	add_child(node)
+		traffic_lamps.set_instance_transform(n, Transform3D(Basis.IDENTITY, craft[n][0]))
+	for pair in [[traffic, body_mat], [traffic_lamps, m]]:
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = pair[0]
+		node.material_override = pair[1]
+		node.custom_aabb = AABB(Vector3(-1500, 0, -1500), Vector3(3000, 400, 3000))
+		add_child(node)
 
 
 # --- home and courier points ----------------------------------------------------------

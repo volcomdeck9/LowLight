@@ -94,20 +94,37 @@ static func _roof(d, r: Rect2, y: float, rng: RandomNumberGenerator) -> void:
 		d.lbox("concrete", Vector3(c.x, y + 0.4, c.y + e * (r.size.y / 2.0 - 0.12)), Vector3(r.size.x - 0.48, 0.8, 0.24), d.MIDT, false, 2.0)
 		d.lbox("rf_coping", Vector3(c.x + e * (r.size.x / 2.0 - 0.1), y + 0.84, c.y), Vector3(0.4, 0.08, r.size.y + 0.08), d.MIDT, false, 2.0)
 		d.lbox("rf_coping", Vector3(c.x, y + 0.84, c.y + e * (r.size.y / 2.0 - 0.1)), Vector3(r.size.x - 0.6, 0.08, 0.4), d.MIDT, false, 2.0)
+	# Plant units, then a tank and a mast: each keeps 0.6 m clear of what already stands on this roof, or is left out
+	# (detail pass round 2, 1 Dec 2026: units stood in one another). The numbers are drawn either way.
+	var taken: Array[Rect2] = []
+	var free := func(foot: Rect2) -> bool:
+		for o: Rect2 in taken:
+			if o.grow(0.6).intersects(foot):
+				return false
+		taken.append(foot)
+		return true
 	for k in rng.randi_range(1, 3):
 		var s := Vector3(rng.randf_range(1.5, 4.0), rng.randf_range(1.0, 2.2), rng.randf_range(1.5, 3.5))
 		var p := Vector2(rng.randf_range(r.position.x + s.x, r.end.x - s.x), rng.randf_range(r.position.y + s.z, r.end.y - s.z))
+		if not free.call(Rect2(p.x - s.x / 2.0, p.y - s.z / 2.0, s.x, s.z)):
+			continue
 		d.lbox("metal", Vector3(p.x, y + s.y / 2.0, p.y), s, d.MIDT)
+		d.lbox("rf_coping", Vector3(p.x, y + s.y + 0.04, p.y), Vector3(s.x + 0.1, 0.08, s.z + 0.1), d.MIDT, false, 2.0)
+		d.lbox("concrete", Vector3(p.x, y + 0.06, p.y), Vector3(s.x + 0.3, 0.12, s.z + 0.3), d.MIDT, false, 2.0)
 	if rng.randf() < 0.6:
 		var p := Vector2(rng.randf_range(r.position.x + 3.0, r.end.x - 3.0), rng.randf_range(r.position.y + 3.0, r.end.y - 3.0))
-		for o in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		if not free.call(Rect2(p.x - 1.7, p.y - 1.7, 3.4, 3.4)):
+			p = Vector2(INF, INF)
+		for o in ([] if is_inf(p.x) else [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]):
 			Props.beam(d, "metal", d.wp(Vector3(p.x + o.x * 1.1, y, p.y + o.y * 1.1)), d.wp(Vector3(p.x + o.x * 1.1, y + 2.0, p.y + o.y * 1.1)), 0.15, d.NEAR)
-		Props.cyl(d, "kd_rust", d.wp(Vector3(p.x, y + 2.0, p.y)), 1.6, 2.6, 10, d.MIDT, 4.0, 3.0, "metal", 0.5)
+		if not is_inf(p.x):
+			Props.cyl(d, "kd_rust", d.wp(Vector3(p.x, y + 2.0, p.y)), 1.6, 2.6, 10, d.MIDT, 4.0, 3.0, "metal", 0.5)
 	if rng.randf() < 0.35:
 		var p := Vector2(rng.randf_range(r.position.x + 1.0, r.end.x - 1.0), rng.randf_range(r.position.y + 1.0, r.end.y - 1.0))
 		var tall := rng.randf_range(5.0, 11.0)
-		Props.post(d, "metal", d.wp(Vector3(p.x, y, p.y)), 0.12, tall, 6, d.MIDT)
-		d.lbox("beacon", Vector3(p.x, y + tall + 0.2, p.y), Vector3(0.35, 0.35, 0.35), d.MIDT, false, 0.0)
+		if free.call(Rect2(p.x - 0.3, p.y - 0.3, 0.6, 0.6)):
+			Props.post(d, "metal", d.wp(Vector3(p.x, y, p.y)), 0.12, tall, 6, d.MIDT)
+			d.lbox("beacon", Vector3(p.x, y + tall + 0.2, p.y), Vector3(0.35, 0.35, 0.35), d.MIDT, false, 0.0)
 	if rng.randf() < 0.4:
 		var along_u := rng.randf() < 0.5
 		var tone: int = [0, 2, 3, 4][rng.randi() % 4]

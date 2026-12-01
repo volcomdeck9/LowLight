@@ -856,6 +856,54 @@ static func shutter(base: Color, tagged: bool, variant: int) -> ImageTexture:
 	return _finish(img)
 
 
+## Louvred plant casing (roof_pass.gd's setback plant, 1 Dec 2026; was a dark 64 px panel that read as a black cube):
+## galvanised steel, a frame round two louvre banks, each slat lit along its lip with a dark slot under it, a service
+## door with hinges and a warning plate, rust from the fixings and rain runs. No self-lit pixels.
+static func louvre() -> ImageTexture:
+	var t := size()
+	var k := t / 64
+	var rng := _rng("louvre")
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var base := Color(0.44, 0.45, 0.44)
+	var blot := _noise(rng, 6, t)
+	for y in t:
+		for x in t:
+			img.set_pixel(x, y, _shade(base, (blot[y * t + x] - 0.5) * 0.22 + rng.randf_range(-0.02, 0.02)))
+	# Two louvre banks either side of a door.
+	for bank in [[4 * k, 22 * k], [42 * k, 18 * k]]:
+		var x0: int = bank[0]
+		var bw: int = bank[1]
+		_slab(img, x0 - k, 5 * k, bw + 2 * k, 52 * k, base.darkened(0.25), k / 2)
+		var y := 6 * k
+		while y < 56 * k:
+			_rect(img, x0, y, bw, k, base.lightened(0.22))
+			_rect(img, x0, y + k, bw, 2 * k, base.darkened(0.62))
+			_rect(img, x0, y + 3 * k, bw, k, base.darkened(0.3))
+			y += 4 * k
+	# The service door, its hinges and a pale warning plate.
+	_slab(img, 28 * k, 8 * k, 12 * k, 52 * k, base.darkened(0.08), k / 2)
+	for hy in [14 * k, 48 * k]:
+		_rect(img, 28 * k, hy, k, 3 * k, base.darkened(0.5))
+	_rect(img, 37 * k, 32 * k, k, 4 * k, base.darkened(0.55))
+	_rect(img, 30 * k, 12 * k, 8 * k, 5 * k, Color(0.62, 0.56, 0.36))
+	_rect(img, 31 * k, 13 * k, 6 * k, k, Color(0.15, 0.13, 0.1))
+	# Rust from the fixings, rain runs, a dirty foot.
+	for n in 18:
+		var x := rng.randi_range(0, t - 1)
+		var y0 := rng.randi_range(0, t / 2)
+		var rust := rng.randf() < 0.4
+		for i in rng.randi_range(t / 10, t / 3):
+			var y := y0 + i
+			if y >= t:
+				break
+			var c := img.get_pixel(x, y)
+			img.set_pixel(x, y, c.lerp(Color(0.36, 0.2, 0.1), 0.35) if rust else c.darkened(0.18))
+	for y in range(t - 6 * k, t):
+		for x in t:
+			img.set_pixel(x, y, img.get_pixel(x, y).darkened(0.35 * float(y - (t - 6 * k)) / float(6 * k)))
+	return _finish(img)
+
+
 ## A flat roof (1 Dec 2026, the roof pass; was 64 px violet sheets with glowing dots): a bitumen membrane laid in
 ## strips 16 u wide with lapped seams, fine gravel, dark ponding stains where water stands, repair patches in a
 ## fresher black, a scuffed walkway, two drain grates with rust round them and bird and moss specks. No self-lit

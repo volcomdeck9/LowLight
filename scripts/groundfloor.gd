@@ -490,9 +490,9 @@ func _bay(o: Vector3, n: Vector3, t: Vector3, b0: float, b1: float, h: float, na
 		_panel("gf_kit", o, n, t, d0, d1, PAVE_Y, PAVE_Y + dh, OUT * 0.6, KIT_DOOR[door])
 		if dh < top_in - 0.1:   # transom over the door
 			_panel("gf_kit", o, n, t, d0, d1, PAVE_Y + dh, top_in, OUT, TRIM["metal"])
-		# Door frame and a step.
-		_lbox("gf_kit", o, n, t, d0 - 0.06, d0, PAVE_Y, PAVE_Y + dh, 0.0, OUT + 0.06, TRIM["metal"], TRIM["metal"])
-		_lbox("gf_kit", o, n, t, d1, d1 + 0.06, PAVE_Y, PAVE_Y + dh, 0.0, OUT + 0.06, TRIM["metal"], TRIM["metal"])
+		# Door casing (detail pass round 2: was two 6 cm strips): jambs stepped out in two layers, a head over them with
+		# a drip cap that sticks out past the casing, so the door reads as set into the wall. Flush where a prop is close.
+		_casing(o, n, t, d0, d1, dh, room.x, top_in)
 		if room.x >= 0.4:
 			stepped = true
 			_lbox("gf_kit", o, n, t, d0 - 0.15, d1 + 0.15, 0.0, PAVE_Y + 0.12, 0.0, 0.38, TRIM["concrete"], TRIM["concrete"])
@@ -500,6 +500,7 @@ func _bay(o: Vector3, n: Vector3, t: Vector3, b0: float, b1: float, h: float, na
 		d0 = (i0 + i1) / 2.0 - 0.5
 		d1 = d0 + 1.0
 		_panel("gf_kit", o, n, t, d0, d1, PAVE_Y, PAVE_Y + 2.2, OUT * 0.6, KIT_DOOR["stair"])
+		_casing(o, n, t, d0, d1, 2.2, room.x, top_in)
 	# The infill either side of the door.
 	var cells: Array = v["fronts"]
 	var parts: Array = [Vector2(i0, d0), Vector2(d1, i1)] if d1 > d0 else [Vector2(i0, i1)]
@@ -585,6 +586,22 @@ func _l(o: Vector3, n: Vector3, t: Vector3, a: float, y: float, d: float) -> Vec
 
 
 ## A quad facing out from the wall at depth d, UV-mapped to an atlas rectangle (pixels).
+## A door's casing between d0 and d1, the leaf `dh` tall: inner jambs and outer architrave in steel, a head, a drip cap.
+## Depth is cut back to what the bay's `room` allows (a prop or post in front), the head kept under `top_in`.
+func _casing(o: Vector3, n: Vector3, t: Vector3, d0: float, d1: float, dh: float, room: float, top_in: float) -> void:
+	var m: Rect2 = TRIM["metal"]
+	var deep := clampf(room - 0.02, OUT + 0.04, 0.16)
+	var head_top := minf(PAVE_Y + dh + 0.16, top_in)
+	for e in [[d0 - 0.07, d0], [d1, d1 + 0.07]]:
+		_lbox("gf_kit", o, n, t, e[0], e[1], PAVE_Y, head_top, 0.0, deep * 0.6, m, m)
+	_lbox("gf_kit", o, n, t, d0 - 0.15, d0 - 0.07, PAVE_Y, head_top, 0.0, deep, m, m)
+	_lbox("gf_kit", o, n, t, d1 + 0.07, d1 + 0.15, PAVE_Y, head_top, 0.0, deep, m, m)
+	if head_top > PAVE_Y + dh + 0.02:
+		_lbox("gf_kit", o, n, t, d0 - 0.07, d1 + 0.07, PAVE_Y + dh, head_top, 0.0, deep * 0.6, m, m, true)
+	if head_top + 0.06 <= top_in:
+		_lbox("gf_kit", o, n, t, d0 - 0.22, d1 + 0.22, head_top, head_top + 0.06, 0.0, deep + 0.06, m, m, true)
+
+
 func _panel(key: String, o: Vector3, n: Vector3, t: Vector3, a0: float, a1: float, y0: float, y1: float, d: float, rect: Rect2) -> void:
 	_quad(key, _l(o, n, t, a0, y0, d), _l(o, n, t, a1, y0, d), _l(o, n, t, a1, y1, d), _l(o, n, t, a0, y1, d), n, rect)
 

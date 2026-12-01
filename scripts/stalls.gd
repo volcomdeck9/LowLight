@@ -301,6 +301,63 @@ func _glow(x: float, y: float, z: float, col: Color, strength := 1.0, forced := 
 	pending.append([_p(x, y, z), col, strength, forced])
 
 
+## A turned shape (detail pass round 2: lanterns and bins were cubes): `prof` is [radius, height] pairs from the
+## bottom up, `sides` facets round the axis at `base` (world), single-sided, the texture stretched once round.
+## The ends are closed in `cap` (no cap where its radius is under 2 cm).
+func _lathe(key: String, base: Vector3, prof: Array, sides: int, cap: String) -> void:
+	var st: SurfaceTool = isl._batch(key, base)
+	for i in prof.size() - 1:
+		var r0: float = prof[i][0]
+		var r1: float = prof[i + 1][0]
+		var y0: float = prof[i][1]
+		var y1: float = prof[i + 1][1]
+		var v0 := 1.0 - float(i) / float(prof.size() - 1)
+		var v1 := 1.0 - float(i + 1) / float(prof.size() - 1)
+		for k in sides:
+			var a0 := TAU * float(k) / float(sides)
+			var a1 := TAU * float(k + 1) / float(sides)
+			var d0 := Vector3(cos(a0), 0, sin(a0))
+			var d1 := Vector3(cos(a1), 0, sin(a1))
+			var mid := (d0 + d1).normalized()
+			var n := (mid * (y1 - y0) + Vector3(0, r0 - r1, 0)).normalized()
+			var q := [base + d0 * r0 + Vector3(0, y0, 0), base + d1 * r0 + Vector3(0, y0, 0),
+				base + d1 * r1 + Vector3(0, y1, 0), base + d0 * r1 + Vector3(0, y1, 0)]
+			var uv := [Vector2(float(k) / sides, v0), Vector2(float(k + 1) / sides, v0), Vector2(float(k + 1) / sides, v1),
+				Vector2(float(k) / sides, v1)]
+			for t in [[0, 2, 1], [0, 3, 2]]:
+				var order: Array = t
+				if (q[t[1]] - q[t[0]]).cross(q[t[2]] - q[t[0]]).dot(n) > 0.0:
+					order = [t[0], t[2], t[1]]
+				for j in order:
+					st.set_normal(n)
+					st.set_uv(uv[j])
+					st.add_vertex(q[j])
+	var cs: SurfaceTool = isl._batch(cap, base)
+	for e in [0, prof.size() - 1]:
+		var rr: float = prof[e][0]
+		if rr < 0.02:
+			continue
+		var y: float = prof[e][1]
+		var n := Vector3.DOWN if e == 0 else Vector3.UP
+		var c := base + Vector3(0, y, 0)
+		for k in sides:
+			var p0 := c + Vector3(cos(TAU * float(k) / sides), 0, sin(TAU * float(k) / sides)) * rr
+			var p1 := c + Vector3(cos(TAU * float(k + 1) / sides), 0, sin(TAU * float(k + 1) / sides)) * rr
+			var tri := [c, p0, p1]
+			if (p0 - c).cross(p1 - c).dot(n) > 0.0:
+				tri = [c, p1, p0]
+			for v in tri:
+				cs.set_normal(n)
+				cs.set_uv(Vector2(0.5, 0.5))
+				cs.add_vertex(v)
+
+
+## A paper lantern `wd` across and `h` tall, its foot at `base` (world): a six-sided barrel with dark rims.
+func _lantern(key: String, base: Vector3, wd: float, h: float) -> void:
+	var r := wd / 2.0
+	_lathe(key, base, [[r * 0.55, 0.0], [r, h * 0.28], [r, h * 0.72], [r * 0.55, h]], 6, "metal")
+
+
 ## One triangle, drawn from both sides, with stretched UVs.
 func _tri(key: String, a: Vector3, b: Vector3, c: Vector3, ua: Vector2, ub: Vector2, uc: Vector2) -> void:
 	var st: SurfaceTool = isl._batch(key, (a + b + c) / 3.0)
@@ -610,7 +667,7 @@ func _cart(wd: float, dp: float) -> void:
 	_b("stall_paint%d" % ([0, 4][rng.randi() % 2]), 0.45, 0, -dp + 0.15, 0.24, 0.55, 0.24)   # gas bottle
 	_b("metal", -0.62, 1.05, cz, 0.04, 1.1, 0.04)                      # umbrella pole, clamped on
 	_tent("stall_tarp%d" % (rng.randi() % 4), 0, cz, wd / 2.0 + 0.05, dp / 2.0 + 0.15, 2.05, 2.45)
-	_b("stall_lantern%d" % (rng.randi() % 3), wd / 2.0 - 0.15, 1.72, 0.1, 0.26, 0.32, 0.26)
+	_lantern("stall_lantern%d" % (rng.randi() % 3), _p(wd / 2.0 - 0.15, 1.72, 0.1), 0.26, 0.32)
 	_solid(-0.78, 0.78, -dp + 0.1, -0.18, 1.1)
 
 
@@ -682,7 +739,7 @@ func _gate(lw: float, dock: bool) -> void:
 	var paper := "stall_lantern%d" % (rng.randi() % 3)
 	for s in [-1.0, 1.0]:
 		_b("neon%d" % _neon(), s * (lw / 2.0 + 0.62), 4.47, 0, 0.08, 0.18, 0.34)
-		_b(paper, s * (lw / 2.0 + 0.55), 3.85, 0, 0.3, 0.4, 0.3)
+		_lantern(paper, _p(s * (lw / 2.0 + 0.55), 3.85, 0), 0.3, 0.4)
 	_b("stall_vsign%d" % _neon(), -(lw / 2.0 + 0.15), 1.2, 0.14, 0.42, 1.9, 0.05)
 	_glow(0, 3.0, 0.8, w.NEON[neon], 1.0)
 
@@ -710,7 +767,7 @@ func _string(a: Vector3, b: Vector3) -> void:
 			_small("lamp", p + Vector3(0, -0.06, 0), Vector3(0.09, 0.11, 0.09))
 		else:
 			var key := "stall_lantern%d" % ((paper + k) % 3 if rng.randf() < 0.4 else paper)
-			_small(key, p + Vector3(0, -0.16, 0), Vector3(0.22, 0.28, 0.22))
+			_lantern(key, p + Vector3(0, -0.30, 0), 0.22, 0.28)
 
 
 # --- clutter -------------------------------------------------------------------------
@@ -736,8 +793,8 @@ func _crate_column(x: float, z: float, rows: int, dock: bool) -> void:
 
 
 func _bin(x: float, z: float) -> void:
-	_b("stall_paint3", x, 0, z, 0.45, 0.75, 0.45)
-	_b("metal", x, 0.75, z, 0.5, 0.05, 0.5)
+	_lathe("stall_paint3", _p(x, 0, z), [[0.19, 0.0], [0.23, 0.68], [0.235, 0.75]], 8, "metal")
+	_lathe("metal", _p(x, 0.75, z), [[0.25, 0.0], [0.25, 0.05], [0.2, 0.09]], 8, "metal")
 
 
 func _plant(x: float, z: float) -> void:
