@@ -1072,7 +1072,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   a pair talking. Spots come from groundfloor.gd's bay record ("gf_ward_bays": doors, counters, sills, `room`) and
   detail.gd's own shop/door spans (`gf_x` / `gf_z`); each must be clear of wall props ("ward_props"), lamp posts
   ("gf_ward_posts"), the ward's terminal, door, stall and drops, and SPACING from other groups. Once the world is complete
-  `_tidy` removes anyone within reach of a usable thing (homes' street doors, cigarette machines). Own RNG
+  `_tidy` removes anyone within reach of a usable thing (homes' street doors, cigarette machines) or standing in a
+  garage's drive-in path (`garage_lanes` / `in_lane`: LANE_DEPTH 7 m out from a roller door, LANE_SIDE 0.8 m wider each
+  side; `wait_for_garages` waits up to GARAGE_WAIT frames for housing/garages.gd, which comes a few frames late). Own RNG
   (world.PEOPLE_SEED): nothing else moves. `LOWLIGHT_CROWD_LIST=1` prints who stands where. `bay_spots` (static) turns
   groundfloor.gd bays into spots for city_crowd.gd too; `side_room` tells npc.gd how far a walker may step aside.
 - `scripts/city_crowd.gd` - (1 Dec 2026) the old city's street people, `world.city_crowd`: every boulevards.gd `lots`
@@ -1081,7 +1083,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   block gets is fixed by hash(cell) ^ SEED, so it is the same each visit. Per block: 0-2 groups that stay put (STAY;
   seats and stands first: boulevards.gd `people` records park benches, bus-stop bench and waiting spot, car-park pay
   machine; then crowd.gd `bay_spots` over island.gf.bays in that block), each tested against the physics world (a
-  ball where the body would be) and kept CLEAR_USE from anything usable; a walker in half the blocks (WALK_CHANCE)
+  ball where the body would be), kept CLEAR_USE from anything usable and out of garages' drive-in paths (crowd.gd
+  `garage_lanes`; `_wake` waits for the garages); a walker in half the blocks (WALK_CHANCE)
   going round the block's own pavement ring (`_ring`: the middle between kerb and building line per side; a park's
   wall at PARK_WALL), dodging what `_sample` found solid along the ring, boulevard trees and the people standing there.
   At a corner a walker crosses to the facing corner of the next `lots` block one time in three (CROSSING; that block's

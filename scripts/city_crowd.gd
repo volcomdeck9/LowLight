@@ -48,6 +48,7 @@ var _marks := {}                  # cell -> {"seats": [], "stands": []}
 var _obstacles := {}              # bucket -> [Vector3 (y = radius)], solid things on the pavements
 var _people_obs := {}             # bucket -> [Vector3], people who stay put
 var _uses: Array[Vector3] = []
+var _lanes: Array = []            # garages' drive-in paths (crowd.gd `garage_lanes`)
 var _cast_spots: Array[Vector3] = []   # every cast place's spot the story sites give (world.story)
 var _queue: Array = []            # [cell, spec]
 var _clock := 0.0
@@ -86,6 +87,8 @@ func setup(world) -> void:
 func _wake() -> void:
 	await w.get_tree().process_frame
 	await w.get_tree().process_frame
+	await Crowd.wait_for_garages(w)
+	_lanes = Crowd.garage_lanes(w)
 	for b in w.find_children("*", "StaticBody3D", true, false):
 		if b.has_meta("action"):
 			_uses.append(b.global_position)
@@ -272,6 +275,8 @@ func _room_for(spot: Dictionary, taken: Array[Vector3]) -> bool:
 	q.shape = ball
 	for one: Dictionary in spot["people"]:
 		var p: Vector3 = one["pos"]
+		if Crowd.in_lane(_lanes, p):
+			return false
 		for u in _uses:
 			if _flat(u, p) < CLEAR_USE:
 				return false
