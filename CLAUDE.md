@@ -456,6 +456,15 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   (helm, radio, chart table). Uses: gangplank, cabin door, helm (`helm_action`: the sea-runs hook), radio, charts, bunk
   (Game.sleep; `bunk_ok` for Roan's say-so), galley (5 cr), hatch, guitar, cargo, bench (sit), pump. Spots: roan_boat,
   east_quay, helm, bunk, gangplank_top, galley, chart_table, cabin, quay_bench, quay_pump. Check: /home/claude/stests_roan/use.gd.
+- `scripts/story/market.gd` (+ `market_tex.gd`: ice, fish, chalk board, camera feeds, cards, ledger, notes, beads, rug)
+  - the KILN NIGHT MARKET's story places, drawn in Kiln's local frame into its own batches (lights in the island pool):
+  the walk-in NOODLE BAR on block (-1, 0)'s v = 0 face (counter, seven stools to sit on, kitchen of pots under a hood,
+  menu boards, a back door that swings), TALLY's BOOTH through the bead curtain beside it (horseshoe bench, card table,
+  ledger, cash box, burners, safe, lane feeds) and NELL's FISH STALL in the lane behind. Uses: eat at the counter,
+  sit (stools, booth, guest stool), ledger pages, Tally's table opens the deck's POKER, fish skewer (FISH_COST), reads.
+  KEEP covers both; kiln_ground.gd builds the kit pieces under it into nothing (`_kept`), so no RNG moves. Spots:
+  noodle_bar, noodle_stool_a/b, noodle_cook, tally_booth, booth_guest, booth_side, booth_door, market_stall,
+  market_lane, bar_front. Check: /home/claude/stests_market/use.gd (MARKET TEST: OK, prints Kiln ground's RNG state).
 - `scripts/traffic.gd` - scenery traffic on raised roads: PER_LANE_KM vehicles per lane-km as MultiMesh
   instances (car and lorry, body plus lamp meshes), lanes from roads.gd `lane_offsets` (3 + 3 on the
   highways), right-hand traffic, speed bands rising from the outer lane in (LANE_SPEED: outer, middle,

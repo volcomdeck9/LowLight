@@ -54,6 +54,8 @@ var top_seen := 0.0           # the highest thing built under the deck's footpri
 ## of a ground-floor bay, the way the face looks (world), "shutter" | "shop" | "dark" | "glow", sump]; braziers: feet;
 ## stalls: [ground point in front of a stall-kit piece in a row, the way it faces (world), kind].
 var people := {"fronts": [], "braziers": [], "stalls": []}
+var ghost := false            # the next `_kit` builds into nothing: a story site's KEEP took its spot (`_kept`)
+var ignore_keep := false
 
 
 func build(district) -> void:
@@ -130,7 +132,7 @@ static func _own(q: Vector2) -> RandomNumberGenerator:
 ## deck (it may stand there, and stays under SUMP_TOP); otherwise it must stay out of the deck's footprint.
 func _ok(rect: Rect2, top: float, sump := false, pad := 0.0) -> bool:
 	var r := rect.grow(pad)
-	if not Sites.keep_clear(r):   # a story site (story/sites.gd) stands here
+	if not ignore_keep and not Sites.keep_clear(r):   # a story site (story/sites.gd) stands here
 		return false
 	if sump and top > d.SUMP_TOP:
 		return false
@@ -167,6 +169,17 @@ func _ok(rect: Rect2, top: float, sump := false, pad := 0.0) -> bool:
 		if _rect_dist(r, f) < 0.8:
 			return false
 	return true
+
+
+## True when only a story site's KEEP stops a stall-kit piece here: it is then built into nothing (`ghost`), so the
+## numbers it draws from the shared RNG are drawn as before and nothing else in Kiln moves.
+func _kept(rect: Rect2, top: float, sump := false, pad := 0.0) -> bool:
+	if Sites.keep_clear(rect.grow(pad)):
+		return false
+	ignore_keep = true
+	ghost = _ok(rect, top, sump, pad)
+	ignore_keep = false
+	return ghost
 
 
 static func _rect_dist(r: Rect2, p: Vector2) -> float:
@@ -578,6 +591,16 @@ func _kit(q: Vector2, front: Vector2, fn: Callable, light_share := 0.6) -> void:
 	stalls._face(O, f0)
 	fn.call(stalls)
 	isl.sink = Callable()
+	if ghost:   # `_kept`: throw away what it drew, its collision, lights and counter
+		ghost = false
+		for body: Node in bodies:
+			for k in range(body.get_child_count() - 1, bodies[body] - 1, -1):
+				body.get_child(k).free()
+		while stalls.counters.size() > counters_before:
+			stalls.counters.pop_back().free()
+		stalls.pending = keep_pending
+		stalls.rng = keep_rng
+		return
 	var turn := func(p: Vector3) -> Vector3: return O + R * (p - O)
 	for key: String in scratch:
 		var arrays: Array = (scratch[key] as SurfaceTool).commit_to_arrays()
@@ -626,7 +649,7 @@ func _row(a: Vector2, along: Vector2, length: float, front: Vector2, depth: floa
 		var dp := depth
 		var q := a + along * (x + wd / 2.0)
 		var lot := _lot_of(q, along, front, wd, dp)
-		if wd >= 1.8 and _ok(lot, top, true, -0.15):
+		if wd >= 1.8 and (_ok(lot, top, true, -0.15) or _kept(lot, top, true, -0.15)):
 			var piece := func(s) -> void:
 				match kind:
 					"stall": s._stall(wd, dp, false)
@@ -636,10 +659,12 @@ func _row(a: Vector2, along: Vector2, length: float, front: Vector2, depth: floa
 					"kiosk": s._kiosk(wd, dp, false)
 					"bodega": s._bodega(wd, dp, false)
 					"vending": s._vending(wd, dp)
+			var real := not ghost
 			_kit(q, front, piece)
-			people["stalls"].append([d.Wq(q + front * 0.75, d.Y_YARD), d.dir3(front), kind])
-			placed += 1
-			_note("market " + kind)
+			if real:
+				people["stalls"].append([d.Wq(q + front * 0.75, d.Y_YARD), d.dir3(front), kind])
+				placed += 1
+				_note("market " + kind)
 		x += wd + rng.randf_range(0.3, 1.2)
 	return placed
 
@@ -688,15 +713,19 @@ func _market(cell: Vector2i) -> void:
 		_lanterns(Vector2(u, vc - 2.4), Vector2(u + 0.6, vc + 2.4), 3.3)
 	for side in [-1.0, 1.0]:
 		var mouth := Vector2(R.position.x + 0.6 if side < 0.0 else R.end.x - 0.6, vc)
-		if _ok(Rect2(mouth - Vector2(0.3, 3.0), Vector2(0.6, 6.0)), 5.0, true, -0.25):
+		var gate := Rect2(mouth - Vector2(0.3, 3.0), Vector2(0.6, 6.0))
+		if _ok(gate, 5.0, true, -0.25) or _kept(gate, 5.0, true, -0.25):
 			_kit(mouth, Vector2(side, 0.0), func(s) -> void: s._gate(4.8, false), 1.0)
 	# Street faces: the usable noodle bar first, on the v = 0 side, then stalls, bodegas and vending rows.
 	var outer := {"stall": 3, "bodega": 2, "kiosk": 1, "vending": 1, "noodle": 1}
 	var south := Vector2(R.get_center().x, R.position.y + 0.3)
 	var noodle := func(s) -> void: s._noodle(3.4, 2.7, true)
-	if _ok(_lot_of(south, Vector2(1, 0), Vector2(0, -1), 3.4, 2.7), 3.0, true, -0.15):
+	var bar := _lot_of(south, Vector2(1, 0), Vector2(0, -1), 3.4, 2.7)
+	if _ok(bar, 3.0, true, -0.15) or _kept(bar, 3.0, true, -0.15):
+		var real := not ghost
 		_kit(south, Vector2(0, -1), noodle, 1.0)
-		vents.append(d.Wq(south + Vector2(0, 2.0), 1.4))
+		if real:
+			vents.append(d.Wq(south + Vector2(0, 2.0), 1.4))
 	_row(Vector2(R.position.x + 5.3, R.position.y + 0.3), Vector2(1, 0), R.size.x / 2.0 - 7.2, Vector2(0, -1), 3.2, outer)
 	_row(Vector2(R.get_center().x + 1.9, R.position.y + 0.3), Vector2(1, 0), R.size.x / 2.0 - 7.2, Vector2(0, -1), 3.2, outer)
 	_row(Vector2(R.position.x + 5.3, R.end.y - 0.3), Vector2(1, 0), R.size.x - 10.6, Vector2(0, 1), 3.2, outer)
@@ -707,7 +736,8 @@ func _market(cell: Vector2i) -> void:
 	# Behind the rows: heaps and crates, and braziers in two corners.
 	for k in 4:
 		var q := Vector2(R.position.x + 4.0 + k * 8.0, vc - 7.6)
-		if _ok(Rect2(q - Vector2(1.2, 1.0), Vector2(2.4, 2.0)), 2.6, true):
+		var heap := Rect2(q - Vector2(1.2, 1.0), Vector2(2.4, 2.0))
+		if _ok(heap, 2.6, true) or _kept(heap, 2.6, true):
 			_kit(q + Vector2(0, 1.0), Vector2(0, 1), func(s) -> void: s._heap(2.2, 1.8, false))
 	for spot in [R.position + Vector2(1.2, 4.9), R.end - Vector2(1.2, 4.9)]:
 		if _ok(Rect2(spot - Vector2(0.4, 0.4), Vector2(0.8, 0.8)), 1.0, true):
