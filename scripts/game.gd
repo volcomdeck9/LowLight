@@ -68,6 +68,9 @@ var best_hover_drift := 0   # hover-car drifts (car.gd `_hover_score`), kept apa
 var poker_wins := 0
 var drops := {}
 var cigs := 0                  # cigarettes carried; the smoke control lights one (player.gd)
+## Gifts carried for the cast (talk.gd GIVE): cast.gd like/hate tag -> count. Bought at the market's odds-and-ends
+## stand (story/market.gd -> talk.gd `open_shop`). Saved as "gift_items"; old saves carry none.
+var gift_items := {}
 ## Housing writes these after a night in a furnished home. 1 is ordinary hunger.
 var comfort_hunger := 1.0
 var comfort_pay := 0.0
@@ -584,6 +587,7 @@ func reset_game() -> void:
 	social = Cast.fresh()
 	social["story"]["act1"] = "nets"   # NEW GAME starts Act 1, THE CATCH (act1.gd); old saves never get this key
 	fishing = FISHING_DEFAULTS.duplicate(true)
+	gift_items = {}
 
 
 # --- air combat -----------------------------------------------------------------------
@@ -802,7 +806,13 @@ func toggle_music() -> void:
 	save_game()
 
 
+## Test hooks that force state (LOWLIGHT_ACT1) set this: the session plays from memory and never writes the save.
+var no_save := false
+
+
 func save_game() -> void:
+	if no_save:
+		return
 	var data := {
 		"credits": credits, "bank": bank, "base": base, "heat": heat, "health": health, "reprints": reprints, "debt": debt, "day": day, "minutes": minutes,
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
@@ -811,7 +821,7 @@ func save_game() -> void:
 		"best_drift": best_drift, "best_hover_drift": best_hover_drift, "poker_wins": poker_wins, "drops": drops,
 		"housing": housing, "audio": audio, "music_on": music_on, "lighting_high": lighting_high, "fullscreen": fullscreen, "cheats": cheats, "cigs": cigs,
 		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pest_down": pest_down, "hulls": hulls, "pests_won": pests_won, "strays_down": strays_down,
-		"tips": tips, "tips_on": tips_on, "social": social, "fishing": fishing, "garages": garages,
+		"tips": tips, "tips_on": tips_on, "social": social, "fishing": fishing, "garages": garages, "gift_items": gift_items,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -853,6 +863,12 @@ func load_game() -> void:
 	best_hover_drift = int(data.get("best_hover_drift", best_hover_drift))
 	poker_wins = int(data.get("poker_wins", poker_wins))
 	cigs = maxi(0, int(data.get("cigs", cigs)))
+	gift_items = {}
+	var raw_gifts = data.get("gift_items", {})
+	if typeof(raw_gifts) == TYPE_DICTIONARY:
+		for g in raw_gifts:
+			if int(raw_gifts[g]) > 0:
+				gift_items[str(g)] = int(raw_gifts[g])
 	var raw_drops = data.get("drops", {})
 	drops = raw_drops if typeof(raw_drops) == TYPE_DICTIONARY else {}
 	var levels = data.get("audio", {})

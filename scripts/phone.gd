@@ -4,7 +4,7 @@ extends Control
 ## lists every vehicle and has it brought to the nearest street
 ## (`world.summon_vehicle`); HOMES opens the housing board; ARMS sells the guns carried on foot
 ## (foot.gd's `GUNS`), chooses the one in hand and puts out practice drones (strays.gd);
-## CHEATS is the test kit; MESSAGES and BANK are placeholders; and MAP, a top-down chart of the island with the expressway
+## CHEATS is the test kit; MESSAGES lists texts from the cast (dates); BANK; and MAP, a top-down chart of the island with the expressway
 ## ramps, from which a waypoint can be set (shown on the HUD, see `waypoint_hint`). Game time is paused while it is up; the mouse stays
 ## captured. main.gd forwards key presses here.
 ##
@@ -60,7 +60,7 @@ const ZONE_TINT := {"ward": Color("1d5f6b"), "core": Color("5a2a66"), "mid": Col
 const COMPASS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ## Home screen tiles: [app, label, live].
 const APPS := [["jobs", "JOBS", true], ["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOMES", true], ["arms", "ARMS", true], ["fish", "FISH", true],
-	["settings", "SETTINGS", true], ["tips", "TIPS", true], ["cheats", "CHEATS", true], ["mail", "MESSAGES", false],
+	["settings", "SETTINGS", true], ["tips", "TIPS", true], ["cheats", "CHEATS", true], ["mail", "MESSAGES", true],
 	["bank", "BANK", true]]
 ## The CHEATS app, for testing: [id, label, kind]. "do" rows act once, "switch" rows flip a
 ## `Game.cheats` entry of the same id, "targets" steps through TARGETS (combat.gd's `queue`).
@@ -102,6 +102,7 @@ var arm := 0               # selected row in ARMS: a gun of Foot.ORDER, then the
 var arm_top := 0           # first gun row shown in ARMS
 var cheat := 0             # selected row in CHEATS
 var bank_row := 0          # selected row in BANK
+var mail_pick := 0         # selected text in MESSAGES (newest first)
 var job_row := 0           # selected row in JOBS: three courier offers, then the combat and pest contracts
 var cheat_top := 0         # first CHEATS row shown
 var spawn_turn := 0        # CHEATS SPAWN ENEMIES: Clinkers, then cops, by turns
@@ -287,6 +288,14 @@ func handle_input(event: InputEvent) -> void:
 			note = ""
 		elif use:
 			_job_use()
+	elif app == "mail":
+		var count := (Game.social.get("texts", []) as Array).size()
+		if back:
+			app = "home"
+		elif count > 0 and up:
+			mail_pick = (mail_pick + count - 1) % count
+		elif count > 0 and down:
+			mail_pick = (mail_pick + 1) % count
 	elif app == "bank":
 		if back:
 			app = "home"
@@ -831,6 +840,8 @@ func _draw() -> void:
 		_draw_tips()
 	elif app == "bank":
 		_draw_bank()
+	elif app == "mail":
+		_draw_mail()
 	elif app == "jobs":
 		_draw_jobs()
 	elif app == "fish":
@@ -1320,6 +1331,59 @@ func _draw_cheats() -> void:
 	if note != "":
 		_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 56.0), note, 10, AMBER, HORIZONTAL_ALIGNMENT_CENTER, w)
 	_hints("[D-PAD] SELECT  [A] USE  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] USE  [ESC] BACK")
+
+
+## MESSAGES: texts from the cast (Game.social["texts"]: {from, day, minute, text, read}), newest first. A date that
+## was set (talk.gd DATE) arrives here with its time and place; looking at a text marks it read.
+func _draw_mail() -> void:
+	var p := SCREEN.position + Vector2(0, 28)
+	var w := SCREEN.size.x
+	_mail_glyph(p + Vector2(32, 26), CYAN)
+	_t(HEAD, p + Vector2(60, 34), "MESSAGES", 22, FG)
+	var texts: Array = (Game.social.get("texts", []) as Array).duplicate()
+	texts.reverse()
+	_t(MONO, p + Vector2(0, 32), "%d" % texts.size(), 11, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, w - 18.0)
+	draw_line(p + Vector2(1, 48), p + Vector2(w - 1, 48), LINE2)
+	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), MAGENTA)
+	if texts.is_empty():
+		_t(MONO, p + Vector2(0, 110), "NO MESSAGES", 12, MUTE, HORIZONTAL_ALIGNMENT_CENTER, w)
+		_t(MONO, p + Vector2(0, 130), "PEOPLE TEXT YOU ONCE THEY HAVE YOUR NUMBER", 9, Color(MUTE, 0.8), HORIZONTAL_ALIGNMENT_CENTER, w)
+	mail_pick = clampi(mail_pick, 0, maxi(0, texts.size() - 1))
+	var row_h := 74.0
+	var rows := int((SCREEN.size.y - 28.0 - 60.0 - 50.0) / row_h)
+	var top := clampi(mail_pick - rows + 1, 0, maxi(0, texts.size() - rows))
+	for i in range(top, mini(texts.size(), top + rows)):
+		var t: Dictionary = texts[i]
+		var chosen := i == mail_pick
+		var r := Rect2(p + Vector2(12, 58 + row_h * float(i - top)), Vector2(w - 24.0, row_h - 6.0))
+		if chosen:
+			_module(r, 8.0, CYAN_BG, CYAN, 1.5)
+			t["read"] = true
+		else:
+			_module(r, 8.0, PANEL, LINE2, 1.0)
+		var from := str(Cast.PEOPLE.get(str(t.get("from", "")), {}).get("short", str(t.get("from", "?"))))
+		_t(HEAD, r.position + Vector2(12, 18), from, 13, AMBER if not bool(t.get("read", false)) else FG)
+		var m := int(t.get("minute", 0))
+		_t(MONO, r.position + Vector2(0, 18), "DAY %d  %02d:%02d" % [int(t.get("day", 0)), (m / 60) % 24, m % 60], 9, MUTE,
+			HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+		var lines := _wrap_text(str(t.get("text", "")), 10, r.size.x - 24.0)
+		for j in mini(3, lines.size()):
+			_t(MONO, r.position + Vector2(12, 34 + 13 * j), str(lines[j]), 10, FG if chosen else Color(FG, 0.75))
+	_hints("[D-PAD] SELECT  [B] BACK" if Game.using_pad else "[W/S] SELECT  [ESC] BACK")
+
+
+func _wrap_text(text: String, fs: int, width: float) -> Array:
+	var out: Array = []
+	var cur := ""
+	for word in text.split(" "):
+		var t := word if cur == "" else cur + " " + word
+		if cur != "" and MONO.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+			out.append(cur)
+			cur = word
+		else:
+			cur = t
+	out.append(cur)
+	return out
 
 
 func _draw_bank() -> void:

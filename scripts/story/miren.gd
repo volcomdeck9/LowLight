@@ -28,6 +28,7 @@ const ORIGIN := Vector2(112.5, 106.0)   # local (u, v) of the building's north-w
 const NAME := "LOOPSIDE AUTO"
 const JUNK_PRICE := 800                 # the hour-1 car (story: GAMEPLAY.md "THE CATCH")
 
+const PARTS := 7          # miren_kit.gd tier the junk hatch is drawn into (taken out into `parts_car`)
 const FLOOR := 0.1        # ground floor top
 const SLAB := 4.4         # underside of the first floor
 const UP := 4.6           # Miren's room floor
@@ -50,6 +51,9 @@ var record_on := false
 var platter: MeshInstance3D
 var door_pivot: Node3D
 var door_open := false
+var parts_car: Node3D       # the junk hatch in bay B (its own node: hidden once you have bought it)
+var parts_solid: CollisionShape3D
+var parts_use: StaticBody3D
 var _coffee_at := -9999.0    # Game.minutes of the last cup
 var _nap_at := -9999.0
 
@@ -75,11 +79,21 @@ func build(world) -> void:
 	_yard()
 	var leaf_meshes := [[k.take("door", 6), "door"], [k.take("dark", 6), "dark"]]
 	var plat_meshes := [[k.take("dark", 5), "dark"], [k.take("atlas", 5), "atlas"]]
+	var hatch_meshes := []   # tier PARTS: the junk hatch, drawn into its own node
+	for kk in k.batches.keys():
+		if str(kk).ends_with("#%d" % PARTS):
+			hatch_meshes.append([k.take(str(kk).get_slice("#", 0), PARTS), str(kk).get_slice("#", 0)])
 	mat_sets = k.commit(self, INSIDE_AMBIENT, OUTSIDE_AMBIENT)
 	for m in leaf_meshes:
 		_mover(door_pivot, m[0], m[1])
 	for m in plat_meshes:
 		_mover(platter, m[0], m[1])
+	for m in hatch_meshes:
+		_mover(parts_car, m[0], m[1])
+	for mi in parts_car.get_children():
+		if mi is MeshInstance3D:
+			mi.visibility_range_end = Kit.NEAR_RANGE
+	show_parts_car(not bool((Game.social.get("story", {}) as Dictionary).get("junk_car", false)))
 	_set_record(false, true)
 	_spots()
 
@@ -134,7 +148,7 @@ func map_marks() -> Array:
 
 ## The hour-1 car (GAMEPLAY.md "THE CATCH": the money buys your first junk car from Miren's garage). Charges JUNK_PRICE
 ## and hands over a drivable car on the forecourt (act1.gd `car_bought` -> `spawn_junk_car`: the DREGS, appended to
-## world.cars). The hatch in the bay stays: Miren's parts car (it is batched into the garage's meshes).
+## world.cars). The hatch in bay B is then hidden (`show_parts_car`): the DREGS is that car, now out front.
 ## Returns true when the sale went through.
 func buy_junk_car() -> bool:
 	var story: Dictionary = Game.social.get("story", {})
@@ -145,6 +159,7 @@ func buy_junk_car() -> bool:
 		Game.message.emit("Miren: \"%d, cash. Come back when you've got it.\"" % JUNK_PRICE)
 		return false
 	Game.credits -= JUNK_PRICE
+	show_parts_car(false)
 	Game.message.emit("Miren: \"She's out front. Keys are in her. Don't make me tow you.\"")
 	var act = w.get_node_or_null("Act1")
 	if act != null:
@@ -154,6 +169,16 @@ func buy_junk_car() -> bool:
 		Game.social["story"] = story
 		Game.save_game()
 	return true
+
+
+## The junk hatch in bay B: shown while it is for sale, gone (mesh, collision, use) once it is your DREGS.
+func show_parts_car(shown: bool) -> void:
+	if parts_car != null:
+		parts_car.visible = shown
+	if parts_solid != null:
+		parts_solid.disabled = not shown
+	if parts_use != null:
+		parts_use.collision_layer = 2 if shown else 0
 
 
 func _junk_prompt() -> String:
@@ -691,6 +716,9 @@ func _bay_a() -> void:
 func _bay_b() -> void:
 	var cx := 10.1
 	var cz := 10.6
+	parts_car = Node3D.new()
+	parts_car.name = "PartsCar"
+	add_child(parts_car)
 	var spec := HATCH.duplicate()
 	spec["paint"] = func(seg: int, side: int) -> String:
 		match seg:
@@ -699,16 +727,17 @@ func _bay_b() -> void:
 			2: return "p_primer" if side < 0 else "p_blue"
 			3: return "p_primer" if side == 0 else "p_blue"
 		return "p_blue"
-	k.car(spec, Vector3(cx, FLOOR, cz), 0.0)
+	k.car(spec, Vector3(cx, FLOOR, cz), 0.0, 0.0, PARTS)
 	# rust on the sills and the wheel lip, gaffer tape on a lamp, the price card on the dash
 	for side in [-1.0, 1.0]:
-		k.panel("rust", Vector3(cx + side * 0.834, FLOOR + 0.42, cz - 0.9), Vector3(side, 0, 0), 0.6, 0.14)
-		k.panel("rust", Vector3(cx + side * 0.834, FLOOR + 0.5, cz + 1.55), Vector3(side, 0, 0), 0.25, 0.12)
-	k.panel("sheet", Vector3(cx + 0.57, FLOOR + 0.56, cz + 1.908), Vector3(0, 0, 1), 0.3, 0.05, Rect2(0, 0, 1, 1), Kit.NEAR, Vector3(0.3, 1, 0).normalized())
-	k.panel("atlas", Vector3(cx - 0.3, FLOOR + 0.99, cz + 0.88), Vector3(0, 0.5, 1).normalized(), 0.34, 0.3, Kit.cell(Kit.C_PRICE))
+		k.panel("rust", Vector3(cx + side * 0.834, FLOOR + 0.42, cz - 0.9), Vector3(side, 0, 0), 0.6, 0.14, Rect2(0, 0, 1, 1), PARTS)
+		k.panel("rust", Vector3(cx + side * 0.834, FLOOR + 0.5, cz + 1.55), Vector3(side, 0, 0), 0.25, 0.12, Rect2(0, 0, 1, 1), PARTS)
+	k.panel("sheet", Vector3(cx + 0.57, FLOOR + 0.56, cz + 1.908), Vector3(0, 0, 1), 0.3, 0.05, Rect2(0, 0, 1, 1), PARTS, Vector3(0.3, 1, 0).normalized())
+	k.panel("atlas", Vector3(cx - 0.3, FLOOR + 0.99, cz + 0.88), Vector3(0, 0.5, 1).normalized(), 0.34, 0.3, Kit.cell(Kit.C_PRICE), PARTS)
 	k.panel("stain", Vector3(cx, FLOOR + 0.004, cz + 0.9), Vector3.UP, 1.2, 1.0, Rect2(0, 0, 1, 1), Kit.NEAR, Vector3(0, 0, -1))
 	_solid(Vector3(cx, FLOOR + 0.75, cz), Vector3(1.7, 1.4, 3.8))
-	_use(Vector3(cx, FLOOR + 0.8, cz), Vector3(1.9, 1.6, 3.95), _junk_prompt, _junk_use)
+	parts_solid = solid_body.get_child(solid_body.get_child_count() - 1)
+	parts_use = _use(Vector3(cx, FLOOR + 0.8, cz), Vector3(1.9, 1.6, 3.95), _junk_prompt, _junk_use)
 	# the dyno: a plate frame with two rollers let into the floor, its screen cart, a big fan, the exhaust hose
 	var dz := 4.6
 	k.box("steel", Vector3(cx, FLOOR + 0.01, dz), Vector3(3.2, 0.02, 1.4))
@@ -1288,5 +1317,5 @@ func _yard() -> void:
 # --- spots ------------------------------------------------------------------------------------------
 
 func _spots() -> void:
-	spots["miren_garage"] = _spot(Vector3(3.9, FLOOR, 12.8), Vector3(0, 0, -1))   # Miren at the tail of the racer on the lift, out from under it, facing it
+	spots["miren_garage"] = _spot(Vector3(3.9, FLOOR, 12.8), Vector3(0, 0, 1))   # Miren at the tail of the racer on the lift, out from under it, turned to the bay door (whoever walks in meets her face on)
 	spots["junk_car"] = _spot(Vector3(11.45, FLOOR, 10.9), Vector3(-1, 0, 0))     # beside the junk car's driver door

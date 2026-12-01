@@ -7,7 +7,9 @@ extends Node3D
 ## frame (plan.gd `kiln_world`) the nearest clear floor is searched (`_find`: a ray for the floor, a capsule for room,
 ## off the carriageway), so a moved stall never strands anyone. People sharing a place get separate spots.
 ## Moving between places: when the round moves someone, they are moved only while the player is at least NEAR from
-## both spots (so nobody pops in or out in front of him). They do not yet walk the way there (rough edge).
+## both spots (so nobody pops in or out in front of him). Story pins (act1.gd) move them as soon as neither the old nor
+## the new spot is in the camera's view (`_seen`), so a beat is never held up long and nobody pops in on screen. They do
+## not yet walk the way there (rough edge).
 ## Reads the built world and changes nothing in it; no RNG draws (looks are fixed, poses start at a hashed time).
 ## `LOWLIGHT_CAST=off` leaves them out; `LOWLIGHT_CAST_LIST=1` prints where each place resolved; `LOWLIGHT_CAST_HOUR=h`
 ## pins the clock hour the cast follows (pictures). The phone's MAP lists people you know (`marks`).
@@ -19,6 +21,7 @@ const Npc := preload("res://scripts/npc.gd")
 
 const NEAR := 70.0          # m: nobody is moved while the player is this close to where they are or where they go
 const TICK := 1.0           # s between checks of the clock
+const SEEN_RANGE := 120.0   # m: a story pin waits while either end of the move is this close and in the camera's view
 const HIDDEN := ["sleep", "run"]
 const SPACING := 1.1        # m between two people's spots at one place
 const PERSON_R := 0.35
@@ -65,6 +68,8 @@ var _clock := 0.0
 var _hour_pin := -1.0
 ## Story pins (act1.gd): id -> [place, activity] that wins over the round, moved at once (a story beat needs them).
 var pins := {}
+## Date pins (talk.gd `_pin_dates`): the same, for a date's window; story pins win.
+var date_pins := {}
 ## talk.gd's ring: called with the person's id when the player uses them.
 var talk_to: Callable
 
@@ -117,17 +122,23 @@ func _tick(force: bool) -> void:
 	var h := hour()
 	var from := _player_pos()
 	for id in Cast.PEOPLE:
-		var want: Array = pins[id] if pins.has(id) else Cast.where_at(id, h)
+		var pinned: bool = pins.has(id) or date_pins.has(id)
+		var want: Array = pins[id] if pins.has(id) else (date_pins[id] if date_pins.has(id) else Cast.where_at(id, h))
 		var place: String = want[0]
 		var act: String = want[1]
 		var cur: Dictionary = on.get(id, {})
 		if not cur.is_empty() and cur["place"] == place and cur["act"] == act:
 			continue
 		var spot := _spot(id, place)
-		if not force and not cur.is_empty() and not pins.has(id):
+		if not force and not cur.is_empty():
 			var old: Vector3 = cur["pos"]
 			var new_pos: Vector3 = spot["pos"] if not spot.is_empty() else old
-			if _flat(from, old) < NEAR or _flat(from, new_pos) < NEAR:
+			if pinned:
+				# a story pin moves them as soon as neither end is in the camera's view (never a pop in front of him)
+				var shown: bool = (cur["npc"] as Node3D).visible
+				if (shown and _seen(old)) or _seen(new_pos):
+					continue
+			elif _flat(from, old) < NEAR or _flat(from, new_pos) < NEAR:
 				continue
 		_put(id, place, act, spot)
 
@@ -386,6 +397,19 @@ func marks() -> Array:
 func _player_pos() -> Vector3:
 	var pl = w.get("player")
 	return (pl as Node3D).global_position if pl != null else Vector3(1e9, 0, 1e9)
+
+
+## True if a person standing at `p` could be on screen now: within SEEN_RANGE of the camera and inside its view.
+func _seen(p: Vector3) -> bool:
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return _flat(_player_pos(), p) < NEAR
+	if cam.global_position.distance_to(p) > SEEN_RANGE:
+		return false
+	for y in [0.2, 1.0, 1.8]:
+		if cam.is_position_in_frustum(p + Vector3(0, y, 0)):
+			return true
+	return cam.global_position.distance_to(p) < 4.0   # right beside the camera: counts as seen
 
 
 func _flat(a: Vector3, b: Vector3) -> float:

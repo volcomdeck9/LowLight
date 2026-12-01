@@ -149,7 +149,7 @@ const PEOPLE := {
 		"home": "roan_boat",
 		"round": [[12, 18, "roan_boat", "mend"], [18, 22, "east_quay", "hang"], [22, 4, "roan_boat", "run"],
 			[4, 12, "roan_boat", "sleep"]],
-		"likes": ["booze", "music", "tools"], "hates": ["coffee"],
+		"likes": ["booze", "music", "tools", "fish"], "hates": ["coffee"],
 		"traits": {"jealousy": 0.3, "nerve": 0.6, "romance": true, "hire": "crew", "skills": {"sea": 4, "talk": 2},
 			"lies_cost": 2.0},
 		"links": {"tally": "boss", "miren": "friend", "pike": "rival"},

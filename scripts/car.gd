@@ -307,7 +307,10 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	_skin_faces = skin_mesh.get_faces()
 	# The nose's end face in the body colour (1 Dec 2026: it was black trim, which read as a ragged bolted-on
 	# bumper on the contoured noses); the facet craft keep their dark nose.
-	_cap(grid[0], Vector3(0, 0, 1), mats["trim"] if facet else mats["paint"])
+	if contoured:
+		_round_cap(grid[0], Vector3(0, 0, 1), mats["paint"])   # shaded as a roll into the smooth skin, no hard seam
+	else:
+		_cap(grid[0], Vector3(0, 0, 1), mats["trim"] if facet else mats["paint"])
 	_cap(grid[grid.size() - 1], Vector3(0, 0, -1), tail_panel)
 
 	# Greenhouse: faceted glass, black frames, a body-colour roof where it runs flat.
@@ -650,6 +653,72 @@ func _cap(ring: PackedVector3Array, facing: Vector3, material: ShaderMaterial) -
 			st.set_normal(facing)
 			st.set_uv(Vector2((ring[v].x - lo.x) / (hi.x - lo.x), 1.0 - (ring[v].y - lo.y) / (hi.y - lo.y)))
 			st.add_vertex(ring[v])
+	_add_mesh(st, material)
+
+
+## A contoured nose's end face (1 Dec 2026: the flat cap met the smooth skin at a hard edge and showed faint steps):
+## the same flat polygon, but laid as rings shrinking to its centre (CAP_RINGS shares of the way in) whose normals
+## turn from the skin's outward lean at the rim to straight ahead in the middle, so the shading rolls over the edge.
+## Flat in space, so the lamps let into the face (`_nose_lamps`) stay where they were.
+const CAP_RINGS := [1.0, 0.93, 0.82, 0.62, 0.0]
+const CAP_LEAN := [0.55, 1.1, 1.8, 3.2, 1.0]   # how far ahead (against the outward pull) each ring's normal leans
+
+
+func _round_cap(ring: PackedVector3Array, facing: Vector3, material: ShaderMaterial) -> void:
+	var kept := PackedVector3Array()
+	for v in ring:
+		if kept.is_empty() or kept[kept.size() - 1].distance_squared_to(v) > 1e-10:
+			kept.append(v)
+	if kept.size() > 2 and kept[0].distance_squared_to(kept[kept.size() - 1]) < 1e-10:
+		kept.remove_at(kept.size() - 1)
+	if kept.size() < 3:
+		return
+	var c := Vector3.ZERO
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for v in kept:
+		c += v
+		lo = lo.min(Vector2(v.x, v.y))
+		hi = hi.max(Vector2(v.x, v.y))
+	c /= float(kept.size())
+	var span := hi - lo
+	if span.x < 1e-4 or span.y < 1e-4:
+		return
+	var rings: Array = []
+	var norms: Array = []
+	for k in CAP_RINGS.size():
+		var sh: float = CAP_RINGS[k]
+		var pts := PackedVector3Array()
+		var ns := PackedVector3Array()
+		for v in kept:
+			var p: Vector3 = c + (v - c) * sh
+			p.z = v.z
+			pts.append(p)
+			var out := Vector3(v.x - c.x, (v.y - c.y) * (span.x / span.y), 0.0).normalized()
+			ns.append(facing if sh == 0.0 else (out + facing * float(CAP_LEAN[k])).normalized())
+		rings.append(pts)
+		norms.append(ns)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := kept.size()
+	var uv := func(p: Vector3) -> Vector2: return Vector2((p.x - lo.x) / span.x, 1.0 - (p.y - lo.y) / span.y)
+	for k in rings.size() - 1:
+		for j in n:
+			var jn := (j + 1) % n
+			var quad := [[k, j], [k + 1, j], [k + 1, jn], [k, j], [k + 1, jn], [k, jn]]
+			for t in [quad.slice(0, 3), quad.slice(3, 6)]:
+				var a: Vector3 = rings[t[0][0]][t[0][1]]
+				var b: Vector3 = rings[t[1][0]][t[1][1]]
+				var d: Vector3 = rings[t[2][0]][t[2][1]]
+				var fn := (b - a).cross(d - a)
+				if fn.length_squared() < 1e-14:
+					continue
+				var order := [0, 1, 2] if fn.dot(facing) < 0.0 else [0, 2, 1]
+				for o in order:
+					var e: Array = t[o]
+					st.set_normal(norms[e[0]][e[1]])
+					st.set_uv(uv.call(rings[e[0]][e[1]]))
+					st.add_vertex(rings[e[0]][e[1]])
 	_add_mesh(st, material)
 
 

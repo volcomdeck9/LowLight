@@ -3,7 +3,7 @@ extends SceneTree
 ##   OUT=/tmp/cars.png CARS=all VIEW=3q xvfb-run -a godot --path . --rendering-driver opengl3 -s tools/showroom.gd
 ## CARS: "all", or indices / names separated by commas ("0,10", "VESPER GT,HALCYON").
 ## VIEW: 3q (front three-quarter, default), rear (rear three-quarter), side, front, top, nose (close on the nose), wheel (close on the
-## front wheel). Several views: "3q,rear". One tile per vehicle and view, laid out in a contact sheet.
+## front wheel), seat (the driver's eye, as LOWLIGHT_VIEW=cabin), seatl / seatr (the same turned 60 degrees left / right). Several views: "3q,rear". One tile per vehicle and view, laid out in a contact sheet.
 ## TILE="480,300" sets a tile's size. STATS=1 prints each vehicle's triangle count and build time.
 ## A stand-in world gives car.gd the mat()/box()/face_uv() it needs and lights the vehicle with three
 ## lamps (key, fill, rim) through the shader's per-vertex light list, as the street lamps would.
@@ -166,6 +166,16 @@ func _show(index: int, view: String) -> void:
 			reach = 2.4
 	cam.position = look + dir.normalized() * reach
 	cam.look_at(look, Vector3.UP)
+	if view.begins_with("seat") and car.cockpit_cam != null:   # seat: the driver's eye; seatl / seatr turned 60 degrees
+		cam.global_transform = car.cockpit_cam.global_transform
+		if view == "seatl":
+			cam.rotate_y(deg_to_rad(60.0))
+		elif view == "seatr":
+			cam.rotate_y(deg_to_rad(-60.0))
+		cam.fov = car.cockpit_cam.fov
+		cam.near = 0.05
+	else:
+		cam.fov = 40.0
 	# Three lamps (key, fill, rim) through the shader's light list.
 	var lights := [
 		[centre + Vector3(4.0, 4.5, 4.0), Vector3(1.0, 0.92, 0.85) * 1.6],
