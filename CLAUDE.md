@@ -89,7 +89,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   1.5 -> 3 m) and to FACE on a boulevard; `fit` maps the old lot onto it linearly per axis. About one block in
   LOT_ONE_IN (by `island._cell_hash`; none beside a boulevard) is an `open_lots` block: island.gd builds its buildings
   into scratch (`_discard`) and `build` draws a Tokyo pocket park (`_park`: low wall, lawns round a paved cross, trees,
-  benches, short lamps, and a swing frame, a public toilet or a small shrine) or a coin car park (`_coin_parking`:
+  benches, short lamps, hedges and shrubs on the lawns (`_hedges`), and a swing frame, a public toilet or a small shrine) or a coin car park (`_coin_parking`:
   asphalt, bays with lock plates and wheel stops, parked cars, a lit P sign and pay machine, floodlights; docks are
   always car parks).
 - `scripts/facade_kit.gd` - (1 Dec 2026) real shapes on the street faces of every ordinary block's buildings (the

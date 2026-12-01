@@ -508,6 +508,7 @@ func _park(cell: Vector2i) -> void:
 				continue
 			var tq := c + q + Vector3(qx * 0.6, 0.12, qz * 0.6)
 			_tree_at(tq, 1.1)
+			_hedges(c + q + Vector3(0, 0.18, 0), qx, qz, h)
 	# Benches along the cross, facing the middle, and four short lamps at the lawn corners.
 	for k in 4:
 		var d: Vector3 = [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)][k]
@@ -522,6 +523,23 @@ func _park(cell: Vector2i) -> void:
 			Props.cyl(self, "bv_pole", foot, 0.06, 3.6, 6, MIDT, 0.0, 3.6, "bv_pole")
 			isl._box("lamp", foot + Vector3(0, 3.7, 0), Vector3(0.36, 0.22, 0.36), 0.0)
 			isl._light(foot + Vector3(0, 3.4, 0), Color(1.0, 0.82, 0.56), 0.6)
+
+
+## Shrubs on a park lawn (its middle at `at`, top surface height): a hedge of clumps along the two edges by the wall,
+## and two loose shrubs toward the paved cross, so the lawn is planted, not a green slab. Sizes from hashes.
+func _hedges(at: Vector3, qx: float, qz: float, h: int) -> void:
+	for k in 11:
+		var t := -2.6 + 0.52 * float(k)
+		var hk := absi(hash(Vector3i(roundi(at.x * 4.0), k, roundi(at.z * 4.0))))
+		var r := 0.42 + float(hk % 5) * 0.04
+		_clump(at + Vector3(qx * 2.55, r * 0.75, t), r, hk)
+		if absf(t - qz * 2.55) > 0.5:
+			_clump(at + Vector3(t, r * 0.75, qz * 2.55), r, hk + 31)
+	for k in 2:
+		var hk := absi(hash(Vector3i(roundi(at.x * 4.0), 20 + k, roundi(at.z * 4.0)))) + h
+		var o := Vector3(-qx * (1.3 + 0.9 * float(k)), 0.0, -qz * (2.2 - 1.2 * float(k)))
+		var r := 0.5 + float(hk % 4) * 0.06
+		_clump(at + o + Vector3(0, r * 0.7, 0), r, hk)
 
 
 ## A tree on any foot (the street tree's shape, scaled).
