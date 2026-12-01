@@ -441,6 +441,15 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   it). No pylons and no roads.gd lamps (they would stand on or poke into the turns); barrier gaps where a deck end
   meets a street (and along the first 8 m of a Skyline helix's foot, which lies on the Midline). Least gap between
   turns 6.45 m (headroom 5.65 with roads.gd's 0.8 m slab).
+- `scripts/story/west_shore.gd` - the start: Kiln's natural west shore round local (u -290, v 8), in its own frame (x along
+  the shore, z to sea; `coast_z`). Nell Harrow's shack on blocks and stilts (cot, stove and pot (eat 4 cr), mending bench
+  and stool (sit), shelves, radio (on/off), chalk board, hurricane lamp, a plank door that swings), the squat lean-to
+  (mattress: Game.sleep with lie_down; camp stove 2 cr, stash, jacket, Nell's note, bulb), the shore nets (racks,
+  skiff, gutting table, catch crates, brazier and its seat, sodium pole) and a rickety jetty (sit at the end, notice).
+  `nets_action` (Callable) is the nets' hook for fishing. kiln.gd leaves out its coast wall and boulders inside KEEP;
+  the site's own invisible wall stands a metre out, open onto the jetty. `covers` = the two rooms. Spots: nell_shack,
+  squat, squat_bed (NEW GAME wakes here), shore_nets, jetty_end, nell_cot, nell_stove, nell_door, brazier,
+  gutting_table, boat. Checks: /home/claude/stests_west_shore/use.gd, multi.sh (pictures).
 - `scripts/story/pike.gd` (+ `pike_kit.gd`: bevelled-box/plate/cylinder batches and the small painted textures) - Sgt.
   Pike's flat: a street door covering one shopfront bay of the Midline building on block (-3, 0)'s north face (local
   about (-110.6, 9.5), found from kiln_deck_build.gd's bay rule), teleporting to the one-bedroom at interior slot 6 (own

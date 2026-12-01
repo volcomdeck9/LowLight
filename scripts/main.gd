@@ -183,7 +183,7 @@ func _ready() -> void:
 			bed = world.story.spot("squat")
 		if bed is Vector4:
 			player.position = Vector3(bed.x, bed.y + 0.05, bed.z)
-			player.rotation.y = bed.w
+			player.rotation.y = bed.w + PI   # a spot's heading is the way faced; the player's body looks down -Z
 	view.add_child(player)
 	world.player = player
 	player.add_body(world)

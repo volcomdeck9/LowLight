@@ -25,6 +25,7 @@ const Tex := preload("res://scripts/textures.gd")
 const FTex := preload("res://scripts/expansion/flats_tex.gd")
 const Props := preload("res://scripts/expansion/flats_props.gd")
 const Ground := preload("res://scripts/expansion/kiln_ground.gd")
+const Sites := preload("res://scripts/story/sites.gd")
 
 const SEED := 41723
 const AREA := 120.0          # batches and collision bodies per AREA square (local frame)
@@ -765,6 +766,7 @@ func _coast() -> void:
 			out = -out
 		var kind := coast_kind(mid2)
 		var gap := portal_gap(mid2)
+		var kept := not Sites.keep_clear(Rect2(mid2 - Vector2.ONE, Vector2(2.0, 2.0)))   # a story site's own shore
 		var A := W(a.x, a.y)
 		var B := W(b.x, b.y)
 		var o3 := dir3(out)
@@ -777,7 +779,7 @@ func _coast() -> void:
 			var ob := B + o3 * 4.5
 			_quad(st, [A, B, ob + foot, oa + foot], [Vector2(0, 0), Vector2(l, 0), Vector2(l, 1.6), Vector2(0, 1.6)], o3 + Vector3(0, 1.6, 0))
 			_count(FAR, 2)
-			if k % 3 == 0:
+			if k % 3 == 0 and not kept:
 				var r := Props._own(a)
 				var s := Vector3(r.randf_range(1.0, 2.4), r.randf_range(0.7, 1.5), r.randf_range(1.0, 2.0))
 				var axes := Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.RIGHT, r.randf_range(-0.3, 0.3))
@@ -802,7 +804,7 @@ func _coast() -> void:
 			elif k % 3 == 0:
 				# A fitting every 9 m; one in three a small sodium lamp, the rest dark (30 Nov).
 				Props.box(self, "lamp" if k % 9 == 0 else "metal", (A + B) / 2.0 + Vector3(0.0, top + 0.04, 0.0) - o3 * WALL_T / 2.0, Vector3(0.25, 0.08, 0.25), 0.0, MID, false, 0.0)
-		if gap:
+		if gap or kept:
 			continue
 		var axes2 := Basis(dir3(t), Vector3.UP, dir3(t).cross(Vector3.UP))
 		solid((A + B) / 2.0 - o3 * WALL_T / 2.0 + Vector3(0.0, 2.0, 0.0), axes2, Vector3(a.distance_to(b) + 0.4, 6.0, WALL_T))
