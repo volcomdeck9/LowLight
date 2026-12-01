@@ -19,6 +19,7 @@ const Vfx := preload("res://scripts/vfx.gd")
 const CigMachines := preload("res://scripts/cig_machines.gd")
 const Combat := preload("res://scripts/combat.gd")
 const Foot := preload("res://scripts/foot.gd")
+const Fishing := preload("res://scripts/fishing.gd")
 const Strays := preload("res://scripts/strays.gd")
 const Lighting := preload("res://scripts/lighting.gd")
 
@@ -81,6 +82,7 @@ var cig_machines := CigMachines.new()   # where cigarettes are bought (cig_machi
 var vfx: Node3D             # visual effects (vfx.gd); null with LOWLIGHT_VFX=off
 var combat: Node3D          # air combat: weapons, hostile machines, the combat contract (combat.gd)
 var foot: Node3D            # guns carried on foot (foot.gd)
+var fishing: Node3D         # fishing: the mode, the tackle kiosks, hotspots (fishing.gd)
 var strays: Node3D          # street-level machines to shoot and the pest-control contract (strays.gd)
 var stall_pos := Vector3.ZERO
 
@@ -148,6 +150,9 @@ func _ready() -> void:
 	if NPCS_ENABLED:
 		_spawn_npcs()
 	cig_machines.place.call_deferred(self)   # once the city's collision is in the physics space
+	fishing = Fishing.new()                  # after the world is built; draws nothing from its random numbers
+	add_child(fishing)
+	fishing.setup(self)
 	_push_lights()
 	# The grit pass's lighting: per-pixel lights, derived normal maps, grain, grime (reads the built world).
 	lighting = Lighting.new()
