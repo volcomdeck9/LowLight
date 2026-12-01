@@ -3,6 +3,8 @@ extends Node
 
 signal message(text: String)
 signal slept(passed_out: bool)
+## REPRINT (GAMEPLAY.md): the player died; main.gd moves him to the clinic's printer (story site "reprint_wake").
+signal reprinted(cause: String, lost: int)
 
 const SAVE_PATH := "user://save.json"
 const Cast := preload("res://scripts/cast.gd")
@@ -27,10 +29,17 @@ const EXHAUST_GRACE := 45.0                   # game minutes on an empty energy 
 ## The bank (GAMEPLAY.md: a wallet and bank split). `credits` is the wallet: cash on hand, what every shop takes and
 ## what a reprint loses. `bank` is safe. Moving money from the phone costs BANK_FEE (at least 1 cr) either way.
 const BANK_FEE := 0.02
+## Death is REPRINT: your chip is printed into a new body at Ferro's clinic. You lose the wallet and any cargo, the job
+## fails, and the body costs REPRINT_FEE (bank first, then debt, never so far that it alone evicts you).
+## `health` is the body on foot (0..100): falls hurt it (player.gd), it heals HEAL_RATE a game minute.
+const REPRINT_FEE := 150
+const HEAL_RATE := 0.4
 
 var credits := 60
 var bank := 0
 var debt := 0
+var health := 100.0
+var reprints := 0
 var _exhausted := 0.0   # game minutes spent on an empty energy bar (not saved: sleeping clears it)
 var _warned_tired := false
 var day := 1
@@ -81,7 +90,7 @@ var music_on := true   # the music on/off switch (M, holding Back, or SETTINGS);
 ## never run out or jam), `boost` (the JET boost tank stays full), `armour` (the player's
 ## aircraft take no damage), `needs` (hunger and energy stand still).
 ## `perf` shows the performance readout (main.gd: frame rate, 1% low, frame time, draw calls, triangles, place).
-const CHEAT_DEFAULTS := {"ammo": false, "boost": false, "armour": false, "needs": false, "perf": false}
+const CHEAT_DEFAULTS := {"ammo": false, "boost": false, "armour": false, "needs": false, "perf": false, "body": false}
 var cheats := CHEAT_DEFAULTS.duplicate()
 # Guns carried on foot (foot.gd): the ids owned (keys of foot.gd's GUNS) and the one in hand
 # ("" for none). They only ever hit machines (strays.gd), never the city, traffic or people.
@@ -267,6 +276,8 @@ func _process(delta: float) -> void:
 		parcel_clock = maxf(0.0, parcel_clock - delta)
 		if parcel_clock == 0.0:
 			message.emit("Express window missed. Standard fee only.")
+	if health < 100.0:
+		health = minf(100.0, health + mins * HEAL_RATE)
 	if energy <= 15.0 and not _warned_tired:
 		_warned_tired = true
 		message.emit("You're fading. Find a bed.")
@@ -455,6 +466,8 @@ func sleep(passed_out := false) -> void:
 func reset_game() -> void:
 	credits = 60
 	bank = 0
+	health = 100.0
+	reprints = 0
 	debt = 0
 	day = 1
 	minutes = WAKE_MINUTE
@@ -562,6 +575,44 @@ func charge(fee: int) -> void:
 	debt = maxi(debt, mini(debt + fee - paid, EVICT_DEBT - 1))
 
 
+# --- the body and the reprint ---------------------------------------------------------------
+
+## Damage to the body on foot. At 0: reprint.
+func hurt(amount: float, cause: String) -> void:
+	if amount <= 0.0 or cheats.get("body", false):
+		return
+	health -= amount
+	if health <= 0.0:
+		reprint(cause)
+
+
+func reprint(cause: String) -> void:
+	var lost := credits
+	credits = 0
+	if has_parcel:
+		has_parcel = false
+		parcel_pay = 0
+		parcel_bonus = 0
+		parcel_clock = 0.0
+	if sortie >= 0:
+		sortie = -1
+		sortie_pay = 0
+	if pest >= 0:
+		pest = -1
+		pest_pay = 0
+		pest_down = 0
+	var short := pay_bill(REPRINT_FEE)
+	debt = maxi(debt, mini(debt + short, EVICT_DEBT - 1))
+	health = 100.0
+	energy = maxf(energy, 40.0)
+	reprints += 1
+	minutes += 120.0   # printing a body takes a couple of hours
+	reprinted.emit(cause, lost)
+	var why: String = {"fall": "The fall killed you.", "drown": "You drowned."}.get(cause, "You died.")
+	message.emit("%s Reprinted at Ferro's clinic. Lost %d cr on you. New body -%d cr" % [why, lost, REPRINT_FEE])
+	save_game()
+
+
 # --- the bank -----------------------------------------------------------------------------
 
 ## The phone's fee for moving `amount` between wallet and bank.
@@ -617,7 +668,7 @@ func toggle_music() -> void:
 
 func save_game() -> void:
 	var data := {
-		"credits": credits, "bank": bank, "debt": debt, "day": day, "minutes": minutes,
+		"credits": credits, "bank": bank, "health": health, "reprints": reprints, "debt": debt, "day": day, "minutes": minutes,
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
@@ -641,7 +692,9 @@ func load_game() -> void:
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	credits = int(data.get("credits", credits))
-	bank = maxi(0, int(data.get("bank", 0)))   # saves from before the bank have none
+	bank = maxi(0, int(data.get("bank", 0)))
+	health = clampf(float(data.get("health", 100.0)), 1.0, 100.0)
+	reprints = int(data.get("reprints", 0))   # saves from before the bank have none
 	debt = int(data.get("debt", debt))
 	day = int(data.get("day", day))
 	minutes = float(data.get("minutes", minutes))

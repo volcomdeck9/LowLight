@@ -68,7 +68,7 @@ const CHEATS := [
 	["jobs", "UNLOCK ALL JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"], ["guns", "ALL GUNS", "do"],
 	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
-	["perf", "PERF READOUT", "switch"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"]]
+	["perf", "PERF READOUT", "switch"], ["body", "UNKILLABLE ON FOOT", "switch"], ["die", "DIE (TEST REPRINT)", "do"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"]]
 ## The BANK app's rows: [id, label]. Amounts are wallet <-> bank, fee on the phone (Game.BANK_FEE).
 const BANK_ROWS := [["dep_all", "DEPOSIT ALL"], ["dep100", "DEPOSIT 100"], ["wd100", "WITHDRAW 100"],
 	["wd500", "WITHDRAW 500"], ["debt", "PAY DEBT FROM BANK"]]
@@ -405,6 +405,9 @@ func _cheat(id: String, kind: String) -> void:
 				Game.hunger = 100.0
 				Game.energy = 100.0
 			"rank": Game.deliveries += 5
+			"die":
+				close()
+				Game.reprint("test")
 			"jobs":   # every air-combat tier and every pest-control site
 				if combat != null:
 					for e in combat.ENCOUNTERS:

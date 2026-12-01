@@ -194,6 +194,7 @@ func _ready() -> void:
 	phone.sky = sky_material
 	phone.player = player
 	Game.message.connect(_show_toast)
+	Game.reprinted.connect(_on_reprinted)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_show_toast("Home. The door leads to the street; work is at the amber terminal.")
 	_apply_debug_camera()
@@ -487,7 +488,7 @@ func _process(delta: float) -> void:
 	var lines := [
 		"DAY %d   %s" % [Game.day, Game.clock_text()],
 		"CR %d" % Game.credits + ("   BANK %d" % Game.bank if Game.bank > 0 else "") + ("   DEBT %d" % Game.debt if Game.debt > 0 else ""),
-		"FOOD %d   ENERGY %d" % [int(Game.hunger), int(Game.energy)],
+		"FOOD %d   ENERGY %d" % [int(Game.hunger), int(Game.energy)] + ("   HEALTH %d" % int(Game.health) if Game.health < 99.5 else ""),
 	]
 	var hint: String = world.delivery_hint(player)
 	if hint != "":
@@ -776,3 +777,28 @@ func _debug_screenshot() -> void:
 	if done:
 		get_viewport().get_texture().get_image().save_png(path)
 		get_tree().quit()
+
+
+## Death: the player wakes at the clinic's printer (story/clinic.gd's "reprint_wake"; the penthouse if that site is not
+## built), out of any vehicle, after a fade from black.
+func _on_reprinted(_cause: String, _lost: int) -> void:
+	if player.vehicle != null:
+		player.exit_vehicle()
+	var at = world.story.spot("reprint_wake") if world.story != null else null
+	if at is Vector4:
+		player.global_position = Vector3(at.x, at.y + 0.05, at.z)
+		player.rotation.y = at.w
+	else:
+		player.global_position = world.spawn_point
+		player.rotation.y = world.spawn_yaw
+	player.velocity = Vector3.ZERO
+	player.reset_physics_interpolation()
+	var black := ColorRect.new()
+	black.color = Color(0, 0, 0, 1)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(black)
+	var tw := create_tween()
+	tw.tween_interval(0.6)
+	tw.tween_property(black, "color:a", 0.0, 2.2)
+	tw.tween_callback(black.queue_free)

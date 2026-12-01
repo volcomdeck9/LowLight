@@ -46,6 +46,7 @@ const TURN_FROM := deg_to_rad(100.0)   # setting off this far round from facing 
 const TURN_TIME := 0.45
 const FIDGETS := ["idle_look", "idle_stretch", "idle_chill"]
 const HARD_FALL := 11.0      # m/s down at landing (about a 3.4 m drop) that buckles the knees
+const LETHAL_FALL := 22.0    # m/s down at landing (about a 25 m drop): the body is done; harder falls in between hurt
 const SMOKE_TIME := 45.0     # seconds one cigarette lasts
 var act := ""                # the gesture playing now
 var act_left := 0.0
@@ -198,8 +199,10 @@ func _physics_process(delta: float) -> void:
 	if airborne:
 		fall = -velocity.y
 	move_and_slide()
-	if airborne and is_on_floor() and fall > HARD_FALL and act == "":
-		perform("hard_landing", Callable(), true)
+	if airborne and is_on_floor() and fall > HARD_FALL:
+		Game.hurt(100.0 * pow((fall - HARD_FALL) / (LETHAL_FALL - HARD_FALL), 1.5), "fall")
+		if act == "" and Game.health > 0.0:
+			perform("hard_landing", Callable(), true)
 
 	var moving := dir.length() > 0.0
 	if is_on_floor() and moving:
