@@ -71,11 +71,40 @@ func person(rng: RandomNumberGenerator, sex := "") -> Dictionary:
 	while near < mini(FACE_CHOICE, faces.size()) and _tone_gap(faces[near]["tone"], tone) <= _tone_gap(faces[0]["tone"], tone) + FACE_SLACK:
 		near += 1
 	var face: Dictionary = faces[rng.randi() % near]
+	return _assemble(body_id, outfit, head_path, face, false)
 
+
+## One particular person (the cast, cast.gd `look`): {body, outfit, head (head file id, e.g. "f_head3"), face (face file
+## id, e.g. "f_19")}. Their materials are their own (`own`), not shared with the street people wearing the same outfit,
+## so cast_sim.gd can light them from wherever they stand. Returns {} if a part is missing from the catalogue.
+func person_look(look: Dictionary) -> Dictionary:
+	var body_id := str(look.get("body", ""))
+	if not cat.has("bodies") or not cat["bodies"].has(body_id):
+		return {}
+	var b: Dictionary = cat["bodies"][body_id]
+	var outfit := str(look.get("outfit", ""))
+	if not (b["outfits"] as Array).has(outfit):
+		return {}
+	var head_path := ""
+	for h in cat["heads"][b["sex"]]:
+		if str(h).get_file().get_basename() == str(look.get("head", "")):
+			head_path = h
+	var face := {}
+	for f in cat["faces"][b["sex"]]:
+		if str(f["path"]).get_file().get_basename() == str(look.get("face", "")):
+			face = f
+	if head_path == "" or face.is_empty():
+		return {}
+	return _assemble(body_id, outfit, head_path, face, true)
+
+
+func _assemble(body_id: String, outfit: String, head_path: String, face: Dictionary, own: bool) -> Dictionary:
+	var b: Dictionary = cat["bodies"][body_id]
+	var tone: Color = cat["outfits"][outfit]["tone"]
 	var model: Node3D = _scene(b["scene"]).instantiate()
 	var skel: Skeleton3D = model.get_node("Skeleton3D")
 	var mi: MeshInstance3D = skel.get_node("body")
-	mi.material_override = _body_mat(outfit)
+	mi.material_override = _character(world.mat(_tex(cat["outfits"][outfit]["path"]))) if own else _body_mat(outfit)
 	var attach := BoneAttachment3D.new()
 	attach.bone_name = b["head_bone"]
 	skel.add_child(attach)

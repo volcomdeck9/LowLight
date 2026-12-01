@@ -373,6 +373,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   footprint: off carriageway and pavement, inside the coast, out of the deck's footprint (outer) or under SUMP_TOP
   (Sump), clear of columns, helix blocks, `roads.pylon_spots()`, lamp feet and decks lower than the structure. Each
   structure's details come from an RNG seeded from its position; the layout's numbers are drawn whether it is built.
+  `garages` records every garage built ([face centre, front], local; no RNG): the cast's workplaces.
   Not done: groundfloor.gd does not dress Kiln (its own bays instead), no canal. `people` records the Sump's bay
   fronts and the braziers for kiln_crowd.gd (records only).
 - `scripts/expansion/kiln_decks.gd` - Kiln Stack's decks (piece 2), over the Kiln Sump (kiln.gd, the ground): the MIDLINE
@@ -808,9 +809,27 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   tone (read off the hands' UVs), tinted the rest of the way (TINT_RANGE). Walk and stand clips are copies with
   the hips' travel and `speed` scaled to the body (`_clips_for`), and `POSES` (idle_look, idle_chill, phone, smoke, eat,
   rail_lean, sit_idle) are the hero's own clips from models/hero.scn (a pack body), scaled to each body by hips height.
-  crowd.gd places them. `LOWLIGHT_NPCS=off` leaves them out.
+  crowd.gd places them. `person_look(look)` builds one particular person (the cast) with materials of their own.
+  `LOWLIGHT_NPCS=off` leaves them out (and the cast).
   Left out of the pack on purpose: the zombie, vampire and white-eyed faces, a face that looked like a well-known
   actor, the textures named after a game character (lara_*, kai_*), underwear and nude skins.
+- `scripts/cast.gd` - (1 Dec 2026, GAMEPLAY.md "People and interactions" chunk 1) the named people: `PEOPLE` (NELL, TALLY,
+  VEYA, PIKE, GUS FERRO, MIREN, ROAN: name, role, side, home, daily `round` [from hour, to hour, place, activity], likes,
+  hates, traits, `links`, favours, `start` bond/trust, fixed `look`), `PLACES`, the bond/trust/rep words, and the helpers
+  that build and repair `Game.social` (`fresh`, `repair`: a save without it gets a fresh cast, unknown people are dropped,
+  new ones added, values clamped), `where_at(id, hour)`, `audit()`. Static only: no nodes, no RNG. `Game.social` is saved
+  under "social" and reset by NEW GAME. Test: /home/claude/ctests/social.gd (headless `-s`, own XDG_DATA_HOME: SOCIAL TEST: OK).
+- `scripts/cast_sim.gd` - (chunk 2) `world.cast`, made in world.gd `_ready` after the crowd, set up deferred (it searches
+  the built collision). Each of the seven stands at the spot their round names for the hour (`hour()` from `Game.minutes`),
+  in the pose of their activity (`POSE`, `POSE_FOR`; people.gd POSES); asleep or on a night run (`HIDDEN`) they are not
+  drawn. A story site's `spots` entry (story/sites.gd `spot`) wins outright; otherwise places resolve once into spots on Kiln (`SPOTS`: a local (u, v) hint, a shore line walked in from the sea, or the
+  nearest recorded garage's forecourt; `_find` rays for a floor, a capsule for room, off the carriageway, SPACING from
+  others at the same place; `_drawn` lifts feet from Kiln's flat collision to the drawn pavement or yard). Someone is
+  moved only while the player is NEAR (70 m) from both spots; they do not walk between places yet. Bodies come from
+  people.gd `person_look` with materials of their own, lit from the island's pool where they stand. `marks()` feeds the
+  phone's MAP (people met at Friend or more: a filled amber dot, hollow while asleep); CHEATS has MEET THE CAST.
+  `LOWLIGHT_CAST=off`, `LOWLIGHT_CAST_LIST=1` (where everyone resolved), `LOWLIGHT_CAST_HOUR=h` (pins the hour: pictures).
+  Test: /home/claude/ctests/cast.gd (headless `-s`: CAST TEST: OK).
 - `tools/bake_people.gd` - `godot --headless --path . -s res://tools/bake_people.gd`. Sources in
   `models/people/src/` (.gdignore): `bodies/<id>.fbx` (Mixamo, with skin; BODIES table), `heads/*.fbx` (the pack's
   heads, all in one frame: origin at the neck). Writes bodies/<id>.scn (Skeleton3D with ":" made "_", the body mesh,

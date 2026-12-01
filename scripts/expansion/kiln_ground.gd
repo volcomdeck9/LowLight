@@ -40,6 +40,7 @@ const SUMP_KEYS := ["facade14", "facade15", "facade18", "facade12", "facade16", 
 const OUTER_KEYS := ["facade16", "facade17", "facade11", "facade7", "facade8", "facade13", "facade10", "facade18"]
 const SHED_KEYS := ["facade19", "facade20", "kn_corrugated"]
 
+var garages: Array = []   # [face centre (local), front (local)] of every garage built: the cast's workplaces
 var d                         # kiln.gd
 var w
 var rng := RandomNumberGenerator.new()
@@ -891,6 +892,7 @@ func _garage(rect: Rect2, front: Vector2, r: RandomNumberGenerator) -> void:
 		else:
 			Props.post(d, "kn_dark", d.Wq(p, d.Y_YARD), 0.36, 0.8, 8, NEAR)
 	_note("garage")
+	garages.append([fc, front])   # cast_sim.gd stands people in the forecourt (no RNG drawn here)
 
 
 ## A fenced yard: containers or scrap behind a low fence on posts, a floodlight.

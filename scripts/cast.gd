@@ -63,7 +63,8 @@ const PLACES := {
 ## Activities: sleep, work, sell, eat, hang, patrol, race, run (a night run off the map), mend.
 ## `traits`: jealousy 0..1 (love interests), nerve 0..1 (how hard THREATEN is), romance, hire ("crew", "retainer",
 ## "never"), skills (1-5). `links`: their side of each link; `favours`: what ASK gives; `start`: bond, trust.
-## `look`: chosen in chunk 2 from people.gd's catalogue (sex now, the rest when the bodies go in).
+## `look`: people.gd `person_look` (body, outfit, head and face ids from models/people) and height in metres. Never the
+## hero's look (m_guard, m_head8, m_5).
 const PEOPLE := {
 	"nell": {
 		"name": "NELL HARROW", "short": "NELL", "role": "fisher", "side": "none",
@@ -76,7 +77,7 @@ const PEOPLE := {
 		"links": {"miren": "family", "gus": "owes", "tally": "friend"},
 		"favours": ["meal", "bed"],
 		"start": {"bond": 20, "trust": 30},
-		"look": {"sex": "f"},
+		"look": {"sex": "f", "body": "f_pants", "outfit": "f_scrubs2", "head": "f_head3", "face": "f_20", "height": 1.62},
 	},
 	"tally": {
 		"name": "TALLY", "short": "TALLY", "role": "fixer", "side": "all",
@@ -88,7 +89,7 @@ const PEOPLE := {
 		"links": {"pike": "informant", "veya": "friend", "roan": "boss", "nell": "friend", "miren": "friend"},
 		"favours": ["introduction"],
 		"start": {"bond": 0, "trust": 10},
-		"look": {"sex": "m"},
+		"look": {"sex": "m", "body": "m_pants", "outfit": "m_pants7", "head": "m_head2", "face": "m_13", "height": 1.72},
 	},
 	"veya": {
 		"name": "VEYA RANDT", "short": "VEYA", "role": "Clinker lieutenant", "side": "street",
@@ -101,7 +102,7 @@ const PEOPLE := {
 		"links": {"miren": "ex", "tally": "friend", "pike": "rival"},
 		"favours": ["street_heat", "backup"],
 		"start": {"bond": 0, "trust": 0},
-		"look": {"sex": "m"},
+		"look": {"sex": "m", "body": "m_pants", "outfit": "m_pants1", "head": "m_head4", "face": "m_18", "height": 1.82},
 	},
 	"pike": {
 		"name": "SGT. IMOGEN PIKE", "short": "PIKE", "role": "beat cop", "side": "law",
@@ -114,7 +115,7 @@ const PEOPLE := {
 		"links": {"tally": "informant", "veya": "rival", "roan": "boss"},
 		"favours": ["law_heat"],
 		"start": {"bond": 0, "trust": 10},
-		"look": {"sex": "f"},
+		"look": {"sex": "f", "body": "f_skirt", "outfit": "f_flight", "head": "f_head1", "face": "f_4", "height": 1.70},
 		"secret": "bent",   # takes Clinker money and skims Roan's runs (found out in play; GAMEPLAY.md)
 	},
 	"gus": {
@@ -127,7 +128,7 @@ const PEOPLE := {
 		"links": {"nell": "owes", "veya": "friend"},
 		"favours": ["patch_up"],
 		"start": {"bond": 0, "trust": 20},
-		"look": {"sex": "m"},
+		"look": {"sex": "m", "body": "m_pants", "outfit": "m_scrubs1", "head": "m_head6", "face": "m_14", "height": 1.75},
 	},
 	"miren": {
 		"name": "MIREN", "short": "MIREN", "role": "mechanic, street racer", "side": "street",
@@ -140,7 +141,7 @@ const PEOPLE := {
 		"links": {"nell": "family", "veya": "ex", "roan": "friend", "tally": "friend"},
 		"favours": ["loaner_car"],
 		"start": {"bond": 0, "trust": 10},
-		"look": {"sex": "f"},
+		"look": {"sex": "f", "body": "f_pants", "outfit": "f_scrubs1", "head": "f_head5", "face": "f_16", "height": 1.66},
 	},
 	"roan": {
 		"name": "ROAN SHALE", "short": "ROAN", "role": "boat runner", "side": "street",
@@ -154,7 +155,7 @@ const PEOPLE := {
 		"links": {"tally": "boss", "miren": "friend", "pike": "rival"},
 		"favours": ["sea_ride"],
 		"start": {"bond": 0, "trust": 10},
-		"look": {"sex": "m"},
+		"look": {"sex": "m", "body": "m_shorts", "outfit": "m_shorts7", "head": "m_head9", "face": "m_4", "height": 1.80},
 	},
 }
 

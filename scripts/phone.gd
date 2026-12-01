@@ -65,7 +65,7 @@ const APPS := [["garage", "GARAGE", true], ["map", "MAP", true], ["homes", "HOME
 const CHEATS := [
 	["cr1", "+1,000 CR", "do"], ["cr10", "+10,000 CR", "do"], ["debt", "CLEAR DEBT", "do"],
 	["vitals", "FILL FOOD + ENERGY", "do"], ["rank", "+5 DELIVERIES", "do"],
-	["jobs", "UNLOCK ALL JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"], ["guns", "ALL GUNS", "do"],
+	["jobs", "UNLOCK ALL JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"], ["guns", "ALL GUNS", "do"], ["cast", "MEET THE CAST", "do"],
 	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
 	["perf", "PERF READOUT", "switch"], ["body", "UNKILLABLE ON FOOT", "switch"], ["die", "DIE (TEST REPRINT)", "do"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"]]
@@ -77,6 +77,7 @@ const Cast := preload("res://scripts/cast.gd")
 const SKIES := ["OLD PLANET", "AURORA", "NEBULA", "ORBITAL RING"]   # sky.gdshader `style`, in order
 const TARGETS := ["", "drones", "interceptors", "gunship"]
 const CHEAT_H := 32.0                       # cheat row height
+const CHEAT_ROWS := 14                      # CHEATS rows on screen at once (the list scrolls)
 const ARM_H := 59.0                         # ARMS: a gun's row height...
 const ARM_LAST_H := 44.0                    # ...and the practice row's
 const ARM_ROWS := 6                         # gun rows on screen at once (the list scrolls)
@@ -408,6 +409,14 @@ func _cheat(id: String, kind: String) -> void:
 			"die":
 				close()
 				Game.reprint("test")
+			"cast":   # every named person met, their number known and at least Friend: they show on the MAP
+				for who in Game.social["people"]:
+					var st: Dictionary = Game.social["people"][who]
+					st["met"] = true
+					st["number"] = true
+					st["bond"] = maxi(int(st["bond"]), 40)
+				Game.save_game()
+				note = "THE CAST ARE ON THE MAP"
 			"jobs":   # every air-combat tier and every pest-control site
 				if combat != null:
 					for e in combat.ENCOUNTERS:
@@ -1074,9 +1083,10 @@ func _draw_cheats() -> void:
 	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), MAGENTA)
 	var list := p + Vector2(12, 56)
 	var queued: String = world.combat.queued if world != null and world.combat != null else ""
-	for i in CHEATS.size():
+	var top := clampi(cheat - CHEAT_ROWS + 2, 0, maxi(0, CHEATS.size() - CHEAT_ROWS))   # keep the chosen row in view
+	for i in range(top, mini(CHEATS.size(), top + CHEAT_ROWS)):
 		var chosen := i == cheat
-		var r := Rect2(list + Vector2(0, CHEAT_H * float(i)), Vector2(w - 24.0, CHEAT_H - 4.0))
+		var r := Rect2(list + Vector2(0, CHEAT_H * float(i - top)), Vector2(w - 24.0, CHEAT_H - 4.0))
 		if chosen:
 			_module(r, 8.0, CYAN_BG, CYAN, 1.5)
 			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 8.0)), CYAN)
@@ -1258,6 +1268,8 @@ func _destinations() -> Array:
 		for d in world.outlands.districts:
 			if d.has_method("map_marks"):
 				out.append_array(d.map_marks())
+	if world.get("cast") != null:
+		out.append_array(world.cast.marks())   # people you know, where they are now
 	var from: Vector3 = player.global_position if player != null else Vector3.ZERO
 	var best := INF
 	var market := Vector3.ZERO
@@ -1442,6 +1454,13 @@ func _draw_map() -> void:
 		var rr := 5.0 + 2.0 * pulse
 		if _in_map(t, -rr):
 			draw_colored_polygon(PackedVector2Array([t + Vector2(0, -rr), t + Vector2(rr, 0), t + Vector2(0, rr), t + Vector2(-rr, 0)]), AMBER)
+	if world.get("cast") != null:   # people you know: an amber dot in a light rim, dark while they sleep
+		for m in world.cast.marks():
+			var at: Vector3 = m["pos"]
+			var pm := _to_map(at.x, at.z) + o
+			if _in_map(pm, -4.0):
+				draw_circle(pm, 4.6, FG)   # a light rim so they stand out from the amber drop points
+				draw_circle(pm, 3.2, BG if m["away"] else AMBER)
 	for car in world.cars:
 		var v := _to_map(car.global_position.x, car.global_position.z) + o
 		if _in_map(v, -2.0):

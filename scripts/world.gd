@@ -92,6 +92,7 @@ var drop_points: Array[Node3D] = []
 var crowd: Node = null                 # crowd.gd: the ward's street people
 var city_crowd: Node = null            # city_crowd.gd: the old city's, round the camera
 var kiln_crowd: Node = null            # kiln_crowd.gd: the Kiln Sump's, round the camera
+var cast: Node3D = null                # cast_sim.gd: the named people (cast.gd) on Kiln Stack
 var target_drop: Node3D = null
 var marker: Node3D
 
@@ -159,6 +160,10 @@ func _ready() -> void:
 	if NPCS_ENABLED:
 		_spawn_npcs()
 	cig_machines.place.call_deferred(self)   # once the city's collision is in the physics space
+	if NPCS_ENABLED and OS.get_environment("LOWLIGHT_CAST") != "off" and OS.get_environment("LOWLIGHT_NPCS") != "off":
+		cast = load("res://scripts/cast_sim.gd").new()
+		add_child(cast)
+		cast.setup.call_deferred(self)   # it searches the built collision for standing spots
 	_push_lights()
 	# The grit pass's lighting: per-pixel lights, derived normal maps, grain, grime (reads the built world).
 	lighting = Lighting.new()
