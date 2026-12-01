@@ -25,7 +25,8 @@ func build(island) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1122027
 	var G := func(tex: Texture2D, profile: String) -> Texture2D: return Tex.Hd.gritted(tex, profile) if Tex.Hd.size() > 0 else tex
-	isl._def("rp_louvre", G.call(Tex.panel(rng, Color(0.3, 0.3, 0.29), Color(0.12, 0.12, 0.12)), "metal"))
+	var old_louvre: Texture2D = Tex.panel(rng, Color(0.3, 0.3, 0.29), Color(0.12, 0.12, 0.12))   # drawn for its numbers
+	isl._def("rp_louvre", Tex.Hd.cached("louvre") if Tex.Hd.size() > 0 else G.call(old_louvre, "metal"))
 	isl._def("rp_fan", G.call(Tex.noise(rng, Color(0.4, 0.4, 0.38), 0.05), "metal"))
 	# Tiers of one tower share their centre: group them, lowest first.
 	var by := {}
@@ -116,6 +117,11 @@ func _setback(low: AABB, high: AABB) -> void:
 				isl._box("rp_louvre", at + Vector3(0, ht / 2.0, 0), Vector3(cell, ht, cell), 1.2)
 				isl._box("metal", at + Vector3(0, ht + 0.04, 0), Vector3(cell + 0.1, 0.08, cell + 0.1), 1.0)
 				isl._box("metal", at + Vector3(0, ht + 0.3, 0), Vector3(cell * 0.4, 0.5, cell * 0.4), 1.0)
+				# A caged bulkhead lamp over the plant's door, on the face toward the ring's middle (self-lit, no light).
+				var inward := Vector3(-cc.x, 0, 0) if k == 0 else Vector3(0, 0, -cc.y)
+				var lamp := at + inward * (cell / 2.0 + 0.09) + Vector3(0, ht - 0.35, 0)
+				isl._box("metal", lamp, Vector3(0.26, 0.2, 0.26), 1.0)
+				isl._box("lamp", lamp + inward * 0.05 - Vector3(0, 0.02, 0), Vector3(0.18, 0.12, 0.18), 0.0)
 				stats["plant"] += 1
 			2:
 				var r := cell * 0.45

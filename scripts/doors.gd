@@ -62,6 +62,13 @@ static func frame(box: Callable, metal, lamp, foot: Vector3, thin_x: bool, width
 			across.abs() * jamb + thick + Vector3(0, height + head, 0), metal)
 	box.call(foot + Vector3(0, height + head * 0.5, 0), across * width + thick + Vector3(0, head, 0), metal)
 	box.call(foot + Vector3(0, 0.02, 0), across * width + thick * 1.15 + Vector3(0, 0.04, 0), metal)
+	# The casing (detail pass round 2): a narrower architrave stepped out past the jambs, and a drip cap over the head
+	# that sticks out past both, so the frame has a profile instead of three flat bars.
+	var arch := jamb * 0.55
+	for side in [-1.0, 1.0]:
+		box.call(foot + across * side * (width * 0.5 + jamb + arch * 0.5) + Vector3(0, (height + head) * 0.5, 0),
+			across.abs() * arch + thick * 1.3 + Vector3(0, height + head, 0), metal)
+	box.call(foot + Vector3(0, height + head + 0.04, 0), across * (width + 2.0 * (jamb + arch) + 0.12) + thick * 1.45 + Vector3(0, 0.08, 0), metal)
 	if lamp != null:
 		# A lit bar let into the lintel, standing a finger proud so it shows from both sides.
 		box.call(foot + Vector3(0, height + head * 0.5, 0), across * width * 0.55 + thick * 1.08 + Vector3(0, head * 0.3, 0), lamp)
