@@ -5,9 +5,12 @@ map). Status: agreed direction, not built. Where DESIGN.md or CLAUDE.md still de
 the Harbour Tower penthouse, this file is the direction for new work.
 
 ## Decisions
-- Violence is in, against people too, and gore is allowed. Whether civilians and street traffic can be hurt is not
-  decided: ask before building it.
-- Start in the slums; the biggest penthouse is an end goal (the current start in the Harbour Tower lease will change).
+- Violence is in, against people too, and gore is allowed. Civilians and street traffic can be hurt (user, 30 Nov
+  2026); hurting them builds Law heat.
+- Start in the slums, at the water: a squat on Kiln Stack's natural west shore (the rubble bank under the stack),
+  so the climb is literally upward and the sea is on the doorstep. The biggest penthouse is an end goal (the current
+  start in the Harbour Tower lease will change).
+- Fishing is in: a street-tier way to eat and earn (sell the catch at the fish markets), and a calm verb between jobs.
 - Interiors: the user grades them F (boxes; good ideas, bad execution). Backlog.
 - Story: a main spine in three acts plus an open sandbox. Chapters unlock by how far you have risen, not by time.
   Relationships carry side stories.
@@ -37,7 +40,14 @@ over the sea at night, your crew there to meet you.
 | Money | Scraping by | Income starting to snowball | Businesses run themselves |
 | People | First key contacts, met while getting the car | Crew, friends, partners forming | A tangle of loyalties, rivals and partners to manage |
 | Feeling | Desperate, then ambitious | Competent, rising | Untouchable but entangled |
-Hook (to write): a life-changing break in the first hour turns certain destitution into relentless ambition.
+Hook: a life-changing break in the first hour turns certain destitution into relentless ambition. Options put to the
+user (30 Nov 2026), not yet chosen:
+- THE CATCH: fishing off the shore, you haul up a sealed case from a craft that went down in the night. A gang, a corp
+  and the police all want it. Sell it, return it or use it: the first side you choose.
+- REPRINTED: you die in the first minutes (a raid on the shore shacks) and wake in a cheap clinic body, owing for it.
+  Teaches the reprint and gives you a debt and a grudge.
+- THE FALL: a sky-tier flying car crashes into the sea by your shack and you pull the passenger out. They owe you a
+  favour and a glimpse of the top; whoever wanted them dead now wants you.
 
 ## 3. Loops
 - Moment (30 s to 3 min): take a job, move (drive, hover, jet, on foot), handle trouble (chase, fight, clock, fragile
@@ -63,12 +73,13 @@ Contract = verb x flavour x tier: the same mechanic with different fiction and a
 - Drive: mail courier, EMT, street racer, getaway or heist driver, drug run.
 - Hover: VIP transport, police air unit, smuggling (gated by tier and licence).
 - Jet: police interception, mercenary, bodyguard, assassination, heist escape.
+- Water: fishing from the shore or a boat, smuggling by sea, salvage.
 - On foot: foot courier, patrol or peacekeeper, bodyguard, selling, stealing, gambling, socialising.
 
 ## 4. Economy map
 | Resource | Sources | Sinks | Opens |
 |---|---|---|---|
-| Credits | jobs, businesses, crew cuts, gambling, trade | upkeep, food, repairs, reprints, bribes, wages, gifts, gear | vehicles, homes, licences, upgrades |
+| Credits | jobs, businesses, crew cuts, gambling, trade, fishing | upkeep, food, repairs, reprints, bribes, wages, gifts, gear | vehicles, homes, licences, upgrades |
 | Reputation (per faction) | jobs for that side, story choices | failures, betrayals, working for rivals | contracts, introductions, tier gates |
 | Heat (Law, Street) | crimes; hitting gangs | time, hiding, bribes, lawyers | bad: raids, hunters, closed doors |
 | Bond (per person) | time, favours, gifts, jobs for them | neglect, broken promises, siding with rivals | crew, partners, contacts, story chapters |
@@ -120,3 +131,16 @@ Alongside: the texture repaint, the interior rework, sound effects.
 - A double agent works for every side: rival penalties make everyone trust him less. Intended: the tangled web.
 - A rich player ignores death: reprint cost scales with body tier; upkeep keeps money meaningful.
 - A story rusher: chapters gate on the rise, so the story paces itself.
+
+## People and interactions: starting direction (to design in its own session)
+- One people model (section 5): every named person has bond, trust, role, faction, likes, rivals, a home spot and a
+  daily round (where they are at what hour).
+- Talking: the use button on a person opens a short ring of actions that depends on who they are and how close you
+  are: TALK, JOB, GIVE, ASK (a favour), HIRE, DATE, THREATEN. Conversations are short written lines with two or three
+  replies; replies move bond, trust and faction reputation. No voice acting.
+- The phone's MESSAGES app (a placeholder today) becomes the web: texts, invites, job offers, favours called in,
+  jealousy and rivals reacting.
+- The tangle: people know each other. What you do in front of someone, or to their friend or rival, travels along
+  their connections.
+- Start small: about six named characters around the shore and the Sump for Act 1 (a fixer, a fisher who takes you
+  in, a gang lieutenant, a beat cop, a clinic doctor, someone to fall for), then grow.

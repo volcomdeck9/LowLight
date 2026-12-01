@@ -1116,8 +1116,8 @@ Nothing sampled or copied from a game, film or song unless the user supplies it.
 - Street machines do not shoot and the player has no health on foot. Guns on foot can also hit an air-combat machine in range.
 - Today it is opt-in and machines-only: nothing spawns without a contract or the test hook; the world is never in
   `targets`; rounds stop on geometry. The direction has changed (30 Nov 2026, GAMEPLAY.md): violence against people
-  is in and gore is allowed; heat and pursuit will spawn enemies without a contract. Whether civilians and street
-  traffic can be hurt is undecided: ask the user before building it. No flashes over large parts of the screen (hit flash is the frame edge only).
+  is in and gore is allowed; heat and pursuit will spawn enemies without a contract. Civilians and street traffic can
+  be hurt (user, 30 Nov 2026). No flashes over large parts of the screen (hit flash is the frame edge only).
 
 ## Conventions
 - Interactable objects are StaticBody3D with three metas: `prompt` (Callable -> String), `action` (Callable) and
