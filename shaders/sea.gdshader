@@ -234,7 +234,8 @@ void fragment() {
 	float count = float(steps);
 	// 0..1, smooth everywhere (no clamp, no fract: either would draw contour lines on the water).
 	float fine = texture(noise_tex, p.xz / 4.3 + t * vec2(0.04, -0.03)).r;
-	float wander = 0.5 + 0.5 * sin(fine * 23.0 + bend * 17.0 + gust * 11.0 + t * 0.9);   // no straight term: that drew rows
+	// No straight term (it drew rows) and only a turn or two of phase across the noise (more draws contour rings).
+	float wander = 0.5 + 0.5 * sin(fine * 6.5 + bend * 7.5 + gust * 4.0 + t * 0.9);
 	float view_lod = max(log2(dist * 0.012), 0.0);   // a column as wide as a few hundredths of the distance to the eye
 	vec3 streaks = vec3(0.0);
 	for (int i = 0; i < steps; i++) {
