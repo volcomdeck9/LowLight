@@ -21,7 +21,7 @@ the Harbour Tower penthouse, this file is the direction for new work.
 - Losing property: raids damage or shut a business for some days and impound vehicles (pay to recover). Outright
   seizure only at extreme debt or heat.
 - Open: the city's or world's name (LOWLIGHT is a working title the user does not like), the opening hook, more
-  factions later, civilians and traffic as targets, first or third person, day/night lighting.
+  factions later, first or third person, day/night lighting.
 
 ## 1. Fantasy and feelings
 Fantasy: you carve your own path from the slums to the upper echelons, on whichever side of the law you choose.
