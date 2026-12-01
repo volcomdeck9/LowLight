@@ -1198,6 +1198,16 @@ func _shot(g: Dictionary, view: String) -> void:
 		p.global_position = (g["room"] as Vector3) + Vector3(0.8, 0.1, -float(g["size"].z) + 1.6)
 		p.rotation.y = PI * 0.92
 		return
+	if view == "enter":    # a car nosed into the open portal, a moment before it is taken in; seen from the street
+		car.global_transform = Transform3D(Basis(Vector3.UP, atan2(-n.x, -n.z)), foot + n * (BACK + car._length / 2.0 + 0.9) + Vector3(0, 0.3, 0))
+		car.reset_physics_interpolation()
+		g["open"] = 1.0
+		_cool = 1000.0
+		var t: Vector3 = g["t"]
+		p.global_position = foot + n * 9.5 + t * 3.5 + Vector3(0, 0.15, 0)
+		var look: Vector3 = foot + n * 1.5 - p.global_position
+		p.rotation.y = atan2(-look.x, -look.z)
+		return
 	if view == "open":
 		car.global_transform = Transform3D(Basis(Vector3.UP, atan2(-n.x, -n.z)), foot + n * 7.5 + Vector3(0, 0.3, 0))
 		car.reset_physics_interpolation()
