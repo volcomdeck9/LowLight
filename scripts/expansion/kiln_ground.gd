@@ -49,6 +49,9 @@ var lights := 0
 var built := {}
 var vents: Array = []         # world points that steam
 var top_seen := 0.0           # the highest thing built under the deck's footprint (a check)
+## Where people can be, for kiln_crowd.gd (records only: nothing here reads them). fronts: [pavement point in front
+## of a ground-floor bay, the way the face looks (world), "shutter" | "shop" | "dark" | "glow", sump]; braziers: feet.
+var people := {"fronts": [], "braziers": []}
 
 
 func build(district) -> void:
@@ -221,6 +224,7 @@ func _puddle(q: Vector2, r: RandomNumberGenerator) -> void:
 
 func _brazier(q: Vector2) -> void:
 	var foot: Vector3 = d.Wq(q, d.Y_YARD)
+	people["braziers"].append(foot)
 	Props.cyl(d, "rust", foot, 0.34, 0.85, 8, NEAR, 0.0, 1.0, "")
 	for k in 3:
 		var a := TAU * float(k) / 3.0 + 0.4
@@ -288,6 +292,8 @@ func _tenement(rect: Rect2, h: float, front: Vector2, key: String, r: RandomNumb
 			k = "kn_glow" if r.randf() < 0.4 else "stall_menu%d" % (r.randi() % 2)
 			lit = true
 		_panel(k, fc + s * x + front * 0.04, 1.3, front, bw - 0.4, 2.4, MID)
+		var kind := "shutter" if "shutter" in k else ("shop" if "shelf" in k else ("dark" if k == "kn_dark" else "glow"))
+		people["fronts"].append([d.Wq(fc + s * x + front * 0.55, d.Y_KERB), d.dir3(front), kind, sump])
 	# Fascia sign over the bays (and a neon tube under it), more often on the outer streets.
 	var neon: int = r.randi() % w.NEON.size()
 	if r.randf() < (0.35 if sump else 0.75):

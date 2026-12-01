@@ -10,7 +10,8 @@ extends Node
 ## pairs). Each spot is tested against the physics world (nothing solid where a body would stand) and kept clear of
 ## anything usable. Walkers go round their own block's pavement ring (the middle of the pavement, from the lot's
 ## building line and the kerb), stepping round what stands on it: solid things are found by sampling the physics
-## world along the ring once per block, trees from boulevards.gd, people as they come out. No crossings yet.
+## world along the ring once per block, trees from boulevards.gd, people as they come out. At a corner a walker now
+## and then crosses to the facing corner of the next ordinary block (CROSSING).
 
 const Npc := preload("res://scripts/npc.gd")
 const People := preload("res://scripts/people.gd")
@@ -27,6 +28,7 @@ const CLEAR_USE := 1.6      # from anything the player can use
 const PAVE_Y := 0.06
 const PARK_WALL := 8.85     # a pocket park's low wall stands 8.7 from the block centre (plus its half width)
 const SEED := 52817
+const CROSSING := 0.3       # chance a walker at a corner crosses to the next block (over the zebra)
 const BUCKET := 4.0
 
 var w
@@ -38,6 +40,8 @@ var links: Array = []             # node -> [[other node, false]]
 var edge_room := {}               # Vector2i(lo, hi) node pair -> [room toward the wall, room toward the kerb, wall direction]
 var live := {}                    # cell -> [npc]
 var _rings := {}                  # cell -> [node indices]
+var _corner := {}                 # node -> [cell, Vector2i corner sign]
+var _linked := {}                 # node -> true once its crossings are linked
 var _bays := {}                   # cell -> [bay]
 var _marks := {}                  # cell -> {"seats": [], "stands": []}
 var _obstacles := {}              # bucket -> [Vector3 (y = radius)], solid things on the pavements
@@ -46,6 +50,7 @@ var _uses: Array[Vector3] = []
 var _queue: Array = []            # [cell, spec]
 var _clock := 0.0
 var _awake := false
+var stay := STAY                  # a district's crowd may set its own
 var _list := OS.get_environment("LOWLIGHT_CROWD_LIST") != ""
 
 
@@ -102,15 +107,18 @@ func _process(delta: float) -> void:
 	if cam == null:
 		return
 	var p := cam.global_position
+	var here_ok := _wanted_here(p)
 	for cell: Vector2i in live.keys():
-		if _flat(_centre(cell), p) > RELEASE:
+		if not here_ok or _flat(_centre(cell), p) > RELEASE:
 			_release(cell)
-	var here: Vector2i = w.cell_at(p)
-	var reach := ceili(ACTIVE / w.PITCH) + 1
+	if not here_ok:
+		return
+	var here: Vector2i = _cell_of(p)
+	var reach := ceili(ACTIVE / _pitch()) + 1
 	for di in range(-reach, reach + 1):
 		for dj in range(-reach, reach + 1):
 			var cell := here + Vector2i(di, dj)
-			if not live.has(cell) and blvd.lots.has(cell) and _flat(_centre(cell), p) < ACTIVE:
+			if not live.has(cell) and _is_block(cell) and _flat(_centre(cell), p) < ACTIVE:
 				_activate(cell)
 
 
@@ -121,7 +129,25 @@ func _activate(cell: Vector2i) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(cell) ^ SEED
 	var ring := _ring(cell)
-	# Seats and stops first (they are what a park or a bus stop is for), then the bays' spots, shuffled.
+	var lists := _spot_lists(cell, r)
+	var first: Array = lists[0]
+	var rest: Array = lists[1]
+	var want := r.randi_range(stay.x, stay.y)
+	var taken: Array[Vector3] = []
+	for spot: Dictionary in first + rest:
+		if taken.size() >= want:
+			break
+		if _room_for(spot, taken):
+			taken.append(spot["at"])
+			for one: Dictionary in spot["people"]:
+				_queue.append([cell, one.merged({"seed": r.randi()})])
+	if not ring.is_empty() and r.randf() < WALK_CHANCE:
+		_queue.append([cell, {"walk": ring[r.randi() % ring.size()], "seed": r.randi()}])
+
+
+## [spots to try first, the rest], each shuffled. Seats and stops first (they are what a park or a bus stop is for),
+## then the bays' spots.
+func _spot_lists(cell: Vector2i, r: RandomNumberGenerator) -> Array:
 	var first: Array = []
 	var marks: Dictionary = _marks.get(cell, {"seats": [], "stands": []})
 	for m: Array in marks["seats"]:
@@ -136,17 +162,26 @@ func _activate(cell: Vector2i) -> void:
 	for kind in out:
 		rest.append_array(out[kind])
 	_shuffle(rest, r)
-	var want := r.randi_range(STAY.x, STAY.y)
-	var taken: Array[Vector3] = []
-	for spot: Dictionary in first + rest:
-		if taken.size() >= want:
-			break
-		if _room_for(spot, taken):
-			taken.append(spot["at"])
-			for one: Dictionary in spot["people"]:
-				_queue.append([cell, one.merged({"seed": r.randi()})])
-	if not ring.is_empty() and r.randf() < WALK_CHANCE:
-		_queue.append([cell, {"walk": ring[r.randi() % ring.size()], "seed": r.randi()}])
+	return [first, rest]
+
+
+# --- the hooks a district's crowd overrides (kiln_crowd.gd) -------------------------------------------------------
+
+## False where no one should be out round the camera (kiln_crowd.gd: up on the decks, over the Sump).
+func _wanted_here(_p: Vector3) -> bool:
+	return true
+
+
+func _is_block(cell: Vector2i) -> bool:
+	return blvd.lots.has(cell)
+
+
+func _cell_of(p: Vector3) -> Vector2i:
+	return w.cell_at(p)
+
+
+func _pitch() -> float:
+	return w.PITCH
 
 
 func _make(cell: Vector2i, one: Dictionary) -> void:
@@ -168,7 +203,7 @@ func _make(cell: Vector2i, one: Dictionary) -> void:
 		npc.position = pos
 		npc.rotation.y = atan2(face.x, face.z)
 		w.add_child(npc)
-		npc.setup_pose(w, r, p, one["clip"], height, float(one.get("seat", -1.0)) - PAVE_Y)
+		npc.setup_pose(w, r, p, one["clip"], height, float(one.get("seat", -1.0)) - pos.y)
 		if one["clip"] == "smoke" and w.crowd != null:
 			npc.light_up(w.crowd._cig_materials())
 		_add(_people_obs, pos, 0.4)
@@ -203,7 +238,7 @@ func _room_for(spot: Dictionary, taken: Array[Vector3]) -> bool:
 		for u in _uses:
 			if _flat(u, p) < CLEAR_USE:
 				return false
-		var y := (float(one["seat"]) + 0.45) if one.has("seat") else PAVE_Y + 1.1
+		var y := (float(one["seat"]) + 0.45) if one.has("seat") else p.y + 1.05
 		q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, y, p.z))
 		if not space.intersect_shape(q, 1).is_empty():
 			return false
@@ -248,14 +283,23 @@ func _ring(cell: Vector2i) -> Array:
 	if lx.y - lx.x < 4.0 or lz.y - lz.x < 4.0 or (half[0] as Vector2).x < 0.4 or (half[2] as Vector2).x < 0.4:
 		_rings[cell] = []
 		return []
-	var start := nodes.size()
 	var corners := [Vector3(lx.x, PAVE_Y, lz.x), Vector3(lx.y, PAVE_Y, lz.x), Vector3(lx.y, PAVE_Y, lz.y), Vector3(lx.x, PAVE_Y, lz.y)]
-	for p in corners:
-		nodes.append(p)
-		links.append([])
 	# Sides: 0 low z, 1 high x, 2 high z, 3 low x; each with its pavement's half width and the way to the wall.
 	var sides := [[(half[2] as Vector2).x, Vector3(0, 0, 1)], [(half[0] as Vector2).y, Vector3(-1, 0, 0)],
 		[(half[2] as Vector2).y, Vector3(0, 0, -1)], [(half[0] as Vector2).x, Vector3(1, 0, 0)]]
+	return _ring_from(cell, corners, sides)
+
+
+## Makes a block's ring from its four corners (in order round the block, starting at the block frame's (-, -)
+## corner, then (+, -), (+, +), (-, +)) and its four sides ([half width, way to the wall], side i from corner i to
+## i + 1); samples what stands on it.
+func _ring_from(cell: Vector2i, corners: Array, sides: Array) -> Array:
+	var start := nodes.size()
+	var signs := [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)]
+	for i in 4:
+		_corner[nodes.size()] = [cell, signs[i]]
+		nodes.append(corners[i])
+		links.append([])
 	var ring: Array = []
 	for i in 4:
 		var a := start + i
@@ -287,7 +331,7 @@ func _sample(a: Vector3, b: Vector3, hw: float) -> void:
 		var off := -hw + 0.2
 		while off <= hw - 0.2:
 			var p := a + dir * (s * 0.5) + across * off
-			q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, PAVE_Y + 0.9, p.z))
+			q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, p.y + 0.9, p.z))
 			if not space.intersect_shape(q, 1).is_empty():
 				var key := Vector2i(roundi(p.x / 0.4), roundi(p.z / 0.4))
 				if not seen.has(key):
@@ -299,20 +343,57 @@ func _sample(a: Vector3, b: Vector3, hw: float) -> void:
 # --- the interface npc.gd's walkers use (as crowd.gd) ------------------------------------------------------------
 
 func next_node(at: int, from: int, r: RandomNumberGenerator) -> int:
-	var options: Array = []
+	_link_out(at)
+	var ring: Array = []
+	var over: Array = []
 	for l: Array in links[at]:
 		if l[0] != from:
-			options.append(l[0])
-	if options.is_empty():
+			(over if l[1] else ring).append(l[0])
+	if not over.is_empty() and r.randf() < CROSSING:
+		return over[r.randi() % over.size()]
+	if ring.is_empty():
 		return from
-	return options[0] if from >= 0 else options[r.randi() % options.size()]   # once going, keep going round
+	if from < 0:
+		return ring[r.randi() % ring.size()]
+	# Once going round, keep going the same way: the ring corner that is not where it came from (after a crossing,
+	# either way).
+	return ring[0] if ring.size() == 1 or not _corner.has(from) or _corner[from][0] != _corner[at][0] or r.randf() < 0.5 else ring[1]
 
 
-func on_pavement(_a: int, _b: int) -> bool:
+## A corner's crossings to the facing corners of the next blocks over (their rings made now if need be).
+func _link_out(at: int) -> void:
+	if _linked.has(at) or not _corner.has(at):
+		return
+	_linked[at] = true
+	var cell: Vector2i = _corner[at][0]
+	var sg: Vector2i = _corner[at][1]
+	for step in [[Vector2i(sg.x, 0), Vector2i(-sg.x, sg.y)], [Vector2i(0, sg.y), Vector2i(sg.x, -sg.y)]]:
+		var other: Vector2i = cell + step[0]
+		if not _is_block(other):
+			continue
+		var ring := _ring(other)
+		if ring.is_empty():
+			continue
+		for n in ring:
+			if _corner[n][1] == step[1]:
+				var known := false
+				for l: Array in links[at]:
+					known = known or l[0] == n
+				if not known:
+					links[at].append([n, true])
+					links[n].append([at, true])
+
+
+func on_pavement(a: int, b: int) -> bool:
+	for l: Array in links[a]:
+		if l[0] == b:
+			return not l[1]
 	return true
 
 
 func side_room(a: int, b: int, _base: Vector3, left: Vector3) -> Vector2:
+	if not on_pavement(a, b):
+		return Vector2(0.6, 0.6)
 	var e: Array = edge_room.get(Vector2i(mini(a, b), maxi(a, b)), [0.3, 0.3, Vector3.ZERO])
 	return Vector2(e[0], e[1]) if left.dot(e[2]) > 0.0 else Vector2(e[1], e[0])
 
@@ -342,8 +423,12 @@ func steer(base: Vector3, dir: Vector3, current: float, limit_left: float, limit
 	return clampf(want, -limit_right, limit_left)
 
 
-func ground_y(_p: Vector3) -> float:
-	return PAVE_Y
+## Pavement height on a block, road height (0) on a crossing.
+func ground_y(p: Vector3) -> float:
+	var c: Vector2i = w.cell_at(p)
+	if absf(p.x - w.block_centre(c.x)) <= w.BLOCK / 2.0 and absf(p.z - w.block_centre(c.y)) <= w.BLOCK / 2.0:
+		return PAVE_Y
+	return 0.0
 
 
 # --- helpers -----------------------------------------------------------------------------------------------------

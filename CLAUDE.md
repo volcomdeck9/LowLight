@@ -363,7 +363,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   footprint: off carriageway and pavement, inside the coast, out of the deck's footprint (outer) or under SUMP_TOP
   (Sump), clear of columns, helix blocks, `roads.pylon_spots()`, lamp feet and decks lower than the structure. Each
   structure's details come from an RNG seeded from its position; the layout's numbers are drawn whether it is built.
-  Not done: groundfloor.gd does not dress Kiln (its own bays instead), no canal.
+  Not done: groundfloor.gd does not dress Kiln (its own bays instead), no canal. `people` records the Sump's bay
+  fronts and the braziers for kiln_crowd.gd (records only).
 - `scripts/expansion/kiln_decks.gd` - Kiln Stack's decks (piece 2), over the Kiln Sump (kiln.gd, the ground): the MIDLINE
   at plan.MIDLINE (14, middle income) and the SKYLINE at plan.SKYLINE (30, rich), on columns at exactly
   plan.kiln_columns() (radius KILN_COL_R, ground to the Midline's underside, on to the Skyline's where it is over the
@@ -778,8 +779,17 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   ball where the body would be) and kept CLEAR_USE from anything usable; a walker in half the blocks (WALK_CHANCE)
   going round the block's own pavement ring (`_ring`: the middle between kerb and building line per side; a park's
   wall at PARK_WALL), dodging what `_sample` found solid along the ring, boulevard trees and the people standing there.
-  No crossings between blocks yet. `LOWLIGHT_CROWD_LIST=1` prints each one made. The old city outside `lots` (downtown,
-  markets, avenues, the Crown deck), Kiln and the Saltflats have no people yet.
+  At a corner a walker crosses to the facing corner of the next `lots` block one time in three (CROSSING; that block's
+  ring is made then, `_link_out`). `LOWLIGHT_CROWD_LIST=1` prints each one made. The old city outside `lots` (downtown,
+  markets, avenues, the Crown deck), Kiln's outer streets and decks, and the Saltflats have no people yet.
+  Hooks a district's crowd overrides: `_is_block`, `_cell_of`, `_pitch`, `_centre`, `_spot_lists`, `_ring` (build it
+  with `_ring_from(cell, corners, sides)`), `ground_y`, `_wanted_here`; `stay` sets how many stay put per block.
+- `scripts/kiln_crowd.gd` - (1 Dec 2026) `world.kiln_crowd`, extends city_crowd.gd for the Kiln Sump (plan.mid_block
+  blocks less the helix blocks and wells; the market block too): same streaming, rings and crossings on Kiln's turned
+  grid (ring WALK_LINE outside block_rect, on the 2 m pavements), stay 1-3 per block. Spots from kiln_ground.gd's
+  `people` record: two or three round each corner-yard brazier, people hanging about, smoking or on the phone in front
+  of shutters and dark doorways (sometimes a pair), looking in at lit shops and menus. Nobody is out while the camera
+  is above KILN_UP (10 m: on the decks).
 - `scripts/people.gd` - the street people (30 Nov 2026): Ink Ribbon's "PSX Rigged Character Bases" (bought by the
   user; ~950 triangles a body), rigged in Mixamo by the user, baked by tools/bake_people.gd into `models/people/`
   (catalogue.tres lists bodies, heads, faces, outfits). `person(rng, sex)` picks a body (m_pants, m_shorts, f_pants,

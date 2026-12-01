@@ -90,6 +90,7 @@ var terminal_pos := Vector3.ZERO
 var drop_points: Array[Node3D] = []
 var crowd: Node = null                 # crowd.gd: the ward's street people
 var city_crowd: Node = null            # city_crowd.gd: the old city's, round the camera
+var kiln_crowd: Node = null            # kiln_crowd.gd: the Kiln Sump's, round the camera
 var target_drop: Node3D = null
 var marker: Node3D
 
@@ -529,6 +530,9 @@ func _spawn_npcs() -> void:
 	city_crowd = load("res://scripts/city_crowd.gd").new()   # the old city's blocks, round the camera
 	add_child(city_crowd)
 	city_crowd.setup(self)
+	kiln_crowd = load("res://scripts/kiln_crowd.gd").new()   # the Kiln Sump's, round the camera
+	add_child(kiln_crowd)
+	kiln_crowd.setup(self)
 
 
 # --- courier job ----------------------------------------------------------
