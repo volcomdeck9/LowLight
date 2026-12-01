@@ -687,6 +687,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   it is FACE_LAMPS tall or more (recipe `nose_lamps: 2` for twin clusters, `nose_lamp_y` for their height), else slit
   lamps laid on the bonnet's curve via `_surface_y` (a ray onto the skin's triangles). No bonnet scoops, bull bars,
   grille/air-dam boxes or painted bonnet vents on the road cars any more; keep nose detail flush with the skin.
+  A contoured car's nose face is `_round_cap`: the flat cap laid as rings whose normals roll from the skin's lean at the
+  rim to straight ahead (CAP_RINGS, CAP_LEAN), so it meets the smooth skin with no hard seam; still flat in space.
   `tools/fit_check.gd` prints how far each loose box part floats over (+) or sinks into (-) the skin.
 - `scripts/cabin.gd` - road cars' 3D cabins (30 Nov 2026): `auto(spec)` works each one out from the recipe's glasshouse
   and body (eye 0.55 of the way from the glass's base to the roof, 1.36 m behind the windscreen's base; seat, floor, inner
@@ -747,7 +749,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   do not change (vehicles are built before the rest of the city).
 - `tools/showroom.gd` - pictures of vehicles on their own in a few seconds (no city): `OUT=/tmp/c.png CARS=all
   VIEW=3q,rear,side,front,top,wheel TILE=640,400 STATS=1 xvfb-run -a godot --path . --rendering-driver opengl3 -s
-  tools/showroom.gd` (STATS prints triangles and build time per vehicle; VIEW=nose is a close look at the nose). Use it for any vehicle change.
+  tools/showroom.gd` (STATS prints triangles and build time per vehicle; VIEW=nose is a close look at the nose; VIEW=seat / seatl / seatr the
+  driver's eye from cabin.gd, straight and turned 60 degrees). Use it for any vehicle change.
   For vehicle-only changes, `SKIP_VEHICLES=1` on tools/layout_dump.gd leaves the vehicles' meshes out: before and after
   must then match (boats bob, so their y may differ by a few cm).
 - `scripts/skid.gd` - shared tyre marks (one MultiMesh) for sliding cars; their smoke is billow puffs in vfx_steam.gd's pool
@@ -889,9 +892,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   palette that slides up from the bottom-right; home screen of app tiles: GARAGE
   (lists `world.cars`, SUMMON calls `world.summon_vehicle`), MAP, HOMES (opens the housing board), ARMS, TIPS (tips.gd's log),
   SETTINGS (settings.gd's rows, then QUIT TO TITLE through `to_title`) and CHEATS work;
+  MESSAGES (`_draw_mail`): Game.social["texts"] newest first, read once selected (tip "messages" while one is unread).
   JOBS (`_draw_jobs`, `_job_use`): three courier offers priced from where he stands (world.gd `phone_offers` /
   `accept_local`, rebuilt after LOCAL_STALE m), then the combat and pest contracts, so work does not need the penthouse
-  computer. MESSAGES is a placeholder. BANK (`_draw_bank`, `BANK_ROWS`): wallet and bank balances, deposit / withdraw with the fee,
+  computer. BANK (`_draw_bank`, `BANK_ROWS`): wallet and bank balances, deposit / withdraw with the fee,
   pay debt from the bank, and STANDING (reputation words per side from `Game.social`, Cast.rep_word). In a vehicle GARAGE's SUMMON says GET OUT FIRST, the housing board's visit (Enter) says PARK FIRST,
   and WARP TO WAYPOINT moves the vehicle with him, stopped; the `phone_ride` tip teaches it. Pauses the game while up; keys are
   forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen.
@@ -1087,16 +1091,23 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   drawn. A story site's `spots` entry (story/sites.gd `spot`) wins outright; otherwise places resolve once into spots on Kiln (`SPOTS`: a local (u, v) hint, a shore line walked in from the sea, or the
   nearest recorded garage's forecourt; `_find` rays for a floor, a capsule for room, off the carriageway, SPACING from
   others at the same place; `_drawn` lifts feet from Kiln's flat collision to the drawn pavement or yard). Someone is
-  moved only while the player is NEAR (70 m) from both spots; they do not walk between places yet. Bodies come from
+  moved only while the player is NEAR (70 m) from both spots (story and date pins: as soon as neither spot is in the
+  camera's view, `_seen`); they do not walk between places yet. Bodies come from
   people.gd `person_look` with materials of their own, lit from the island's pool where they stand. `marks()` feeds the
   phone's MAP (people met at Friend or more: a filled amber dot, hollow while asleep); CHEATS has MEET THE CAST.
   `LOWLIGHT_CAST=off`, `LOWLIGHT_CAST_LIST=1` (where everyone resolved), `LOWLIGHT_CAST_HOUR=h` (pins the hour: pictures).
   Test: /home/claude/ctests/cast.gd (headless `-s`: CAST TEST: OK).
 - `scripts/talk.gd` + `scripts/talk_lines.gd` - (1 Dec 2026, GAMEPLAY.md chunk 3 first pass) the talk ring: the use control on
   one of the seven (cast_sim.gd's "Use" body, layer 2, tip "talk"; `cast.talk_to`) opens a ring of TALK, JOB (job givers),
-  GIVE (20 cr or a cigarette: likes/hates move bond; cash to Pike/Veya cools their heat a level), ASK (Friend; favours a
-  week: meal, patch-up, law/street heat work, the rest are lines), HIRE and DATE (stubs, greyed with the reason below
-  trust 50 / Close), THREATEN (-20 bond; nerve under 0.5 gives something up; hidden for Pike on patrol). D-pad or a stick
+  GIVE (20 cr, a cigarette, the best fish in the cooler (`fishing.give_best`), or a gift carried in `Game.gift_items`:
+  likes/hates move bond; cash to Pike/Veya cools their heat a level), ASK (Friend; favours a week: meal, patch-up,
+  law/street heat work, the rest are lines), HIRE (stub, greyed below trust 50), DATE (Close: `DATES` sets a meet in
+  Game.social["meets"] and a text in ["texts"] (the phone's MESSAGES app); be within DATE_NEAR of them between the hour
+  and DATE_LATE after it and `play_date` runs the scene (+bond, dates, state flirting/seeing); missed: -6 and a text;
+  cast_sim.gd `date_pins` holds them at the place), THREATEN (-20 bond; nerve 0.5 or under with a "cave" line gives
+  something up; the rest refuse: -30 bond and -10 trust in all, Pike adds Law heat 1, Veya Street heat 1; hidden for Pike
+  on patrol). Gifts are bought at the odds-and-ends crate by Nell's fish stall (story/market.gd `_gift_crate`, tip
+  "gifts") through `open_shop` (`GIFTS`: tag, what, price). The conversation box is sized to its wrapped lines. D-pad or a stick
   flick picks (keys WASD), A / E chooses, B / Esc leaves; main.gd sends it every event raw while `talk.is_open`; time stops
   (Game.paused). Conversations: talk_lines.gd nodes (1-4 lines, 2-3 replies with hidden bond/trust/next/do); the first
   TALK of a day is +2 bond and the next daily node, later ones a short line. Tip "talk_ring" (tips.gd `_wanted`).
@@ -1108,7 +1119,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   cast_sim.gd `pins` keep the needed people in place whatever the hour. HUD line "STORY > ..." (`hud_line`), amber beacons
   over targets, the case prop (gutting table, then by the mattress). story/miren.gd `buy_junk_car` charges JUNK_PRICE and
   calls `car_bought`: the DREGS (PIP's frame, own seed 5301) on the forecourt, appended to world.cars (re-made on load from
-  story["junk_car"]); the bay's hatch stays as the parts car. `LOWLIGHT_ACT1=<step>` forces a step. Test:
+  story["junk_car"]); the hatch in bay B (drawn into miren_kit tier PARTS, its own node `parts_car`) is hidden then
+  (`show_parts_car`). `LOWLIGHT_ACT1` sets `Game.no_save`: a forced step is never written into the save. `LOWLIGHT_ACT1=<step>` forces a step. Test:
   /home/claude/talktests/act1.gd (headless `--fixed-fps 60 -s`, own XDG_DATA_HOME, BUYER=veya|pike|keel: ACT1 TEST: OK).
 - `scripts/story/` - the story's places (sites.gd registry; one script per site, KEEP footprints Kiln's ground leaves empty).
   - `clinker.gd` (+ `clinker_kit.gd` mesh/texture kit, `clinker_garage.gd`) - the CLINKER crew: their two-storey tenement on
