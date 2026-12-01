@@ -15,6 +15,7 @@ const Roads := preload("res://scripts/roads.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Heights := preload("res://scripts/heights.gd")
 const Outlands := preload("res://scripts/expansion/outlands.gd")
+const Story := preload("res://scripts/story/sites.gd")
 const Vfx := preload("res://scripts/vfx.gd")
 const CigMachines := preload("res://scripts/cig_machines.gd")
 const Combat := preload("res://scripts/combat.gd")
@@ -75,6 +76,7 @@ var towers: Array = []      # one Dictionary per building, used by detail.gd
 var island: Node3D          # everything outside the ward (island.gd)
 var roads: Node3D           # the raised expressway and its slip roads (roads.gd)
 var heights: Node3D         # the hilly island to the north-west (heights.gd)
+var story: Node3D           # the story's places (story/sites.gd): squat, clinic, garages, Roan's boat, ...
 var outlands: Node3D        # the new land beyond the island: Saltflats, ... (expansion/outlands.gd)
 var cig_machines := CigMachines.new()   # where cigarettes are bought (cig_machines.gd)
 var vfx: Node3D             # visual effects (vfx.gd); null with LOWLIGHT_VFX=off
@@ -119,12 +121,18 @@ func _ready() -> void:
 	outlands = Outlands.new()
 	add_child(outlands)
 	outlands.plan(self) # the new districts: after the routes are planned, before anything is built
+	story = Story.new()
+	story.name = "Story"
+	add_child(story)
+	story.plan(self)    # before the districts build: Kiln's ground keeps the sites' KEEP footprints empty
 	island.build(self)
 	heights.build()
 	outlands.build()
 	roads.build()
+	story.build()       # after the districts and roads, before the light pool is handed out
 	heights.light()     # once the road lamps are in the light pool
 	outlands.light()
+	story.light()
 	var ring_traffic := Traffic.new()
 	ring_traffic.setup(self, "ring")
 	add_child(ring_traffic)

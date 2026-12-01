@@ -25,6 +25,7 @@ extends RefCounted
 
 const Plan := preload("res://scripts/expansion/plan.gd")
 const Props := preload("res://scripts/expansion/flats_props.gd")
+const Sites := preload("res://scripts/story/sites.gd")
 
 const FAR := 0
 const MID := 1
@@ -124,6 +125,8 @@ static func _own(q: Vector2) -> RandomNumberGenerator:
 ## deck (it may stand there, and stays under SUMP_TOP); otherwise it must stay out of the deck's footprint.
 func _ok(rect: Rect2, top: float, sump := false, pad := 0.0) -> bool:
 	var r := rect.grow(pad)
+	if not Sites.keep_clear(r):   # a story site (story/sites.gd) stands here
+		return false
 	if sump and top > d.SUMP_TOP:
 		return false
 	var nx := maxi(1, ceili(r.size.x / 3.0))
