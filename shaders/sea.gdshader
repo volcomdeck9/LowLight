@@ -13,7 +13,7 @@ render_mode unshaded, cull_back;
 uniform float sea_time = 0.0;
 // 1 = the open sea's swell; near 0 = a still sheet (the Heights' reservoir).
 uniform float sea_state = 1.0;
-// The middle of the moving grid (world xz): waves are only stood up in the geometry near it.
+// The camera's xz (the grid follows it in 8 m steps): waves are only stood up in the geometry near it.
 uniform vec2 grid_centre = vec2(0.0);
 // 0 = no shore texture (a sheet that is not the sea): no foam, no calming.
 uniform float shore_on = 1.0;
@@ -27,7 +27,7 @@ uniform vec3 foam_color : source_color = vec3(0.17, 0.18, 0.18);
 uniform vec3 zenith : source_color = vec3(0.012, 0.012, 0.035);
 uniform vec3 glow_warm : source_color = vec3(0.85, 0.30, 0.16);
 uniform vec3 glow_cool : source_color = vec3(0.10, 0.42, 0.50);
-uniform float sky_share = 0.85;
+uniform float sky_share = 0.72;
 uniform float streak_gain = 1.0;
 
 // Smog, as in ps1_body.gdshaderinc.
@@ -116,8 +116,8 @@ vec3 sky_mirror(vec3 dir) {
 	vec3 glow = mix(glow_cool, glow_warm, smoothstep(-0.5, 0.6, side));
 	float band = smoothstep(0.0, 0.07, up) * exp(-up * 7.0);
 	vec3 col = mix(fog_color, zenith, smoothstep(0.0, 0.55, up));
-	col += glow * band * 0.75 * 0.7;                              // the clouds hide some of the band
-	col += vec3(0.045, 0.055, 0.065) * smoothstep(0.08, 0.6, up);   // starlight and the nebula, averaged
+	col += glow * band * 0.75 * 0.6;                              // the clouds hide some of the band
+	col += vec3(0.036, 0.044, 0.052) * smoothstep(0.08, 0.6, up);   // starlight and the nebula, averaged
 	return mix(fog_color, col, smoothstep(0.0, 0.05, dir.y));
 }
 
@@ -233,7 +233,7 @@ void fragment() {
 	// The chop breaks a streak into flecks: bright where a facet tips toward the eye.
 	float tip = smoothstep(-0.6, 0.8, dot(c1 + c2, -sight) + lift * 2.0);
 	float fleck = 0.12 + 2.0 * tip * tip;
-	vec3 shine = streaks * fleck * (0.3 + 0.7 * graze) * 0.38 * streak_gain;
+	vec3 shine = streaks * fleck * (0.3 + 0.7 * graze) * 0.21 * streak_gain;
 
 	// The six per-pixel lights: a sharp streak on the sight line to each one's mirror image (as on wet streets).
 	if (gr_quality > 0.5) {
@@ -277,7 +277,7 @@ void fragment() {
 	vec3 foam_lit = foam_color * (vec3(0.80, 0.78, 0.86) + local * 12.0);
 	col = mix(col, foam_lit, foam * 0.8);
 	shine *= 1.0 - foam * 0.7;
-	shine /= 1.0 + dot(shine, vec3(0.3, 0.5, 0.2)) * 1.6;   // many lamps together glare, they do not white the water out
+	shine /= 1.0 + dot(shine, vec3(0.3, 0.5, 0.2)) * 2.6;   // many lamps together glare, they do not white the water out
 
 	// Smog, exactly as on every other surface; the streaks are light and carry a little further.
 	float mean_height = max((p.y + eye.y) * 0.5, 0.0);

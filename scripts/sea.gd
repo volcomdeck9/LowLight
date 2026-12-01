@@ -28,7 +28,7 @@ const WAVES := [
 	[Vector2(0.9798, -0.2000), 14.0, 3.9, 0.04],
 	[Vector2(-0.3015, 0.9535), 8.5, 2.9, 0.022],
 ]
-# Where each wave leaves the geometry: metres from the grid's middle along the further axis.
+# Where each wave leaves the geometry: metres from the camera along the further axis.
 const WAVE_FADE := [Vector2(110.0, 190.0), Vector2(110.0, 190.0), Vector2(70.0, 100.0), Vector2(28.0, 40.0)]
 const MAX_AMP := 0.302          # the sum of the heights: the surface never leaves LEVEL +- this * sea_state
 const SHORE_RANGE := 32.0       # metres the shore map measures out to
@@ -50,7 +50,7 @@ var time := 0.0
 var sea_state := 1.0
 var material: ShaderMaterial
 var mesh_node: MeshInstance3D
-var grid_centre := Vector2.ZERO
+var grid_centre := Vector2.ZERO      # the camera's xz: the waves stand in the geometry near it (WAVE_FADE)
 var sheets: Array[ShaderMaterial] = []
 var shore := PackedByteArray()      # SHORE_N x SHORE_N, 0..255 = 0..SHORE_RANGE metres; empty until baked
 var baked := false
@@ -167,8 +167,9 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null:
 		var p := cam.global_position
-		grid_centre = Vector2(snappedf(p.x, SNAP), snappedf(p.z, SNAP))
-		mesh_node.global_position = Vector3(grid_centre.x, LEVEL, grid_centre.y)
+		# The grid moves in steps; the waves' fade-out is measured from the camera itself, so nothing pops on a step.
+		grid_centre = Vector2(p.x, p.z)
+		mesh_node.global_position = Vector3(snappedf(p.x, SNAP), LEVEL, snappedf(p.z, SNAP))
 	material.set_shader_parameter("sea_time", time)
 	material.set_shader_parameter("grid_centre", grid_centre)
 	for m in sheets:
@@ -383,7 +384,7 @@ func _bake_shore() -> void:
 		print("SEA: shore map %d coast cells of %d" % [mixed.size(), cn * cn])
 
 
-## Every light in the pool splatted into a 512 px map (4 m a texel); high lights count for less.
+## Every light in the pool splatted into a 512 px map (4 m a texel); high lights count for much less.
 func _bake_lights() -> void:
 	var px := PackedFloat32Array()
 	px.resize(LIGHT_N * LIGHT_N * 3)
@@ -409,7 +410,8 @@ func _bake_lights() -> void:
 		var p: Vector3 = pos[k]
 		if p.y < LEVEL:
 			continue
-		var c: Vector3 = col[k] / (1.0 + maxf(p.y, 0.0) / 30.0)
+		# Lamps up on a deck or a roof are mostly hidden from the water by what they stand on.
+		var c: Vector3 = col[k] / (1.0 + pow(maxf(p.y, 0.0) / 12.0, 2.0))
 		var u := (p.x - MAP_ORIGIN.x) * scale - 0.5
 		var v := (p.z - MAP_ORIGIN.y) * scale - 0.5
 		var i0 := floori(u)
