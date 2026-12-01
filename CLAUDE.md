@@ -1057,7 +1057,7 @@ batches split by the new keys. Prims differ only by moving things (searchlight b
   along its lintel (glow painted only there) and dead sleeves sit near the wall's tone. (Its own RNG draws a little
   differently: private to the texture.)
 
-Not done: the Crown's screen-wall billboards (screens texture, saturated purple/green) and a magenta pole beside them
+Not done: the Crown's screen-wall billboards are calmed (lit saturation 0.5, 1 Dec) but their green light wash stays; a magenta pole beside them
 on the deck (not island neon0; source not traced); the green accent fin still reads strongly at close range.
 
 ### Not done yet

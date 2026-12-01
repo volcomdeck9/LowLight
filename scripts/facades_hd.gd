@@ -24,7 +24,7 @@ static var _mem := {}   # facades.all() runs twice (island and ward): the second
 ## arguments, the size and a hash of this script and textures_hd.gd (whose kit it uses); stale files are removed
 ## once a run.
 ## The palette (textures_hd.gd GRADE): [saturation cap, value scale, warmth] for each face's opaque pixels.
-## The screen wall is left out: it is a billboard.
+## The screen wall is not in it: a billboard, its lit colour calmed to saturation 0.5 in `cached`.
 const FGRADE := {
 	"curtain": [0.22, 1.0, 0.0], "fins": [0.2, 0.92, 0.02], "corporate": [0.18, 0.9, 0.02], "braced": [0.2, 1.0, 0.0],
 	"deco": [0.2, 0.9, 0.03], "megablock": [0.2, 0.9, 0.03], "hotel": [0.18, 0.9, 0.03], "brutalist": [0.1, 0.92, 0.03],
@@ -52,6 +52,12 @@ static func cached(painter: String, args := []) -> ImageTexture:
 		tex = script.callv(painter, args)
 		if FGRADE.has(painter):
 			tex = Hd.graded(tex, FGRADE[painter])
+		elif painter == "screens":
+			# The billboard keeps its colour, calmed (1 Dec 2026: its purple and green were the loudest planes left).
+			var img := tex.get_image()
+			img.clear_mipmaps()
+			Hd.grade(img, 0.25, 0.9, 0.0, 0.5)
+			tex = Hd._finish(img)
 		DirAccess.make_dir_recursive_absolute(CACHE)
 		ResourceSaver.save(tex, path)
 	_mem[key] = tex
