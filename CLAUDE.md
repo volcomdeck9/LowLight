@@ -679,12 +679,28 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     computer's palette; it only paints what homes.gd holds.
   Known gaps: its help lines name controls in their own text (they follow `Game.using_pad` but do not go through
   `Game.prompt_key`), and the test suite lives in the game script rather than beside it.
-- `scripts/npc.gd` - street characters, currently switched off (`NPCS_ENABLED` in world.gd; the
-  code, model and animations are all still here). One is always present: the girl in the
-  penthouse (`world._spawn_roommate`). When on: `models/character.fbx` (Mixamo rig plus the dance)
-  with `models/character_painted.res` as the mesh. Walkers follow the street grid using a
-  walk loop from `models/anims/`; a few dancers stand on the spot. Looks (outfit, hair and
-  skin tints) are materials made in `world._spawn_npcs`.
+- `scripts/npc.gd` - street characters. `setup_person` takes a people.gd person (the street people);
+  `setup` still builds the old character (`models/character.fbx`, Mixamo rig plus the dance, with
+  `models/character_painted.res`), now only the girl in the penthouse (`world._spawn_roommate`). Walkers follow
+  the ward's street grid using a walk loop from `models/anims/`; others stand. Ground height is measured once per
+  clip instance (each body has its own scaled clips).
+- `scripts/people.gd` - the street people (30 Nov 2026): Ink Ribbon's "PSX Rigged Character Bases" (bought by the
+  user; ~950 triangles a body), rigged in Mixamo by the user, baked by tools/bake_people.gd into `models/people/`
+  (catalogue.tres lists bodies, heads, faces, outfits). `person(rng, sex)` picks a body (m_pants, m_shorts, f_pants,
+  f_skirt), one of its outfits (35, 256 px, painted with their own skin), one of 10 head meshes of that sex on a
+  BoneAttachment3D at the head bone, and a face (24 male, 26 female, 256 px) among the nearest to the outfit's skin
+  tone (read off the hands' UVs), tinted the rest of the way (TINT_RANGE). Walk and stand clips are copies with
+  the hips' travel and `speed` scaled to the body (`_clips_for`). world.gd `_spawn_npcs`: WALKER_COUNT walkers and
+  five standing, from their own RNG (PEOPLE_SEED), so nothing else moves. `LOWLIGHT_NPCS=off` leaves them out.
+  Left out of the pack on purpose: the zombie, vampire and white-eyed faces, a face that looked like a well-known
+  actor, the textures named after a game character (lara_*, kai_*), underwear and nude skins.
+- `tools/bake_people.gd` - `godot --headless --path . -s res://tools/bake_people.gd`. Sources in
+  `models/people/src/` (.gdignore): `bodies/<id>.fbx` (Mixamo, with skin; BODIES table), `heads/*.fbx` (the pack's
+  heads, all in one frame: origin at the neck). Writes bodies/<id>.scn (Skeleton3D with ":" made "_", the body mesh,
+  an empty AnimationPlayer; the pack's bald head left out), heads/<id>.res, catalogue.tres. The heads are fitted to
+  each body once, from the pack's own head (skinned rest-pose bounds). Faces and outfits are read from
+  models/people/faces|outfits; a new outfit is a PNG there and an id in BODIES. It prints FBX texture errors (the
+  sources point at the author's own drives); harmless. Lineup pictures: /home/claude/ptest/lineup.gd (N, SEED, POSE).
 - `tools/paint_character.gd` - bakes vertex colours and outfit/hair masks (in UV2) onto the
   character from the two reference views in `tools/ref/`, writes `character_painted.res`.
   Rerun it after changing the FBX or the reference images.

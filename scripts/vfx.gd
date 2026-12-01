@@ -176,6 +176,8 @@ func _sort_materials() -> void:
 			continue
 		seen[m] = true
 		var tex = m.get_shader_parameter("albedo_tex")
+		if not (tex is ImageTexture):   # imported or viewport textures (people, screens) are none of these
+			continue
 		if ground.has(tex):
 			ground_mats.append(m)
 		elif signs.has(tex):

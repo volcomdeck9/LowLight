@@ -8,6 +8,9 @@ Every CC BY asset must stay listed here (and in an in-game credits screen once t
   (https://quaternius.itch.io/50-lowpoly-guns), CC0 1.0. Repainted. Licence: `models/weapons/src/QUATERNIUS_LICENSE.txt`.
 - Hand gun CINDER: "Low Poly Weapons Pack V.1" by Zsky (https://www.patreon.com/Zsky), CC BY 4.0
   (https://creativecommons.org/licenses/by/4.0/). Repainted and rescaled. Licence: `models/weapons/src/ZSKY_LICENSE.txt`.
+- Street people (bodies, heads, faces, outfits): "PSX Rigged Character Bases" by Ink Ribbon
+  (https://ink-ribbon.itch.io/psx-rigged-character-bases), bought by the user; the page allows use in free or commercial
+  projects with no credit needed. Rigged in Mixamo by the user. Sources: `models/people/src/`.
 
 ## Animations
 - Hero animations: Mixamo (Adobe) and ActionForge (CC0).
