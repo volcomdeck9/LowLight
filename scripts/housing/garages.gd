@@ -1324,7 +1324,7 @@ func _run_test(kind: String) -> void:
 		Game.garages = {}
 		var ground: Array = []
 		for c in w.cars:
-			if not c.flyer and c._length <= MAX_LENGTH and c.get("boat") == null:
+			if c.get("boat") != true and not c.flyer and c._length <= MAX_LENGTH:
 				ground.append(c)
 		var said: Array = []
 		for i in 5:
