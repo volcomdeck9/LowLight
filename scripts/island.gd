@@ -21,6 +21,7 @@ const Boulevards := preload("res://scripts/boulevards.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
 const StreetKit := preload("res://scripts/street_kit.gd")
 const DecoKit := preload("res://scripts/deco_kit.gd")
+const RoofKit := preload("res://scripts/roof_kit.gd")
 
 const LO := -6               # first and last lattice cell on each axis
 const HI := 11
@@ -55,6 +56,7 @@ var upper := Upper.new()     # the Crown's raised street level (upper.gd)
 var iron := []               # street ironwork drawn: [position, "grate" | "manhole", cell] (vfx_steam.gd steams some)
 var avenues := Avenues.new() # the boulevard, roundabout, crescent and plaza cut across the grid (avenues.gd)
 var towers: Array = []       # downtown tower parts as they are built: {"kind", "box": AABB} (see _mark)
+var roof_items: Array = []   # AABBs of what _roof stood on each roof (roof_kit.gd keeps clear of them)
 var sink := Callable()       # while set, _batch takes its surfaces from here (upper.gd's own light patches)
 var gf := GroundFloor.new()  # ground floors: buildings are noted as they go up, dressed at the end (groundfloor.gd)
 var blvd := Boulevards.new() # the widened streets: blocks beside them are squeezed as they are built (boulevards.gd)
@@ -106,6 +108,7 @@ func build(world) -> void:
 	FacadeKit.new().build(self)   # balconies, AC units, sign stacks, ledges on the ordinary blocks' street faces
 	StreetKit.new().build(self)   # utility poles and wires, vending machines in the gaps, traffic mirrors
 	DecoKit.new().build(self)     # art-deco crowns on downtown's towers
+	RoofKit.new().build(self)     # stair huts, guard rails, water tanks and condensers on the ordinary blocks' roofs
 	_commit()
 	_air_traffic()
 
@@ -701,6 +704,7 @@ func _roof(top: Vector3, wd: float, dp: float) -> void:
 	for n in rng.randi_range(1, 3):
 		var at := top + Vector3(rng.randf_range(-rx, rx), 0, rng.randf_range(-rz, rz))
 		var roll := rng.randf()
+		_note_roof(at + Vector3(0, 1.6, 0), Vector3(1.8, 3.4, 1.8))   # what stands here, for roof_kit.gd (no draws)
 		if roll < 0.45:                                    # air handling unit
 			_box("metal", at + Vector3(0, 0.55, 0), Vector3(1.6, 1.1, 1.2), 2.0)
 			_box("roof", at + Vector3(0, 1.13, 0), Vector3(1.1, 0.06, 0.8), 2.0)
@@ -716,7 +720,19 @@ func _roof(top: Vector3, wd: float, dp: float) -> void:
 		var i: int = rng.randi() % w.NEON.size()
 		var face_x := rng.randf() < 0.5
 		_box("sign%d" % i, top + Vector3(0, 3.0, 0), Vector3(0.2, 2.4, minf(dp, 6.0)) if face_x else Vector3(minf(wd, 6.0), 2.4, 0.2), 0.0)
+		_note_roof(top + Vector3(0, 2.1, 0), Vector3(0.6, 4.2, minf(dp, 6.0)) if face_x else Vector3(minf(wd, 6.0), 4.2, 0.6))
 		_box("metal", top + Vector3(0, 0.9, 0), Vector3(0.2, 1.8, 0.2), 2.0)
+
+
+## Notes something standing on a roof (after the boulevards' squeeze), so roof_kit.gd keeps clear of it.
+func _note_roof(pos: Vector3, size: Vector3) -> void:
+	if blvd.on:
+		var fitted := blvd.fit(pos, size)
+		if fitted.is_empty():
+			return
+		pos = fitted[0]
+		size = fitted[1]
+	roof_items.append(AABB(pos - size / 2.0, size))
 
 
 ## One stepped tower: tiers that narrow as they rise, each crowned with a neon band.
@@ -770,7 +786,7 @@ func _core_block(cell: Vector2i) -> void:
 ## comes out exactly as it did before the block was given over to something else.
 ## Returns the lights it would have added: {"pos": [Vector3], "col": [Vector3]}.
 func _discard(build: Callable) -> Dictionary:
-	var keep := [chunks, lights_pos, lights_col, towers, gf.hold()]
+	var keep := [chunks, lights_pos, lights_col, towers, gf.hold(), roof_items.size()]
 	chunks = {}
 	lights_pos = []
 	lights_col = []
@@ -784,6 +800,7 @@ func _discard(build: Callable) -> Dictionary:
 	lights_col = keep[2]
 	towers = keep[3]
 	gf.release(keep[4])
+	roof_items.resize(keep[5])
 	return thrown
 
 

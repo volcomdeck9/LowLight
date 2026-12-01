@@ -108,6 +108,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   and service drops to the buildings, vending machines (vending.gd `Vend.stamp`) filling the gaps between buildings along
   a lot's street faces (solid; a cold light by some), and an orange traffic mirror on some corners. No random numbers
   (hashes). `LOWLIGHT_STREETKIT=off` / `LOWLIGHT_STREETKIT_STATS=1` (about 356 poles, 286 spans, 175 drops, 342 machines).
+- `scripts/roof_kit.gd` - (1 Dec 2026) Tokyo rooftops on the ordinary blocks' mid buildings (boulevards.gd `lots`), after
+  deco_kit.gd: a stair hut in the first free corner (door, caged lamp, slab), a steel guard rail round the parapet on most,
+  a panel water tank on a stand (on the hut's roof or in another corner) with a ladder, a row of condensers, now and then
+  a dish. Keeps clear of island.gd `roof_items` (what `_roof` stood there, recorded after the squeeze; `_discard` drops
+  thrown-away blocks' entries) and gf.avoids. No random numbers; nothing solid. `LOWLIGHT_ROOF=off` / `LOWLIGHT_ROOF_STATS=1`.
 - `scripts/deco_kit.gd` - (1 Dec 2026; the user: "art-deco futurism for high society") crowns on downtown's towers, read
   back from `island.towers` after everything else: on each stepped tower's top tier a bronze cornice, three pale-stone
   setbacks with pilaster ribs, warm-lit slots between the ribs, stepped corner blocks and a stepped bronze needle with a
