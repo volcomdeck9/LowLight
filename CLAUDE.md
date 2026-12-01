@@ -742,6 +742,37 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   is the phone's PRACTICE DRONES row. Own RNG, at most 16 live. combat.gd lists `list` as team-1 targets.
 - `scripts/stray.gd` - one street machine: harmless (no guns, no body), wanders in ray-tested hops inside a leash round its
   home, darts away when hit (`flinch`), neighbours scatter.
+- On-foot combat (1 Dec 2026, branch foot-combat, first pass; supersedes "No ground pursuit yet" above and "Street machines do
+  not shoot and the player has no health on foot" below). `scripts/enemies.gd` (`world.enemies`): armed enemies, street
+  people as targets, the player as their target, gore, ground pursuit spawns. Every body is a weapons.gd target with
+  "tall" (a capsule from the feet: `_strike` finds the nearest along the round, `hit_at` / `hit_dir`) and "flesh" (blood,
+  no spark); head shots over HEAD_FROM x HEAD_MULT. Teams: player 0, enemies 1, street people 3 (anyone's rounds hurt
+  them). Street people near the player (PEOPLE_RANGE) are listed; hit, they are taken off their crowd (`_seize`: out of
+  "street_people"), flee (`panic`, also on any gunshot within PANIC_R) or fall; the dead are remembered by `person_seed`
+  for the session (city_crowd.gd `_make` skips them). Crimes: Law PERSON_HIT_HEAT / PERSON_KILL_HEAT, a cop killed Law
+  COP_KILL_HEAT, a Clinker Street GANGER_KILL_HEAT. The player takes ENEMY_DAMAGE of a round on foot (Game.hurt, cause
+  "shot": the usual reprint, which clears every enemy), CAR_DAMAGE in a ground vehicle. Blood: weapons.gd puffs in dark
+  red, cut-out quad decals (DECALS) on what is behind a hit and under it, a pool that spreads under a body; bodies tip
+  over (FALL_TIME) and stay BODY_TIME (MAX_BODIES). Bodies: people.gd persons with the hero's rifle_/pistol_ clips
+  scaled to them, on a fresh AnimationPlayer of their own (`swap_player`: adding clips to the body scene's shared library,
+  or to a copy on a playing AnimationPlayer, crashed Godot 4.5).
+  `scripts/enemy.gd`: one enemy (CharacterBody3D): `SIDES` law (teal chest band, LANTERN/WREN/MAUL) and street (CLINKER,
+  amber band, MOTH/WREN/BELLOWS/MAUL/CINDER); `_pick_spot` scores spots round the player (in sight, cover within 1.6 m,
+  flankers off his facing, apart from the others, straight-line reachable: no navmesh), "move" / "fight" with bursts,
+  reaction time, aim error by range and his speed, reloads, a flinch and knock-back when hit, the gun dropped on death.
+  heat.gd `_ground`: Law or Street 2+ on foot or in a ground vehicle (below PURSUIT_ALT, outdoors) brings up to
+  GROUND_SQUAD[level] of that side, topped up every GROUND_GAP s, 26-44 m off behind him; under 1 they leave
+  (`clear(side, true)`: only squads heat.gd sent). `enemies.hunting()` keeps the heat from cooling; shooting while
+  enemies are up adds no shot heat. foot.gd: `HANDLING` recoil/bloom per gun, spread from the hip and moving
+  (`mount.spread_mult`, weapons.gd `_round`), pad aim help (LT snap SNAP_CONE, friction `look_scale` via player.gd
+  `look`, magnet), `_marks` (machines + enemies.gd `marks`), hit and kill markers, melee (`melee`: V / pad B, unarmed
+  only; a jab posed through hero.poser, PUNCH_DAMAGE). `scripts/foot_hud.gd` (main.gd `foot_hud`): reticle, hit marker,
+  ammo panel, health bar, enemy markers, the hurt wedge. CHEATS SPAWN ENEMIES (three ahead, Clinkers and cops by turns).
+  Tips gun2, shoot2, firefight, melee. Hooks: `LOWLIGHT_ENEMIES=n` (ahead), `LOWLIGHT_ENEMY_SIDE=law|street`,
+  `LOWLIGHT_ENEMY_PASSIVE=1` (stand, do not shoot), `LOWLIGHT_ENEMY_AHEAD=m` (in a row dead ahead). Pictures with time
+  in them need `--fixed-fps 60`. Test: /home/claude/ctests_fc/fight.gd (headless `--fixed-fps 60 -s`: an autopilot kills
+  three, three cops kill him, a street person shot, a punch; FIGHT TEST: OK). Not done: crouch/cover animations, a
+  navmesh, enemy vehicles, death clips (the pose freezes and tips over), witnesses remembering faces.
 - `scripts/bogey.gd` - one hostile machine: `BOGEYS` (stats, guns, difficulty numbers) and `PARTS` (its
   low-poly mesh, built once per kind by `make_mesh`), JET-like kinematics, the state machine (patrol, pursue,
   evade, extend, regroup) and `_avoid_all` (ground and sea with `min_alt`, towers, a ray along the nose, the

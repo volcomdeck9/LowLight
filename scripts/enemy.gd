@@ -106,7 +106,7 @@ func setup(enemies, which: String, seed_: int, flank: bool) -> void:
 		skel.add_child(att)
 		var band := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		box.size = Vector3(0.36, 0.05, 0.26) / maxf(body.get_child(0).scale.x, 0.001)
+		box.size = Vector3(0.37, 0.055, 0.29) / maxf(body.get_child(0).scale.x, 0.001)
 		band.mesh = box
 		band.material_override = hub.w.mat(_flat_tex(s["band"]), Vector2.ONE, Color.WHITE, 0.9)
 		att.add_child(band)
@@ -229,6 +229,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _decide(chest: Vector3) -> void:
+	if hub.passive:   # pictures and tests: they stand and watch
+		_spot = global_position
+		state = "fight"
+		_hold = 99.0
+		return
 	if _spot == Vector3.INF:
 		_spot = _pick_spot()
 		state = "move"

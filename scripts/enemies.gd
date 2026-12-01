@@ -399,7 +399,10 @@ func _spawn_spot(centre: Vector3, fwd: Vector3, ahead: bool, i: int) -> Vector3:
 	for attempt in 24:
 		var ang: float
 		var dist: float
-		if ahead:
+		if ahead and OS.get_environment("LOWLIGHT_ENEMY_AHEAD") != "":   # pictures: in a row straight ahead, that far
+			dist = float(OS.get_environment("LOWLIGHT_ENEMY_AHEAD")) + 1.5 * i + 0.3 * attempt
+			ang = atan2(fwd.x, fwd.z) + (float(i % 2) * 2.0 - 1.0) * float(i) * 1.6 / dist
+		elif ahead:
 			ang = atan2(fwd.x, fwd.z) + rng.randf_range(-0.6, 0.6)
 			dist = rng.randf_range(12.0, 22.0)
 		else:
@@ -632,7 +635,8 @@ func _sound(name: String, at: Vector3) -> void:
 # --- test hooks ---------------------------------------------------------------------------------
 
 ## LOWLIGHT_ENEMIES=n puts n enemies 12-22 m in front of the player (LOWLIGHT_ENEMY_SIDE=law|street, default
-## street); LOWLIGHT_ENEMY_PASSIVE=1 keeps them from shooting (pictures).
+## street); LOWLIGHT_ENEMY_PASSIVE=1 keeps them standing where they came, not shooting (pictures); LOWLIGHT_ENEMY_AHEAD=m lines them up
+## straight ahead from that distance (the first dead ahead, the rest stepped aside).
 func _test_hook() -> void:
 	var n := OS.get_environment("LOWLIGHT_ENEMIES")
 	if n == "" or w.player == null:
