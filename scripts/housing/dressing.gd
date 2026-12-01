@@ -99,7 +99,7 @@ static func _studio() -> Array:
 		S(2.75, 0.15, "photo_frame"),
 		R(2.2, 1.2, "paper_note", "ALCOVE", "She slept in the alcove so the window could stay hers."),
 		R(-2.2, 0.2, "pocket_terminal", "STUDIO 9", "LISTING SAVED. Midline. Do not forward to the landlord."),
-		H(2.9, 0.2, "poster_circuit", "CIRCUIT", "She traced it until the lines were the floor plan."),
+		H(-2.8, 0.6, "poster_circuit", "CIRCUIT", "She traced it until the lines were the floor plan."),
 		H(0.2, -1.6, "poster_cat"),
 	]
 
@@ -179,7 +179,7 @@ static func _corp() -> Array:
 		F(-0.4, 1.9, "notebook"),
 		R(-1.5, 1.2, "paper_note", "SUITE 18", "The harbour in the brochure is a recording. Don't tell the client."),
 		R(-2.6, 1.8, "pocket_terminal", "KEEL", "FROM HR: smile on the glass. FROM ME: I have not."),
-		H(0.5, -4.2, "poster_tower", "THE KEEL", "The tower on the poster is not this tower. He preferred it."),
+		H(-2.4, 3.1, "poster_tower", "THE KEEL", "The tower on the poster is not this tower. He preferred it."),
 		H(0.4, -2.1, "poster_static"),
 		F(-2.2, 2.4, "book_stack"),
 	]
@@ -212,8 +212,8 @@ static func _high() -> Array:
 		S(2.2, -0.65, "magazine"),
 		R(1.6, -1.0, "paper_note", "RESIDENCE 40", "The glass wall is not a window. It is a screen of the harbour."),
 		R(3.2, -2.2, "pocket_terminal", "EMPTY ON PURPOSE", "Do not furnish the east wall. The lease photos need the space."),
-		H(0.2, -3.5, "poster_tower", "FOR THE PHOTOS", "Leave the wall empty, the note said. The poster went up anyway."),
-		H(-4.4, 0.4, "poster_wave"),
+		H(-1.5, -3.5, "poster_tower", "FOR THE PHOTOS", "Leave the wall empty, the note said. The poster went up anyway."),
+		H(-4.4, -0.9, "poster_wave"),
 	]
 
 
@@ -295,7 +295,7 @@ static func _hostel() -> Array:
 		S(0.28, -1.05, "mug_chipped"),
 		RS(0.02, -1.2, "paper_note", "BUNK 7", "Shoes off. Top bunk is taken even when it looks empty."),
 		R(-1.7, 1.05, "eviction_slip", "HOSTEL", "Locker 7 will be cut on Friday. Claim the drive or lose it."),
-		R(-1.45, 1.25, "pocket_terminal", "SHARED", "FROM BUNK 6: your alarm. FROM BUNK 8: your noodles. Both are lies."),
+		R(-1.45, 0.95, "pocket_terminal", "SHARED", "FROM BUNK 6: your alarm. FROM BUNK 8: your noodles. Both are lies."),
 		H(-3.6, -0.4, "poster_wire"),
 		H(0.4, -1.4, "poster_mask"),
 	]
@@ -323,13 +323,13 @@ static func _villa() -> Array:
 		F(1.1, -1.8, "coffee_glass"),
 		F(2.2, 1.4, "aquarium"),
 		F(2.4, -2.2, "bonsai"),
-		F(-4.2, 1.6, "floor_lamp"),
+		F(-1.0, 2.6, "floor_lamp"),
 		S(1.1, -1.8, "wine_glass"),
 		S(1.3, -1.65, "book_open"),
 		R(0.6, -1.5, "paper_note", "CLIFF", "The drop is the view. Don't lean out for a photo. The last one did."),
 		R(2.0, 1.8, "pocket_terminal", "HEIGHTS", "Wind warning. The bonsai is tied down. You should be too."),
 		R(-0.2, 1.8, "house_shrine", "FOR THE MAST", "A fuse, a coin, and a leaf from the only real plant."),
-		H(-4.2, 2.85, "poster_tower"),
+		H(-0.4, 3.0, "poster_tower"),
 		H(-3.6, -2.6, "poster_moon"),
 	]
 

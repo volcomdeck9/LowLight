@@ -5,6 +5,8 @@ extends RefCounted
 
 const Doors := preload("res://scripts/doors.gd")
 const ITex := preload("res://scripts/housing/interior_tex.gd")
+const Shapes := preload("res://scripts/housing/shapes.gd")
+const Fitout := preload("res://scripts/housing/fitout.gd")
 const Tex := preload("res://scripts/textures.gd")
 const SHADER := preload("res://shaders/ps1.gdshader")
 
@@ -41,8 +43,8 @@ static func make_home(world, spec: Dictionary, origin: Vector3, host) -> Diction
 	_lights(home, world)
 	_shell(home)
 	_fixtures(home)
-	for d in spec.get("dress", []):
-		_box(root, _mat(home, str(d["mat"])), d["at"], d["size"], false)
+	# The listing's old dress boxes are replaced by the fit-out (fitout.gd): kitchens, shelving, services, fittings.
+	Fitout.build(home, func(key: String) -> ShaderMaterial: return _mat(home, key))
 	if spec.has("pool"):
 		var p: Dictionary = spec["pool"]
 		_box(root, _mat(home, "water"), Vector3(p["x"], 0.1, p["z"]), Vector3(p["w"], 0.12, p["d"]), false)
@@ -57,12 +59,16 @@ static func make_prop(home: Dictionary, item: Dictionary, pos: Vector3, yaw_deg:
 	node.name = str(item["id"])
 	node.position = pos
 	node.rotation.y = deg_to_rad(yaw_deg)
-	for part in item["parts"]:
-		var key := str(part[6])
+	# Shaped (shapes.gd): one mesh per material, chamfers, round legs, cushions, leaves; same outline as the boxes.
+	var shaped := Shapes.item_meshes(item)
+	for key in shaped:
 		var mat := _part_mat(home, key, item)
 		if tint_name != "" and not key.begins_with("poster") and not key.begins_with("word") and not key.begins_with("glow") and key != "screen":
 			mat = _tinted(home, mat, key, tint_name)
-		_box(node, mat, Vector3(part[0], part[1], part[2]), Vector3(part[3], part[4], part[5]), false)
+		var mi := MeshInstance3D.new()
+		mi.mesh = shaped[key]
+		mi.material_override = mat
+		node.add_child(mi)
 	if tint_name != "":
 		node.set_meta("tint", tint_name)
 	var h := float(item["h"])
@@ -296,8 +302,8 @@ static func _wall_piece(home: Dictionary, g: Dictionary, t0: float, t1: float, l
 	if y1 > float(room["h"]) - 0.2:
 		var trim_p := pos + Vector3(g["in"].x, 0, g["in"].y) * 0.02
 		trim_p.y = float(room["y"]) + float(room["h"]) - 0.06
-		var ts := Vector3(along, 0.05, 0.06) if g["axis"] == "x" else Vector3(0.06, 0.05, along)
-		_box(home["root"], _mat(home, "trim"), trim_p, ts, false)
+		var ts := Vector3(along, 0.07, 0.05) if g["axis"] == "x" else Vector3(0.05, 0.07, along)
+		_box(home["root"], _mat(home, "skirt"), trim_p, ts, false)   # a plain moulding (was a lit line round every room)
 
 
 static func _window(home: Dictionary, room: Dictionary, win: Dictionary) -> void:
@@ -322,7 +328,7 @@ static func _window(home: Dictionary, room: Dictionary, win: Dictionary) -> void
 	var metal := _mat(home, "frame")
 	_box(home["root"], metal, mid + Vector3(0, hh * 0.5 - bar * 0.5, 0), along3 * ww + deep + Vector3(0, bar, 0), false)
 	_box(home["root"], metal, mid - Vector3(0, hh * 0.5 - bar * 0.5, 0), along3 * ww + deep + Vector3(0, bar, 0), false)
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		_box(home["root"], metal, mid + along3 * side * (ww - bar) * 0.5, along3 * bar + deep + Vector3(0, hh, 0), false)
 	var panes := int(clampf(roundf(ww / 1.1), 1.0, 5.0))
 	for k in range(1, panes):
@@ -439,12 +445,38 @@ static func _rail_side(home: Dictionary, room: Dictionary, side: String, t0: flo
 	var length: float = (g["a"] as Vector2).distance_to(g["b"])
 	var mid := _at(g, ((t0 + t1) * 0.5) / length)
 	var along := t1 - t0
-	var pos := Vector3(mid.x, float(room["y"]) + 0.48, mid.y)
-	var size := Vector3(along, 0.96, 0.08) if g["axis"] == "x" else Vector3(0.08, 0.96, along)
-	_box(home["root"], _mat(home, "dark"), pos, size, true)
-	var cap := pos + Vector3(0, 0.5, 0)
-	var cs := Vector3(along, 0.05, 0.1) if g["axis"] == "x" else Vector3(0.1, 0.05, along)
-	_box(home["root"], _mat(home, "trim"), cap, cs, false)
+	var pos := Vector3(mid.x, float(room["y"]) + 0.5, mid.y)
+	var size := Vector3(along, 1.0, 0.08) if g["axis"] == "x" else Vector3(0.08, 1.0, along)
+	# the collision is one box as before; what shows is a railing (shapes.gd), in the wall's own frame
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.collision_layer = LAYER_WORLD
+	body.collision_mask = 1
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	home["root"].add_child(body)
+	var s := Shapes.new()
+	var dir := Vector3(1, 0, 0) if g["axis"] == "x" else Vector3(0, 0, 1)
+	s.xf = Transform3D(Basis(dir, Vector3.UP, dir.cross(Vector3.UP)), Vector3(mid.x, float(room["y"]), mid.y))
+	var style := str(Fitout.STYLE.get(str(home["id"]), "neo"))
+	var deco := style == "deco"
+	var post := "brass" if deco else ("wood_dark" if style == "boat" else "steel")
+	var half := along * 0.5
+	var n := maxi(1, int(ceil(along / 1.2)))
+	for k in n + 1:
+		var x := -half + 0.03 + (along - 0.06) * float(k) / float(n)
+		s.cbox(post, Vector3(x, 0.5, 0), Vector3(0.05, 1.0, 0.05), 0.008)
+	s.cyl(post if deco else ("wood" if style != "works" else "steel"), Vector3(-half, 1.0, 0), Vector3(half, 1.0, 0), 0.03, 0.03, 8)
+	if deco:
+		s.cbox("smoked", Vector3(0, 0.52, 0), Vector3(along - 0.1, 0.82, 0.014), 0.0)
+	else:
+		for y in [0.38, 0.68]:
+			s.cyl(post, Vector3(-half, y, 0), Vector3(half, y, 0), 0.012, 0.012, 6)
+		s.cbox(post, Vector3(0, 0.06, 0), Vector3(along, 0.1, 0.02), 0.0)
+	s.commit(home["root"], func(key: String) -> ShaderMaterial: return _mat(home, key))
 
 
 static func _entry_use(home: Dictionary, room: Dictionary, g: Dictionary, t: float) -> void:
@@ -486,12 +518,7 @@ static func _fixtures(home: Dictionary) -> void:
 		var node := _furnish(home, b["at"], float(b.get("yaw", 0.0)))
 		var w := float(b["w"])
 		var d := float(b["d"])
-		_box(node, _mat(home, "wood"), Vector3(0, 0.16, 0), Vector3(w, 0.22, d), false)
-		_box(node, _mat(home, "sheet"), Vector3(0, 0.32, 0.05), Vector3(w - 0.12, 0.1, d - 0.16), false)
-		_box(node, _mat(home, "fabric_wine"), Vector3(0, 0.4, -0.1), Vector3(w - 0.16, 0.06, d * 0.45), false)
-		_box(node, _mat(home, "sheet"), Vector3(-w * 0.22, 0.42, -d * 0.38), Vector3(0.32, 0.08, 0.22), false)
-		_box(node, _mat(home, "sheet"), Vector3(w * 0.22, 0.42, -d * 0.38), Vector3(0.32, 0.08, 0.22), false)
-		_box(node, _mat(home, "trim"), Vector3(0, 0.7, -d * 0.5), Vector3(w, 0.5, 0.05), false)
+		_bed_shape(home, node, w, d)
 		var use := _use_box(node, Vector3(0, 0.4, 0), Vector3(w * 0.8, 0.5, d * 0.7))
 		if host != null and use != null:
 			use.set_meta("tip", "bed")
@@ -501,9 +528,7 @@ static func _fixtures(home: Dictionary) -> void:
 	if spec.has("fridge"):
 		var f: Dictionary = spec["fridge"]
 		var node := _furnish(home, f["at"], float(f.get("yaw", 0.0)))
-		_box(node, _mat(home, "metal"), Vector3(0, 0.85, 0), Vector3(0.7, 1.65, 0.65), false)
-		_box(node, _mat(home, "dark"), Vector3(0, 1.15, 0.33), Vector3(0.48, 0.7, 0.03), false)
-		_box(node, _mat(home, "trim"), Vector3(0.22, 0.9, 0.35), Vector3(0.04, 0.25, 0.03), false)
+		_fridge_shape(home, node)
 		var use := _use_box(node, Vector3(0, 0.85, 0), Vector3(0.72, 1.65, 0.68))
 		if host != null and use != null:
 			use.set_meta("tip", "food")
@@ -511,6 +536,87 @@ static func _fixtures(home: Dictionary) -> void:
 			use.set_meta("action", func() -> void: host.fridge_use(id))
 		_block_yaw(home, f["at"], 0.75, 0.7, float(f.get("yaw", 0.0)), 0.0, 1.7)
 	_panels(home)
+
+
+## The listing's bed, shaped: a frame on short legs (a low stepped plinth in the rich homes), a mattress, a duvet
+## turned down, two pillows, a headboard. Same outline as before (w x d, head at -z).
+static func _bed_shape(home: Dictionary, node: Node3D, w: float, d: float) -> void:
+	var s := Shapes.new()
+	bed_geometry(s, w, d, str(Fitout.STYLE.get(str(home["id"]), "neo")), str(home["id"]))
+	s.commit(node, func(key: String) -> ShaderMaterial: return _mat(home, key))
+
+
+## The bed's shapes into `s` (also used by home.gd for the penthouse's bed).
+static func bed_geometry(s, w: float, d: float, style: String, id: String) -> void:
+	var deco := style == "deco"
+	var poor := id in ["squat", "hostel", "capsule"]
+	var frame := "wood_dark" if deco else ("metal" if poor else "wood")
+	if id == "squat":
+		# a mattress on the floor and a folded blanket
+		s.cbox("sheet", Vector3(0, 0.1, 0), Vector3(w - 0.06, 0.2, d - 0.06), 0.05, true)
+		s.cbox("fabric_olive", Vector3(0.05, 0.22, 0.35), Vector3(w - 0.2, 0.06, d * 0.4), 0.025, true)
+		s.cbox("sheet", Vector3(-0.1, 0.25, -d * 0.36), Vector3(0.5, 0.1, 0.3), 0.04, true)
+	else:
+		var base := 0.08 if deco else 0.12
+		if deco:
+			for k in 2:
+				s.cbox("lacquer", Vector3(0, 0.04 + float(k) * 0.08, 0.0), Vector3(w - float(k) * 0.1, 0.08, d - float(k) * 0.1), 0.01)
+			s.cbox("brass", Vector3(0, 0.081, 0.0), Vector3(w + 0.004, 0.008, d + 0.004), 0.0)
+			base = 0.16
+		else:
+			for ex: float in [-1.0, 1.0]:
+				for ez: float in [-1.0, 1.0]:
+					s.cyl(frame, Vector3(ex * (w * 0.5 - 0.08), 0.0, ez * (d * 0.5 - 0.08)), Vector3(ex * (w * 0.5 - 0.08), base, ez * (d * 0.5 - 0.08)), 0.025, 0.03, 8)
+		var rail := 0.14
+		s.cbox(frame, Vector3(0, base + rail * 0.5, 0.0), Vector3(w, rail, d), 0.02)
+		var top := base + rail
+		s.cbox("sheet", Vector3(0, top + 0.1, 0.02), Vector3(w - 0.08, 0.2, d - 0.1), 0.05, true)
+		# duvet over the lower two thirds, hanging over the sides, its top turned down
+		var throw := "fabric_ink" if deco else ("fabric_wine" if not poor else "fabric_olive")
+		s.cbox(throw, Vector3(0, top + 0.16, d * 0.14), Vector3(w - 0.02, 0.1, d * 0.66), 0.045, true)
+		s.cbox(throw, Vector3(0, top + 0.1, d * 0.14), Vector3(w + 0.01, 0.16, d * 0.6), 0.03, true)
+		s.cbox("sheet", Vector3(0, top + 0.22, -d * 0.17), Vector3(w - 0.04, 0.05, 0.16), 0.024, true)
+		for e: float in [-1.0, 1.0]:
+			if w > 1.1 or e < 0.0:
+				var px := e * w * 0.23 if w > 1.1 else 0.0
+				s.cbox("sheet", Vector3(px, top + 0.26, -d * 0.39), Vector3(minf(0.55, w * 0.42) if w > 1.1 else w * 0.7, 0.13, 0.32), 0.06, true)
+		# headboard
+		var hb := -d * 0.5 + 0.03
+		if deco:
+			for k in 3:
+				var hw := w + 0.1 - float(k) * 0.3
+				s.cbox("lacquer" if k % 2 == 0 else "fabric_ink", Vector3(0, 0.55 + float(k) * 0.22, hb - 0.01 + float(k) * 0.015), Vector3(hw, 0.24, 0.06), 0.01, k % 2 == 1)
+				s.cbox("brass", Vector3(0, 0.67 + float(k) * 0.22, hb + 0.02 + float(k) * 0.015), Vector3(hw, 0.01, 0.012), 0.0)
+		elif poor:
+			for k in 5:
+				var x := -w * 0.5 + 0.04 + float(k) * (w - 0.08) / 4.0
+				s.cyl("metal", Vector3(x, top, hb), Vector3(x, top + 0.5, hb), 0.012, 0.012, 6)
+			s.cyl("metal", Vector3(-w * 0.5 + 0.04, top + 0.5, hb), Vector3(w * 0.5 - 0.04, top + 0.5, hb), 0.016, 0.016, 6)
+		else:
+			s.cbox(frame, Vector3(0, 0.6, hb), Vector3(w + 0.04, 0.8, 0.05), 0.012)
+			s.cbox("fabric_sand", Vector3(0, 0.68, hb + 0.04), Vector3(w - 0.12, 0.46, 0.06), 0.025, true)
+
+
+## The listing's fridge, shaped: a rounded cabinet, freezer and fridge doors with a gap, pulls, a kick grille,
+## a note under a magnet and a box on top. Same 0.7 x 0.65 footprint.
+static func _fridge_shape(home: Dictionary, node: Node3D) -> void:
+	var s := Shapes.new()
+	var deco := str(Fitout.STYLE.get(str(home["id"]), "neo")) == "deco"
+	var shell := "lacquer" if deco else "enamel"
+	s.cbox(shell, Vector3(0, 0.88, -0.02), Vector3(0.7, 1.68, 0.6), 0.035)
+	s.cbox("dark", Vector3(0, 0.05, 0.27), Vector3(0.62, 0.08, 0.04), 0.004)
+	for k in 6:
+		s.cbox("steel", Vector3(-0.2 + float(k) * 0.08, 0.05, 0.292), Vector3(0.05, 0.05, 0.004), 0.0)
+	s.cbox(shell, Vector3(0, 1.43, 0.29), Vector3(0.68, 0.54, 0.04), 0.012)
+	s.cbox(shell, Vector3(0, 0.66, 0.29), Vector3(0.68, 0.96, 0.04), 0.012)
+	var pull := "brass" if deco else "steel"
+	s.cyl(pull, Vector3(0.27, 1.22, 0.33), Vector3(0.27, 1.42, 0.33), 0.012, 0.012, 6)
+	s.cyl(pull, Vector3(0.27, 0.88, 0.33), Vector3(0.27, 1.1, 0.33), 0.012, 0.012, 6)
+	s.cbox("sheet", Vector3(-0.12, 1.0, 0.312), Vector3(0.14, 0.18, 0.003), 0.0)
+	s.cbox("fabric_wine", Vector3(-0.12, 1.08, 0.316), Vector3(0.03, 0.03, 0.008), 0.003)
+	s.cbox("paper", Vector3(0.05, 0.72, 0.312), Vector3(0.12, 0.09, 0.003), 0.0)
+	s.cbox("cabinet", Vector3(-0.08, 1.82, -0.05), Vector3(0.32, 0.22, 0.22), 0.01)
+	s.commit(node, func(key: String) -> ShaderMaterial: return _mat(home, key))
 
 
 static func _panels(home: Dictionary) -> void:
@@ -536,6 +642,7 @@ static func _panels(home: Dictionary) -> void:
 			body.set_meta("tip", "decorate")
 			body.set_meta("prompt", func() -> String: return host.home_prompt(id))
 			body.set_meta("action", func() -> void: host.home_use(id))
+		_stand(home, body, "panel" if i == 0 else "terminal", -right)
 	var lamp_at := spawn - right * 0.75
 	lamp_at.y = 1.15
 	var lamp := _box(home["root"], _mat(home, "glow_amber"), lamp_at, Vector3(0.22, 0.36, 0.22), true, LAYER_USE)
@@ -543,6 +650,35 @@ static func _panels(home: Dictionary) -> void:
 		lamp.set_meta("tip", "lights")
 		lamp.set_meta("prompt", func() -> String: return host.mood_prompt(id))
 		lamp.set_meta("action", func() -> void: host.cycle_mood(id))
+		_stand(home, lamp, "lamp", right)
+
+
+## What the door's use boxes look like (the boxes stay as the targets, hidden): a console on a post with a lit face
+## (decorate, the home's own menu), and a dimmer lamp on a stand for the light moods.
+static func _stand(home: Dictionary, body: Node3D, kind: String, facing: Vector3) -> void:
+	for c in body.get_children():
+		if c is MeshInstance3D:
+			(c as MeshInstance3D).visible = false
+	var s := Shapes.new()
+	var z := facing.normalized()
+	var x := Vector3.UP.cross(z).normalized()
+	var foot := Vector3(body.position.x, body.position.y - 1.15, body.position.z)
+	s.xf = Transform3D(Basis(x, Vector3.UP, z), foot)
+	var deco := str(Fitout.STYLE.get(str(home["id"]), "neo")) == "deco"
+	var metal := "brass" if deco else "steel"
+	if kind == "lamp":
+		s.cyl("dark", Vector3(0, 0, 0), Vector3(0, 0.03, 0), 0.14, 0.13, 12)
+		s.cyl(metal, Vector3(0, 0.03, 0), Vector3(0, 1.0, 0), 0.015, 0.015, 6)
+		s.cyl("paper" if not deco else "smoked", Vector3(0, 0.98, 0), Vector3(0, 1.32, 0), 0.13, 0.1, 12, 2)
+		s.cyl("glow_amber", Vector3(0, 1.02, 0), Vector3(0, 1.28, 0), 0.06, 0.05, 8)
+	else:
+		s.cbox("dark", Vector3(0, 0.03, 0), Vector3(0.3, 0.06, 0.24), 0.01)
+		s.cbox(metal, Vector3(0, 0.5, -0.02), Vector3(0.08, 0.9, 0.06), 0.012)
+		s.xf = s.xf * Transform3D(Basis(Vector3(1, 0, 0), -0.5), Vector3(0, 1.08, 0))
+		s.cbox("lacquer" if deco else "enamel", Vector3(0, 0.0, 0), Vector3(0.32, 0.26, 0.06), 0.015)
+		s.cbox("screen" if kind == "terminal" else "screen_amber", Vector3(0, 0.01, 0.031), Vector3(0.26, 0.18, 0.006), 0.0)
+		s.cbox("glow_green" if kind == "terminal" else "glow_cyan", Vector3(0.12, -0.11, 0.031), Vector3(0.016, 0.016, 0.006), 0.0)
+	s.commit(home["root"], func(key: String) -> ShaderMaterial: return _mat(home, key))
 
 
 static func _ramp(home: Dictionary, ramp: Dictionary) -> void:
@@ -558,25 +694,47 @@ static func _ramp(home: Dictionary, ramp: Dictionary) -> void:
 	body.position = Vector3(ramp["x"], mid_y, ramp["z"])
 	body.collision_layer = LAYER_WORLD
 	body.collision_mask = 1
-	var mesh := BoxMesh.new()
 	var size := Vector3(box_len, 0.16, width) if str(ramp["axis"]) == "x" else Vector3(width, 0.16, box_len)
-	mesh.size = size
-	mesh.subdivide_width = 4
-	mesh.subdivide_depth = 4
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = _mat(home, "metal")
 	var shape := BoxShape3D.new()
 	shape.size = size
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	body.add_child(cs)
-	body.add_child(mi)
 	if str(ramp["axis"]) == "x":
 		body.rotation.z = angle
 	else:
 		body.rotation.x = -angle
 	home["root"].add_child(body)
+	# What shows is a stair (the slope stays the walking surface): treads with nosings and risers on two stringers,
+	# a handrail with balusters each side. Each tread's middle sits on the slope, so feet are never more than half a
+	# rise off a step.
+	var run := Vector3(1, 0, 0) if str(ramp["axis"]) == "x" else Vector3(0, 0, 1)
+	var across := run.cross(Vector3.UP)
+	var frame := Transform3D(Basis(run, Vector3.UP, across), Vector3(ramp["x"], mid_y + 0.08, ramp["z"]))
+	var s := Shapes.new()
+	var style := str(Fitout.STYLE.get(str(home["id"]), "neo"))
+	var deco := style == "deco"
+	var tread := "marble" if deco else ("steel" if style == "works" else "wood")
+	var frame_key := "lacquer" if deco else ("steel" if style == "works" else "wood_dark")
+	var rail := "brass" if deco else "steel"
+	var n := maxi(3, int(ceil(absf(rise) / 0.19)))
+	var du := length / float(n)
+	s.xf = frame
+	for i in n:
+		var u := -length * 0.5 + du * (float(i) + 0.5)
+		var top := u / length * rise
+		s.cbox(tread, Vector3(u, top - 0.022, 0), Vector3(du + 0.03, 0.045, width - 0.1), 0.006)
+		var low_side := -1.0 if rise > 0.0 else 1.0
+		s.cbox(frame_key, Vector3(u + low_side * du * 0.5, top - 0.13, 0), Vector3(0.025, 0.2, width - 0.14), 0.0)
+		for e: float in [-1.0, 1.0]:
+			s.cyl(rail, Vector3(u, top, e * (width * 0.5 - 0.04)), Vector3(u, top + 0.92, e * (width * 0.5 - 0.04)), 0.011, 0.011, 6, 0)
+	for e: float in [-1.0, 1.0]:
+		s.cyl(rail, Vector3(-length * 0.5 - 0.05, -rise * 0.5 + 0.92, e * (width * 0.5 - 0.04)), Vector3(length * 0.5 + 0.05, rise * 0.5 + 0.92, e * (width * 0.5 - 0.04)), 0.024, 0.024, 8)
+	s.xf = frame * Transform3D(Basis(Vector3(0, 0, 1), angle), Vector3.ZERO)
+	for e: float in [-1.0, 1.0]:
+		s.cbox(frame_key, Vector3(0, -0.12, e * (width * 0.5 - 0.03)), Vector3(box_len, 0.3, 0.05), 0.008)
+	s.cbox(frame_key, Vector3(0, -0.2, 0), Vector3(box_len, 0.02, width - 0.1), 0.0)
+	s.commit(home["root"], func(key: String) -> ShaderMaterial: return _mat(home, key))
 	var reach := maxf(absf(rise), 0.4) + 0.5
 	home["blocked"].append({
 		"x": ramp["x"], "z": ramp["z"],
@@ -858,6 +1016,10 @@ static func _mat(home: Dictionary, key: String) -> ShaderMaterial:
 		tex = _tex["glow"]
 		tint = _glow_tint(key)
 		emission = 1.0
+	elif key == "paper":
+		tex = _tex["paper"]
+		tint = Color(1.0, 0.85, 0.62)
+		emission = 0.45
 	elif _tex.has(key):
 		tex = _tex[key]
 	var m := ShaderMaterial.new()
@@ -936,6 +1098,8 @@ static func _glow_tint(key: String) -> Color:
 		"glow_violet": return Color(0.65, 0.4, 1.0)
 		"glow_warm": return Color(1.0, 0.82, 0.55)
 		"glow_wine": return Color(0.7, 0.15, 0.25)
+		"glow_white": return Color(0.92, 0.95, 1.0)
+		"glow_red": return Color(1.0, 0.2, 0.15)
 		_: return Color(1, 1, 1)
 
 
@@ -1026,6 +1190,16 @@ static func _ensure_tex() -> void:
 		"plant_dark": ["plant", Color(0.08, 0.26, 0.14)],
 		"tower_a": ["tower", Color(0.30, 0.31, 0.40)], "tower_b": ["tower", Color(0.40, 0.33, 0.32)],
 		"streak": ["streak", Color.WHITE],
+		# fit-out (fitout.gd)
+		"laminate": ["plastic", Color(0.6, 0.57, 0.5)], "laminate_top": ["stone", Color(0.5, 0.48, 0.44)],
+		"steel": ["metal", Color(0.4, 0.41, 0.43)], "enamel": ["plastic", Color(0.78, 0.77, 0.73)],
+		"tile_white": ["tile", Color(0.74, 0.74, 0.71)], "tile_dark": ["tile", Color(0.2, 0.21, 0.21)],
+		"marble": ["stone", Color(0.74, 0.72, 0.68)], "marble_dark": ["stone", Color(0.15, 0.14, 0.14)],
+		"brass": ["metal", Color(0.6, 0.48, 0.3)], "bronze": ["metal", Color(0.36, 0.28, 0.2)],
+		"lacquer": ["plastic", Color(0.09, 0.09, 0.1)], "smoked": ["glass", Color(0.2, 0.22, 0.24)],
+		"paper": ["sheet", Color(0.86, 0.8, 0.66)], "rubber": ["plastic", Color(0.1, 0.1, 0.1)],
+		"towel": ["fabric", Color(0.68, 0.66, 0.6)], "plaster_raw": ["concrete", Color(0.55, 0.52, 0.48)],
+		"plaster_deco": ["plaster", Color(0.62, 0.6, 0.57)], "hazard": ["plastic", Color(0.55, 0.47, 0.18)],
 	}
 	for key in repaint:
 		_tex[key] = ITex.get_tex(key, repaint[key][0], repaint[key][1])
