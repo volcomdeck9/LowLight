@@ -62,6 +62,8 @@ var audio := AUDIO_DEFAULTS.duplicate()
 ## LIGHTING HIGH (per-pixel lights, normal maps, detail grain: lighting.gd) or LOW (the per-vertex picture, the
 ## Steam Deck's fallback). Saved; saves from before the setting load as HIGH.
 var lighting_high := true
+## DISPLAY: full screen (default) or a window. Saved; main.gd `apply_display` applies it.
+var fullscreen := true
 var music_on := true   # the music on/off switch (M, holding Back, or SETTINGS); the volume is kept
 ## Test cheats, switched on the phone's CHEATS app and saved: `ammo` (the player's aircraft
 ## never run out or jam), `boost` (the JET boost tank stays full), `armour` (the player's
@@ -547,7 +549,7 @@ func save_game() -> void:
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
 		"best_drift": best_drift, "best_hover_drift": best_hover_drift, "poker_wins": poker_wins, "drops": drops,
-		"housing": housing, "audio": audio, "music_on": music_on, "lighting_high": lighting_high, "cheats": cheats, "cigs": cigs,
+		"housing": housing, "audio": audio, "music_on": music_on, "lighting_high": lighting_high, "fullscreen": fullscreen, "cheats": cheats, "cigs": cigs,
 		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pest_down": pest_down, "hulls": hulls, "pests_won": pests_won, "strays_down": strays_down,
 		"tips": tips, "tips_on": tips_on,
 	}
@@ -591,6 +593,7 @@ func load_game() -> void:
 			audio[k] = clampf(float(levels.get(k, AUDIO_DEFAULTS[k])), 0.0, 1.0)
 	music_on = bool(data.get("music_on", true))
 	lighting_high = bool(data.get("lighting_high", true))
+	fullscreen = bool(data.get("fullscreen", true))
 	var switches = data.get("cheats", {})
 	if typeof(switches) == TYPE_DICTIONARY:
 		for k in CHEAT_DEFAULTS:

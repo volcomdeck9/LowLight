@@ -1,5 +1,5 @@
 extends RefCounted
-## The game settings (sound, flight, LIGHTING HIGH / LOW), shared by the title screen and the phone's SETTINGS app so both show and
+## The game settings (sound, flight, LIGHTING HIGH / LOW, DISPLAY full screen / window), shared by the title screen and the phone's SETTINGS app so both show and
 ## change the same things. Every change is saved at once (Game.save_game).
 ## A row is [id, label, kind]: "switch" flips on use or left/right, "slider" steps by STEP
 ## with left/right (use steps up and wraps to 0 past the top).
@@ -13,6 +13,7 @@ const ROWS := [
 	["invert_y", "INVERT Y (JET)", "switch"],
 	["assist", "JET ASSIST", "switch"],
 	["lighting", "LIGHTING", "switch"],
+	["display", "DISPLAY", "switch"],
 ]
 const STEP := 0.1
 
@@ -23,6 +24,7 @@ static func is_on(id: String) -> bool:
 		"invert_y": return Game.invert_y
 		"assist": return Game.flight_assist
 		"lighting": return Game.lighting_high
+		"display": return Game.fullscreen
 	return false
 
 
@@ -39,6 +41,8 @@ static func level(id: String) -> float:
 static func text(id: String, kind: String) -> String:
 	if id == "lighting":
 		return "HIGH" if Game.lighting_high else "LOW"
+	if id == "display":
+		return "FULL SCREEN" if Game.fullscreen else "WINDOW"
 	if kind == "switch":
 		return "ON" if is_on(id) else "OFF"
 	return str(roundi(level(id) * 10.0))
@@ -52,6 +56,11 @@ static func change(id: String, kind: String, dir: int) -> void:
 			"invert_y": Game.invert_y = not Game.invert_y
 			"assist": Game.flight_assist = not Game.flight_assist
 			"lighting": Game.lighting_high = not Game.lighting_high   # lighting.gd follows it next frame
+			"display":
+				Game.fullscreen = not Game.fullscreen
+				var main_node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Main")
+				if main_node != null and main_node.has_method("apply_display"):
+					main_node.apply_display()
 	else:
 		var key := "music" if id == "music_vol" else id
 		var v := roundf(float(Game.audio[key]) / STEP)

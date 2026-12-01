@@ -28,14 +28,17 @@ LT / RMB or K aims, B / R reloads, D-pad right / F picks the next gun. While a g
 Y / C switches view in both. In the air X and (in JET) E do not ask to get out (`main._weapon_hands`).
 
 ## Layout
-- `project.godot` - window is 1280x960; the 3D view renders at the same 1280x960 (`VIEW_SIZE` in main.gd) with 4x MSAA and is scaled smoothly.
+- `project.godot` - window is 1280x960 to start, resizable, stretch aspect "expand": the canvas is never smaller than 1280x960 and widens
+  (or deepens) to the screen's shape, so every menu laid out for 1280x960 fits and centres. The 3D view renders at the window's own
+  pixels, at most `MAX_VIEW_H` (1440) tall, with 4x MSAA, and follows every resize (main.gd `_fit_view`). DISPLAY in the settings
+  (`Game.fullscreen`, saved, default full screen; main.gd `apply_display`, skipped headless, for pictures and on the Deck).
 - `scenes/main.tscn` - one Control node. Everything else is built in code.
 - `scripts/main.gd` - SubViewport setup, HUD, input routing, debug hooks. `_pad_key` is the one place a pad button becomes the
   key a menu (computer, phone) expects; `Game.using_pad` follows the last device used (`_note_device`).
 - `scripts/title.gd` - the title screen over the live city at start (skipped under LOWLIGHT_SHOT or headless unless
   LOWLIGHT_TITLE=1): CONTINUE, NEW GAME (asks twice; `Game.reset_game`, save, reload the scene, `skip_once` skips the
   title once; settings, cheats and learned tips are kept), SETTINGS, QUIT. Pauses the game; main.gd forwards keys (pads as keys, Start = Enter).
-- `scripts/settings.gd` - the settings rows (music switch, music and master volume, invert Y, JET assist) shared by the
+- `scripts/settings.gd` - the settings rows (music switch, music and master volume, invert Y, JET assist, LIGHTING, DISPLAY) shared by the
   title screen and the phone; add a setting here and both show it. Each change saves.
 - `scripts/music.gd` - the music player: the user's tracks in `audio/music/<mood>/`, chosen by place (see Sound).
 - `scripts/sfx.gd` - sound effects (main.gd's child Sfx): menus, footsteps, guns, hits, blasts, the player's engine (see Sound).

@@ -27,6 +27,37 @@ const DECK_VIEW := Vector2i(1280, 800)
 const DECK_CANVAS := Vector2(1536, 960)
 
 
+const MAX_VIEW_H := 1440   # the 3D view never renders taller than this (a 4K screen gets a 1440p view, scaled up)
+
+
+## The 3D view at the window's own pixels and the canvas's shape (called on every resize).
+func _fit_view() -> void:
+	if view3d == null:
+		return
+	var canvas := get_viewport_rect().size
+	var px := Vector2(get_tree().root.size)
+	if px.x < 8.0 or px.y < 8.0:
+		return
+	var size := Vector2i(px)
+	if size.y > MAX_VIEW_H:
+		size = Vector2i(roundi(px.x * MAX_VIEW_H / px.y), MAX_VIEW_H)
+	if fixed_view != Vector2i.ZERO:
+		size = fixed_view
+	elif deck():
+		size = DECK_VIEW
+	view3d.size = size
+	view_box.scale = canvas / Vector2(size)
+
+
+## DISPLAY (settings): full screen or a window. Not for headless runs or pictures; the Deck is always full screen.
+func apply_display() -> void:
+	if DisplayServer.get_name() == "headless" or OS.get_environment("LOWLIGHT_SHOT") != "" or deck():
+		return
+	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if Game.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+	if DisplayServer.window_get_mode() != want:
+		DisplayServer.window_set_mode(want)
+
+
 static func deck() -> bool:
 	return OS.has_feature("deck") or OS.get_environment("LOWLIGHT_DECK") == "1"
 const LOOK_RATE := 900.0     # right stick at full tilt turns like a mouse moving this many pixels a second
@@ -67,6 +98,8 @@ var music: Node    # music.gd: the user's tracks by mood
 var sfx: Node      # sfx.gd: sound effects (menus, feet, guns, engines)
 var title: Control  # title.gd: the start screen
 var view3d: SubViewport   # the 3D view, for the performance readout's counts
+var view_box: SubViewportContainer   # holds view3d, scaled onto the canvas (`_fit_view`)
+var fixed_view := Vector2i.ZERO      # LOWLIGHT_RES: a fixed 3D view size for comparison pictures
 var perf: Label          # the performance readout (CHEATS: PERF READOUT), top right
 var perf_clock := 0.0
 var perf_times := PackedFloat32Array()   # recent frame times, s (the last PERF_WINDOW seconds)
@@ -87,6 +120,7 @@ func _ready() -> void:
 	var res := OS.get_environment("LOWLIGHT_RES")
 	if res != "":
 		view_size = Vector2i(int(res.get_slice(",", 0)), int(res.get_slice(",", 1)))
+		fixed_view = view_size
 	container.stretch = false
 	container.scale = canvas / Vector2(view_size)
 	container.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # clean picture: smooth when a bigger screen stretches it
@@ -107,6 +141,13 @@ func _ready() -> void:
 	view.msaa_3d = Viewport.MSAA_4X    # smooth edges (the hard pixels went on 29 Nov)
 	container.add_child(view)
 	view3d = view
+	view_box = container
+	# Any screen (30 Nov): the canvas widens or deepens to the window's shape (project.godot stretch aspect "expand",
+	# never smaller than 1280x960, so every menu laid out for 1280x960 still fits and centres), and the 3D view renders
+	# at the window's own pixels (at most MAX_VIEW_H tall), following every resize.
+	get_tree().root.size_changed.connect(_fit_view)
+	_fit_view()
+	apply_display()
 
 	var sky_material := ShaderMaterial.new()
 	sky_material.shader = SKY
