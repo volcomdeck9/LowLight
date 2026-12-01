@@ -239,6 +239,12 @@ const TIPS := [
 			[[{"key": "interact", "pad": JOY_BUTTON_A}], "choose / reply"],
 			[[{"key": KEY_ESCAPE, "pad": JOY_BUTTON_B}], "back / leave"]],
 		"done": [], "delay": 0.5},
+	{"id": "gifts", "tag": "PEOPLE", "title": "Gifts",
+		"body": "Buy small things people like. GIVE on the talk ring hands one over; a wrong one costs you.",
+		"rows": [[["interact"], "browse"]], "done": ["interact"]},
+	{"id": "messages", "tag": "PEOPLE", "title": "A text",
+		"body": "People with your number text you: a date's time and place. Be there on time.",
+		"rows": [[["phone"], "phone: MESSAGES"]], "done": ["phone"]},
 	{"id": "use", "tag": "WORLD", "title": "Something to use",
 		"body": "When a prompt shows under the crosshair, the use control does what it says.",
 		"rows": [[["interact"], "use"]], "done": ["interact"]},
@@ -325,6 +331,8 @@ func _wanted() -> Array:
 			want.append(str(player.focus.get_meta("tip", "use")))
 		if Game.hunger < 30.0:
 			want.append("hungry")
+		if (Game.social.get("texts", []) as Array).any(func(t) -> bool: return not bool(t.get("read", false))):
+			want.append("messages")
 		if Game.has_parcel:
 			want.append("parcel")
 		var foot = main.world.get("foot")

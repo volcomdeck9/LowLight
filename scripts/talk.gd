@@ -15,6 +15,7 @@ extends Control
 
 const Cast := preload("res://scripts/cast.gd")
 const Lines := preload("res://scripts/talk_lines.gd")
+const FishData := preload("res://scripts/fish_data.gd")
 
 const HEAD := preload("res://fonts/ChakraPetch-SemiBold.ttf")
 const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
@@ -33,6 +34,30 @@ const SLOT := Vector2(170, 50)
 const BOX_W := 900.0
 const FLICK := 0.6
 const GIFT_CASH := 20
+
+## Gifts sold at the market's odds-and-ends stand (story/market.gd -> `open_shop`), by cast.gd like/hate tag:
+## [what it is, price]. Carried in Game.gift_items. Cash, cigarettes and a fish from the cooler are given as well.
+const GIFTS := {
+	"food": ["a boxed noodle lunch", 6], "tea": ["a tin of smoke tea", 4], "coffee": ["a can of black coffee", 3],
+	"booze": ["a bottle of rice spirit", 12], "flowers": ["a twist of paper flowers", 5], "music": ["a bootleg tape", 10],
+	"tools": ["a roll of spanners", 18], "car_parts": ["a box of spark plugs", 22], "tech": ["a scavenged chip", 25],
+	"jewellery": ["a tin ring", 15],
+}
+## Dates (DATE, once Close): where and when each love interest meets you, what they text, and the scene's lines.
+## The meet goes in Game.social["meets"] ({who, day, hour, place, kind "date", state set|done|missed}) and a text in
+## Game.social["texts"]; be within DATE_NEAR of them (or the place) between the hour and DATE_LATE hours after it.
+const DATES := {
+	"miren": {"place": "noodle_bar", "hour": 22, "text": "Noodle bar, ten tonight. I'll save you a stool. Don't make me eat alone.",
+		"scene": ["You came. Good. I ordered for you, don't argue.", "She talks engines for an hour and you don't follow half of it.",
+			"Then she goes quiet and watches the steam off the pots. \"This is nice. Don't tell anyone.\""],
+		"replies": [{"t": "Same time next week?", "bond": 8}, {"t": "Tell me about the race.", "bond": 6, "trust": 4}]},
+	"roan": {"place": "east_quay", "hour": 20, "text": "East quay, eight. Wear something warm. The water's cold when the lights go.",
+		"scene": ["Roan hands you a flask and nods at the water.", "The Skyline's lights lie on the black sea like spilled coins.",
+			"\"Most people only see it from up there. This is better. Nobody's selling you anything.\""],
+		"replies": [{"t": "It is better.", "bond": 8}, {"t": "Take me out on the boat sometime.", "bond": 6, "trust": 4}]},
+}
+const DATE_NEAR := 6.0
+const DATE_LATE := 1.5
 
 ## Every action the ring can hold, in ring order (clockwise from the top).
 const ACTIONS := ["talk", "job", "give", "ask", "hire", "date", "threaten"]
@@ -58,12 +83,16 @@ var _story_key := ""     # the story table the current node came from ("" for da
 var _flick := Vector2.ZERO
 var _hook := ""
 var _hook_frames := 0
+var shop := false        # the gift stand's list is up (no person: who is "")
+var dating := false      # a date's scene is up: its end closes the box
+var _date_clock := 0.0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	add_to_group("talk")   # story/market.gd's gift stand finds the box through it
 	_hook = OS.get_environment("LOWLIGHT_TALK")
 
 
@@ -91,6 +120,8 @@ func close() -> void:
 	if not is_open:
 		return
 	is_open = false
+	shop = false
+	dating = false
 	visible = false
 	Game.paused = false
 	Game.save_game()
@@ -246,9 +277,7 @@ func choose(action: String) -> void:
 		"ask": _ask_menu()
 		"hire":
 			_say([str(lines.get("hire", "Ask me again when you've got a crew worth joining."))])
-		"date":
-			st["flags"]["date_asked"] = Game.day
-			_say([str(lines.get("date", "Maybe. Ask me another night."))])
+		"date": _date()
 		"threaten": _threaten()
 
 
@@ -315,6 +344,9 @@ func reply(i: int) -> void:
 	var ends := false
 	var what := str(r.get("do", ""))
 	if what != "":
+		if what.begins_with("buy_"):
+			_buy(what.substr(4))
+			return
 		if what.begins_with("gift_") or what.begins_with("ask_"):
 			ends = _local(what)
 		elif act1 != null:
@@ -330,6 +362,9 @@ func reply(i: int) -> void:
 
 
 func _end_convo() -> void:
+	if shop or who == "" or dating:
+		close()
+		return
 	mode = "ring"
 	_build_slots()
 	sel = clampi(sel, 0, slots.size() - 1)
@@ -341,13 +376,19 @@ func _bond(d: int) -> void:
 	st["bond"] = clampi(int(st["bond"]) + d, Cast.BOND_MIN, Cast.BOND_MAX)
 
 
-# GIVE: cash, or a cigarette from the pack (the gift list sold at stalls is not built yet).
+# GIVE: cash, a cigarette, the best fish in the cooler, and whatever gifts you carry (Game.gift_items).
 func _give_menu() -> void:
 	var r: Array = []
 	if Game.credits >= GIFT_CASH:
 		r.append({"t": "Give %d cr." % GIFT_CASH, "do": "gift_cash"})
 	if Game.cigs > 0:
 		r.append({"t": "Give a cigarette.", "do": "gift_cigs"})
+	var fish := _best_fish()
+	if not fish.is_empty():
+		r.append({"t": "Give a fish from the cooler (%s)." % str(FishData.by_id(str(fish["id"])).get("name", "fish")).to_lower(), "do": "gift_fish"})
+	for tag in GIFTS:
+		if int(Game.gift_items.get(tag, 0)) > 0:
+			r.append({"t": "Give %s." % str(GIFTS[tag][0]), "do": "gift_" + tag})
 	r.append({"t": "Never mind."})
 	speaker = "YOU"
 	_story_key = ""
@@ -355,6 +396,60 @@ func _give_menu() -> void:
 	replies = r
 	rsel = 0
 	mode = "convo"
+
+
+func _best_fish() -> Dictionary:
+	var f = world.get("fishing") if world != null else null
+	return f.best_fish() if f != null and f.has_method("best_fish") else {}
+
+
+# --- the gift stand -----------------------------------------------------------------------------------
+
+## The market's odds-and-ends stand (story/market.gd): a list of GIFTS to buy, in the conversation box.
+func open_shop() -> void:
+	if is_open:
+		return
+	is_open = true
+	visible = true
+	Game.paused = true
+	shop = true
+	who = ""
+	_shop_rows(0)
+
+
+func _shop_rows(keep: int) -> void:
+	speaker = "ODDS AND ENDS"
+	_story_key = ""
+	say = ["Gifts for people. You have %d cr." % Game.credits]
+	var held: Array = []
+	for tag in GIFTS:
+		if int(Game.gift_items.get(tag, 0)) > 0:
+			held.append("%s x%d" % [tag.replace("_", " "), int(Game.gift_items[tag])])
+	if not held.is_empty():
+		say.append("Carrying: " + ", ".join(held) + ".")
+	replies = []
+	for tag in GIFTS:
+		replies.append({"t": "%s  -  %d cr" % [str(GIFTS[tag][0]).capitalize(), int(GIFTS[tag][1])], "do": "buy_" + tag})
+	replies.append({"t": "Done."})
+	rsel = clampi(keep, 0, replies.size() - 1)
+	mode = "convo"
+	queue_redraw()
+
+
+## Buys one gift (tests call it directly). Stays on the list.
+func _buy(tag: String) -> bool:
+	if not GIFTS.has(tag):
+		return false
+	var price := int(GIFTS[tag][1])
+	if Game.credits < price:
+		_flash("Not enough credits")
+		_shop_rows(rsel)
+		return false
+	Game.credits -= price
+	Game.gift_items[tag] = int(Game.gift_items.get(tag, 0)) + 1
+	_flash("Bought %s" % str(GIFTS[tag][0]))
+	_shop_rows(rsel)
+	return true
 
 
 func _ask_menu() -> void:
@@ -390,6 +485,18 @@ func _local(what: String) -> bool:
 		elif tag == "cigs":
 			if not Game.take_cig():
 				return false
+		elif tag == "fish":
+			var f = world.get("fishing") if world != null else null
+			if f == null or f.give_best().is_empty():
+				return false
+		elif GIFTS.has(tag):
+			if int(Game.gift_items.get(tag, 0)) <= 0:
+				return false
+			Game.gift_items[tag] = int(Game.gift_items[tag]) - 1
+			if int(Game.gift_items[tag]) <= 0:
+				Game.gift_items.erase(tag)
+		else:
+			return false
 		var answer := str(lines.get("meh", "Thanks."))
 		if tag == "cash":
 			answer = str(lines.get("cash", answer))
@@ -428,22 +535,162 @@ func _local(what: String) -> bool:
 	return false
 
 
-## THREATEN: the weak-willed (nerve under 0.5) give something up; everyone thinks less of you (-20 bond).
+## THREATEN: the weak-willed (nerve under 0.5) give something up; everyone thinks less of you (-20 bond). The rest
+## refuse: bond drops further (-30 in all) and trust with it, and the two with a side behind them answer in kind:
+## Pike puts your name in the system (Law heat +1), Veya puts the word out (Street heat +1).
 func _threaten() -> void:
 	var lines: Dictionary = Lines.LINES.get(who, {})
 	var nerve := float(Cast.PEOPLE[who]["traits"].get("nerve", 0.5))
 	_bond(-20)
 	var st := person(who)
 	st["flags"]["threatened"] = Game.day
-	if nerve < 0.5 and str(lines.get("cave", "")) != "":
+	if nerve <= 0.5 and str(lines.get("cave", "")) != "":
 		if who == "gus":
 			Game.credits += 40
 		_say([str(lines["cave"])])
-	elif nerve <= 0.5 and str(lines.get("cave", "")) != "":
-		_say([str(lines["cave"])])
-	else:
-		var stand := str(lines.get("stand", ""))
-		_say([stand if stand != "" else "You want to try that again? Think hard first."])
+		return
+	_bond(-10)
+	st["trust"] = clampi(int(st["trust"]) - 10, Cast.TRUST_MIN, Cast.TRUST_MAX)
+	st["flags"]["refused"] = Game.day
+	var stand := str(lines.get("stand", ""))
+	var out: Array = [stand if stand != "" else "You want to try that again? Think hard first."]
+	match who:
+		"pike":
+			if stand == "":
+				out = ["Threatening an officer. On the Sump beat. In front of a camera."]
+			out.append("She taps her collar. \"That's your name in the system. Walk away while you still can.\"")
+			Game.add_heat("law", 1.0)
+		"veya":
+			out.append("She doesn't move. Two of the crew peel off the wall behind her. The word will be out by morning.")
+			Game.add_heat("street", 1.0)
+		_:
+			out.append("They hold your stare until you look away.")
+	_say(out)
+
+
+# --- dates ------------------------------------------------------------------------------------------------
+
+## The meet set with `id` that is still to come ({} if none).
+func pending_date(id: String) -> Dictionary:
+	for m in Game.social.get("meets", []):
+		if str(m.get("who", "")) == id and str(m.get("kind", "")) == "date" and str(m.get("state", "")) == "set":
+			return m
+	return {}
+
+
+## DATE: sets a meet at their place and hour (today if there is time, else tomorrow) and they text you the details.
+func _date() -> void:
+	var st := person(who)
+	var lines: Dictionary = Lines.LINES.get(who, {})
+	st["flags"]["date_asked"] = Game.day
+	if not DATES.has(who):
+		_say([str(lines.get("date", "Maybe. Ask me another night."))])
+		return
+	var d: Dictionary = DATES[who]
+	var have := pending_date(who)
+	if not have.is_empty():
+		_say(["We're already on. %s, %02d:00. Check your messages." % [str(Cast.PLACES[str(d["place"])]["what"]).capitalize(), int(d["hour"])]])
+		return
+	var day := Game.day if Game.minutes < (float(d["hour"]) - 0.5) * 60.0 else Game.day + 1
+	(Game.social["meets"] as Array).append({"who": who, "day": day, "hour": int(d["hour"]), "place": str(d["place"]),
+		"kind": "date", "state": "set"})
+	send_text(who, str(d["text"]))
+	_say([str(lines.get("date", "Maybe.")), "(A text comes through as you stand there.)"])
+	_pin_dates()
+
+
+## A text from `id` into Game.social["texts"] (the phone's MESSAGES app).
+func send_text(id: String, text: String) -> void:
+	(Game.social["texts"] as Array).append({"from": id, "day": Game.day, "minute": int(Game.minutes), "text": text, "read": false})
+	Game.message.emit("New message from %s." % str(Cast.PEOPLE.get(id, {}).get("short", id)))
+
+
+## Keeps each date's person at the date's place through its window (cast_sim.gd `date_pins`).
+func _pin_dates() -> void:
+	var c = world.get("cast") if world != null else null
+	if c == null or c.get("date_pins") == null:
+		return
+	var p := {}
+	for m in Game.social.get("meets", []):
+		if str(m.get("kind", "")) != "date" or str(m.get("state", "")) != "set":
+			continue
+		var at := _date_hours(m)
+		var now := _now_hours()
+		if now >= at - 1.0 and now <= at + DATE_LATE:
+			p[str(m["who"])] = [str(m["place"]), "eat" if str(m["place"]) == "noodle_bar" else "hang"]
+	if p.hash() != (c.date_pins as Dictionary).hash():
+		c.date_pins = p
+		c.repin()
+
+
+func _date_hours(m: Dictionary) -> float:
+	return float(m.get("day", 0)) * 24.0 + float(m.get("hour", 0))
+
+
+func _now_hours() -> float:
+	return float(Game.day) * 24.0 + Game.minutes / 60.0
+
+
+## Once a second: a date whose window is open and you are there plays its scene; one whose window has passed is missed.
+func _check_dates() -> void:
+	if world == null or is_open or Game.paused:
+		return
+	var meets: Array = Game.social.get("meets", [])
+	for m in meets:
+		if str(m.get("kind", "")) != "date" or str(m.get("state", "")) != "set" or not DATES.has(str(m.get("who", ""))):
+			continue
+		var id := str(m["who"])
+		var at := _date_hours(m)
+		var now := _now_hours()
+		if now > at + DATE_LATE:
+			m["state"] = "missed"
+			_bond_of(id, -6)
+			send_text(id, "Waited an hour. Don't bother next time.")
+			continue
+		if now < at - 0.25 or main == null or main.player == null:
+			continue
+		var here = _date_spot(id, str(m["place"]))
+		if here == null or Vector2(here.x - main.player.global_position.x, here.z - main.player.global_position.z).length() > DATE_NEAR:
+			continue
+		play_date(m)
+		return
+	_pin_dates()
+
+
+func _date_spot(id: String, place: String):
+	var c = world.get("cast")
+	if c != null and c.on.has(id) and str(c.on[id]["place"]) == place:
+		return c.on[id]["pos"]
+	if c != null and c.has_method("_spot"):
+		var sp: Dictionary = c._spot(id, place)
+		if not sp.is_empty():
+			return sp["pos"]
+	return null
+
+
+## The date's scene (tests call it directly): their lines, two replies (bond, trust), dates counted, the state moves on.
+func play_date(m: Dictionary) -> void:
+	var id := str(m["who"])
+	var d: Dictionary = DATES[id]
+	m["state"] = "done"
+	var st := person(id)
+	st["dates"] = int(st.get("dates", 0)) + 1
+	st["state"] = "seeing" if int(st["dates"]) >= 2 else "flirting"
+	st["last_contact"] = Game.day
+	who = id
+	is_open = true
+	visible = true
+	Game.paused = true
+	_node({"say": d["scene"], "replies": d["replies"]}, "")
+	speaker = str(Cast.PEOPLE[id]["short"])
+	dating = true
+	_pin_dates()
+
+
+func _bond_of(id: String, dlt: int) -> void:
+	var st := person(id)
+	if not st.is_empty():
+		st["bond"] = clampi(int(st["bond"]) + dlt, Cast.BOND_MIN, Cast.BOND_MAX)
 
 
 func _flash(text: String) -> void:
@@ -462,6 +709,10 @@ func _process(delta: float) -> void:
 			queue_redraw()
 	if _hook != "":
 		_run_hook()
+	_date_clock += delta
+	if _date_clock >= 1.0:
+		_date_clock = 0.0
+		_check_dates()
 	if is_open:
 		queue_redraw()
 
@@ -497,9 +748,9 @@ func _draw() -> void:
 		return
 	var sz := size
 	draw_rect(Rect2(Vector2.ZERO, sz), Color(0, 0, 0, 0.32))
-	var spec: Dictionary = Cast.PEOPLE[who]
-	var st := person(who)
-	if mode == "ring":
+	if mode == "ring" and Cast.PEOPLE.has(who):
+		var spec: Dictionary = Cast.PEOPLE[who]
+		var st := person(who)
 		var c := Vector2(sz.x * 0.66, sz.y * 0.42)   # right of centre, so the person stays in view
 		# the centre plate: name, role, how they see you
 		_plate(Rect2(c - Vector2(150, 54), Vector2(300, 108)), CYAN_BG.darkened(0.3), LINE2)
@@ -528,12 +779,16 @@ func _draw() -> void:
 		_hint("%s pick     %s choose     %s leave" % [pick, Game.prompt_for({"key": KEY_E, "pad": JOY_BUTTON_A}),
 			Game.prompt_for({"key": KEY_ESCAPE, "pad": JOY_BUTTON_B})])
 	else:
-		var h := 120.0 + 24.0 * say.size() + 34.0 * replies.size()
+		# sized to what it holds: the lines wrapped to the box, then the replies, 22 units under the last one
+		var wrapped: Array = []
+		for line in say:
+			wrapped.append_array(_wrap(MONO, str(line), 17, BOX_W - 52))
+		var h := 74.0 + 24.0 * wrapped.size() + 14.0 + 34.0 * replies.size() - 34.0 + 24.0 + 22.0
 		var r := Rect2(Vector2((sz.x - BOX_W) / 2.0, sz.y - h - 110.0), Vector2(BOX_W, h))
 		_plate(r, PANEL, LINE2)
 		_text(HEAD, r.position + Vector2(26, 38), speaker, 22, AMBER, 600)
 		var y := r.position.y + 74.0
-		for line in say:
+		for line in wrapped:
 			_text(MONO, Vector2(r.position.x + 26, y), str(line), 17, FG, BOX_W - 52)
 			y += 24.0
 		y += 14.0
@@ -545,9 +800,26 @@ func _draw() -> void:
 				draw_rect(Rect2(r.position.x + 16, y - 6, 4, 30), AMBER)
 			_text(HEAD, Vector2(r.position.x + 32, y + 15), str(replies[i]["t"]), 18, AMBER if on else MUTE, BOX_W - 64)
 			y += 34.0
+		if note != "":
+			_text(MONO, Vector2(r.position.x, r.position.y - 14), note.to_upper(), 15, AMBER, BOX_W, HORIZONTAL_ALIGNMENT_CENTER)
 		var pick := "D-pad" if Game.using_pad else "W/S"
 		_hint("%s pick     %s say it     %s back" % [pick, Game.prompt_for({"key": KEY_E, "pad": JOY_BUTTON_A}),
 			Game.prompt_for({"key": KEY_ESCAPE, "pad": JOY_BUTTON_B})])
+
+
+## `text` broken into lines no wider than `width` at size `fs` (on spaces).
+static func _wrap(font: Font, text: String, fs: int, width: float) -> Array:
+	var out: Array = []
+	var cur := ""
+	for word in text.split(" "):
+		var t := word if cur == "" else cur + " " + word
+		if cur != "" and font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+			out.append(cur)
+			cur = word
+		else:
+			cur = t
+	out.append(cur)
+	return out
 
 
 func _hint(text: String) -> void:

@@ -813,6 +813,32 @@ func _paid(sum: int, n: int) -> void:
 	Game.save_game()
 
 
+## Takes the best fish (not junk) out of the cooler to give someone (talk.gd GIVE). Returns its entry, {} if none.
+func give_best() -> Dictionary:
+	var cooler := st()["cooler"] as Array
+	var best := -1
+	for i in cooler.size():
+		if Data.is_junk(str(cooler[i]["id"])):
+			continue
+		if best < 0 or int(cooler[i]["value"]) > int(cooler[best]["value"]):
+			best = i
+	if best < 0:
+		return {}
+	var f: Dictionary = cooler[best]
+	cooler.remove_at(best)
+	return f
+
+
+## The best fish give_best would hand over ({} if none), without taking it.
+func best_fish() -> Dictionary:
+	var cooler := st()["cooler"] as Array
+	var out := {}
+	for f: Dictionary in cooler:
+		if not Data.is_junk(str(f["id"])) and (out.is_empty() or int(f["value"]) > int(out["value"])):
+			out = f
+	return out
+
+
 ## Eats a fish from the cooler, raw. Junk is not food. Returns a note for the screen.
 func eat(i: int) -> String:
 	var cooler := st()["cooler"] as Array

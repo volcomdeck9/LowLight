@@ -1049,6 +1049,28 @@ func _fish_stall() -> void:
 	# Buying: the ice table.
 	_use(Vector3((tu0 + tu1) / 2.0, YARD, (tv0 + tv1) / 2.0), Vector3(tu1 - tu0, 1.2, tv1 - tv0 + 0.1),
 		func() -> String: return "E: Buy a grilled fish skewer (%d cr)" % FISH_COST, _buy_fish, "food", false)
+	_gift_crate(u1 - 0.24, 20.95)
+
+
+## The odds-and-ends crate at the stall's end: paper flowers in a bucket, bottles, tins, a tape, a ring box. Using it
+## opens talk.gd's gift list (`open_shop`): gifts for the cast (GIVE).
+func _gift_crate(u: float, v: float) -> void:
+	_box("crate", Vector3(u, YARD, v), Vector3(0.36, 0.62, 0.42), -1.0, "b", true)
+	var top := YARD + 0.62
+	_cyl("dark_steel", Vector3(u - 0.07, top, v - 0.1), 0.08, 0.2, 10, 0.1, true)
+	for k in 5:
+		var a := float(k) * 1.3
+		_cbox("cushion" if k % 2 == 0 else "felt", Vector3(u - 0.07 + cos(a) * 0.04, top + 0.27 + float(k % 3) * 0.03, v - 0.1 + sin(a) * 0.04), Vector3(0.06, 0.06, 0.06), 0.02)
+	for k in 3:
+		_cyl("blue_plastic" if k == 1 else "black", Vector3(u + 0.08, top, v - 0.14 + float(k) * 0.08), 0.028, 0.2, 8, 0.012, true)
+	_cbox("steel", Vector3(u - 0.06, top + 0.04, v + 0.1), Vector3(0.09, 0.08, 0.09), 0.01)
+	_cbox("black", Vector3(u + 0.08, top + 0.015, v + 0.12), Vector3(0.1, 0.03, 0.07), 0.005)
+	_cbox("wood_dark", Vector3(u + 0.02, top + 0.02, v + 0.02), Vector3(0.05, 0.04, 0.05), 0.008)
+	_use(Vector3(u, YARD, v), Vector3(0.5, 1.1, 0.55), func() -> String: return "%s: Look through the odds and ends (gifts)" % Game.prompt_key("interact"),
+		func() -> void:
+			var t := get_tree().get_first_node_in_group("talk")
+			if t != null:
+				t.open_shop(), "gifts")
 
 
 ## A fish lying on its side on the ice: lofted sections (round in the back, thin at the tail) and a forked tail, nose

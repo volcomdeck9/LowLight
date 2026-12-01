@@ -12,7 +12,8 @@ extends Node3D
 ## `act(name)` for a reply's "do". While a step needs someone, cast_sim.gd `pins` keeps them at the right place whatever
 ## the hour (Tally and Nell would otherwise be asleep). The HUD shows `hud_line()`; each target gets a beacon.
 ## Flags in Game.social["story"]: act1 (step), catch (veya|pike|keel), heard [ids], junk_car (bool), case_at.
-## `world.act1` (node "Act1" under the world). LOWLIGHT_ACT1=<step> forces a step (tests and pictures).
+## `world.act1` (node "Act1" under the world). LOWLIGHT_ACT1=<step> forces a step (tests and pictures;
+## the session then never writes the save: Game.no_save).
 
 const Cast := preload("res://scripts/cast.gd")
 const Car := preload("res://scripts/car.gd")
@@ -46,6 +47,7 @@ func setup(world, main_node) -> void:
 	name = "Act1"
 	var forced := OS.get_environment("LOWLIGHT_ACT1")
 	if STEPS.has(forced):
+		Game.no_save = true   # a forced step is for tests and pictures: never written into the player's save
 		story()["act1"] = forced
 		if forced == "car" and Game.credits < 860:
 			Game.credits = 990
