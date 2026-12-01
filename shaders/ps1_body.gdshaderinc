@@ -62,6 +62,15 @@ global uniform vec4 gr_lc2;
 global uniform vec4 gr_lc3;
 global uniform vec4 gr_lc4;
 global uniform vec4 gr_lc5;
+// The driven vehicle's lamps (car.gd `_lamps`), on both lighting settings. Headlights: a cone from the nose,
+// gr_hl_pos = (position, strength), gr_hl_dir = (beam direction, reach in metres). Brake lights: a short red
+// glow behind the tail, gr_bl_pos = (position, strength). Strength 0 switches each off.
+global uniform vec4 gr_hl_pos;
+global uniform vec4 gr_hl_dir;
+global uniform vec4 gr_bl_pos;
+const vec3 HEADLIGHT_COL = vec3(1.0, 0.94, 0.82);
+const vec3 BRAKE_COL = vec3(1.0, 0.06, 0.04);
+const float BRAKE_REACH = 6.0;
 const float DETAIL_TILE = 0.6;
 // Extra light in the pool straight under a light (per-pixel lights only).
 const float POOL = 2.2;
@@ -372,12 +381,41 @@ void fragment() {
 		}
 	}
 
+	// The driven vehicle's headlights and brake lights.
+	vec3 lamp_px = vec3(0.0);
+	if (gr_hl_pos.w > 0.0) {
+		vec3 d = v_world - gr_hl_pos.xyz;
+		vec3 f = gr_hl_dir.xyz;
+		float ahead = dot(d, f);
+		float dist_l = length(d);
+		if (ahead > 0.3 && dist_l < gr_hl_dir.w) {
+			// A wide, flat beam: the spread across is measured against the spread up and down.
+			vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
+			vec3 u = cross(r, f);
+			vec2 s = vec2(dot(d, r), dot(d, u)) / ahead;
+			float cone = 1.0 - smoothstep(0.55, 1.0, length(s / vec2(0.62, 0.30)));
+			float x = dist_l / gr_hl_dir.w;
+			float att = (1.0 - x) * (1.0 - 0.5 * x) * min(ahead / 2.5, 1.0);   // carries further than a street lamp
+			float ndl = max(dot(n, -d / max(dist_l, 0.001)), 0.0);
+			lamp_px += HEADLIGHT_COL * gr_hl_pos.w * cone * att * (0.6 + 0.4 * ndl);   // headlights skim the road, so the angle counts for little
+		}
+	}
+	if (gr_bl_pos.w > 0.0) {
+		vec3 d = v_world - gr_bl_pos.xyz;
+		float dist_b = length(d);
+		if (dist_b < BRAKE_REACH) {
+			float att = 1.0 - dist_b / BRAKE_REACH;
+			float ndl = max(dot(n, -d / max(dist_b, 0.001)), 0.0);
+			lamp_px += BRAKE_COL * gr_bl_pos.w * att * att * (0.3 + 0.7 * ndl);
+		}
+	}
+
 	// Self-lit pixels glow at `glow` strength up close and fall away with distance,
 	// so a city of windows reads as lights in haze and not as glare.
 	// Where a distant texel is a blend of lit and unlit pixels, the lit share keeps its
 	// full glow (the texel's colour is already dimmed by the blend), so far towers show the
 	// true average of their windows.
-	vec3 lighting = (v_light + lit_px) * (1.0 - self_lit) + vec3(glow * mix(1.0, 0.8, v_far) * neon_level(TIME)) * min(self_lit * 8.0, 1.0);
+	vec3 lighting = (v_light + lit_px + lamp_px) * (1.0 - self_lit) + vec3(glow * mix(1.0, 0.8, v_far) * neon_level(TIME)) * min(self_lit * 8.0, 1.0);
 	vec3 col = base * lighting + min(shine_px, vec3(0.6)) * (1.0 - self_lit);
 	if (amount > 0.0) {
 		// Wet ground is darker (standing water darker still), and mirrors the lights over it.

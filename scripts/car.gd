@@ -123,6 +123,13 @@ var _box_front := 1.0      # how far the collision box reaches ahead of and behi
 var _box_back := 1.0
 var _top_ratio := 0.8
 
+# Lamps (`_lamps`): the "lamp" and "tail" materials, where the beams start (body space), and what is lit now.
+var _lamp_mat: ShaderMaterial = null
+var _tail_mat: ShaderMaterial = null
+var _beam_at := Vector3.ZERO
+var _brake_at := Vector3.ZERO
+var _lamp_state := -1          # 0 parked, 1 driving, 2 braking
+
 
 func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	world = w
@@ -162,6 +169,8 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	var mid: Array = body[body.size() / 2]
 	_nose_z = nose[0]
 	_length = float(nose[0]) - float(tail_st[0])
+	_beam_at = Vector3(0.0, (float(nose[2]) + float(nose[4])) / 2.0 + 0.05, float(nose[0]) + 0.05)
+	_brake_at = Vector3(0.0, float(tail_st[2]) + 0.7 * (float(tail_st[4]) - float(tail_st[2])), float(tail_st[0]) - 0.6)
 	var height := 0.0
 	var widest := 0.0
 	for st in body:
@@ -198,6 +207,8 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		"tail": w.mat(Tex.noise(rng, Color(1.0, 0.1, 0.08), 0.0), Vector2.ONE, Color.WHITE, 1.0),
 		"glow": w.mat(Tex.noise(rng, glow_colour, 0.0), Vector2.ONE, Color.WHITE, 1.0),
 	}
+	_lamp_mat = mats["lamp"]
+	_tail_mat = mats["tail"]
 	# The 64 px painters still run on the world's RNG, in the same order as before, so the city's random
 	# numbers come out unchanged (vehicles are built before the rest of the city); their results are not
 	# used. The vehicle wears vehicle_tex.gd's textures, which draw nothing from it.
@@ -758,6 +769,38 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 
 # --- driving -------------------------------------------------------------------
 
+## Headlights and brake lights. Parked, the lamps are dark and the tail lights dim. With someone at the
+## controls the headlamps light up and throw a beam ahead (the shader's gr_hl_* globals, so it lights the road,
+## walls and people); braking (the brake held while rolling forward, or the handbrake) brightens the tail lights
+## and casts red on the ground behind (gr_bl_pos). Only the driven vehicle writes the globals.
+func _lamps() -> void:
+	var state := 0
+	if driver != null:
+		state = 1
+		var braking := Input.get_action_strength("drive_brake") > 0.1 and speed > 0.5
+		if not flyer and Input.is_action_pressed("jump") and absf(speed) > 0.5:
+			braking = true
+		if braking:
+			state = 2
+	if state != _lamp_state:
+		if _lamp_mat != null:
+			_lamp_mat.set_shader_parameter("glow", LAMP_GLOW[state])
+			_tail_mat.set_shader_parameter("glow", TAIL_GLOW[state])
+		if state == 0 and _lamp_state > 0:
+			RenderingServer.global_shader_parameter_set("gr_hl_pos", Vector4.ZERO)
+			RenderingServer.global_shader_parameter_set("gr_bl_pos", Vector4.ZERO)
+		_lamp_state = state
+	if state == 0:
+		return
+	var frame := shell.global_transform
+	var beam := frame * _beam_at
+	var aim := (frame.basis.z.normalized() - frame.basis.y.normalized() * BEAM_DIP).normalized()
+	RenderingServer.global_shader_parameter_set("gr_hl_pos", Vector4(beam.x, beam.y, beam.z, BEAM_STRENGTH))
+	RenderingServer.global_shader_parameter_set("gr_hl_dir", Vector4(aim.x, aim.y, aim.z, BEAM_REACH))
+	var back := frame * _brake_at
+	RenderingServer.global_shader_parameter_set("gr_bl_pos", Vector4(back.x, back.y, back.z, BRAKE_STRENGTH if state == 2 else 0.0))
+
+
 func enter(who: Node3D) -> void:
 	driver = who
 	view_yaw = rotation.y
@@ -770,6 +813,7 @@ func enter(who: Node3D) -> void:
 
 func leave() -> void:
 	driver = null
+	_lamps()
 	look = Vector2.ZERO
 	if cockpit_cam != null:
 		cockpit_cam.rotation = seat_rest
@@ -837,6 +881,7 @@ func kmh() -> int:
 func _physics_process(delta: float) -> void:
 	if Game.paused:
 		return
+	_lamps()
 	if flyer:
 		_fly(delta)
 		return
@@ -1346,6 +1391,12 @@ func _follow_camera(delta: float) -> void:
 		cam.look_at(target, Vector3.UP)
 
 
+const LAMP_GLOW := [0.25, 1.6, 1.6]     # the headlamp parts' glow: parked, driving, braking (was 0.85 always)
+const TAIL_GLOW := [0.45, 0.85, 2.6]    # the tail lights' glow
+const BEAM_STRENGTH := 7.0
+const BEAM_REACH := 34.0              # m
+const BEAM_DIP := 0.07                # the beam aims a little down, onto the road
+const BRAKE_STRENGTH := 3.0
 const LOOK_YAW := 2.6     # rad the right stick swings the view round at full tilt (as JET, flight.gd)
 const LOOK_PITCH := 0.6
 const LOOK_EASE := 6.0    # 1/s: how fast the view swings out and springs back when the stick is let go

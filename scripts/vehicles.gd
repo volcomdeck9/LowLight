@@ -593,4 +593,64 @@ static func all() -> Array:
 			"weapons": {"cannon": -1, "missile": 4, "flare": 8}, "muzzle": Vector3(0.0, 0.32, 2.9),
 			"engines": [[0.17, 0.44, -2.64, 0.10], [-0.17, 0.44, -2.64, 0.10]],
 		},
+		# Two 80s road cars in the VESPER's family (1 Dec 2026). Each has its own seed, so adding them draws
+		# nothing from the world's random numbers. Original shapes and names.
+		{
+			# Rear-engine sports coupe: short nose, front wheels near it, one long fastback from the roof to a
+			# low tail, wide rear haunches and staggered wheels, a flat tail wing on the engine lid.
+			"name": "STRIX", "kind": "rear-engine coupe", "seed": 5201,
+			"rim": ["spoke", Color(0.80, 0.82, 0.86)], "rear_louvres": true,
+			"paint": Color(0.56, 0.60, 0.66), "glow": Color(1.0, 0.22, 0.70),
+			"slide": 12.0, "grip": 29.0, "max_speed": 44.0, "accel": 13.5, "turn": 2.05, "top_ratio": 0.74,
+			"hill": 0.40, "rough": 0.28,
+			"body": [
+				[2.12, 0.60, 0.26, 0.36, 0.40], [1.98, 0.80, 0.20, 0.47, 0.53], [1.70, 0.86, 0.18, 0.57, 0.63],
+				[1.30, 0.88, 0.18, 0.63, 0.69], [0.85, 0.87, 0.18, 0.65, 0.71], [0.20, 0.88, 0.18, 0.67, 0.73],
+				[-0.45, 0.93, 0.18, 0.71, 0.77], [-1.00, 0.99, 0.18, 0.75, 0.81], [-1.55, 0.98, 0.19, 0.75, 0.81],
+				[-1.95, 0.93, 0.24, 0.73, 0.80], [-2.15, 0.85, 0.32, 0.69, 0.77],
+			],
+			"canopy": [
+				[0.88, 0.54, 0.70, 0.71], [0.50, 0.66, 0.71, 1.08], [0.10, 0.69, 0.72, 1.28], [-0.35, 0.69, 0.75, 1.31],
+				[-0.80, 0.66, 0.79, 1.22], [-1.25, 0.60, 0.81, 1.08], [-1.65, 0.50, 0.81, 0.94], [-1.95, 0.38, 0.80, 0.84],
+				[-2.06, 0.30, 0.79, 0.795],
+			],
+			"wheels": [[1.30, 0.80, 0.31, 0.24], [-1.00, 0.86, 0.33, 0.30]],
+			"skin": {"doors": 2, "vents": true},
+			"sport": true, "wing": [-1.90, 0.88, 1.60],
+			"extras": [
+				["lamp", Vector3(0.56, 0.60, 1.86), Vector3(0.20, 0.06, 0.04)],    # round-shouldered headlamps on the wings
+				["lamp", Vector3(-0.56, 0.60, 1.86), Vector3(0.20, 0.06, 0.04)],
+				["trim", Vector3(0.0, 0.48, -2.16), Vector3(1.40, 0.05, 0.03)],    # full-width tail reflector
+			],
+			"spot": [-2.0, -19.5, PI],
+		},
+		{
+			# Sport saloon: upright three-box glasshouse, a forward-leaning shark nose, squared black arch flares,
+			# a raised boot with a lip spoiler, charcoal lower body and one colour band down the flank.
+			"name": "MARSHAL", "kind": "sport saloon", "seed": 5202,
+			"rim": ["mesh", Color(0.78, 0.80, 0.84)], "flares": true, "lower": Color(0.12, 0.12, 0.14),
+			"paint": Color(0.90, 0.90, 0.88), "glow": Color(0.25, 0.60, 1.0),
+			"slide": 14.0, "grip": 31.0, "max_speed": 38.0, "accel": 11.0, "turn": 1.95, "top_ratio": 0.86,
+			"hill": 0.42, "rough": 0.32,
+			"body": [
+				[2.18, 0.80, 0.38, 0.60, 0.64], [2.10, 0.87, 0.22, 0.63, 0.69], [1.70, 0.91, 0.20, 0.68, 0.74],
+				[1.35, 0.93, 0.20, 0.70, 0.76], [0.70, 0.91, 0.20, 0.72, 0.78], [0.0, 0.91, 0.20, 0.73, 0.79],
+				[-0.80, 0.91, 0.20, 0.74, 0.80], [-1.30, 0.93, 0.20, 0.76, 0.82], [-1.80, 0.91, 0.21, 0.79, 0.86],
+				[-2.10, 0.87, 0.28, 0.79, 0.86], [-2.18, 0.82, 0.34, 0.77, 0.84],
+			],
+			"canopy": [
+				[0.80, 0.60, 0.78, 0.79], [0.55, 0.70, 0.79, 1.10], [0.28, 0.73, 0.80, 1.36], [-0.75, 0.73, 0.80, 1.38],
+				[-1.12, 0.70, 0.82, 1.30], [-1.45, 0.60, 0.85, 0.865],
+			],
+			"wheels": [[1.35, 0.83, 0.31, 0.24], [-1.30, 0.83, 0.31, 0.24]],
+			"skin": {"doors": 2, "band": Color(0.25, 0.60, 1.0)},
+			"extras": [
+				["paint", Vector3(0.0, 0.89, -2.02), Vector3(1.46, 0.04, 0.20)],    # boot lip spoiler
+				["trim", Vector3(0.0, 0.52, 2.185), Vector3(0.30, 0.14, 0.03)],     # centre grille
+				["lamp", Vector3(0.52, 0.53, 2.185), Vector3(0.36, 0.08, 0.03)],     # twin-lamp clusters
+				["lamp", Vector3(-0.52, 0.53, 2.185), Vector3(0.36, 0.08, 0.03)],
+				["trim", Vector3(0.0, 0.28, 2.09), Vector3(1.66, 0.10, 0.10)],      # deep front air dam
+			],
+			"spot": [-2.0, -26.0, PI],
+		},
 	]

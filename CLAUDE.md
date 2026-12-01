@@ -516,6 +516,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   costs speed; scored like the cars (`_hover_score`) but kept in its own best (`Game.best_hover_drift`; Left Ctrl only), rear-pod marks on the ground (`_hover_marks`). Not drifting,
   the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`; HOVER up is `hover_up` (Space, RB), not `jump`; the drift is A (30 Nov evening; it was RB, with A up). Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
+- car.gd lamps (1 Dec 2026, `_lamps`, every physics tick and on `leave`): parked, a vehicle's "lamp" parts are dark
+  (glow LAMP_GLOW[0]) and its "tail" parts dim; with a driver the headlamps light and throw a beam (a wide, flat cone
+  from the nose, BEAM_STRENGTH over BEAM_REACH m, dipped BEAM_DIP), and braking (brake held while rolling forward, or
+  the handbrake on the ground) brightens the tail lights and casts red behind (BRAKE_STRENGTH over the shader's
+  BRAKE_REACH). Only the driven vehicle writes the globals gr_hl_pos, gr_hl_dir and gr_bl_pos (project.godot); the
+  shader (ps1_body.gdshaderinc `lamp_px`) lights every ps1 surface from them on LOW and HIGH alike. No new control.
 - car.gd arches and mirrors (30 Nov 2026): `_arch_surround` builds each wheel arch's lip and well tunnel along the
   body's own section (`_body_x(z, y)` reads the wedge ring), so they meet the skin with no gaps; `_mirror` builds a
   stalked door mirror (wedge housing in paint, mirror glass, amber repeater); an extras entry
@@ -637,10 +643,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `VIEWS` gives each screen's rectangle of it, `_draw` scales that to the viewport (`s`, `origin`), and text is drawn
   unscaled at its real size (`_text`) so it is sharp. The centre screen has the lamp row (with the missile warning),
   the craft's name, the attitude ball, four gauges and the status plate.
-- `scripts/vehicles.gd` - the fleet: sixteen recipes, eleven ground vehicles and five aircraft (shape tables, colours, wheels (`rim`,
+- `scripts/vehicles.gd` - the fleet: eighteen recipes, thirteen ground vehicles and five aircraft (shape tables, colours, wheels (`rim`,
   `tread`, `flares`), greenhouse (`roof`, `greenhouse`, `rear_louvres`), handling,
   extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. Speeds (30 Nov 2026, the user found tops underwhelming and wanted more spread; m/s, x3.6 for km/h):
-  LANCE 50, VESPER GT 46, KESTREL 44, BASTION 40, MERIDIAN 34, DUNE RAT 33, RIDGE 30, BRUNT 29, CARRIER 26, PIP 25,
+  LANCE 50, VESPER GT 46, STRIX 44, KESTREL 44, BASTION 40, MARSHAL 38, MERIDIAN 34, DUNE RAT 33, RIDGE 30, BRUNT 29, CARRIER 26, PIP 25,
   LOOP 9 21; hover cars in the air 40-54, on their pods 18-30. Each road car has its own `grip` (26 loose to 34 planted)
   and `slide`, so the BASTION, DUNE RAT and the work vehicles step out sooner and the LANCE, PIP and VESPER hold on. All vehicles are
   original designs with invented names; do not copy real cars or use real brand names. The last three (ARCLIGHT,
@@ -651,6 +657,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   gives it its own RNG, so adding one draws nothing from the world's (the other vehicles are untouched: layout dump
   identical). Add another such craft with `"facet": true` and a fresh seed; append it, since `LOWLIGHT_DRIVE` and
   main.gd's `cars[10]` (HALCYON) go by index.
+  STRIX (rear-engine coupe: fastback to a low tail, staggered wheels, flat tail wing) and MARSHAL (sport saloon:
+  upright three-box glasshouse, shark nose, black box flares, boot lip) were added 1 Dec 2026 as the 17th and 18th
+  entries (LOWLIGHT_DRIVE=17 / 18), in the VESPER's family, each with its own `seed` (5201, 5202), parked on the
+  street south of the VESPER at (-2, -19.5) and (-2, -26). Layout dump: nothing else moved.
 - `scripts/computer.gd` - the home computer, a cyberdeck console (STATUS with the lease,
   JOBS with three courier contracts, the combat contract and the pest-control contract (five rows), POKER, and HOMES, which hands over to the housing board) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
   chamfered panels, brackets and meters follow the user's "Exosuit Command Deck" artifact;
@@ -844,7 +854,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   steel, and `frame()` (jambs, lintel, threshold, lit bar). Used by homes.gd `_place_door`, build.gd `_entry_use`
   (material keys "door", "door_frame"), home.gd's lift, tube and street door (which still draw and drop their old
   panel textures to keep the shared RNG in step).
-- `shaders/ps1.gdshader` - the surface shader: smooth filtered texture, vertex lighting (vertex snap and affine UVs only with `retro`), smog (thinner with
+- `shaders/ps1.gdshader` - the surface shader: smooth filtered texture, vertex lighting, the driven vehicle's headlight beam and brake glow (`lamp_px`, see car.gd lamps) (vertex snap and affine UVs only with `retro`), smog (thinner with
   height; lit pixels carry further), optional texture scroll; since 30 Nov per-pixel lights, normals, grain, grime and wet
   (see "The grit pass" below).
 - `shaders/sky.gdshader` - the sky: haze, city glow, clouds, lightning, and a far city on the horizon (thickest to the

@@ -83,6 +83,18 @@ gr_lc5={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+gr_hl_pos={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_hl_dir={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_bl_pos={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 
 [rendering]
 
