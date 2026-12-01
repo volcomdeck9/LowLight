@@ -134,6 +134,10 @@ const TIPS := [
 		"body": "Throw the car into a bend on the handbrake and hold the slide. Long slides score.",
 		"rows": [[["jump"], "handbrake"], [["move_left", "move_right"], "catch the slide"]],
 		"done": ["jump"], "after": "drive"},
+	{"id": "drive_look", "tag": "DRIVING", "title": "Look round",
+		"body": "Swing the view round while you drive or hover. Let go and it springs back behind you.",
+		"rows": [[["look_left", "look_right", "look_up", "look_down"], "look round"]],
+		"done": ["look_left", "look_right", "look_up", "look_down"], "after": "drive", "delay": 6.0},
 	{"id": "aircraft", "tag": "AIRCRAFT", "title": "Aircraft",
 		"body": "The flyers lift off anywhere and set down on any roof, pad or the sea.",
 		"rows": [[["interact"], "board"]], "done": ["interact"]},
@@ -270,6 +274,8 @@ func _wanted() -> Array:
 	if car.flyer:
 		if car.jet.mode == "hover" and car.kmh() > 35:
 			want.append("hover_drift2")
+		if car.jet.mode == "hover":
+			want.append("drive_look")
 		if car.is_on_floor():
 			want.append("hover")
 		else:
@@ -282,6 +288,7 @@ func _wanted() -> Array:
 		if car.kmh() > 45:
 			want.append("drift")
 		want.append("drive")
+		want.append("drive_look")
 	want.append("phone_ride")
 	if Game.has_parcel:
 		want.append("parcel")

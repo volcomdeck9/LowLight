@@ -106,6 +106,8 @@ var _settle_clock := 0.0   # counts down SETTLE after a landing
 var rear_tyres: Array[Vector3] = []
 var fx_clock := 0.0
 var view_yaw := 0.0        # where the chase camera is looking from
+var look := Vector2.ZERO   # right-stick look while driving or in HOVER (yaw, pitch in rad), eased; JET has its own (flight.gd)
+var seat_rest := Vector3.ZERO   # the seat / cockpit camera's resting rotation, which `look` turns away from
 var driver: Node3D = null
 var cam: Camera3D
 var shell: Node3D          # holds every visible part, so the body can lean
@@ -349,9 +351,9 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			# A road car's 3D cabin (cabin.gd). Draws nothing from the world's RNG, unlike the craft dash below.
 			cockpit_cam.rotation.x = float(spec["cabin"].get("pitch", -0.08))
 			cockpit_cam.fov = float(spec["cabin"].get("fov", 78.0))
-			var look := OS.get_environment("LOWLIGHT_CABIN_LOOK")   # "yaw,pitch" degrees: turn the seat view, for pictures
-			if look != "":
-				var lp := look.split_floats(",")
+			var cabin_look := OS.get_environment("LOWLIGHT_CABIN_LOOK")   # "yaw,pitch" degrees: turn the seat view, for pictures
+			if cabin_look != "":
+				var lp := cabin_look.split_floats(",")
 				cockpit_cam.rotation.y += deg_to_rad(lp[0])
 				if lp.size() > 1:
 					cockpit_cam.rotation.x += deg_to_rad(lp[1])
@@ -359,6 +361,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		else:
 			Tex.screen(rng, glow_colour)   # the old dash's screen texture, unused: its random numbers are shared with the city
 			cockpit3d = Cockpit3D.build(self, w, spec["cockpit"], glow_colour)   # the 3D cockpit (cockpit3d.gd)
+		seat_rest = cockpit_cam.rotation
 
 	# Wheels: [z, x, radius, width]. x = 0 is a single centre wheel.
 	for wh in wheels:
@@ -767,6 +770,9 @@ func enter(who: Node3D) -> void:
 
 func leave() -> void:
 	driver = null
+	look = Vector2.ZERO
+	if cockpit_cam != null:
+		cockpit_cam.rotation = seat_rest
 	in_cockpit = false
 
 
@@ -995,6 +1001,7 @@ func _physics_process(delta: float) -> void:
 		shell.rotation.z = lerpf(shell.rotation.z, clampf(vel.dot(left) * 0.012, -0.09, 0.09) + camber, minf(1.0, 6.0 * delta))
 
 	if driver != null:
+		_look(delta)
 		_follow_camera(delta)
 
 
@@ -1240,8 +1247,10 @@ func _fly(delta: float) -> void:
 			spin.rotate_y(16.0 * delta)                                                                     # turbine
 
 	_hover_marks(delta)
-	if driver != null and not in_cockpit:
-		_follow_camera(delta)
+	if driver != null:
+		_look(delta)
+		if not in_cockpit:
+			_follow_camera(delta)
 
 
 ## HOVER mode drift (the "hover_drift" control held): the nose swings round harder while the car
@@ -1322,7 +1331,7 @@ func _follow_camera(delta: float) -> void:
 	elif flyer and hover_slide:
 		facing = lerp_angle(facing, travel, 0.5)
 	view_yaw = lerp_angle(view_yaw, facing, minf(1.0, 10.0 * delta))
-	var frame := Transform3D(Basis(Vector3.UP, view_yaw), global_position)
+	var frame := Transform3D(Basis(Vector3.UP, view_yaw + look.x) * Basis(Vector3.RIGHT, -look.y), global_position)
 	var focus := global_position + Vector3(0.0, 1.0, 0.0)
 	var want := frame * cam_offset
 	# Pull the camera in if a building is between it and the vehicle.
@@ -1335,6 +1344,22 @@ func _follow_camera(delta: float) -> void:
 	var target := focus + frame.basis.z * 2.0
 	if not cam.global_position.is_equal_approx(target):
 		cam.look_at(target, Vector3.UP)
+
+
+const LOOK_YAW := 2.6     # rad the right stick swings the view round at full tilt (as JET, flight.gd)
+const LOOK_PITCH := 0.6
+const LOOK_EASE := 6.0    # 1/s: how fast the view swings out and springs back when the stick is let go
+const SEAT_YAW := 1.85    # rad: from the seat the view stops at the side window, short of the seat backs
+
+
+## Right-stick look while driving (chase and seat view) and in HOVER: the view swings round while the stick
+## is held and springs back behind the car when it is let go. JET flies its own look (flight.gd).
+func _look(delta: float) -> void:
+	var stick := Vector2(Input.get_axis("look_left", "look_right"), Input.get_axis("look_down", "look_up"))
+	var reach := SEAT_YAW if in_cockpit else LOOK_YAW
+	look = look.lerp(Vector2(-stick.x * reach, stick.y * LOOK_PITCH), 1.0 - exp(-LOOK_EASE * delta))
+	if in_cockpit and cockpit_cam != null:
+		cockpit_cam.rotation = seat_rest + Vector3(look.y, look.x, 0.0)
 
 
 func _aim_camera() -> void:
