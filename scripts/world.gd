@@ -591,6 +591,41 @@ func make_offers() -> void:
 	offers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["pay"] < b["pay"])
 
 
+## The phone's JOBS app: three courier offers priced from where the player stands (own RNG via `_flavour`; the drop
+## is picked by a hash so the world's RNG is not drawn). Rebuilt when one is taken or he has moved LOCAL_STALE away.
+const LOCAL_STALE := 150.0
+var local_offers: Array = []
+var _local_from := Vector3(INF, 0, INF)
+
+
+func phone_offers(from: Vector3) -> Array:
+	if local_offers.is_empty() or Vector2(from.x - _local_from.x, from.z - _local_from.z).length() > LOCAL_STALE:
+		_local_from = from
+		local_offers.clear()
+		var far: Array = []
+		for d in drop_points:
+			var dd: float = Vector2(d.position.x - from.x, d.position.z - from.z).length()
+			if dd > 60.0 and dd < 900.0:
+				far.append(d)
+		if far.is_empty():
+			far = drop_points.duplicate()
+		while local_offers.size() < 3 and not far.is_empty():
+			if _job_rng.seed == 0:
+				_flavour()
+			var d: Node3D = far.pop_at(_job_rng.randi() % far.size())
+			local_offers.append(quote(from, d, _flavour()))
+		local_offers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["pay"] < b["pay"])
+	return local_offers
+
+
+func accept_local(i: int) -> bool:
+	if Game.has_parcel or i < 0 or i >= local_offers.size():
+		return false
+	_start(local_offers[i])
+	local_offers.clear()
+	return true
+
+
 func accept_offer(i: int) -> bool:
 	if Game.has_parcel or i < 0 or i >= offers.size():
 		return false

@@ -657,7 +657,7 @@ func _apply_debug_camera() -> void:
 	var ph := OS.get_environment("LOWLIGHT_PHONE")
 	if ph != "":
 		(func() -> void:
-			phone.open(ph if ph in ["garage", "map", "cheats", "arms", "tips", "settings", "bank"] else "home")
+			phone.open(ph if ph in ["garage", "map", "cheats", "arms", "tips", "settings", "bank", "jobs"] else "home")
 			phone.slide = 1.0).call_deferred()   # already up, for a picture
 	if OS.get_environment("LOWLIGHT_JOB") != "":   # start with a contract accepted
 		world.accept_offer.call_deferred(0)

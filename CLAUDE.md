@@ -686,7 +686,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   palette that slides up from the bottom-right; home screen of app tiles: GARAGE
   (lists `world.cars`, SUMMON calls `world.summon_vehicle`), MAP, HOMES (opens the housing board), ARMS, TIPS (tips.gd's log),
   SETTINGS (settings.gd's rows, then QUIT TO TITLE through `to_title`) and CHEATS work;
-  MESSAGES is a placeholder. BANK (`_draw_bank`, `BANK_ROWS`): wallet and bank balances, deposit / withdraw with the fee,
+  JOBS (`_draw_jobs`, `_job_use`): three courier offers priced from where he stands (world.gd `phone_offers` /
+  `accept_local`, rebuilt after LOCAL_STALE m), then the combat and pest contracts, so work does not need the penthouse
+  computer. MESSAGES is a placeholder. BANK (`_draw_bank`, `BANK_ROWS`): wallet and bank balances, deposit / withdraw with the fee,
   pay debt from the bank, and STANDING (reputation words per side from `Game.social`, Cast.rep_word). In a vehicle GARAGE's SUMMON says GET OUT FIRST, the housing board's visit (Enter) says PARK FIRST,
   and WARP TO WAYPOINT moves the vehicle with him, stopped; the `phone_ride` tip teaches it. Pauses the game while up; keys are
   forwarded from main.gd. Add new apps to `APPS` and give each a `_draw_` screen.
