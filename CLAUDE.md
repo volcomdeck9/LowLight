@@ -124,7 +124,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   facade_kit.gd (it borrows its fk_ac / fk_grille keys): concrete utility poles on the side streets (not boulevards; two
   per cell street, moved clear of lamps and gf obstacles; transformer can, ad plate, solid), sagging wires between them
   and service drops to the buildings, vending machines (vending.gd `Vend.stamp`) filling the gaps between buildings along
-  a lot's street faces (solid; a cold light by some), and an orange traffic mirror on some corners. No random numbers
+  a lot's street faces (solid; a cold light by some), an orange traffic mirror on some corners, rows of city bicycles
+  (`_bike`, ~150 triangles, step-through frame, basket now and then) in front of a third of the mid shutter bays (one solid
+  box a row; never door bays, so homes' doors do not move), and potted shrubs beside lit shop doors (not solid). No random numbers
   (hashes). `LOWLIGHT_STREETKIT=off` / `LOWLIGHT_STREETKIT_STATS=1` (about 356 poles, 286 spans, 175 drops, 342 machines).
 - `scripts/roof_kit.gd` - (1 Dec 2026) Tokyo rooftops on the ordinary blocks' mid buildings (boulevards.gd `lots`), after
   deco_kit.gd: a stair hut in the first free corner (door, caged lamp, slab), a steel guard rail round the parapet on most,
