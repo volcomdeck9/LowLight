@@ -91,6 +91,14 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   benches, short lamps, and a swing frame, a public toilet or a small shrine) or a coin car park (`_coin_parking`:
   asphalt, bays with lock plates and wheel stops, parked cars, a lit P sign and pay machine, floodlights; docks are
   always car parks).
+- `scripts/facade_kit.gd` - (1 Dec 2026) real shapes on the street faces of every ordinary block's buildings (the
+  boulevards.gd `lots` cells), drawn after groundfloor.gd from its notes: a string course over the shop storey, a
+  cornice under the parapet, a downpipe, and by a hash of the building one of "flats" (balconies with solid parapets
+  up a run of bays, every storey, an AC unit on some), "zakkyo" (AC units hung on brackets, a stack of lit blade signs
+  at one end, added to gf.avoids) or "office" (string courses every two storeys, sparse AC units; docks are always
+  office). Storeys and bays snap to the facade textures' 2.5 m world grid, so slabs fall between painted windows.
+  Faces that front no street or are blocked (groundfloor.gd `_blocked_ahead`) get nothing; anything that would meet a
+  sign already on the wall is skipped. No random numbers. `LOWLIGHT_FACADE=off` / `LOWLIGHT_FACADE_STATS=1`.
 - `scripts/roads.gd` - raised and sloped roads from a route table (`all()`, then `Highways.routes()`
   appended): the expressway ring offshore at 14 m (since 30 Nov 2026 a 3+3 highway, 25 m: plan.gd
   HW_WIDTH / HW_LANES, `lane_w` 3.5, `median` 1.0; a rounded polygon, `RING_POINTS`, corner radii
