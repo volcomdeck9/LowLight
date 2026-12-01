@@ -1288,5 +1288,5 @@ func _yard() -> void:
 # --- spots ------------------------------------------------------------------------------------------
 
 func _spots() -> void:
-	spots["miren_garage"] = _spot(Vector3(3.5, FLOOR, 11.2), Vector3(0, 0, -1))   # Miren at work under the racer on the lift
+	spots["miren_garage"] = _spot(Vector3(3.9, FLOOR, 12.8), Vector3(0, 0, -1))   # Miren at the tail of the racer on the lift, out from under it, facing it
 	spots["junk_car"] = _spot(Vector3(11.45, FLOOR, 10.9), Vector3(-1, 0, 0))     # beside the junk car's driver door
