@@ -9,6 +9,14 @@ const SPEED := 2.2          # a brisk walk; matches the walk clip without hurryi
 const SPRINT := 6.2         # 1 Dec 2026, was 4.4 (the user: "so slow"); played with the sprint clip (the user's Mixamo Sprint, about 1.03x)
 const ARMED_RUN := 4.4      # running with a gun out: the gun run clips are jogs, faster would slide the feet
 const GRAVITY := 18.0
+## On-foot momentum (1 Dec 2026; the user asked for smoother movement): speed eases toward what the stick asks for
+## instead of jumping to it. Speeding up at ACCEL, slowing or turning back at DECEL (m/s per second); in the air only
+## AIR_ACCEL, so a running jump keeps its speed. Clips follow the speed actually moving (walk below SPRINT_CLIP_FROM).
+const ACCEL := 18.0          # still to full sprint in about a third of a second, to a walk in an eighth
+const DECEL := 30.0          # sprint to a stop in about 0.2 s (0.65 m)
+const AIR_ACCEL := 4.0
+const SPRINT_CLIP_FROM := 2.9   # m/s: faster than this the sprint plays, slower the walk
+const BOOM_OUT := 5.0        # third-person camera: share per second it eases back out after a wall pushed it in
 const JUMP := 5.5
 const EYE_HEIGHT := 1.55
 const REACH := 2.6
@@ -26,6 +34,7 @@ var cam: Camera3D
 var pitch := 0.0
 var free_yaw := 0.0         # free look (hold the "free_look" control): the camera's turn away from his heading
 var bob := 0.0
+var boom_reach := 1.0       # the third-person camera's share of its arm, eased (_place_camera)
 var focus: Object = null
 var vehicle = null  # the car being driven, if any
 var body_shape: CollisionShape3D
@@ -185,9 +194,15 @@ func _physics_process(delta: float) -> void:
 	if armed and foot.steady():   # aiming or shooting: no running, and aiming slows the walk
 		running = false
 		top = SPEED * (AIM_WALK if foot.aiming else 1.0) * Game.speed_factor()
-	var sp := top * dir.length()
-	velocity.x = dir.x * top
-	velocity.z = dir.z * top
+	var want := Vector2(dir.x, dir.z) * top
+	var now := Vector2(velocity.x, velocity.z)
+	var rate := AIR_ACCEL
+	if is_on_floor():
+		rate = DECEL if want.length() < now.length() - 0.01 or want.dot(now) < 0.0 else ACCEL
+	now = now.move_toward(want, rate * delta)
+	velocity.x = now.x
+	velocity.z = now.y
+	var sp := now.length()   # the speed he really moves at: clips, bob and the gun body follow it
 	if is_on_floor():
 		if jump_now:
 			velocity.y = JUMP
@@ -204,7 +219,7 @@ func _physics_process(delta: float) -> void:
 		if act == "" and Game.health > 0.0:
 			perform("hard_landing", Callable(), true)
 
-	var moving := dir.length() > 0.0
+	var moving := sp > 0.15
 	if is_on_floor() and moving:
 		bob += delta * sp * 1.8
 	if hero != null:
@@ -215,8 +230,9 @@ func _physics_process(delta: float) -> void:
 			# Gun out: he faces where the camera looks and steps sideways and backwards.
 			hero.rotation.y = lerp_angle(hero.rotation.y, PI, minf(1.0, 14.0 * delta))
 		elif moving:
-			# The body turns to face the way it is going.
-			hero.rotation.y = lerp_angle(hero.rotation.y, atan2(input.x, input.y), minf(1.0, 10.0 * delta))
+			# The body turns to face the way it is going (where the stick points; coasting to a stop, the way he slides).
+			var face := atan2(input.x, input.y) if input.length() > 0.1 else _travel_heading()
+			hero.rotation.y = lerp_angle(hero.rotation.y, face, minf(1.0, 10.0 * delta))
 		still = 0.0 if moving or not is_on_floor() else still + delta
 		var gun: Dictionary = foot.body(hero, moving, running, input) if armed else {"clip": ""}
 		if gun["clip"] == "":
@@ -236,7 +252,7 @@ func _physics_process(delta: float) -> void:
 		elif moving:
 			# The plain walk everywhere. walk_rain (hunched, head down) was tried outdoors and dropped:
 			# it read as miserable, and flipping clips under every awning made the body jump.
-			hero.move(("sprint" if hero.has("sprint") else "run") if running else "walk", sp)
+			hero.move(("sprint" if hero.has("sprint") else "run") if sp > SPRINT_CLIP_FROM else "walk", sp)
 		else:
 			hero.play("idle" if armed else _standing(), 1.0)
 			if still > next_fidget:
@@ -247,6 +263,12 @@ func _physics_process(delta: float) -> void:
 					perform(have[gesture_rng.randi() % have.size()])
 	_place_camera()
 	_update_focus()
+
+
+## The body's heading (hero.rotation.y, in the player's frame) that faces along the way he is sliding.
+func _travel_heading() -> float:
+	var local := transform.basis.inverse() * Vector3(velocity.x, 0.0, velocity.z)
+	return atan2(local.x, local.z)
 
 
 ## Coming down: metres from the feet to the floor below (INF if none within a metre). The body
@@ -391,7 +413,9 @@ func _place_camera() -> void:
 	var reach := 1.0
 	if not hit.is_empty():
 		reach = clampf((hit.position - from).length() / arm.length() - 0.08, 0.1, 1.0)
-	cam.position = pivot + arm * reach
+	# Pulled in at once (never through the wall), eased back out, so passing a post or a corner does not pop the view.
+	boom_reach = reach if reach < boom_reach else minf(reach, boom_reach + (1.0 - boom_reach) * minf(1.0, BOOM_OUT * get_physics_process_delta_time()) + 0.002)
+	cam.position = pivot + arm * boom_reach
 
 
 func _update_focus() -> void:

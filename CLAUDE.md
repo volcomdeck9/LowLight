@@ -483,6 +483,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/player.gd` - player controller with a third-person camera (default) and a
   first-person one, interaction raycast, getting in and out of vehicles. Free look (`free_look` held): `look()` turns
   `free_yaw` instead of the body (full circle in third person, FREE_NECK in first), `_free_tick` eases it back.
+  Momentum on foot (1 Dec 2026): horizontal speed eases toward the stick's ask (ACCEL 18 up, DECEL 30 down or turning
+  back, AIR_ACCEL 4 in the air, so a running jump keeps its speed); clips and their rate follow the speed he really
+  moves at (sprint above SPRINT_CLIP_FROM 2.9 m/s, walk below), and coasting to a stop he faces the way he slides
+  (`_travel_heading`). The third-person boom pulls in at once for a wall and eases back out (BOOM_OUT, `boom_reach`).
 - `scripts/hero.gd` - the player's stand-in body (`models/hero.scn`): idle, walk, run, sprint and
   jump clips (running plays "sprint": the user's Mixamo Sprint, 1 Dec 2026, natural pace about 6 m/s, player.gd SPRINT 6.2; "run" is kept for the jump's height and as the
   fallback; with a gun out he runs at ARMED_RUN 4.4 with the gun run clips), turned to face the way he moves, plus the gesture clips below (`has`, `once`). Feet on the floor
