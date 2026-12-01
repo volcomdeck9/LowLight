@@ -279,7 +279,7 @@ func _solid(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D, x:
 	q.from = Vector3(x, 2.6, z)
 	q.to = Vector3(x, LEVEL + 0.05, z)
 	var hit := space.intersect_ray(q)
-	return not hit.is_empty() and hit["collider"] is StaticBody3D
+	return not hit.is_empty() and hit["collider"] is StaticBody3D and not hit["collider"] is AnimatableBody3D   # boats move: not land
 
 
 func _bake_shore() -> void:
