@@ -45,6 +45,15 @@ var credits := 60
 var bank := 0
 var debt := 0
 var base := "penthouse"
+## Heat (heat.gd): how hard each side is looking for you, 0..5 (GAMEPLAY.md). Cools HEAT_COOL a game minute unless
+## `heat_seen` (a pursuit is on you), HIDE_MULT times faster while `heat_hiding` (indoors). Saved.
+const HEAT_COOL := 1.0 / 25.0
+const HIDE_MULT := 4.0
+const RAID_AT := 3
+const FINE_PER_LEVEL := 150
+var heat := {"law": 0.0, "street": 0.0}
+var heat_seen := false
+var heat_hiding := false
 var health := 100.0
 var reprints := 0
 var _exhausted := 0.0   # game minutes spent on an empty energy bar (not saved: sleeping clears it)
@@ -287,6 +296,10 @@ func _process(delta: float) -> void:
 			message.emit("Express window missed. Standard fee only.")
 	if health < 100.0:
 		health = minf(100.0, health + mins * HEAL_RATE)
+	if not heat_seen:
+		for side in heat:
+			if float(heat[side]) > 0.0:
+				heat[side] = maxf(0.0, float(heat[side]) - mins * HEAT_COOL * (HIDE_MULT if heat_hiding else 1.0))
 	if energy <= 15.0 and not _warned_tired:
 		_warned_tired = true
 		message.emit("You're fading. Find a bed.")
@@ -369,6 +382,8 @@ func deliver_parcel() -> void:
 	var f: Dictionary = Contracts.FLAVOURS.get(parcel_flavour, Contracts.FLAVOURS["mail"])
 	if int(f["rep"]) != 0:
 		add_rep(str(f["side"]), int(f["rep"]))
+	if parcel_flavour == "evidence":
+		add_heat("street", 1.0)   # the Street notices who carries evidence for the Law
 	if rank() > before:
 		message.emit("Rank up: %s. Fees +15%%." % rank_title())
 	parcel_pay = 0
@@ -474,6 +489,13 @@ func sleep(passed_out := false) -> void:
 	pest_pay = 0
 	pest_down = 0
 
+	if heat_level("law") >= RAID_AT or heat_level("street") >= RAID_AT:
+		var who := "The Law" if heat_level("law") >= heat_level("street") else "A Street crew"
+		var taken := int(float(credits) * 0.5)
+		credits -= taken
+		message.emit("%s kicked the door in overnight. They took %d cr." % [who, taken])
+	for side in heat:
+		heat[side] = float(heat[side]) * 0.5
 	var due := -1
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null:
@@ -511,6 +533,7 @@ func reset_game() -> void:
 	credits = 60
 	bank = 0
 	base = "squat"
+	heat = {"law": 0.0, "street": 0.0}
 	health = 100.0
 	reprints = 0
 	debt = 0
@@ -658,6 +681,36 @@ func reprint(cause: String) -> void:
 	save_game()
 
 
+# --- heat -----------------------------------------------------------------------------------
+
+func heat_level(side: String) -> int:
+	return int(floor(float(heat.get(side, 0.0))))
+
+
+func add_heat(side: String, amount: float) -> void:
+	if not heat.has(side):
+		return
+	var before := heat_level(side)
+	heat[side] = clampf(float(heat[side]) + amount, 0.0, 5.0)
+	var after := heat_level(side)
+	if after > before:
+		message.emit("%s heat %d." % ["Law" if side == "law" else "Street", after])
+
+
+## The phone's BANK: pays off a side's heat (Law: fines; Street: tribute). Returns the cost, or -1 if it could not.
+func pay_heat(side: String) -> int:
+	var lvl := int(ceil(float(heat.get(side, 0.0))))
+	if lvl <= 0:
+		return 0
+	var cost := lvl * FINE_PER_LEVEL
+	if credits + bank < cost:
+		return -1
+	pay_bill(cost)
+	heat[side] = 0.0
+	save_game()
+	return cost
+
+
 # --- where you live ----------------------------------------------------------------------------
 
 func has_penthouse() -> bool:
@@ -733,7 +786,7 @@ func toggle_music() -> void:
 
 func save_game() -> void:
 	var data := {
-		"credits": credits, "bank": bank, "base": base, "health": health, "reprints": reprints, "debt": debt, "day": day, "minutes": minutes,
+		"credits": credits, "bank": bank, "base": base, "heat": heat, "health": health, "reprints": reprints, "debt": debt, "day": day, "minutes": minutes,
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
@@ -760,6 +813,10 @@ func load_game() -> void:
 	bank = maxi(0, int(data.get("bank", 0)))
 	health = clampf(float(data.get("health", 100.0)), 1.0, 100.0)
 	base = str(data.get("base", "penthouse"))
+	var hs = data.get("heat", {})
+	if typeof(hs) == TYPE_DICTIONARY:
+		for side in heat:
+			heat[side] = clampf(float(hs.get(side, 0.0)), 0.0, 5.0)
 	reprints = int(data.get("reprints", 0))   # saves from before the bank have none
 	debt = int(data.get("debt", debt))
 	day = int(data.get("day", day))

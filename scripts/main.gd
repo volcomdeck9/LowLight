@@ -502,6 +502,11 @@ func _process(delta: float) -> void:
 		"CR %d" % Game.credits + ("   BANK %d" % Game.bank if Game.bank > 0 else "") + ("   DEBT %d" % Game.debt if Game.debt > 0 else ""),
 		"FOOD %d   ENERGY %d" % [int(Game.hunger), int(Game.energy)] + ("   HEALTH %d" % int(Game.health) if Game.health < 99.5 else ""),
 	]
+	for side in ["law", "street"]:
+		var hv := float(Game.heat[side])
+		if hv > 0.05:
+			var lit := int(ceil(hv))
+			lines.append("%s HEAT  %s%s" % ["LAW" if side == "law" else "STREET", "#".repeat(lit), "-".repeat(5 - lit)])
 	var hint: String = world.delivery_hint(player)
 	if hint != "":
 		lines.append(hint)

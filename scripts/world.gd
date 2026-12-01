@@ -17,6 +17,7 @@ const Heights := preload("res://scripts/heights.gd")
 const Outlands := preload("res://scripts/expansion/outlands.gd")
 const Story := preload("res://scripts/story/sites.gd")
 const Contracts := preload("res://scripts/contracts.gd")
+const HeatScript := preload("res://scripts/heat.gd")
 const Vfx := preload("res://scripts/vfx.gd")
 const CigMachines := preload("res://scripts/cig_machines.gd")
 const Combat := preload("res://scripts/combat.gd")
@@ -77,6 +78,7 @@ var towers: Array = []      # one Dictionary per building, used by detail.gd
 var island: Node3D          # everything outside the ward (island.gd)
 var roads: Node3D           # the raised expressway and its slip roads (roads.gd)
 var heights: Node3D         # the hilly island to the north-west (heights.gd)
+var heat: Node              # heat.gd: crimes, pursuit, when heat may cool
 var story: Node3D           # the story's places (story/sites.gd): squat, clinic, garages, Roan's boat, ...
 var outlands: Node3D        # the new land beyond the island: Saltflats, ... (expansion/outlands.gd)
 var cig_machines := CigMachines.new()   # where cigarettes are bought (cig_machines.gd)
@@ -154,6 +156,10 @@ func _ready() -> void:
 	strays = Strays.new()
 	add_child(strays)
 	strays.setup(self)
+	heat = HeatScript.new()
+	heat.name = "Heat"
+	add_child(heat)
+	heat.setup(self)
 	foot = Foot.new()
 	add_child(foot)
 	foot.setup(self)

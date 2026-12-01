@@ -61,6 +61,7 @@ var bogeys: Array = []
 var anchor := Vector3.ZERO     # centre of the fight in progress
 var live := false              # an encounter's machines are in the air
 var from_contract := false
+var pursuit := false            # the machines up are the Law's, sent by heat.gd
 var queued := ""               # practice targets asked for on the phone, waiting for the player to fly (`queue`)
 var target: Node3D             # the player's selected target
 var lock := 0.0                # seconds the target has sat in the missile cone
@@ -485,6 +486,8 @@ func bogey_down(b, crashed: bool) -> void:
 		lock = 0.0
 	b.remove()
 	Game.kills += 1
+	if pursuit:
+		Game.add_heat("law", 0.5)   # shooting down the Law's machines
 	splash = "SPLASH  %s" % str(b.spec["label"])
 	splash_clock = SPLASH_TIME
 	if bogeys.is_empty() and live:
@@ -492,11 +495,15 @@ func bogey_down(b, crashed: bool) -> void:
 		if from_contract and Game.sortie >= 0:
 			Game.win_sortie()
 			make_offer()
+		elif pursuit:
+			pursuit = false
+			Game.message.emit("That wave is down. More will come while the heat is on.")
 		else:
 			Game.message.emit("All targets down.")
 
 
 func end_encounter() -> void:
+	pursuit = false
 	for b in bogeys:
 		b.remove()
 	bogeys.clear()

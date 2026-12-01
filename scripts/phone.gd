@@ -71,8 +71,8 @@ const CHEATS := [
 	["perf", "PERF READOUT", "switch"], ["body", "UNKILLABLE ON FOOT", "switch"], ["die", "DIE (TEST REPRINT)", "do"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"]]
 ## The BANK app's rows: [id, label]. Amounts are wallet <-> bank, fee on the phone (Game.BANK_FEE).
 const BANK_ROWS := [["dep_all", "DEPOSIT ALL"], ["dep100", "DEPOSIT 100"], ["wd100", "WITHDRAW 100"],
-	["wd500", "WITHDRAW 500"], ["debt", "PAY DEBT FROM BANK"]]
-const BANK_H := 34.0
+	["wd500", "WITHDRAW 500"], ["debt", "PAY DEBT FROM BANK"], ["fines", "PAY LAW FINES"], ["tribute", "PAY STREET TRIBUTE"]]
+const BANK_H := 30.0
 const Cast := preload("res://scripts/cast.gd")
 const Contracts := preload("res://scripts/contracts.gd")
 const SKIES := ["OLD PLANET", "AURORA", "NEBULA", "ORBITAL RING"]   # sky.gdshader `style`, in order
@@ -431,6 +431,15 @@ func _bank_use(id: String) -> void:
 				Game.debt -= pay
 				Game.save_game()
 				note = "PAID %d CR OF DEBT" % pay if pay > 0 else "BANK IS EMPTY"
+		"fines", "tribute":
+			var side := "law" if id == "fines" else "street"
+			var cost := Game.pay_heat(side)
+			if cost == 0:
+				note = "NOTHING OWED"
+			elif cost < 0:
+				note = "NEED %d CR" % (int(ceil(float(Game.heat[side]))) * Game.FINE_PER_LEVEL)
+			else:
+				note = ("FINES PAID. HEAT CLEARED. -%d" if side == "law" else "TRIBUTE PAID. -%d") % cost
 
 
 # --- arms -----------------------------------------------------------------------
@@ -1254,22 +1263,26 @@ func _draw_bank() -> void:
 			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 8.0)), CYAN)
 		else:
 			draw_line(Vector2(r.position.x + 6, r.end.y + 2.0), Vector2(r.end.x, r.end.y + 2.0), LINE)
-		_t(HEAD, r.position + Vector2(13, 21), str(BANK_ROWS[i][1]), 15, FG if chosen else Color(FG, 0.8))
+		_t(HEAD, r.position + Vector2(13, 19), str(BANK_ROWS[i][1]), 14, FG if chosen else Color(FG, 0.8))
 		var amt := 0
 		match str(BANK_ROWS[i][0]):
 			"dep_all": amt = Game.credits
 			"dep100": amt = mini(100, Game.credits)
 			"wd100": amt = 100
 			"wd500": amt = 500
+		var hs := "law" if str(BANK_ROWS[i][0]) == "fines" else ("street" if str(BANK_ROWS[i][0]) == "tribute" else "")
+		if hs != "" and float(Game.heat[hs]) > 0.0:
+			amt = 0
+			_t(MONO, r.position + Vector2(0, 19), "%d CR" % (int(ceil(float(Game.heat[hs]))) * Game.FINE_PER_LEVEL), 10, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
 		if amt > 0:
-			_t(MONO, r.position + Vector2(0, 20), "FEE %d" % Game.bank_fee(amt), 10, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+			_t(MONO, r.position + Vector2(0, 19), "FEE %d" % Game.bank_fee(amt), 10, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
 	# Standing: reputation per side as words (GAMEPLAY.md: never numbers).
 	var y := list.y + BANK_H * float(BANK_ROWS.size()) + 14.0
 	_t(MONO, Vector2(p.x + 18, y), "S T A N D I N G", 10, CYAN2)
 	var rep: Dictionary = Game.social.get("rep", {})
 	var sides := [["law", "LAW"], ["street", "STREET"], ["spire", "SPIRE"], ["racing", "THE RUN"]]
 	for i in sides.size():
-		var ry := y + 22.0 + 20.0 * float(i)
+		var ry := y + 20.0 + 18.0 * float(i)
 		_t(HEAD, Vector2(p.x + 18, ry), str(sides[i][1]), 13, FG)
 		_t(MONO, Vector2(p.x, ry), Cast.rep_word(int(rep.get(sides[i][0], 0))).to_upper(), 11, AMBER,
 			HORIZONTAL_ALIGNMENT_RIGHT, w - 18.0)

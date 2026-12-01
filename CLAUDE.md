@@ -66,6 +66,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   STYLE pay (drift points scored while carrying, `Game.note_style` from car.gd, up to STYLE_CAP of the fee) and the
   side's reputation (`Game.add_rep`: its rival loses a third; a new standing word is announced). The JOBS rows show
   the flavour and side; the HUD line names it.
+- `scripts/heat.gd` - (1 Dec 2026) heat and pursuit, first pass: `world.heat`. `Game.heat` {law, street} 0..5 (saved;
+  `add_heat`, `heat_level`, cools HEAT_COOL a game minute, HIDE_MULT faster indoors, never while a pursuit is on you;
+  sleeping halves it, and at RAID_AT 3+ a raid takes half the wallet; BANK app rows PAY LAW FINES / PAY STREET TRIBUTE,
+  FINE_PER_LEVEL a level). Crimes: guns fired on foot in the open outside a pest contract or practice (SHOT_HEAT, up to
+  2), hot cargo (Street-side contract flavours) scanned by patrol drones (SCAN_EVERY / SCAN_CHANCE: Law +1), evidence
+  runs (Street +1). Pursuit: Law 2+ while flying above PURSUIT_ALT spawns WAVES through combat.gd `spawn` with
+  `combat.pursuit` set (downing one: Law +0.5; they peel away under heat 1). No ground pursuit yet. HUD heat bars.
 - `scripts/home.gd` - the player's penthouse on Harbour Tower (block `Island.HOME`, floor at
   60 m): room, glass wall, balcony, landing pad for HALCYON, furniture, bed, computer, fridge,
   courier uplink, lift (to the tower's street door) and tube (to Tallow Ward). Positions are
