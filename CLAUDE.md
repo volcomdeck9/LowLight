@@ -73,7 +73,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/island.gd` - everything outside the ward, on the same 28 m street lattice
   (cells -6..11 on each axis): the land mask and coast, seawall, sea, three district types
   (`core` downtown towers, `mid` housing, `dock` waterfront), the Spire and the ziggurat
-  landmarks, Harbour Tower, street lamps, kerb, coast and roof lights, rooftop clutter, air
+  landmarks, Harbour Tower, street lamps, kerb, coast and roof lights, rooftop clutter, dock storage tanks (`_tank`: drums with a coned lid, hoops, a top rail and a ladder; 1 Dec 2026, were boxes with a yellow neon cap), air
   traffic (high lanes and street lanes), courier drop points and terminals outside the ward,
   the airspace limit. Scenery is merged per material
   per chunk (3 x 3 blocks) with one collision body per chunk. Add districts, landmarks and

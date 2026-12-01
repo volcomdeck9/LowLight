@@ -23,6 +23,7 @@ const StreetKit := preload("res://scripts/street_kit.gd")
 const DecoKit := preload("res://scripts/deco_kit.gd")
 const RoofKit := preload("res://scripts/roof_kit.gd")
 const DeckFronts := preload("res://scripts/deck_fronts.gd")
+const Props := preload("res://scripts/expansion/flats_props.gd")
 
 const LO := -6               # first and last lattice cell on each axis
 const HI := 11
@@ -889,11 +890,48 @@ func _dock_block(cell: Vector2i) -> void:
 			for b in [-1.0, 1.0]:
 				if rng.randf() < 0.75:
 					var h := rng.randf_range(5.0, 12.0)
-					_box("rust" if rng.randf() < 0.5 else "concrete", c + Vector3(a * 4.6, h / 2.0, b * 4.6), Vector3(6.4, h, 6.4), 2.0, true, "roof")
-					_box("neon2", c + Vector3(a * 4.6, h + 0.1, b * 4.6), Vector3(6.6, 0.2, 6.6), 0.0)
+					_tank(c + Vector3(a * 4.6, h / 2.0, b * 4.6), Vector3(6.4, h, 6.4), "rust" if rng.randf() < 0.5 else "concrete")
 		_box("metal", c + Vector3(0, 3.0, 0), Vector3(16.0, 0.4, 0.4), 1.0)
 		_box("metal", c + Vector3(0, 3.6, 0), Vector3(0.4, 0.4, 16.0), 1.0)
 		_light(c + Vector3(0, 3.0, 0), w.NEON[2], 0.8)
+
+
+## A storage tank in the box `size` round `pos` (squeezed like any box by the boulevards): a drum with a coned lid,
+## two hoops, a rail round the top and a ladder up the side facing the block's middle. Solid as its box.
+## (1 Dec 2026; it was a box with a yellow neon cap. No random numbers.)
+func _tank(pos: Vector3, size: Vector3, key: String) -> void:
+	if blvd.on:
+		var fitted := blvd.fit(pos, size)
+		if fitted.is_empty():
+			return
+		pos = fitted[0]
+		size = fitted[1]
+	var r := minf(size.x, size.z) / 2.0 - 0.15
+	var foot := pos - Vector3(0, size.y / 2.0, 0)
+	Props.cyl(blvd, key, foot, r, size.y, 18, 0, 4.0, 4.0, "roof", 0.7)
+	for k in [0.33, 0.66]:
+		Props.cyl(blvd, "metal", foot + Vector3(0, size.y * k, 0), r + 0.05, 0.14, 18, 0, 0.0, 1.0)
+	Props.cyl(blvd, "metal", foot + Vector3(0, size.y + 1.0, 0), r - 0.1, 0.05, 18, 0, 0.0, 1.0)
+	for k in 8:
+		var a := TAU * float(k) / 8.0
+		var q := foot + Vector3(cos(a) * (r - 0.1), size.y, sin(a) * (r - 0.1))
+		var was: bool = blvd.on
+		blvd.on = false
+		_box("metal", q + Vector3(0, 0.5, 0), Vector3(0.05, 1.0, 0.05), 0.0)
+		blvd.on = was
+	# The ladder, on the side toward the cell's middle.
+	var cell_c := _centre_of(w.cell_at(pos))
+	var to := Vector3(cell_c.x - pos.x, 0, cell_c.z - pos.z)
+	to = Vector3(signf(to.x), 0, 0) if absf(to.x) > absf(to.z) else Vector3(0, 0, signf(to.z))
+	var side := Vector3(to.z, 0, to.x)
+	var was2: bool = blvd.on
+	blvd.on = false
+	for e in [-0.22, 0.22]:
+		_box("metal", foot + to * (r + 0.12) + side * e + Vector3(0, (size.y + 1.0) / 2.0, 0), Vector3(0.04, size.y + 1.0, 0.04), 0.0)
+	for k in int(size.y / 0.35):
+		_box("metal", foot + to * (r + 0.12) + Vector3(0, 0.3 + 0.35 * float(k), 0), side.abs() * 0.44 + to.abs() * 0.03 + Vector3(0, 0.03, 0), 0.0)
+	_solid(pos, Vector3(r * 1.6, size.y, r * 1.6))
+	blvd.on = was2
 
 
 func _containers(at: Vector3, along_x: bool, count: int) -> void:
