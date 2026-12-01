@@ -53,6 +53,9 @@ const SOUNDS := {
 	"turret": ["weapons", ["laser_large_*"], -8.0, 0.06, "SFX"],
 	"seeker": ["weapons", ["thruster_fire_000", "thruster_fire_001"], -6.0, 0.05, "SFX"],
 	"hit_machine": ["weapons", ["impact_metal_*"], -6.0, 0.08, "SFX"],
+	"hit_body": ["foot", ["impact_soft_medium_000", "impact_soft_medium_001", "impact_soft_medium_002"], -4.0, 0.12, "SFX"],   # a round in flesh (enemies.gd)
+	"body_fall": ["foot", ["impact_soft_heavy_000", "impact_soft_heavy_001", "impact_soft_heavy_002"], -3.0, 0.1, "SFX"],
+	"punch": ["foot", ["impact_soft_heavy_000", "impact_soft_heavy_001", "impact_soft_heavy_002"], -5.0, 0.15, "SFX"],
 	"hit_wall": ["weapons", ["impact_generic_light_*"], -14.0, 0.1, "SFX"],
 	"blast": ["weapons", ["explosion_crunch_*"], -2.0, 0.06, "SFX"],
 	"blast_big": ["weapons", ["low_frequency_explosion_000", "low_frequency_explosion_001"], 0.0, 0.04, "SFX"],

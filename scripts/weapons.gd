@@ -17,8 +17,9 @@ extends Node3D
 ##   decoy   flares: count per press, life, spoof (chance each missile chasing the owner goes
 ##           for one), rate
 ## What can be hit is the `targets` list combat.gd keeps: {"node", "team", "radius",
-## "hit": Callable(damage, at, kind, mount)}. Rounds stop with a spark on anything solid in the
-## world and damage nothing there: the city, its traffic and its people are never targets.
+## "hit": Callable(damage, at, kind, mount)}, plus "tall" (m) for a standing body (a capsule) and "flesh"
+## (it bleeds: no spark). Rounds stop with a spark on anything solid in the world and damage nothing there;
+## people (enemies.gd: enemies, street people, the player on foot) are targets only through that list.
 
 signal exploded(at: Vector3, scale: float)   # every blast, wherever it is (sfx.gd listens)
 signal fired(name: String, at: Vector3, team: int)   # a weapon went off at its muzzle (sfx.gd)
@@ -89,7 +90,8 @@ class Mount:
 	var owner: Node3D          # what carries it
 	var muzzle := Vector3.ZERO # where rounds leave, in the owner's frame (nose along +Z)
 	var team := 0
-	var street := false        # guns carried on foot: their rounds hit only street machines (targets marked "street")
+	var street := false        # guns carried on foot: their rounds hit only street targets (machines, people; marked "street")
+	var spread_mult := 1.0     # the shooter's handling (foot.gd: hip fire, moving, bloom; enemy.gd: skill) times the gun's spread
 	var ammo := {}             # weapon name -> rounds left, -1 for no limit
 	var full := {}             # the loadout as issued, for refill
 	var wait := {}             # weapon name -> seconds until it may fire again
@@ -172,6 +174,8 @@ var chunks: Array[Chunk] = []
 var lit_now: Array = []        # [pos, size, colour] glows for this tick only (engines): `glow_now`
 var busy_usec := 0             # time spent in _physics_process, for profiling
 var rng := RandomNumberGenerator.new()
+var hit_at := Vector3.ZERO     # where the last round to strike a body ("tall" target) met it (`_strike`)
+var hit_dir := Vector3.FORWARD # the way the last round to strike anything was flying
 
 var _streak_mm: MultiMesh
 var _glow_mm: MultiMesh
@@ -304,7 +308,7 @@ func incoming(node: Node3D) -> int:
 
 func _round(m: Mount, spec: Dictionary, aim: Vector3) -> void:
 	var s := Shot.new()
-	var spread: float = spec["spread"]
+	var spread: float = float(spec["spread"]) * m.spread_mult
 	var dir := aim.normalized()
 	var side := dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
 	dir = dir.rotated(side, rng.randf_range(-spread, spread)).rotated(dir, rng.randf_range(0.0, TAU))
@@ -489,10 +493,15 @@ func _fly_shots(delta: float) -> void:
 		var struck := _strike(from, s.pos, s.team, s.mount.street)
 		if struck >= 0:
 			var t: Dictionary = targets[struck]
-			(t["hit"] as Callable).call(s.damage, s.pos, "gun", s.mount)
+			var at := s.pos
+			if t.has("tall"):
+				at = hit_at   # a body: where the round met it (enemies.gd reads `hit_dir` for the blood)
+			hit_dir = s.vel.normalized()
+			(t["hit"] as Callable).call(s.damage, at, "gun", s.mount)
 			s.mount.rounds_hit += 1
-			spark(s.pos)
-			round_stopped.emit(s.pos, true)
+			if not t.get("flesh", false):   # flesh bleeds instead (enemies.gd), with its own sound
+				spark(s.pos)
+				round_stopped.emit(s.pos, true)
 			shots.remove_at(i)
 		elif s.life <= 0.0:
 			if s.walled:
@@ -502,21 +511,58 @@ func _fly_shots(delta: float) -> void:
 		i -= 1
 
 
-## Index in `targets` of the first one on another team that the segment a..b passes within
-## its radius of, or -1.
+## Index in `targets` of the nearest one on another team that the segment a..b passes within
+## its radius of, or -1. A target with "tall" (m) is a standing body: a capsule of that radius from its
+## node's position (the feet) up to that height; `hit_at` is then where the round met it.
 func _strike(a: Vector3, b: Vector3, team: int, street := false) -> int:
 	var ab := b - a
 	var len2 := ab.length_squared()
+	var best := -1
+	var best_u := INF
 	for k in targets.size():
 		var t: Dictionary = targets[k]
 		if int(t["team"]) == team or (street and not t.get("street", false)):
 			continue
 		var c: Vector3 = _tpos[k]
-		var u := clampf((c - a).dot(ab) / len2, 0.0, 1.0) if len2 > 0.0 else 0.0
 		var r: float = t["radius"]
-		if (a + ab * u).distance_squared_to(c) < r * r:
-			return k
-	return -1
+		if t.has("tall"):
+			var tall: float = t["tall"]
+			var near := _seg_to_upright(a, ab, c + Vector3(0, r, 0), maxf(0.0, tall - 2.0 * r))
+			if near.x < r * r and near.y < best_u:
+				best = k
+				best_u = near.y
+				hit_at = a + ab * near.y
+			continue
+		var u := clampf((c - a).dot(ab) / len2, 0.0, 1.0) if len2 > 0.0 else 0.0
+		if (a + ab * u).distance_squared_to(c) < r * r and u < best_u:
+			best = k
+			best_u = u
+	return best
+
+
+## Closest approach of the segment a + ab*u (u in 0..1) to the upright segment from `base` up `h` m:
+## (squared distance, u). Sampled finely enough for rounds a few metres a tick.
+static func _seg_to_upright(a: Vector3, ab: Vector3, base: Vector3, h: float) -> Vector2:
+	var best := Vector2(INF, 0.0)
+	var steps := 8
+	for i in steps + 1:
+		var u := float(i) / float(steps)
+		var p := a + ab * u
+		var y := clampf(p.y - base.y, 0.0, h)
+		var d := p.distance_squared_to(Vector3(base.x, base.y + y, base.z))
+		if d < best.x:
+			best = Vector2(d, u)
+	# Refine round the best sample.
+	var lo := maxf(0.0, best.y - 1.0 / float(steps))
+	var hi := minf(1.0, best.y + 1.0 / float(steps))
+	for i in 9:
+		var u := lerpf(lo, hi, float(i) / 8.0)
+		var p := a + ab * u
+		var y := clampf(p.y - base.y, 0.0, h)
+		var d := p.distance_squared_to(Vector3(base.x, base.y + y, base.z))
+		if d < best.x:
+			best = Vector2(d, u)
+	return best
 
 
 func _fly_missiles(delta: float) -> void:

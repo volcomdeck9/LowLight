@@ -3,7 +3,14 @@ extends Node3D
 ## holstering, aiming, the trigger and reloading. One node, `world.foot`. The rounds themselves
 ## are weapons.gd's (a Mount on the player, team 0; ballistics under the same id in its WEAPONS
 ## table), so they stop with a spark on anything solid and only ever damage what combat.gd lists
-## as a target: the street machines of strays.gd. The city, its traffic and its people are never hit.
+## as a target: the street machines of strays.gd and people (enemies.gd: enemies and street people).
+##
+## Combat handling (1 Dec 2026): `HANDLING` per gun (recoil kicks the view up, bloom widens the spread per shot);
+## the spread is the gun's times `mount.spread_mult` (hip fire HIP_SPREAD, moving MOVE_SPREAD, plus bloom), shown by
+## foot_hud.gd's reticle (`spread_angle`). On a pad: LT snaps the aim onto the nearest enemy (or machine, or person)
+## within SNAP_CONE (`_snap`), and while aiming the view sticks to whatever is under the crosshair (`look_scale`,
+## friction) and follows it a little (`_magnet`); the shot bends onto it (`_assist`). `hit_mark` / `kill_mark` feed the
+## hit marker. Melee (`melee`, unarmed only): a jab from the right or left hand (`_punch`, posed through hero.poser).
 ##
 ## What is owned and which gun is carried are `Game.guns` (saved); buying and choosing happen on
 ## the phone's ARMS app through `Game.buy_gun` / `Game.hold_gun`. All guns are invented designs
@@ -54,6 +61,11 @@ const GUNS := {
 		"mag": 80, "reload": 3.2, "two_hands": true, "zoom": 45.0},
 	"needle": {"label": "NEEDLE", "maker": "VANTA RAIL", "price": 1600, "blurb": "Rail rifle. One round, one machine.",
 		"mag": 4, "reload": 2.6, "two_hands": true, "zoom": 28.0},
+}
+## Recoil (degrees the view kicks up a shot, about RECOVER of it comes back) and bloom (spread multiplier added a shot).
+const HANDLING := {
+	"wren": [1.3, 0.3], "maul": [3.2, 0.7], "tithe": [4.2, 0.8], "moth": [0.9, 0.2], "cinder": [0.75, 0.16],
+	"brace": [5.5, 0.6], "bellows": [4.8, 0.6], "lantern": [1.1, 0.22], "toll": [0.85, 0.14], "needle": [6.5, 1.0],
 }
 const ORDER := ["wren", "maul", "tithe", "moth", "cinder", "brace", "bellows", "lantern", "toll", "needle"]   # shop and cycling order
 
@@ -139,7 +151,22 @@ const KICK_FADE := 14.0                # and settles at this rate, 1/s
 const CHEST := Vector3(0.0, 1.35, 0.0) # in the player's frame: rounds are checked for a wall from here to the muzzle
 const VIEW_TURN := deg_to_rad(9.0)   # first person: the gun's barrel turned in toward the crosshair
 const HAND := 0.08                     # m from the wrist bone to the middle of the palm
-const ACTIONS := ["gun_draw", "gun_next", "gun_fire", "gun_aim", "gun_reload"]
+const ACTIONS := ["gun_draw", "gun_next", "gun_fire", "gun_aim", "gun_reload", "melee"]
+const HIP_SPREAD := 2.4                # spread multiplier from the hip (1 aimed)
+const MOVE_SPREAD := 0.7               # added at full walking speed
+const BLOOM_FADE := 3.5                # bloom lost a second
+const BLOOM_MAX := 2.5
+const RECOVER := 0.65                  # share of the recoil the view settles back by
+const RECOVER_RATE := deg_to_rad(18.0) # rad/s it settles
+const SNAP_CONE := deg_to_rad(16.0)    # pad: LT pressed, the nearest target this far off the crosshair is snapped to
+const SNAP_TIME := 0.12
+const STICK_CONE := deg_to_rad(5.0)    # pad, aiming: the view slows and follows a target this near the crosshair
+const STICK_SLOW := 0.45               # look speed over a target
+const MAGNET := 2.5                    # 1/s the view follows a target under the crosshair
+const PUNCH_TIME := 0.38
+const PUNCH_HIT := 0.14                # s into the jab when it lands
+const PUNCH_REACH := 1.5               # m
+const PUNCH_DAMAGE := 14.0
 
 var w                 # the world
 var drawn := false    # the carried gun is out
@@ -158,6 +185,11 @@ var muzzle_local := Vector3(0.2, 1.3, -0.7)   # the muzzle in the player's frame
 var flash_local := Vector3(0.2, 1.3, -0.7)    # the muzzle as drawn (first person draws a zoomed gun further off)
 var busy_usec := 0          # script time in the tick, for profiling
 var shots_fired := 0        # trigger pulls that fired, for tests
+var hit_mark := 0.0         # s left of the hit marker (a round of his struck something)
+var kill_mark := 0.0        # s left of the kill marker (enemies.gd sets it)
+var aim_on := ""            # what the crosshair is on: "enemy", "person", "machine" or ""
+var punches := 0            # jabs thrown, for tests
+var punch := 0.0            # s left of the jab under way
 
 var _gun: Node3D             # the gun in the hand
 var _mesh: MeshInstance3D
@@ -171,6 +203,14 @@ var _cool := 0.0             # s until the next round; runs below zero by the pa
 var _since_shot := 99.0
 var _flash := 0
 var _kick := 0.0
+var _bloom := 0.0
+var _climb := 0.0            # rad of recoil still to settle back
+var _hits_seen := 0          # mount.rounds_hit last tick
+var _snap_to: Variant = null # the mark LT snapped to, while the snap eases in
+var _snap_left := 0.0
+var _was_aiming := false
+var _punch_side := "Right"
+var _punch_done := false
 
 
 func setup(world) -> void:
@@ -400,10 +440,21 @@ func _tick(delta: float) -> void:
 	_since_shot += delta
 	_kick = maxf(0.0, _kick - _kick * KICK_FADE * delta - 0.2 * delta)
 	_cool -= delta
+	hit_mark = maxf(0.0, hit_mark - delta)
+	kill_mark = maxf(0.0, kill_mark - delta)
+	_bloom = maxf(0.0, _bloom - BLOOM_FADE * delta)
+	_melee(delta, live)
 	if not drawn:
 		_trigger = false
 		_cool = maxf(_cool, 0.0)
+		aim_on = ""
 		return
+	if int(mount.rounds_hit) > _hits_seen:
+		hit_mark = 0.18
+	_hits_seen = int(mount.rounds_hit)
+	_aim_help(delta)
+	var moving: float = clampf(Vector2(p.velocity.x, p.velocity.z).length() / 2.2, 0.0, 1.0)
+	mount.spread_mult = lerpf(HIP_SPREAD, 1.0, aim) + MOVE_SPREAD * moving + _bloom
 	if live and Input.is_action_just_pressed("gun_next"):
 		next_gun()
 	if live and Input.is_action_just_pressed("gun_reload"):
@@ -457,13 +508,14 @@ func _shoot(id: String, delta: float) -> void:
 	hit = space.intersect_ray(query)
 	if not hit.is_empty():
 		point = hit.position
-	# Machines are hit by their radius, not a body, so the crosshair finds them the same way.
-	for s in w.strays.list:
-		if is_instance_valid(s) and s.alive:
-			var along := ((s.global_position as Vector3) - from).dot(look)
-			var wide: float = (from + look * along).distance_to(s.global_position)
-			if along > 0.0 and wide < float(s.radius) and along < (point - from).dot(look):
-				point = from + look * maxf(0.0, along - sqrt(float(s.radius) * float(s.radius) - wide * wide))
+	# Machines and people are hit by their radius, not a body, so the crosshair finds them the same way.
+	for m in _marks():
+		var c: Vector3 = m["at"]
+		var r: float = m["radius"]
+		var along := (c - from).dot(look)
+		var wide: float = (from + look * along).distance_to(c)
+		if along > 0.0 and wide < r and along < (point - from).dot(look):
+			point = from + look * maxf(0.0, along - sqrt(r * r - wide * wide))
 	var dir := look
 	if (point - muzzle).dot(look) > NEAR_AIM:
 		dir = (point - muzzle).normalized()
@@ -478,6 +530,13 @@ func _shoot(id: String, delta: float) -> void:
 	_flash = FLASH_TICKS
 	_kick = 1.0
 	shots_fired += 1
+	var h: Array = HANDLING.get(id, [1.0, 0.3])
+	var kick := deg_to_rad(float(h[0])) * (0.6 if aiming else 1.0)
+	p.pitch = clampf(p.pitch + kick, -1.4, 1.4)
+	p.rotate_y(randf_range(-0.35, 0.35) * kick)
+	p.look(Vector2.ZERO)
+	_climb += kick * RECOVER
+	_bloom = minf(BLOOM_MAX, _bloom + float(h[1]))
 
 
 ## Pad aim assist: a live machine within ASSIST_CONE of the line of fire, in range and in plain
@@ -485,24 +544,199 @@ func _shoot(id: String, delta: float) -> void:
 func _assist(muzzle: Vector3, dir: Vector3, spec: Dictionary, space: PhysicsDirectSpaceState3D) -> Vector3:
 	var best := dir
 	var least := ASSIST_CONE
-	for s in w.strays.list:
-		if not is_instance_valid(s) or not s.alive:
-			continue
-		var to: Vector3 = s.global_position - muzzle
+	for m in _marks():
+		var to: Vector3 = (m["at"] as Vector3) - muzzle
 		var dist := to.length()
 		if dist > float(spec["range"]) or dist < NEAR_AIM:
 			continue
-		to += (s.velocity as Vector3) * (dist / float(spec["speed"]))
+		to += (m["vel"] as Vector3) * (dist / float(spec["speed"]))
 		var off := dir.angle_to(to)
 		if off >= least:
 			continue
-		var query := PhysicsRayQueryParameters3D.create(muzzle, muzzle + to.normalized() * maxf(0.0, dist - float(s.radius)))
+		var query := PhysicsRayQueryParameters3D.create(muzzle, muzzle + to.normalized() * maxf(0.0, dist - float(m["radius"])))
 		query.exclude = [w.player.get_rid()]
 		if not space.intersect_ray(query).is_empty():
 			continue   # something solid is in the way
 		least = off
 		best = dir.slerp(to.normalized(), ASSIST_SHARE)
 	return best
+
+
+## Everything the aim helpers know of: live street machines, then enemies.gd's marks (enemies, street people).
+## {"node", "at", "radius", "vel", "kind"}.
+func _marks() -> Array:
+	var out: Array = []
+	if w.strays != null:
+		for s in w.strays.list:
+			if is_instance_valid(s) and s.alive:
+				out.append({"node": s, "at": s.global_position, "radius": float(s.radius), "vel": s.velocity, "kind": "machine"})
+	if w.get("enemies") != null:
+		out.append_array(w.enemies.marks())
+	return out
+
+
+## The spread of the next round (rad, half-angle), for the reticle.
+func spread_angle() -> float:
+	var id := held()
+	if id == "" or mount == null:
+		return 0.0
+	return float(w.combat.weapons.WEAPONS[id]["spread"]) * float(mount.spread_mult)
+
+
+## Look speed (player.gd `look`): slower while a pad aims over a target, so it is easy to stay on.
+func look_scale() -> float:
+	if drawn and aiming and Game.using_pad and aim_on in ["enemy", "machine"]:
+		return STICK_SLOW
+	return 1.0
+
+
+## The mark nearest the crosshair within `cone`, in range and in plain sight (enemies first, people last), or null.
+func _nearest_mark(cone: float, people_too: bool) -> Variant:
+	var p = w.player
+	var cam: Camera3D = p.cam
+	var look := -cam.global_transform.basis.z
+	var from := cam.global_position
+	var id := held()
+	var reach: float = float(w.combat.weapons.WEAPONS[id]["range"]) if id != "" else 60.0
+	var best: Variant = null
+	var least := cone
+	var space := get_world_3d().direct_space_state
+	for m in _marks():
+		if m["kind"] == "person" and not people_too:
+			continue
+		var to: Vector3 = (m["at"] as Vector3) - from
+		if to.length() > reach or to.dot(look) <= 0.0:
+			continue
+		var off := look.angle_to(to) * (1.6 if m["kind"] == "person" else 1.0)
+		if off >= least:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(from, (m["at"] as Vector3) - to.normalized() * float(m["radius"]))
+		q.exclude = [p.get_rid()]
+		if not space.intersect_ray(q).is_empty():
+			continue
+		least = off
+		best = m
+	return best
+
+
+## Aim helpers each tick with a gun out: what the crosshair is on, the recoil settling, and on a pad the LT snap and
+## the pull toward a target under the crosshair.
+func _aim_help(delta: float) -> void:
+	var p = w.player
+	var on: Variant = _nearest_mark(deg_to_rad(2.5), true)
+	aim_on = str(on["kind"]) if on != null else ""
+	if _climb > 0.0 and _since_shot > 0.08:
+		var back := minf(_climb, RECOVER_RATE * delta)
+		_climb -= back
+		p.pitch = clampf(p.pitch - back, -1.4, 1.4)
+		p.look(Vector2.ZERO)
+	if not Game.using_pad:
+		_was_aiming = aiming
+		return
+	if aiming and not _was_aiming:
+		_snap_to = _nearest_mark(SNAP_CONE, false)
+		if _snap_to == null:
+			_snap_to = _nearest_mark(SNAP_CONE * 0.5, true)
+		_snap_left = SNAP_TIME
+	_was_aiming = aiming
+	if not aiming:
+		_snap_to = null
+		return
+	if _snap_to != null and _snap_left > 0.0 and is_instance_valid(_snap_to["node"]):
+		_snap_left -= delta
+		_turn_toward(_snap_target(_snap_to), 1.0 - exp(-delta / (SNAP_TIME * 0.35)))
+		return
+	var near: Variant = _nearest_mark(STICK_CONE, false)
+	if near != null:
+		_turn_toward(_snap_target(near), 1.0 - exp(-MAGNET * delta))
+
+
+func _snap_target(m: Dictionary) -> Vector3:
+	var n = m["node"]
+	if m["kind"] == "machine":
+		return n.global_position
+	return (n as Node3D).global_position + Vector3(0, 1.3, 0)
+
+
+## Turns him and the view a share `k` of the way to look at `at`.
+func _turn_toward(at: Vector3, k: float) -> void:
+	var p = w.player
+	var d: Vector3 = at - p.cam.global_position
+	var yaw := atan2(-d.x, -d.z)
+	var pitch := atan2(d.y, Vector2(d.x, d.z).length())
+	p.rotation.y = lerp_angle(p.rotation.y, yaw, k)
+	p.pitch = lerpf(p.pitch, pitch, k)
+	p.look(Vector2.ZERO)
+
+
+# --- melee -------------------------------------------------------------------------------------
+
+## The melee control, unarmed: a jab, alternate hands; lands PUNCH_HIT in on the nearest person or enemy in front.
+func _melee(delta: float, live: bool) -> void:
+	var p = w.player
+	if punch > 0.0:
+		punch -= delta
+		if not _punch_done and punch <= PUNCH_TIME - PUNCH_HIT:
+			_punch_done = true
+			_land_punch()
+		if punch <= 0.0:
+			punch = 0.0
+			if p.hero != null and not drawn:
+				p.hero.poser = Callable()
+		return
+	if not live or drawn or not Input.is_action_just_pressed("melee"):
+		return
+	if p.vehicle != null or bool(p.get_meta("seated", false)) or p.fishing or p.act != "":
+		return
+	punch = PUNCH_TIME
+	punches += 1
+	_punch_done = false
+	_punch_side = "Left" if _punch_side == "Right" else "Right"
+	if p.hero != null:
+		p.hero.poser = _punch_pose
+		p.hero.rotation.y = PI   # the body squares up to where the camera looks
+
+
+func _punch_pose(hero) -> void:
+	if not hero.arms.has(_punch_side):
+		return
+	var p = w.player
+	var t := 1.0 - punch / PUNCH_TIME
+	var out := sin(clampf(t / 0.55, 0.0, 1.0) * PI * 0.5) if t < 0.55 else 1.0 - (t - 0.55) / 0.45
+	var frame: Basis = p.global_transform.basis
+	var sh: Vector3 = hero.shoulder(_punch_side)
+	var side := 1.0 if _punch_side == "Right" else -1.0
+	var rest := sh - frame.z * 0.25 - frame.y * 0.25 + frame.x * side * 0.05
+	var hit := sh - frame.z * 0.62 + frame.x * -side * 0.08 + frame.y * 0.02
+	hero.reach(_punch_side, rest.lerp(hit, clampf(out, 0.0, 1.0)), -frame.y * 0.8 + frame.x * side * 0.6)
+
+
+func _land_punch() -> void:
+	var p = w.player
+	var me: Vector3 = p.global_position
+	var fwd: Vector3 = -p.global_transform.basis.z
+	var best: Variant = null
+	var least := PUNCH_REACH
+	if w.get("enemies") == null:
+		return
+	for m in w.enemies.marks():
+		var n: Node3D = m["node"]
+		var to := n.global_position - me
+		to.y = 0.0
+		var d := to.length()
+		if d < least and (d < 0.4 or to.normalized().dot(fwd) > 0.45):
+			least = d
+			best = m
+	if best == null:
+		return
+	var n = best["node"]
+	var at: Vector3 = (n as Node3D).global_position + Vector3(0, 1.45, 0)
+	if best["kind"] == "enemy":
+		n.hurt(PUNCH_DAMAGE, at, fwd, true)
+	else:
+		w.enemies.hurt_person(n, PUNCH_DAMAGE, at, fwd, true, me)
+	hit_mark = 0.18
+	w.enemies._sound("punch", at)
 
 
 # --- the gun in the hand ----------------------------------------------------------------------

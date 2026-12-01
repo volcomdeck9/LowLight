@@ -115,6 +115,8 @@ func look(rel: Vector2) -> void:
 	if look_locked:
 		return
 	rel *= cam.fov / FOV   # a zoomed view turns slower in proportion, so a far target stays easy to hold (mouse and stick)
+	if foot != null:
+		rel *= foot.look_scale()   # pad aim friction over a target (foot.gd)
 	if free_looking():
 		# The camera swings round on its own; his heading (and the way he walks) stays put.
 		free_yaw -= rel.x * 0.0025
@@ -234,8 +236,8 @@ func _physics_process(delta: float) -> void:
 		# First person with a gun out: his arms hold it in view (the head is shrunk away, hero.gd `headless`).
 		hero.headless = not third and armed
 		hero.visible = third or hero.headless or fishing
-		if armed or fishing:
-			# Gun out: he faces where the camera looks and steps sideways and backwards.
+		if armed or fishing or (foot != null and foot.punch > 0.0):
+			# Gun out (or throwing a punch): he faces where the camera looks and steps sideways and backwards.
 			hero.rotation.y = lerp_angle(hero.rotation.y, PI, minf(1.0, 14.0 * delta))
 		elif moving:
 			# The body turns to face the way it is going (where the stick points; coasting to a stop, the way he slides).
