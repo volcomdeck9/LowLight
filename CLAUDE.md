@@ -448,6 +448,14 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   flavour reads, and four clues that set Game.social["story"]["pike_clue_cash|phone|ledger|roan"] (all four:
   "pike_bent_known"). sites.gd `covers` (and world.gd `indoors`) count its interior as indoors. Spots: pike_flat,
   pike_door, pike_sofa, pike_bed, pike_kitchen. Check: /home/claude/stests_pike/check.gd.
+- `scripts/story/roan.gd` (+ `roan_kit.gd`: triangle/chamfered-box/prism/ring/rope batches) - Roan Shale's boat, a ~13 m
+  converted trawler moored on Kiln East Quay at local v about -55 (site frame from kiln.gd `coast_r`; KEEP the quay strip),
+  bobbing (`hull` node, visual only), and the quay by it (bollards and lines, lamp post, fuel pump, bench, crates, drums,
+  nets, harbour light). Walkable: gangplank over the quay wall (kiln.gd's invisible coast wall is cut 1.2 m wide there,
+  `_open_wall`), aft deck, cabin (bunk, galley, crates, floor hatch over a hidden compartment, guitar) and wheelhouse
+  (helm, radio, chart table). Uses: gangplank, cabin door, helm (`helm_action`: the sea-runs hook), radio, charts, bunk
+  (Game.sleep; `bunk_ok` for Roan's say-so), galley (5 cr), hatch, guitar, cargo, bench (sit), pump. Spots: roan_boat,
+  east_quay, helm, bunk, gangplank_top, galley, chart_table, cabin, quay_bench, quay_pump. Check: /home/claude/stests_roan/use.gd.
 - `scripts/traffic.gd` - scenery traffic on raised roads: PER_LANE_KM vehicles per lane-km as MultiMesh
   instances (car and lorry, body plus lamp meshes), lanes from roads.gd `lane_offsets` (3 + 3 on the
   highways), right-hand traffic, speed bands rising from the outer lane in (LANE_SPEED: outer, middle,
