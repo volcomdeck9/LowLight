@@ -205,6 +205,15 @@ const TIPS := [
 	{"id": "fish_journal", "tag": "FISHING", "title": "The cooler and the journal",
 		"body": "The phone's FISH app lists every species and what you carry. Sell at a kiosk, or eat one.",
 		"rows": [[["phone"], "phone: FISH"]], "done": ["phone"]},
+	{"id": "talk", "tag": "PEOPLE", "title": "People",
+		"body": "The people with names remember you. Use them to open the talk ring.",
+		"rows": [[["interact"], "talk ring"]], "done": ["interact"]},
+	{"id": "talk_ring", "tag": "PEOPLE", "title": "The talk ring",
+		"body": "Time stops while it is up. Flick the stick at an action; greyed ones need a closer bond.",
+		"rows": [[[{"key": "move_left", "pad": JOY_BUTTON_DPAD_LEFT}, {"key": "move_right", "pad": JOY_BUTTON_DPAD_RIGHT}], "pick"],
+			[[{"key": "interact", "pad": JOY_BUTTON_A}], "choose / reply"],
+			[[{"key": KEY_ESCAPE, "pad": JOY_BUTTON_B}], "back / leave"]],
+		"done": [], "delay": 0.5},
 	{"id": "use", "tag": "WORLD", "title": "Something to use",
 		"body": "When a prompt shows under the crosshair, the use control does what it says.",
 		"rows": [[["interact"], "use"]], "done": ["interact"]},
@@ -269,6 +278,9 @@ func _wanted() -> Array:
 		return want
 	if main.phone.is_open:
 		want.append("phone_nav")
+		return want
+	if main.get("talk") != null and main.talk.is_open:
+		want.append("talk_ring")
 		return want
 	var car = player.vehicle
 	var fishing = main.world.get("fishing")

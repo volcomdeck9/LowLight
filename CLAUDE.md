@@ -984,6 +984,24 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   phone's MAP (people met at Friend or more: a filled amber dot, hollow while asleep); CHEATS has MEET THE CAST.
   `LOWLIGHT_CAST=off`, `LOWLIGHT_CAST_LIST=1` (where everyone resolved), `LOWLIGHT_CAST_HOUR=h` (pins the hour: pictures).
   Test: /home/claude/ctests/cast.gd (headless `-s`: CAST TEST: OK).
+- `scripts/talk.gd` + `scripts/talk_lines.gd` - (1 Dec 2026, GAMEPLAY.md chunk 3 first pass) the talk ring: the use control on
+  one of the seven (cast_sim.gd's "Use" body, layer 2, tip "talk"; `cast.talk_to`) opens a ring of TALK, JOB (job givers),
+  GIVE (20 cr or a cigarette: likes/hates move bond; cash to Pike/Veya cools their heat a level), ASK (Friend; favours a
+  week: meal, patch-up, law/street heat work, the rest are lines), HIRE and DATE (stubs, greyed with the reason below
+  trust 50 / Close), THREATEN (-20 bond; nerve under 0.5 gives something up; hidden for Pike on patrol). D-pad or a stick
+  flick picks (keys WASD), A / E chooses, B / Esc leaves; main.gd sends it every event raw while `talk.is_open`; time stops
+  (Game.paused). Conversations: talk_lines.gd nodes (1-4 lines, 2-3 replies with hidden bond/trust/next/do); the first
+  TALK of a day is +2 bond and the next daily node, later ones a short line. Tip "talk_ring" (tips.gd `_wanted`).
+  `LOWLIGHT_TALK=<id>[:talk|give|ask|job|threaten]` stands the player before them and opens the ring.
+- `scripts/act1.gd` - (`world` child "Act1", made in main.gd `_ready`) Act 1, THE CATCH: Game.social["story"]["act1"] steps
+  nets -> hide -> tally -> buyers -> car -> done (NEW GAME sets "nets" in `Game.reset_game`; saves without the key are never
+  put in it). `node_for(id)` says which talk_lines "story" node TALK opens with, `act(do)` runs a reply's beat (haul, lie_low:
+  skips to 18:00 in the squat, broker, heard_*, sell_veya|pike|keel: price less Tally's 10% plus 15 rep with that side).
+  cast_sim.gd `pins` keep the needed people in place whatever the hour. HUD line "STORY > ..." (`hud_line`), amber beacons
+  over targets, the case prop (gutting table, then by the mattress). story/miren.gd `buy_junk_car` charges JUNK_PRICE and
+  calls `car_bought`: the DREGS (PIP's frame, own seed 5301) on the forecourt, appended to world.cars (re-made on load from
+  story["junk_car"]); the bay's hatch stays as the parts car. `LOWLIGHT_ACT1=<step>` forces a step. Test:
+  /home/claude/talktests/act1.gd (headless `--fixed-fps 60 -s`, own XDG_DATA_HOME, BUYER=veya|pike|keel: ACT1 TEST: OK).
 - `scripts/story/` - the story's places (sites.gd registry; one script per site, KEEP footprints Kiln's ground leaves empty).
   - `clinker.gd` (+ `clinker_kit.gd` mesh/texture kit, `clinker_garage.gd`) - the CLINKER crew: their two-storey tenement on
     Sump block (2, 0)'s v = 48 face (opening steel door, den with sofas, pool, dice, darts, bonnet bar, gun rack, crates,

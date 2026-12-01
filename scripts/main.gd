@@ -98,6 +98,8 @@ var cross: Label   # the crosshair
 var music: Node    # music.gd: the user's tracks by mood
 var sfx: Node      # sfx.gd: sound effects (menus, feet, guns, engines)
 var title: Control  # title.gd: the start screen
+var talk: Control   # talk.gd: the talk ring and conversations
+var act1: Node3D    # act1.gd: THE CATCH
 var fish_ui: Control   # fishing_ui.gd: the fishing gauge, catch card and tackle kiosk menu
 var view3d: SubViewport   # the 3D view, for the performance readout's counts
 var view_box: SubViewportContainer   # holds view3d, scaled onto the canvas (`_fit_view`)
@@ -206,6 +208,17 @@ func _ready() -> void:
 	phone.player = player
 	Game.message.connect(_show_toast)
 	Game.reprinted.connect(_on_reprinted)
+	# The talk ring (talk.gd) and Act 1, THE CATCH (act1.gd: objective line, beacons, the case, the junk car).
+	act1 = load("res://scripts/act1.gd").new()
+	world.add_child(act1)
+	act1.setup(world, self)
+	talk = load("res://scripts/talk.gd").new()
+	talk.main = self
+	talk.world = world
+	talk.act1 = act1
+	add_child(talk)
+	if world.get("cast") != null:
+		world.cast.talk_to = talk.open_for
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if Game.has_penthouse():
 		_show_toast("Home. The door leads to the street; work is at the amber terminal.")
@@ -428,6 +441,9 @@ func _input(event: InputEvent) -> void:
 		if event != null:
 			fish_ui.menu_input(event)
 		return
+	if talk.is_open:   # the talk ring reads pads raw (stick flicks pick a slot)
+		talk.handle_input(event)
+		return
 	if (computer.visible or phone.is_open) and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		event = _pad_key(event)
 		if event == null:
@@ -541,6 +557,9 @@ func _process(delta: float) -> void:
 	var way: String = phone.waypoint_hint(player)
 	if way != "":
 		lines.append(way)
+	var story_line: String = act1.hud_line(player)
+	if story_line != "":
+		lines.append(story_line)
 	var driving: bool = player.vehicle != null
 	var flying: bool = driving and player.vehicle.flyer
 	if driving and not flying:
@@ -556,11 +575,13 @@ func _process(delta: float) -> void:
 		asked = world.fishing.prompt()
 	if asked.begins_with("E:"):   # prompts are written for the keyboard; name the pad button instead
 		asked = Game.prompt_key("interact") + asked.substr(1)
-	prompt.text = asked
+	prompt.text = "" if talk.is_open else asked
 	if not Game.paused and not driving:
 		var turn := Input.get_vector("look_left", "look_right", "look_up", "look_down")   # right stick
 		player.look(turn * turn.length() * LOOK_RATE * delta)
-	help.text = _help_line(driving, flying) + "      build " + build_id
+	if talk.is_open:
+		cross.visible = false
+	help.text = ("" if talk.is_open else _help_line(driving, flying) + "      ") + "build " + build_id   # the ring shows its own controls
 
 	toast_time = maxf(0.0, toast_time - delta)
 	toast.modulate.a = clampf(toast_time, 0.0, 1.0)

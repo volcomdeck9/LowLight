@@ -132,19 +132,47 @@ func map_marks() -> Array:
 
 # --- the story's hook ------------------------------------------------------------------------------
 
-## The hour-1 car (GAMEPLAY.md "THE CATCH": the money buys your first junk car from Miren's garage). For now this is
-## flavour: it checks the cash and says so, and takes nothing. The story will charge JUNK_PRICE here, hand over a
-## drivable car (vehicles.gd) parked on the forecourt (spot "forecourt") and hide the bay's display car.
-## Returns true when the sale would go through.
+## The hour-1 car (GAMEPLAY.md "THE CATCH": the money buys your first junk car from Miren's garage). Charges JUNK_PRICE
+## and hands over a drivable car on the forecourt (act1.gd `car_bought` -> `spawn_junk_car`: the DREGS, appended to
+## world.cars). The hatch in the bay stays: Miren's parts car (it is batched into the garage's meshes).
+## Returns true when the sale went through.
 func buy_junk_car() -> bool:
+	var story: Dictionary = Game.social.get("story", {})
+	if bool(story.get("junk_car", false)):
+		Game.message.emit("Miren: \"Yours is out front. This one's for parts.\"")
+		return false
 	if Game.credits < JUNK_PRICE:
 		Game.message.emit("Miren: \"%d, cash. Come back when you've got it.\"" % JUNK_PRICE)
 		return false
-	Game.message.emit("Miren: \"Not tonight. She needs a clutch cable before she goes anywhere.\"")
+	Game.credits -= JUNK_PRICE
+	Game.message.emit("Miren: \"She's out front. Keys are in her. Don't make me tow you.\"")
+	var act = w.get_node_or_null("Act1")
+	if act != null:
+		act.car_bought()
+	else:
+		story["junk_car"] = true
+		Game.social["story"] = story
+		Game.save_game()
 	return true
 
 
+func _junk_prompt() -> String:
+	if bool((Game.social.get("story", {}) as Dictionary).get("junk_car", false)):
+		return "%s: Look at the parts car" % _e()
+	return "%s: Buy the junk car (%d cr)" % [_e(), JUNK_PRICE]
+
+
+func _junk_use() -> void:
+	if bool((Game.social.get("story", {}) as Dictionary).get("junk_car", false)):
+		_look_junk()
+	else:
+		buy_junk_car()
+
+
 func _look_junk() -> void:
+	if bool((Game.social.get("story", {}) as Dictionary).get("junk_car", false)):
+		Game.message.emit("The battered hatch in bay two: Miren's parts car now. Half of yours came out of it.")
+		return
 	Game.message.emit("A battered hatch: blue doors, a brown back end, a primer bonnet, one odd wheel. The card on the dash says %d cr. Miren says it runs. Mostly." % JUNK_PRICE)
 
 
@@ -680,7 +708,7 @@ func _bay_b() -> void:
 	k.panel("atlas", Vector3(cx - 0.3, FLOOR + 0.99, cz + 0.88), Vector3(0, 0.5, 1).normalized(), 0.34, 0.3, Kit.cell(Kit.C_PRICE))
 	k.panel("stain", Vector3(cx, FLOOR + 0.004, cz + 0.9), Vector3.UP, 1.2, 1.0, Rect2(0, 0, 1, 1), Kit.NEAR, Vector3(0, 0, -1))
 	_solid(Vector3(cx, FLOOR + 0.75, cz), Vector3(1.7, 1.4, 3.8))
-	_use(Vector3(cx, FLOOR + 0.8, cz), Vector3(1.9, 1.6, 3.95), func() -> String: return "%s: Look at the junk car (%d cr)" % [_e(), JUNK_PRICE], _look_junk)
+	_use(Vector3(cx, FLOOR + 0.8, cz), Vector3(1.9, 1.6, 3.95), _junk_prompt, _junk_use)
 	# the dyno: a plate frame with two rollers let into the floor, its screen cart, a big fan, the exhaust hose
 	var dz := 4.6
 	k.box("steel", Vector3(cx, FLOOR + 0.01, dz), Vector3(3.2, 0.02, 1.4))
