@@ -578,12 +578,29 @@ func _swings(at: Vector3) -> void:
 
 ## A small public toilet: a concrete box with a flat roof slab, two dark doorways and a lit sign strip.
 func _toilet(at: Vector3, face: float) -> void:
+	var f := -face                                      # the side the doors face
 	isl._box("bv_stone", at + Vector3(0, 1.3, 0), Vector3(3.2, 2.6, 2.6), 2.0, true, "roof")
-	isl._box("concrete", at + Vector3(0, 2.7, 0), Vector3(3.6, 0.18, 3.0), 2.0)
+	isl._box("bv_kerb", at + Vector3(0, 0.2, 0), Vector3(3.3, 0.4, 2.7), 1.0)          # a darker plinth
+	isl._box("concrete", at + Vector3(0, 2.72, 0), Vector3(3.8, 0.22, 3.2), 2.0)       # roof slab, overhanging
+	isl._box("bv_pole", at + Vector3(f * 1.92, 2.68, 0), Vector3(0.06, 0.3, 3.2), 1.0)  # fascia
+	# Louvred vents in a band under the roof on the back and ends.
+	for i in 6:
+		var y := 2.15 + 0.07 * float(i)
+		isl._box("metal", at + Vector3(-f * 1.62, y, 0), Vector3(0.05, 0.03, 2.2), 1.0)
+		for e in [-1.0, 1.0]:
+			isl._box("metal", at + Vector3(0, y, e * 1.32), Vector3(2.4, 0.03, 0.05), 1.0)
+	# Two doors with a privacy wall in front of each, a lit pictogram plate over each, a cold strip light.
 	for k in [-0.75, 0.75]:
-		isl._box("metal", at + Vector3(face * -1.61, 1.0, k), Vector3(0.04, 2.0, 0.9), 1.0)
-	isl._box("lamp_cool", at + Vector3(face * -1.62, 2.3, 0), Vector3(0.04, 0.18, 2.2), 0.0)
-	isl._light(at + Vector3(face * -2.4, 2.2, 0), Color(0.8, 0.9, 1.0), 0.45)
+		isl._box("metal", at + Vector3(f * 1.61, 1.0, k), Vector3(0.04, 2.0, 0.9), 1.0)
+		isl._box("bv_stone", at + Vector3(f * 2.3, 0.95, k * 1.1), Vector3(0.16, 1.9, 0.9), 1.0, true)
+		isl._box("lamp_cool", at + Vector3(f * 1.63, 2.12, k), Vector3(0.03, 0.22, 0.22), 0.0)
+		isl._box("bv_pole", at + Vector3(f * 1.64, 2.12, k), Vector3(0.02, 0.12, 0.06), 1.0)
+	isl._box("lamp_cool", at + Vector3(f * 1.7, 2.5, 0), Vector3(0.1, 0.06, 2.2), 0.0)
+	# A downpipe at the back corner and a small sink trough on the end wall.
+	isl._box("bv_pole", at + Vector3(-f * 1.66, 1.3, 1.24), Vector3(0.1, 2.6, 0.1), 1.0)
+	isl._box("bv_stone", at + Vector3(f * 0.6, 0.8, 1.5), Vector3(1.0, 0.25, 0.4), 1.0)
+	isl._box("metal", at + Vector3(f * 0.6, 1.05, 1.36), Vector3(0.06, 0.25, 0.06), 1.0)
+	isl._light(at + Vector3(f * 2.4, 2.2, 0), Color(0.8, 0.9, 1.0), 0.45)
 
 
 ## A small neighbourhood shrine: a stone base, a little gabled house, two stone lanterns, a dim light.
