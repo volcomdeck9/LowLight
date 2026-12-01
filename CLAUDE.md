@@ -1033,6 +1033,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `vfx_glow` (camera-facing lights, blinking per instance, never under 1.6 pixels), `vfx_holo` (additive mask
   with scanlines, sweep and glitch tear), `vfx_beam` (additive cone), `vfx_flame` (engine plumes, see vfx_jet.gd).
 - `scripts/story/` - the story's places (sites.gd: KEEP, build, light, spots, map_marks), one script each:
+  - `clinic.gd` (+ `clinic_kit.gd`: chamfered boxes, lathes, rods, panels batched per material in the site frame;
+    `clinic_tex.gd`: stained tile, floor, cross sign, posters, monitor, tank fluid, Keel keepsakes, cached) - DR. FERRO's
+    clinic, a walk-in tenement on Sump block (0, 1)'s north face (local u 13..27, v 56.4..65.4, under SUMP_TOP): street
+    door that swings, cross sign; waiting room, surgery, REPRINT room (print tank, chip reader, gurney), Ferro's cot.
+    Own inside light list (also pooled, but the stuttering tube). `patch_up(fee)` (the chair; for the health system).
+    Spots clinic, clinic_door, ferro_cot, reprint_wake (the player's yaw: main.gd sets rotation.y from it), clinic_hatch,
+    clinic_waiting, clinic_gurney, clinic_tank, clinic_inside. Check: /home/claude/stests_clinic/check.gd.
   - `miren.gd` (+ `miren_kit.gd`: batched boxes/chamfered boxes/cylinders/panels in the site frame, two low-poly cars,
     a 512 atlas of posters and boards) - MIREN's garage LOOPSIDE AUTO, Kiln block (2, 2) (local u 112..134, v 106..122,
     forecourt to the Loop): racer on a lift, the junk car for sale (`buy_junk_car()` hook, flavour for now), dyno, tool
