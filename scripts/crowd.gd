@@ -356,17 +356,63 @@ func _block(p: Vector3, radius: float) -> void:
 func _tidy() -> void:
 	await w.get_tree().process_frame
 	await w.get_tree().process_frame
+	await wait_for_garages(w)
+	var lanes := garage_lanes(w)
 	var uses: Array[Vector3] = []
 	for b in w.find_children("*", "StaticBody3D", true, false):
 		if b.has_meta("action") and absf(b.global_position.x) < w.HALF + 2.0 and absf(b.global_position.z) < w.HALF + 2.0:
 			uses.append(b.global_position)
 	for entry: Array in still.duplicate():
 		var npc: Node3D = entry[0]
+		if in_lane(lanes, npc.position):
+			still.erase(entry)
+			npc.queue_free()
+			continue
 		for u in uses:
 			if _flat(u, npc.position) < CLEAR_USE * 0.8:
 				still.erase(entry)
 				npc.queue_free()
 				break
+
+
+## Garages (housing/garages.gd) go into the walls a couple of physics frames after the world; wait for them (at
+## most GARAGE_WAIT frames: a run without housing goes on without).
+const GARAGE_WAIT := 240
+const LANE_DEPTH := 7.0     # a shutter's drive-in path: this far out from the wall
+const LANE_SIDE := 0.8      # and this much wider than the door each side
+
+
+static func wait_for_garages(world) -> void:
+	for i in GARAGE_WAIT:
+		var h = world.get_node_or_null("Housing")
+		if h != null and h.get("garages") != null:
+			return
+		await world.get_tree().process_frame
+
+
+## Each roller-door garage's drive-in path: [foot, out normal, half width]. Nobody stays put in one (the shutter's
+## use point is its centre, so CLEAR_USE alone left room for someone at its edge, in the car's way).
+static func garage_lanes(world) -> Array:
+	var out: Array = []
+	var h = world.get_node_or_null("Housing")
+	if h == null or h.get("garages") == null:
+		return out
+	for g: Dictionary in h.garages.list:
+		if g.get("kind", "") == "bay" and g.has("foot") and g.has("n"):
+			out.append([g["foot"], g["n"], float(g.get("width", 3.0)) / 2.0 + LANE_SIDE])
+	return out
+
+
+static func in_lane(lanes: Array, p: Vector3) -> bool:
+	for l: Array in lanes:
+		var rel: Vector3 = p - l[0]
+		if absf(rel.y) > 3.0:
+			continue
+		var n: Vector3 = l[1]
+		var o := rel.x * n.x + rel.z * n.z
+		if o > -0.3 and o < LANE_DEPTH and absf(rel.x * -n.z + rel.z * n.x) < float(l[2]):
+			return true
+	return false
 
 
 func _cig_materials() -> Dictionary:
