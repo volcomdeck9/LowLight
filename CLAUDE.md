@@ -623,7 +623,28 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   - Test hooks: `LOWLIGHT_FISH=1` (on the west dock quay, rod ready), `=wait`, `=bite`, `=fight`, `=card`, `=menu`,
     `=kiosk`; `LOWLIGHT_FISH_ID=<species>`. Bot fights: /home/claude/fishtests/fights.gd (BOT=good|none|hold, IDS, RUNS,
     ROD; headless `--fixed-fps 60 -s`), saveload.gd (STEP=write|read|old), lineup.gd (fish meshes), shot.sh.
-  - Not done: noodle counters do not buy fish; no fishing animations yet.
+  - Polish (1 Dec 2026, branch fishing-polish): the rod is an original mesh (`_make_rod`: butt cap, cork grips, reel
+    seat, spinning reel with bail and crank, blank in ROD_SECTIONS tapered sections with guide rings), held at the right
+    hand (the hand bone once fishing clips exist, else the posed hand) and bowed toward the line (`_bend_dir`,
+    BEND_SHARE per section, more toward the tip) by `rod_bend`, which follows tension. The line (`_place_line`) bellies
+    when slack (wait, a slack fight) and lies on the water, straight under tension. `_ripple` (sea.gd `ripple`), `_splash`
+    and `_spray` (vfx steam puffs thrown up): the float lands (plop), bite rings, the strike breaks the surface, darting
+    and thrashing runs throw spray. Sounds fish_cast (whoosh), fish_plop, fish_thrash, fish_reel (ratchet): sfx.gd rows,
+    placeholders from the Kenney packs pitched by the optional sixth column; swap the file names for the user's own.
+    Buyers: stalls.gd counters and group "fish_buyer" bodies (the ward's noodle stall, the night market's noodle bar,
+    Nell's ice table; meta `fish_buyer` {name, rate, own}) are wrapped by `_wrap_buyer`: with fish in the cooler the use
+    control opens fishing_ui.gd `open_buyer` (their own thing first, then SELL THE FISH and each fish at `rate`:
+    counters 0.8-0.85, Nell 1.0; no junk). The kiosk keeps paying full value. Tip fish_sell.
+    From a boat: aboard a boat_drive.gd craft, stopped (under 1 m/s), nothing to step off onto and water astern, the use
+    control steps him to the stern (`start(boat)`, `_stern` from boats.gd KINDS `deck`; boat_drive.gd `hold` keeps the
+    helm's controls and camera off; player.gd leaves his position to fishing while `fishing`). Left stick aims astern
+    (`boat_aim`), fish_quit goes back to the helm. A cast 30 m or more from any shore and out past the old city is the
+    "deep" habitat (`_deep`): Cablefin Tuna, Wreck Grouper, Static Ray, The Undertow (legend) and the open-water
+    regulars that also list "deep". Tip fish_boat. Hooks: `LOWLIGHT_FISH=boat[wait|bite|fight|card]`
+    (LOWLIGHT_FISH_BOAT=<kind>, LOWLIGHT_FISH_OUT=metres off the marina head), `LOWLIGHT_FISH=buyer` (Nell's list).
+    Test: /home/claude/fishpol_tests/fish.gd (headless `--fixed-fps 60 -s`, LOWLIGHT_FISH=wait or boatwait: a bot fight,
+    bend/sag/ripples/sounds, buyers; FISHPOL TEST: OK). /home/claude/fishtests no longer exists.
+  - Not done: fishing animations (the hooks for fishing_idle / cast / reel stay).
 - `scripts/boats.gd` - `world.boats` (30 Nov 2026, experimental branch; the user asked for "a few futuristic boats"): four
   invented designs built in code (lofted hull from `HULLS` stations, lofted cabin, boxes): SKIMMER hydrofoil water taxi,
   BARGEHAND crewless container barge, NETWINCH night trawler, WARDEN patrol hydrofoil (`KINDS`: size, speed, colours).

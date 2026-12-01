@@ -19,7 +19,7 @@ const POOL_3D := 24          # world sounds at once
 const POOL_UI := 6           # menu sounds at once
 const BACK_GAP := 0.2        # s: a screen closing this soon after a back press makes no second sound
 
-## name -> [group, file stems (a trailing * means _000.._004), dB, pitch wander, bus]
+## name -> [group, file stems (a trailing * means _000.._004), dB, pitch wander, bus, base pitch (optional, 1)]
 const SOUNDS := {
 	# Menus (UI bus).
 	"ui_move": ["ui", ["tick_002"], -10.0, 0.04, "UI"],
@@ -63,15 +63,18 @@ const SOUNDS := {
 	"holster": ["weapons", ["impact_plate_light_000", "impact_plate_light_001", "impact_plate_light_002"], -12.0, 0.05, "SFX"],
 	"reload_out": ["weapons", ["impact_plate_light_000", "impact_plate_light_001", "impact_plate_light_002"], -9.0, 0.04, "SFX"],
 	"reload_in": ["weapons", ["impact_metal_medium_000", "impact_metal_medium_001", "impact_metal_medium_002"], -8.0, 0.04, "SFX"],
-	# Fishing (fishing.gd calls these; stand-ins from the packs already here).
+	# Fishing (fishing.gd calls these). Placeholders from the CC0 packs already here, pitched to fit; to use the user's
+	# own files, drop them in a group folder (say audio/sfx/fishing/) and point the row at them.
 	"fish_ready": ["weapons", ["impact_plate_light_000", "impact_plate_light_001"], -14.0, 0.05, "SFX"],
-	"fish_cast": ["foot", ["impact_soft_medium_000", "impact_soft_medium_001"], -8.0, 0.1, "SFX"],
+	"fish_cast": ["ui", ["minimize_006"], -6.0, 0.08, "SFX", 0.55],        # the whoosh of the cast
+	"fish_plop": ["ui", ["pluck_001"], -6.0, 0.1, "SFX", 0.6],             # the float landing
 	"fish_splash": ["foot", ["impact_soft_heavy_000", "impact_soft_heavy_001", "impact_soft_heavy_002"], -5.0, 0.12, "SFX"],
+	"fish_thrash": ["foot", ["impact_soft_medium_000", "impact_soft_medium_001"], -9.0, 0.2, "SFX", 1.3],
 	"fish_nibble": ["ui", ["tick_002"], -12.0, 0.1, "SFX"],
 	"fish_bite": ["ui", ["glass_002"], -2.0, 0.03, "SFX"],
 	"fish_hook": ["weapons", ["impact_metal_light_000", "impact_metal_light_001"], -8.0, 0.05, "SFX"],
 	"fish_run": ["foot", ["impact_soft_heavy_000", "impact_soft_heavy_002"], -9.0, 0.15, "SFX"],
-	"fish_reel": ["ui", ["tick_002"], -11.0, 0.03, "SFX"],
+	"fish_reel": ["ui", ["click_002"], -12.0, 0.04, "SFX", 1.4],           # the reel's ratchet
 	"fish_snap": ["weapons", ["impact_plate_light_000", "impact_plate_light_002"], -2.0, 0.05, "SFX"],
 	"fish_land": ["ui", ["confirmation_002"], -4.0, 0.0, "UI"],
 	# Vehicles.
@@ -241,7 +244,8 @@ func _pick(name: String) -> Dictionary:
 	if log_events:
 		print("SFX ", name, " ", path.get_file())
 	var wander: float = row[3]
-	return {"stream": stream, "db": float(row[2]), "pitch": 1.0 + _rng.randf_range(-wander, wander), "bus": row[4]}
+	var base: float = row[5] if row.size() > 5 else 1.0
+	return {"stream": stream, "db": float(row[2]), "pitch": base * (1.0 + _rng.randf_range(-wander, wander)), "bus": row[4]}
 
 
 func _stream(path: String) -> AudioStream:

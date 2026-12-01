@@ -22,6 +22,8 @@ extends Node3D
 const Data := preload("res://scripts/fish_data.gd")
 const FishMesh := preload("res://scripts/fish_mesh.gd")
 const Tackle := preload("res://scripts/tackle.gd")
+const Boats := preload("res://scripts/boats.gd")
+const Marina := preload("res://scripts/marina.gd")
 
 const REACH := 4.5            # m ahead of the player that must hold water to fish
 const MAX_DROP := 22.0        # no fishing from higher than this above the water
@@ -44,6 +46,8 @@ const HOT_REACH := 8.0        # m from a hotspot that counts
 const HOT_COUNT := 3          # hotspots alive each night
 const STAND_LIMIT := 1.5      # m the player may drift from where he began before the mode ends
 const ROD_LEN := [0.0, 1.9, 2.2, 2.4]
+const ROD_SECTIONS := 6
+const BEND_SHARE := [0.03, 0.07, 0.12, 0.18, 0.25, 0.33]   # of the bend, per section from the butt up
 
 var w
 var player
@@ -115,6 +119,15 @@ var rod_dir := Vector3.FORWARD
 var rod_bend := 0.0
 var tip := Vector3.ZERO
 var _swing := 0.0              # the rod's pitch, rad from level
+var rod_grip: Node3D           # the butt, reel and grip (rebuilt per tier by `_make_rod`)
+var _bend_dir := Vector2(0.0, -1.0)   # which way the blank bows, in the rod's own frame (toward the line)
+var _thrash_clock := 0.0
+# Fishing from a boat (`boat` is the boat_drive.gd craft he is aboard; null on foot).
+var boat = null
+var boat_aim := 0.0            # rad off dead astern, turned with the left stick before the cast
+var boat_can := false          # cached: stopped in open water aboard a boat, rod owned
+# Fish buyers: noodle counters and Nell's stall (`buyers`, wrapped in `_wrap_buyer`).
+var buyers: Array = []
 
 
 func setup(world) -> void:
@@ -141,6 +154,7 @@ func _late() -> void:
 	gear.add_child(cam)
 	tackle.place(w, self)
 	_plan_hotspots()
+	_find_buyers.call_deferred()
 	if player != null and player.has_meta("mats"):
 		(player.get_meta("mats") as Array).append_array(mats)
 
@@ -187,9 +201,17 @@ func open_water(p: Vector3) -> bool:
 		return false
 	var y := _water_y(p)
 	var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, y + 2.5, p.z), Vector3(p.x, y - 0.15, p.z))
-	if player != null:
-		ray.exclude = [player.get_rid()]
+	ray.exclude = _exclude()
 	return w.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _exclude() -> Array[RID]:
+	var out: Array[RID] = []
+	if player != null:
+		out.append(player.get_rid())
+	if boat != null:
+		out.append(boat.get_rid())
+	return out
 
 
 ## Which waters a point is in: fresh (the reservoir), sump (Kiln's shore but for its east quay, the Saltflats'
@@ -328,9 +350,28 @@ func _can_now() -> bool:
 	return false
 
 
+## Aboard a boat, stopped, nothing to step off onto, open water astern and a rod: he can fish from the stern.
+func _boat_can_now() -> bool:
+	if player == null or rod_tier() <= 0:
+		return false
+	var b = player.vehicle
+	if b == null or b.get("boat") != true or b.get("shell") == null:
+		return false
+	if (b.vel as Vector3).length() > 1.0 or b.can_exit():
+		return false
+	var back: Vector3 = b.global_transform.basis.z
+	back = -Vector3(back.x, 0.0, back.z).normalized()
+	var stern: Vector3 = b.global_position + back * (float(b.length) * 0.5 + 4.0)
+	return water_at(stern) and water_at(stern + back * 8.0)
+
+
 ## The use prompt main.gd shows when nothing else is in focus.
 func prompt() -> String:
-	if state != "off" or not can or player.focus != null:
+	if state != "off":
+		return ""
+	if player.vehicle != null:
+		return "E: Step to the stern and fish" if boat_can else ""
+	if not can or player.focus != null:
 		return ""
 	return "E: Fish"
 
@@ -345,10 +386,22 @@ func menu_open() -> bool:
 
 # --- the mode -----------------------------------------------------------------------------
 
-func start() -> void:
-	origin = player.global_position
-	aim = -player.global_transform.basis.z
-	aim = Vector3(aim.x, 0.0, aim.z).normalized()
+func start(from_boat = null) -> void:
+	boat = from_boat
+	if boat != null:
+		boat.hold = true
+		boat_aim = 0.0
+		origin = _stern()
+		aim = _boat_aim_dir()
+		player.global_position = origin
+		player.look_at(origin + aim, Vector3.UP)
+		if player.hero != null:
+			player.hero.visible = true
+			player.hero.play("idle", 1.0)
+	else:
+		origin = player.global_position
+		aim = -player.global_transform.basis.z
+		aim = Vector3(aim.x, 0.0, aim.z).normalized()
 	player.fishing = true
 	player.velocity = Vector3.ZERO
 	if player.smoking > 0.0:
@@ -357,8 +410,11 @@ func start() -> void:
 		player.hero.poser = _pose
 	rod.visible = true
 	_dress_rod()
-	cam.global_transform = player.cam.global_transform
-	cam.fov = player.cam.fov
+	var was: Camera3D = get_viewport().get_camera_3d()
+	if was == null:
+		was = player.cam
+	cam.global_transform = was.global_transform
+	cam.fov = was.fov
 	cam.make_current()
 	_go("ready")
 	_swing = 0.9
@@ -379,6 +435,14 @@ func stop() -> void:
 	line.visible = false
 	trophy.visible = false
 	hooked = {}
+	if boat != null:
+		boat.hold = false
+		if player.hero != null and player.vehicle != null:
+			player.hero.visible = false
+		if player.vehicle == boat:
+			boat.toggle_camera()   # back to the view he had at the helm
+			boat.toggle_camera()
+	boat = null
 	if player.vehicle == null:
 		player.cam.make_current()
 
@@ -397,6 +461,9 @@ func handle_input(event: InputEvent) -> bool:
 	if state == "off":
 		if event.is_action_pressed("interact") and player.vehicle == null and player.focus == null and _can_now():
 			start()
+			return true
+		if event.is_action_pressed("interact") and player.vehicle != null and _boat_can_now():
+			start(player.vehicle)
 			return true
 		return false
 	if event is InputEventMouseMotion or event is InputEventJoypadMotion:
@@ -447,8 +514,9 @@ func _release() -> void:
 
 
 func _cast() -> void:
-	aim = -player.global_transform.basis.z
-	aim = Vector3(aim.x, 0.0, aim.z).normalized()
+	if boat == null:
+		aim = -player.global_transform.basis.z
+		aim = Vector3(aim.x, 0.0, aim.z).normalized()
 	cast_dist = lerpf(CAST_MIN, CAST_MAX, clampf(power, 0.0, 1.0))
 	target = origin + aim * cast_dist
 	# A cast that would land on something is let run on a little, or pulled short, to the nearest open water.
@@ -477,9 +545,11 @@ func _cast() -> void:
 func _landed() -> void:
 	bob = target
 	hab = habitat(target, origin.y)
+	if boat != null and _deep(target):
+		hab = "deep"
 	hot = _near_hot(target)
-	_splash(target, 1.0)
-	_snd("fish_splash", target)
+	_splash(target, 0.8)
+	_snd("fish_plop", target)
 	_go("wait")
 	_plan_bite()
 
@@ -514,6 +584,7 @@ func _bite() -> void:
 	hook_left = HOOK_WINDOW * float(Data.RODS[rod_tier()]["hook"])
 	_go("bite")
 	_splash(bob, 0.7)
+	_ripple(bob, 1.2)
 	_snd("fish_bite", bob)
 	_rumble(0.3, 0.9, 0.3)
 
@@ -543,7 +614,9 @@ func _strike() -> void:
 	dir = 1.0 if rng.randf() < 0.5 else -1.0
 	stats = {"result": "", "time": 0.0, "low": 1.0, "high": 0.0, "id": hooked["id"]}
 	_go("fight")
+	_spray(bob, 1.2)   # the strike: the fish breaks the surface
 	_snd("fish_hook", bob)
+	_snd("fish_splash", bob)
 	_rumble(0.2, 0.5, 0.15)
 
 
@@ -632,8 +705,17 @@ func _fight(delta: float) -> void:
 	bob = origin + aim * dist + side * lateral
 	bob.y = _water_y(bob) - 0.04
 	dip = 0.8
-	if phase == "surge" and fmod(fight_t, 0.22) < delta:
-		_splash(bob, 0.45 + 0.4 * f_str)
+	_thrash_clock -= delta
+	if phase == "surge" and _thrash_clock <= 0.0:
+		_thrash_clock = 0.12 if f_beh == "thrashing" else 0.22
+		if f_beh == "thrashing" or f_beh == "darting":
+			_spray(bob, 0.5 + 0.5 * f_str)
+		else:
+			_splash(bob, 0.45 + 0.4 * f_str)
+		if rng.randf() < 0.35:
+			_snd("fish_thrash", bob, 0.9 + 0.3 * rng.randf())
+	elif phase != "surge" and fmod(fight_t, 0.9) < delta:
+		_ripple(bob, 0.4)
 	if phase == "surge" and raw > 0.3 and fmod(fight_t, 0.3) < delta:
 		_rumble(0.0, clampf(pull, 0.2, 0.8), 0.18)
 	# The reel's tick: faster as line comes in.
@@ -897,20 +979,33 @@ func _process(delta: float) -> void:
 		if _can_clock <= 0.0:
 			_can_clock = 0.15
 			can = _can_now()
+			boat_can = _boat_can_now() if player.vehicle != null else false
 		return
 	state_t += delta
-	if player.vehicle != null or player.global_position.distance_to(origin) > STAND_LIMIT or (w.foot != null and w.foot.drawn):
+	if boat != null:
+		if player.vehicle != boat or (boat.vel as Vector3).length() > 2.0:
+			stop()
+			return
+		origin = _stern()
+		player.global_position = origin
+		if state == "ready" or state == "charge":
+			boat_aim = clampf(boat_aim - Input.get_axis("move_left", "move_right") * 1.1 * delta, -1.3, 1.3)
+			aim = _boat_aim_dir()
+		player.look_at(player.global_position + aim, Vector3.UP)
+	elif player.vehicle != null or player.global_position.distance_to(origin) > STAND_LIMIT or (w.foot != null and w.foot.drawn):
 		stop()
 		return
 	match state:
 		"ready":
-			aim = -player.global_transform.basis.z
-			aim = Vector3(aim.x, 0.0, aim.z).normalized()
+			if boat == null:
+				aim = -player.global_transform.basis.z
+				aim = Vector3(aim.x, 0.0, aim.z).normalized()
 			_swing = lerpf(_swing, 0.95, minf(1.0, 6.0 * delta))
 			rod_bend = lerpf(rod_bend, 0.0, minf(1.0, 6.0 * delta))
 		"charge":
-			aim = -player.global_transform.basis.z
-			aim = Vector3(aim.x, 0.0, aim.z).normalized()
+			if boat == null:
+				aim = -player.global_transform.basis.z
+				aim = Vector3(aim.x, 0.0, aim.z).normalized()
 			power = 0.5 - 0.5 * cos(state_t * CHARGE_RATE)
 			_swing = lerpf(_swing, 1.5 + 0.7 * power, minf(1.0, 8.0 * delta))   # back over the shoulder
 		"flight":
@@ -1000,10 +1095,19 @@ func _place_rod() -> void:
 	var side := flat.cross(Vector3.UP).normalized()
 	var up := side.cross(rod_dir).normalized()
 	rod.global_transform = Transform3D(Basis(side, up, -rod_dir), hand_pos - rod_dir * 0.12)
-	# The bend: each section tips a little further toward the line.
-	var bend := rod_bend
+	# The bend: each section tips a little further toward the line (down and to the side the fish pulls), so the
+	# blank bows in one curve, most of it in the top third.
+	if line.visible and state != "flight":
+		var to_line: Vector3 = rod.global_transform.basis.inverse() * (bob - tip)
+		var across := Vector2(to_line.x, to_line.y)
+		if across.length() > 0.05:
+			_bend_dir = _bend_dir.lerp(across.normalized(), 0.25).normalized()
+	else:
+		_bend_dir = _bend_dir.lerp(Vector2(0.0, -1.0), 0.1).normalized()
+	var axis := Vector3(_bend_dir.y, -_bend_dir.x, 0.0).normalized()
 	for i in rod_parts.size():
-		(rod_parts[i][0] as Node3D).rotation.x = -bend * [0.18, 0.34, 0.48][i]
+		var share: float = BEND_SHARE[i] if i < BEND_SHARE.size() else 0.3
+		(rod_parts[i][0] as Node3D).basis = Basis(axis, rod_bend * share * 1.35)
 	var last: Node3D = rod_parts[rod_parts.size() - 1][0]
 	tip = last.global_transform * Vector3(0.0, 0.0, -float(rod_parts[rod_parts.size() - 1][1]))
 	# The float.
@@ -1030,17 +1134,23 @@ func _place_line() -> void:
 	if state == "card":
 		b = tip - Vector3(0.0, 0.2, 0.0)
 	var eye: Vector3 = cam.global_position if cam.current else player.cam.global_position
+	# Slack line bellies down (and lies on the water); under tension it pulls straight.
 	var sag := 0.0
 	match state:
-		"wait", "bite": sag = a.distance_to(b) * (0.07 if state == "wait" else 0.01)
-		"fight": sag = a.distance_to(b) * 0.06 * clampf(1.0 - tension * 1.6, 0.0, 1.0)
-	var n := 12
+		"flight": sag = a.distance_to(b) * 0.04
+		"wait": sag = a.distance_to(b) * (0.09 - 0.05 * dip)
+		"bite": sag = a.distance_to(b) * 0.015
+		"fight": sag = a.distance_to(b) * 0.12 * clampf(1.0 - tension * 1.7, 0.0, 1.0)
+		"ready", "charge": sag = 0.0
+	var water := _water_y(b) + 0.015 if state != "card" else -INF
+	var n := 16
 	var along := (b - a).normalized()
 	for flip in [1.0, -1.0]:   # drawn from both sides
 		line_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		for i in n + 1:
 			var k := float(i) / float(n)
 			var p := a.lerp(b, k) - Vector3.UP * sag * 4.0 * k * (1.0 - k)
+			p.y = maxf(p.y, water) if k > 0.0 else p.y
 			var to_eye: Vector3 = eye - p
 			var wide := maxf(0.004, to_eye.length() * 0.0014)
 			var side: Vector3 = along.cross(to_eye).normalized() * wide * float(flip)
@@ -1072,7 +1182,7 @@ func _place_camera(delta: float) -> void:
 		look = tip - Vector3(0.0, 0.5, 0.0)
 	# Pulled in if something is in the way.
 	var ray := PhysicsRayQueryParameters3D.create(pivot, want)
-	ray.exclude = [player.get_rid()]
+	ray.exclude = _exclude()
 	var hit: Dictionary = w.get_world_3d().direct_space_state.intersect_ray(ray)
 	if not hit.is_empty():
 		want = pivot.lerp(hit["position"], 0.9)
@@ -1117,24 +1227,9 @@ func _build_gear() -> void:
 	var grip := _mat(Color(0.12, 0.11, 0.1))
 	var blank := _mat(Color(0.3, 0.28, 0.26))
 	var metal := _mat(Color(0.4, 0.41, 0.42))
-	rod_mats = [grip, blank, metal]
-	_part(rod, Vector3(0.034, 0.034, 0.36), Vector3(0, 0, -0.08), grip)
-	_part(rod, Vector3(0.05, 0.075, 0.07), Vector3(0, -0.055, -0.2), metal)        # the reel
-	_part(rod, Vector3(0.012, 0.03, 0.012), Vector3(0.036, -0.055, -0.2), grip)    # its handle
-	var parent: Node3D = rod
-	var at := -0.26
-	var lens := [0.6, 0.6, 0.6]
-	for i in 3:
-		var pivot := Node3D.new()
-		pivot.position = Vector3(0, 0, at)
-		parent.add_child(pivot)
-		var thick: float = [0.022, 0.015, 0.009][i]
-		var seg := _part(pivot, Vector3(thick, thick, lens[i]), Vector3(0, 0, -lens[i] * 0.5), blank)
-		seg.set_meta("section", i)
-		_part(pivot, Vector3(0.006, 0.022, 0.006), Vector3(0, -thick * 0.5 - 0.01, -lens[i] + 0.02), metal)   # a line guide
-		rod_parts.append([pivot, lens[i]])
-		parent = pivot
-		at = -lens[i]
+	var cork := _mat(Color(0.42, 0.33, 0.22))
+	rod_mats = [grip, blank, metal, cork]
+	_make_rod(1)
 
 	bobber = Node3D.new()
 	bobber.top_level = true
@@ -1181,19 +1276,90 @@ func _dress_rod() -> void:
 	var tier := maxi(1, rod_tier())
 	var col: Color = Data.RODS[tier]["col"]
 	(rod_mats[1] as ShaderMaterial).set_shader_parameter("albedo_tex", _plain(col))
-	var each: float = (ROD_LEN[tier] - 0.26) / 3.0
-	var at := -0.26
-	for i in rod_parts.size():
-		var pivot: Node3D = rod_parts[i][0]
-		pivot.position.z = at
-		rod_parts[i][1] = each
-		for c in pivot.get_children():
-			if c is MeshInstance3D and c.has_meta("section"):
-				var bm: BoxMesh = c.mesh
-				bm.size.z = each
-				c.position.z = -each * 0.5
-			elif c is MeshInstance3D:
-				c.position.z = -each + 0.02
+	_make_rod(tier)
+
+
+## A tapered cylinder along -Z from the node's origin (CylinderMesh stands on Y: turned down onto -Z).
+func _taper(parent: Node3D, r0: float, r1: float, length: float, z: float, m: ShaderMaterial, sides := 8) -> MeshInstance3D:
+	var cm := CylinderMesh.new()
+	cm.bottom_radius = r0
+	cm.top_radius = r1
+	cm.height = length
+	cm.radial_segments = sides
+	cm.rings = 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = cm
+	mi.material_override = m
+	mi.basis = Basis(Vector3.RIGHT, -PI * 0.5)   # +Y (top) to -Z
+	mi.position = Vector3(0, 0, z - length * 0.5)
+	parent.add_child(mi)
+	return mi
+
+
+## The rod (original design): a rubber butt cap, a cork grip in two pieces either side of a reel seat, a spinning
+## reel hung under it (body, spool, bail arm, crank), then the blank in ROD_SECTIONS tapered sections on pivots so it
+## can bow, a guide ring under each joint and a tip-top. The grip is at the node's origin, the blank runs along -Z.
+func _make_rod(tier: int) -> void:
+	for c in rod.get_children():
+		c.queue_free()
+	rod_parts.clear()
+	var grip: ShaderMaterial = rod_mats[0]
+	var blank: ShaderMaterial = rod_mats[1]
+	var metal: ShaderMaterial = rod_mats[2]
+	var cork: ShaderMaterial = rod_mats[3]
+	var len: float = ROD_LEN[tier]
+	_taper(rod, 0.019, 0.019, 0.03, 0.15, grip)            # butt cap
+	_taper(rod, 0.017, 0.015, 0.2, 0.12, cork)             # rear grip, under the hand
+	_taper(rod, 0.012, 0.012, 0.1, -0.08, metal)           # reel seat
+	_taper(rod, 0.015, 0.012, 0.1, -0.18, cork)            # fore grip
+	# The reel, hung under the seat: a stem, the body, the spool facing up the rod, the bail and the crank.
+	_part(rod, Vector3(0.008, 0.05, 0.014), Vector3(0, -0.035, -0.13), metal)
+	var body := _taper(rod, 0.026, 0.026, 0.05, -0.1, grip, 10)
+	body.position.y = -0.068
+	var spool := _taper(rod, 0.022, 0.024, 0.03, -0.15, metal, 10)
+	spool.position.y = -0.068
+	var bail := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.026
+	tm.outer_radius = 0.03
+	tm.rings = 10
+	tm.ring_segments = 4
+	bail.mesh = tm
+	bail.material_override = metal
+	bail.basis = Basis(Vector3.RIGHT, PI * 0.5)
+	bail.position = Vector3(0, -0.068, -0.17)
+	rod.add_child(bail)
+	_part(rod, Vector3(0.05, 0.006, 0.006), Vector3(0.045, -0.068, -0.1), metal)   # crank arm
+	_part(rod, Vector3(0.012, 0.022, 0.012), Vector3(0.07, -0.058, -0.1), grip)    # knob
+	# The blank.
+	var parent: Node3D = rod
+	var at := -0.23
+	var each := (len - 0.23) / float(ROD_SECTIONS)
+	var r_butt := 0.0115 if tier < 3 else 0.0105
+	for i in ROD_SECTIONS:
+		var pivot := Node3D.new()
+		pivot.position = Vector3(0, 0, at)
+		parent.add_child(pivot)
+		var ra := lerpf(r_butt, 0.0022, float(i) / float(ROD_SECTIONS))
+		var rb := lerpf(r_butt, 0.0022, float(i + 1) / float(ROD_SECTIONS))
+		_taper(pivot, ra, rb, each + 0.004, 0.0, blank, 6)
+		# A guide ring under the joint (the tip gets the tip-top).
+		var ring := MeshInstance3D.new()
+		var rt := TorusMesh.new()
+		var gr := 0.013 - 0.0016 * float(i)
+		rt.inner_radius = gr * 0.7
+		rt.outer_radius = gr
+		rt.rings = 8
+		rt.ring_segments = 3
+		ring.mesh = rt
+		ring.material_override = metal
+		ring.basis = Basis(Vector3.RIGHT, PI * 0.5)
+		ring.position = Vector3(0, -rb - gr - 0.004 if i < ROD_SECTIONS - 1 else 0.0, -each + 0.01)
+		pivot.add_child(ring)
+		if i < ROD_SECTIONS - 1:
+			_part(pivot, Vector3(0.002, gr + 0.004, 0.004), Vector3(0, -rb - (gr + 0.004) * 0.5, -each + 0.01), metal)   # its foot
+		rod_parts.append([pivot, each])
+		parent = pivot
 		at = -each
 
 
@@ -1217,7 +1383,33 @@ func _show_trophy(entry: Dictionary) -> void:
 	trophy.visible = true
 
 
+func _sea():
+	var sea = w.island.get("sea")
+	return sea if sea != null and sea is Object and sea.has_method("ripple") else null
+
+
+## Rings spreading on the water (the sea's own, drawn by its shader; the reservoir is a sheet of the same sea).
+func _ripple(at: Vector3, strength: float) -> void:
+	var sea = _sea()
+	if sea != null:
+		sea.ripple(Vector3(at.x, _water_y(at), at.z), strength)
+
+
+## Spray thrown up: a fish breaking the surface (the strike, a thrashing run).
+func _spray(at: Vector3, size: float) -> void:
+	_ripple(at, 0.6 + 0.6 * size)
+	if w.vfx == null or w.vfx.get("steam") == null:
+		return
+	var y := _water_y(at)
+	for i in int(4 + 6 * size):
+		var a := rng.randf() * TAU
+		var r := rng.randf() * 0.3
+		w.vfx.steam.puff(Vector3(at.x + cos(a) * r, y + 0.1 + rng.randf() * 0.3 * size, at.z + sin(a) * r), 0.35 + 0.25 * size,
+			Vector2(cos(a), sin(a)) * (0.8 + rng.randf()) * size, Color(0.62, 0.66, 0.68), 0.35, 0.1 + 0.14 * size, 2.2 + 1.5 * size, 1.2)
+
+
 func _splash(at: Vector3, size: float) -> void:
+	_ripple(at, 0.35 + 0.7 * size)
 	if w.vfx == null or w.vfx.get("steam") == null:
 		return
 	var y := _water_y(at)
@@ -1247,7 +1439,10 @@ func _rumble(weak: float, strong: float, time: float) -> void:
 func help_line() -> String:
 	var k := Game.prompt_key
 	match state:
-		"ready": return "%s hold to cast   %s look to aim   %s pack up   %s phone" % [k.call("fish_reel"), k.call("look_left"), k.call("fish_quit"), k.call("phone")]
+		"ready":
+			if boat != null:
+				return "%s hold to cast   %s aim   %s back to the helm" % [k.call("fish_reel"), k.call("move_left"), k.call("fish_quit")]
+			return "%s hold to cast   %s look to aim   %s pack up   %s phone" % [k.call("fish_reel"), k.call("look_left"), k.call("fish_quit"), k.call("phone")]
 		"charge": return "%s let go to cast" % k.call("fish_reel")
 		"wait": return "wait for the float to go under   %s reel in   %s pack up" % [k.call("fish_reel"), k.call("fish_quit")]
 		"bite": return "%s strike!" % k.call("fish_reel")
@@ -1255,6 +1450,115 @@ func help_line() -> String:
 			k.call("fish_reel"), k.call("move_left"), k.call("fish_quit")]
 		"card": return "%s carry on" % k.call("fish_reel")
 	return ""
+
+
+# --- from a boat ------------------------------------------------------------------------------
+
+## Where he stands aboard: on the deck a metre in from the stern, riding the hull's pitch and roll (boats.gd KINDS'
+## `deck` is the deck's height over the waterline in the hull's frame, bow +Z).
+func _stern() -> Vector3:
+	var k: Dictionary = Boats.KINDS.get(boat.kind, {})
+	var deck := float(k.get("deck", 0.9))
+	var shell: Node3D = boat.shell
+	return shell.global_transform * Vector3(0.0, deck, -float(boat.length) * 0.5 + 1.1)
+
+
+func _boat_aim_dir() -> Vector3:
+	var back: Vector3 = -boat.global_transform.basis.z
+	back = Vector3(back.x, 0.0, back.z).normalized()
+	return back.rotated(Vector3.UP, boat_aim)
+
+
+## Deep water: well clear of every shore (the sea's shore map saturates at 32 m) and out past the old city's coast.
+func _deep(p: Vector3) -> bool:
+	var sea = _sea()
+	if sea != null and sea.has_method("shore_dist") and float(sea.shore_dist(Vector2(p.x, p.z))) < 30.0:
+		return false
+	return Vector2(p.x - 70.0, p.z - 70.0).length() > 330.0 or habitat(p) == "open"
+
+
+# --- fish buyers -------------------------------------------------------------------------------
+
+const BUY_COUNTER := 0.8      # noodle counters pay this share of a fish's value (the kiosk pays it all)
+const BUY_NELL := 1.0         # Nell pays what the fish is worth
+
+## The noodle counters (stalls.gd `counters`, the ward's stall, the night market's bar: group "fish_buyer") and Nell's
+## ice table also buy fish. Their use control eats (or buys a skewer) as before; with fish in the cooler it opens a small
+## buyer's list instead (fishing_ui.gd `open_buyer`) with that first. Junk is not bought here.
+func _find_buyers() -> void:
+	var seen := {}
+	if w.island != null and w.island.get("stalls") != null:
+		for c in w.island.stalls.counters:
+			if is_instance_valid(c):
+				_wrap_buyer(c, "NOODLE COUNTER", BUY_COUNTER, "EAT HERE  (%d CR)" % Game.FOOD_COST, seen)
+	for c in get_tree().get_nodes_in_group("fish_buyer"):
+		var m: Dictionary = c.get_meta("fish_buyer", {})
+		_wrap_buyer(c, str(m.get("name", "NOODLE COUNTER")), float(m.get("rate", BUY_COUNTER)), str(m.get("own", "EAT HERE")), seen)
+
+
+func _wrap_buyer(body: Node, title: String, rate: float, own_label: String, seen: Dictionary) -> void:
+	if seen.has(body) or not body.has_meta("action"):
+		return
+	seen[body] = true
+	var old_prompt: Callable = body.get_meta("prompt")
+	var old_action: Callable = body.get_meta("action")
+	var gesture := str(body.get_meta("gesture", ""))
+	var gtime := float(body.get_meta("gesture_time", 0.0))
+	body.remove_meta("gesture")
+	var own := func() -> void:
+		old_action.call()
+		if gesture != "" and player != null:
+			player.perform(gesture, Callable(), false, Vector4.ZERO, 0.0, gtime)
+	body.set_meta("fish_buyer", {"name": title, "rate": rate, "own": own_label})
+	body.set_meta("prompt", func() -> String:
+		var p := str(old_prompt.call())
+		return p + "  /  sell fish" if sellable() > 0 and not p.contains("Stand up") else p)
+	body.set_meta("action", func() -> void:
+		if sellable() > 0 and ui != null and not str(old_prompt.call()).contains("Stand up"):
+			ui.open_buyer(title, rate, own_label, own)
+		else:
+			own.call())
+	buyers.append(body)
+
+
+## Fish (not junk) in the cooler.
+func sellable() -> int:
+	var n := 0
+	for f: Dictionary in st()["cooler"]:
+		if not Data.is_junk(str(f["id"])):
+			n += 1
+	return n
+
+
+func price_at(f: Dictionary, rate: float) -> int:
+	return 0 if Data.is_junk(str(f["id"])) else maxi(1, roundi(float(f["value"]) * rate))
+
+
+## Sells every fish (junk stays in the cooler) at `rate`. Returns the credits.
+func sell_fish(rate: float) -> int:
+	var cooler := st()["cooler"] as Array
+	var sum := 0
+	var n := 0
+	for i in range(cooler.size() - 1, -1, -1):
+		if Data.is_junk(str(cooler[i]["id"])):
+			continue
+		sum += price_at(cooler[i], rate)
+		cooler.remove_at(i)
+		n += 1
+	if n > 0:
+		_paid(sum, n)
+	return sum
+
+
+## Sells cooler slot `i` at `rate` (0 for junk: left where it is).
+func sell_at(i: int, rate: float) -> int:
+	var cooler := st()["cooler"] as Array
+	if i < 0 or i >= cooler.size() or Data.is_junk(str(cooler[i]["id"])):
+		return 0
+	var v := price_at(cooler[i], rate)
+	cooler.remove_at(i)
+	_paid(v, 1)
+	return v
 
 
 # --- test hooks -------------------------------------------------------------------------------
@@ -1268,6 +1572,17 @@ func _test_hook() -> void:
 		st()["equip"] = 1
 	if OS.get_environment("LOWLIGHT_SHOT") != "" and OS.get_environment("LOWLIGHT_TIP") == "":
 		Game.tips_on = false   # pictures of the mode without a tip card over them
+	if mode.begins_with("boat"):
+		_boat_hook.call_deferred(mode.trim_prefix("boat"))
+		return
+	if mode == "buyer":
+		# In front of the night market's noodle bar with a cooler of fish (pictures of the buyer's list).
+		fill_journal()
+		for b in buyers:
+			if str((b as Node).get_meta("fish_buyer", {}).get("name", "")) == "NELL'S FISH STALL":
+				(b as Node).get_meta("action").call()
+				return
+		return
 	if mode == "kiosk" or mode == "menu":
 		if not tackle.placed.is_empty():
 			var k: Node3D = tackle.placed[0]
@@ -1289,14 +1604,47 @@ func _test_hook() -> void:
 	_hook_step.call_deferred(mode)
 
 
-func _hook_step(mode: String) -> void:
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	if not _can_now():
-		print("FISH HOOK: cannot fish from ", player.global_position)
+## LOWLIGHT_FISH=boat[<step>]: aboard a marina boat (LOWLIGHT_FISH_BOAT, default zephran) moved out to open water
+## LOWLIGHT_FISH_OUT metres (default 90) off the marina's head, then at the stern with the rod; <step> as below
+## ("", "wait", "fight", "card", ...).
+func _boat_hook(mode: String) -> void:
+	var m = w.get("marina")
+	if m == null or m.crafts.is_empty():
+		print("FISH HOOK: no marina")
 		return
-	start()
+	var kind := OS.get_environment("LOWLIGHT_FISH_BOAT")
+	var craft = m.crafts[0]
+	for c in m.crafts:
+		if c.kind == (kind if kind != "" else "zephran"):
+			craft = c
+			break
+	player.global_position = craft.global_position
+	player.enter_vehicle(craft)
+	var out := float(OS.get_environment("LOWLIGHT_FISH_OUT")) if OS.get_environment("LOWLIGHT_FISH_OUT") != "" else 90.0
+	var p: Vector3 = m.fw(Vector3(0, 0, Marina.HEAD[1] + out))
+	var d: Vector3 = m.F.basis.z
+	craft.global_transform = Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.z)), Vector3(p.x, w.island.SEA_Y, p.z))   # bow to shore
+	craft.place(craft.global_position)
+	for i in 20:
+		await get_tree().physics_frame
+	boat_can = _boat_can_now()
+	if not boat_can:
+		print("FISH HOOK: cannot fish from the boat at ", craft.global_position, " exit ", craft.can_exit())
+		return
+	start(craft)
+	print("FISH HOOK: boat ", craft.kind, " stern ", origin, " deep ", _deep(origin + aim * 15.0))
+	_hook_step(mode if mode != "" else "ready", true)
+
+
+func _hook_step(mode: String, started := false) -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not started:
+		if not _can_now():
+			print("FISH HOOK: cannot fish from ", player.global_position)
+			return
+		start()
 	if mode == "1" or mode == "ready":
 		return
 	if mode == "charge":

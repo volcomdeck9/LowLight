@@ -96,6 +96,7 @@ var _aground := 0.0
 var _berth := Transform3D()   # where the boat was moored (taken on the first tick); it rides there on its lines
 var _berth_set := false
 var _moor_phase := 0.0
+var hold := false             # fishing.gd: he is at the stern with a rod, so the helm's controls and camera are not ours
 
 
 func setup(w, boats_node, k: String, index: int) -> void:
@@ -248,7 +249,7 @@ func _physics_process(delta: float) -> void:
 	var throttle := 0.0
 	var steer := 0.0
 	var slide := false
-	if driver != null:
+	if driver != null and not hold:
 		throttle = Input.get_axis("drive_brake", "drive_gas")
 		steer = Input.get_axis("move_right", "move_left")
 		slide = Input.is_action_pressed("jump")
@@ -316,7 +317,7 @@ func _physics_process(delta: float) -> void:
 	_moored(delta, pace)
 	_check_aground(delta)
 	_ride(delta, yaw)
-	if driver != null:
+	if driver != null and not hold:
 		_look(delta)
 		if in_cockpit:
 			cockpit_cam.rotation = Vector3(look.y * SEAT_PITCH / LOOK_PITCH, PI + look.x * SEAT_YAW / LOOK_YAW, 0.0)

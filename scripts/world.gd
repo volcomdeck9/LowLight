@@ -442,6 +442,8 @@ func _build_props() -> void:
 	stall.set_meta("action", func() -> void: Game.buy_food())
 	stall.set_meta("gesture", "eat")
 	stall.set_meta("gesture_time", 4.0)   # a few mouthfuls
+	stall.set_meta("fish_buyer", {"name": "NOODLE STALL", "rate": 0.8, "own": "EAT NOODLES  (%d CR)" % Game.FOOD_COST})
+	stall.add_to_group("fish_buyer")   # fishing.gd: it buys fish too
 	add_light(Vector3(kerb - 1.5, 1.8, 10.0), pink, 0.9)
 
 	# Drop boxes for deliveries: (street index, block index, side of street).

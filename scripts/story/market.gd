@@ -634,12 +634,15 @@ func _noodle_bar() -> void:
 	for k in 7:
 		_stool(Vector3(-29.15 + float(k) * 0.82, FL, 10.42), k)
 	# The counter you eat at: solid, with a tall reach above it so a look from a stool or standing finds it.
-	_use(Vector3((cu0 + cu1) / 2.0, FL + 0.95, 11.15), Vector3(cu1 - cu0, 0.9, 0.7),
+	var bar := _use(Vector3((cu0 + cu1) / 2.0, FL + 0.95, 11.15), Vector3(cu1 - cu0, 0.9, 0.7),
 		func() -> String: return "E: Eat at the counter (%d cr)" % Game.FOOD_COST,
 		func() -> void:
 			Game.buy_food()
 			if w.player != null and w.player.has_method("perform"):
 				w.player.perform("eat", Callable(), false, Vector4.ZERO, 0.0, 4.0), "food")
+	# The kitchen buys fish off the counter (fishing.gd wraps the use: with fish in the cooler it opens a buyer's list).
+	bar.set_meta("fish_buyer", {"name": "NOODLE BAR", "rate": 0.85, "own": "EAT AT THE COUNTER  (%d CR)" % Game.FOOD_COST})
+	bar.add_to_group("fish_buyer")
 	# Menu boards hung over the counter, facing the stools.
 	for k in 4:
 		var u := -29.25 + float(k) * 1.42
@@ -1047,8 +1050,11 @@ func _fish_stall() -> void:
 	_use(Vector3(bu, 2.1, vf), Vector3(0.7, 0.55, 0.12), func() -> String: return "E: Read the price board",
 		func() -> void: Game.message.emit("Chalk: SILVER RUNNER, BANK EEL, the little grey ones by the bucket. A skewer off the grill, %d cr." % FISH_COST))
 	# Buying: the ice table.
-	_use(Vector3((tu0 + tu1) / 2.0, YARD, (tv0 + tv1) / 2.0), Vector3(tu1 - tu0, 1.2, tv1 - tv0 + 0.1),
+	var ice := _use(Vector3((tu0 + tu1) / 2.0, YARD, (tv0 + tv1) / 2.0), Vector3(tu1 - tu0, 1.2, tv1 - tv0 + 0.1),
 		func() -> String: return "E: Buy a grilled fish skewer (%d cr)" % FISH_COST, _buy_fish, "food", false)
+	# Nell buys your catch at what it is worth (fishing.gd `_wrap_buyer`).
+	ice.set_meta("fish_buyer", {"name": "NELL'S FISH STALL", "rate": 1.0, "own": "A GRILLED SKEWER  (%d CR)" % FISH_COST})
+	ice.add_to_group("fish_buyer")
 	_gift_crate(u1 - 0.24, 20.95)
 
 

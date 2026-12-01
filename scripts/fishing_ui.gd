@@ -48,6 +48,7 @@ var tab := 0
 var row := 0
 var top := 0
 var note := ""
+var buyer := {}                # a fish buyer's list (noodle counter, Nell's stall): title, rate, own (label), act
 var card := {}
 var card_t := 0.0              # 0 away .. 1 in
 var card_up := false
@@ -116,9 +117,21 @@ func hide_card() -> void:
 
 # --- the kiosk menu ----------------------------------------------------------------------------
 
+## A fish buyer's list: its own thing first (eat here, buy a skewer), then SELL THE FISH and each fish at `rate` of its
+## value. Junk is listed but not bought.
+func open_buyer(title: String, rate: float, own: String, act: Callable) -> void:
+	if menu:
+		return
+	open_menu()
+	buyer = {"title": title, "rate": rate, "own": own, "act": act}
+	row = 1
+	top = 0
+
+
 func open_menu() -> void:
 	if menu:
 		return
+	buyer = {}
 	menu = true
 	tab = 0 if int(fishing.st().get("rod", 0)) == 0 or (fishing.st()["cooler"] as Array).is_empty() else 2
 	row = 0
@@ -132,9 +145,15 @@ func close_menu() -> void:
 	menu = false
 	Game.paused = false
 	fishing._snd("ui_close")
+	var then: Callable = buyer.get("then", Callable())
+	buyer = {}
+	if then.is_valid():
+		then.call()
 
 
 func _rows() -> int:
+	if not buyer.is_empty():
+		return 2 + (fishing.st()["cooler"] as Array).size()
 	match tab:
 		0: return 3
 		1: return Data.BAIT_ORDER.size() + 1
@@ -157,7 +176,7 @@ func menu_input(event: InputEvent) -> void:
 		row = (row + 1) % n
 		note = ""
 		fishing._snd("ui_move")
-	elif key == KEY_A or key == KEY_LEFT or key == KEY_D or key == KEY_RIGHT:
+	elif (key == KEY_A or key == KEY_LEFT or key == KEY_D or key == KEY_RIGHT) and buyer.is_empty():
 		tab = (tab + (TABS.size() - 1 if key == KEY_A or key == KEY_LEFT else 1)) % TABS.size()
 		row = 0
 		top = 0
@@ -165,8 +184,10 @@ func menu_input(event: InputEvent) -> void:
 		fishing._snd("ui_switch")
 	elif key == KEY_E or key == KEY_ENTER or key == KEY_KP_ENTER:
 		_choose()
+	if not menu:
+		return
 	row = clampi(row, 0, _rows() - 1)
-	if tab == 2:
+	if tab == 2 or not buyer.is_empty():
 		top = clampi(top, row - SELL_ROWS + 1, row)
 		top = clampi(top, 0, maxi(0, _rows() - SELL_ROWS))
 	queue_redraw()
@@ -174,6 +195,23 @@ func menu_input(event: InputEvent) -> void:
 
 func _choose() -> void:
 	var before := Game.credits
+	if not buyer.is_empty():
+		var rate := float(buyer["rate"])
+		if row == 0:
+			buyer["then"] = buyer["act"]   # eat (or buy the skewer) once the list is closed and time runs again
+			close_menu()
+			return
+		elif row == 1:
+			var got: int = fishing.sell_fish(rate)
+			note = "SOLD THE FISH. +%d CR" % got if got > 0 else "NO FISH TO SELL"
+		else:
+			var f: Dictionary = (fishing.st()["cooler"] as Array)[row - 2]
+			if Data.is_junk(str(f["id"])):
+				note = "NOT BOUGHT HERE. THE KIOSKS TAKE SCRAP"
+			else:
+				note = "SOLD. +%d CR" % fishing.sell_at(row - 2, rate)
+		fishing._snd("ui_select" if Game.credits != before else "ui_back")
+		return
 	match tab:
 		0:
 			note = fishing.buy_rod(row + 1)
@@ -328,7 +366,10 @@ func _draw() -> void:
 	if card_t > 0.0 and not card.is_empty():
 		_draw_card(wide)
 	if menu:
-		_draw_menu(wide)
+		if buyer.is_empty():
+			_draw_menu(wide)
+		else:
+			_draw_buyer(wide)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -610,3 +651,54 @@ func _draw_menu(wide: float) -> void:
 		_t(MONO, Vector2(p.x, r.end.y - 24), "[D-PAD] SELECT   [LEFT / RIGHT] TAB   [A] %s   [B] LEAVE" % verb, 11, CYAN2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	else:
 		_t(MONO, Vector2(p.x, r.end.y - 24), "[W/S] SELECT   [A/D] TAB   [E] %s   [ESC] LEAVE" % verb, 11, CYAN2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+func _draw_buyer(wide: float) -> void:
+	var f = fishing
+	var rate := float(buyer["rate"])
+	draw_rect(Rect2(0, 0, wide, 960), Color(BG, 0.55))
+	var r := Rect2(wide * 0.5 - 390, 190, 780, 570)
+	draw_rect(Rect2(r.position + Vector2(10, 12), r.size), Color(0, 0, 0, 0.5))
+	_module(r, 26.0, Color(PANEL, 0.97), LINE2, 2.0)
+	var p := r.position
+	_fish(p + Vector2(54, 44), 54.0, "sprat", AMBER)
+	_t(HEAD, p + Vector2(92, 54), str(buyer["title"]), 30, FG)
+	_t(MONO, p + Vector2(94, 74), "BUYS FISH AT %d%% OF VALUE  //  NO SCRAP" % roundi(rate * 100.0), 10, CYAN2)
+	_t(HEAD, p + Vector2(0, 52), "%d CR" % Game.credits, 24, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 30)
+	draw_line(p + Vector2(2, 92), p + Vector2(r.size.x - 2, 92), LINE2)
+	var cooler: Array = f.st()["cooler"]
+	var list := p + Vector2(30, 112)
+	var lw := r.size.x - 60.0
+	var n := 2 + cooler.size()
+	var lot := 0
+	for fish: Dictionary in cooler:
+		lot += f.price_at(fish, rate)
+	for k in mini(SELL_ROWS, n):
+		var i := top + k
+		var rr := Rect2(list + Vector2(0, 48.0 * k), Vector2(lw, 42))
+		var chosen := i == row
+		_module(rr, 9.0, CYAN_BG if chosen else Color(1, 1, 1, 0.025), CYAN if chosen else LINE, 2.0 if chosen else 1.0)
+		if i == 0:
+			_t(HEAD, rr.position + Vector2(22, 28), str(buyer["own"]), 19, FG if chosen else Color(FG, 0.8))
+			continue
+		if i == 1:
+			_t(HEAD, rr.position + Vector2(22, 28), "SELL THE FISH", 19, FG if chosen else Color(FG, 0.8))
+			_t(HEAD, rr.position + Vector2(0, 28), "+%d CR" % lot, 19, AMBER if lot > 0 else MUTE, HORIZONTAL_ALIGNMENT_RIGHT, lw - 20)
+			continue
+		var fish: Dictionary = cooler[i - 2]
+		var id := str(fish["id"])
+		var s := Data.by_id(id)
+		var junk := Data.is_junk(id)
+		_fish(rr.position + Vector2(44, 21), 48.0, id, MUTE if junk else RARE_INK[int(s["rar"])])
+		_t(HEAD, rr.position + Vector2(84, 27), str(s["name"]), 17, FG if chosen else Color(FG, 0.8))
+		_t(MONO, rr.position + Vector2(360, 26), "SCRAP" if junk else "%.1f CM   %.2f KG" % [float(fish["cm"]), float(fish["kg"])], 11, MUTE)
+		_t(HEAD, rr.position + Vector2(0, 27), "--" if junk else "+%d CR" % f.price_at(fish, rate), 17, MUTE if junk else AMBER, HORIZONTAL_ALIGNMENT_RIGHT, lw - 20)
+	if n > SELL_ROWS:
+		_t(MONO, list + Vector2(0, 48.0 * SELL_ROWS + 14), "%d - %d OF %d" % [top + 1, mini(top + SELL_ROWS, n), n], 10, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, lw)
+	if note != "":
+		_t(MONO, Vector2(p.x, r.end.y - 62), note, 13, MAGENTA if note.begins_with("NO") else AMBER, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	draw_line(Vector2(p.x + 20, r.end.y - 50), Vector2(r.end.x - 2, r.end.y - 50), LINE)
+	if Game.using_pad:
+		_t(MONO, Vector2(p.x, r.end.y - 24), "[D-PAD] SELECT   [A] CHOOSE   [B] LEAVE", 11, CYAN2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	else:
+		_t(MONO, Vector2(p.x, r.end.y - 24), "[W/S] SELECT   [E] CHOOSE   [ESC] LEAVE", 11, CYAN2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)

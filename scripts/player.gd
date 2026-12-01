@@ -151,9 +151,11 @@ func _physics_process(delta: float) -> void:
 	var jump_now := jump_pressed
 	jump_pressed = false
 	if vehicle != null:
-		# Ride along so position-based things (delivery hints) follow the car.
-		global_position = vehicle.global_position
-		rotation.y = vehicle.rotation.y + PI
+		# Ride along so position-based things (delivery hints) follow the car. Fishing from a boat's stern, fishing.gd
+		# places him.
+		if not fishing:
+			global_position = vehicle.global_position
+			rotation.y = vehicle.rotation.y + PI
 		return
 	_smoke_tick(delta)
 	_free_tick(delta)

@@ -234,6 +234,13 @@ const TIPS := [
 	{"id": "fish_journal", "tag": "FISHING", "title": "The cooler and the journal",
 		"body": "The phone's FISH app lists every species and what you carry. Sell at a kiosk, or eat one.",
 		"rows": [[["phone"], "phone: FISH"]], "done": ["phone"]},
+	{"id": "fish_boat", "tag": "FISHING", "title": "Fishing from a boat",
+		"body": "Stopped in open water with a rod, step to the stern and cast. Far from shore, deep-water fish bite.",
+		"rows": [[["interact"], "step to the stern"], [["move_left", "move_right"], "aim astern"], [["fish_quit"], "back to the helm"]],
+		"done": ["interact"]},
+	{"id": "fish_sell", "tag": "FISHING", "title": "Selling the catch",
+		"body": "Noodle counters buy fish for their pots; Nell pays what a fish is worth. Scrap goes to the kiosks.",
+		"rows": [[["interact"], "eat, or sell fish"]], "done": ["interact"]},
 	{"id": "talk", "tag": "PEOPLE", "title": "People",
 		"body": "The people with names remember you. Use them to open the talk ring.",
 		"rows": [[["interact"], "talk ring"]], "done": ["interact"]},
@@ -332,6 +339,8 @@ func _wanted() -> Array:
 		if fishing != null and fishing.can and player.focus == null:
 			want.append("fish_cast")
 		if player.focus != null:
+			if fishing != null and player.focus.has_meta("fish_buyer") and fishing.sellable() > 0:
+				want.append("fish_sell")
 			want.append(str(player.focus.get_meta("tip", "use")))
 		if Game.hunger < 30.0:
 			want.append("hungry")
@@ -372,6 +381,8 @@ func _wanted() -> Array:
 			if car.jet.mode == "jet" and Game.deck_grips():
 				want.append("deck_grips")
 	elif car.get("boat") == true:
+		if fishing != null and fishing.boat_can:
+			want.append("fish_boat")
 		if car.kmh() > 40:
 			want.append("boat_slide")
 		want.append("boat")
