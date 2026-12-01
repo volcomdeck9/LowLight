@@ -965,7 +965,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     door and shutter prompt walk you in and out; unowned shutters stay shut (red lamp) and offer the listing. Workbench:
     patches aircraft hulls for a fee. Phone GARAGE: where each one is (`where_label`), D-pad right / D: PARK HOME
     (`send_home`). Tips `garage`, `garage_park`. No random numbers from shared RNGs; the layout dump only gains its
-    meshes. Hooks: LOWLIGHT_GARAGE=<home id> (+ LOWLIGHT_GARAGE_VIEW=out|open|in), LOWLIGHT_GARAGE_STATS=1,
+    meshes. Hooks: LOWLIGHT_GARAGE=<home id> (+ LOWLIGHT_GARAGE_VIEW=out|open|enter|in), LOWLIGHT_GARAGE_STATS=1,
     LOWLIGHT_GARAGE_TEST=park, then =check on the same XDG_DATA_HOME (drives in, saves, reloads, drives out: GARAGE
     TEST: OK), =old (a save without the key), =slots (three in a level, the fourth to Harbour Tower, the fifth refused,
     a sixth driven at the full door stays out), =tower (drive into Harbour Tower's garage, SUMMON from inside), =pad,
