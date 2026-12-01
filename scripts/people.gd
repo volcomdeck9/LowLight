@@ -16,6 +16,12 @@ const STAND := preload("res://models/anims/stand.res")
 const CATWALK := 3          # WALKS index only women use
 const FACE_CHOICE := 5      # a face is picked from at most this many nearest the outfit's skin tone...
 const FACE_SLACK := 0.12    # ...and only from those this close to the nearest (_tone_gap)
+## Each face's skin band, sorted by eye from the pack's face textures (0 light, 1 medium, 2 dark; unlisted = 0).
+const FACE_BAND := {
+	"f_14": 2, "f_15": 2, "f_9": 2, "f_8": 2, "f_20": 2, "m_20": 2, "m_3": 2,
+	"f_19": 1, "f_11": 1, "f_12": 1, "f_3": 1, "f_3_2": 1, "f_4": 1, "f_21": 1, "f_18": 1, "f_16": 1, "f_7": 1,
+	"m_13": 1, "m_15": 1, "m_4": 1, "m_14": 1, "m_16": 1, "m_6": 1, "m_19": 1, "m_2": 1, "m_17": 1, "m_21": 1,
+}
 const TINT_RANGE := 0.3     # how far a face may be tinted toward the outfit's skin, per channel
 ## Hips height (above the lowest bone) of the Mixamo character the walk clips were made on
 ## (models/character.fbx); clips are scaled by each body's own over this.
@@ -53,25 +59,62 @@ func _init(w) -> void:
 ## One person: {model: Node3D (feet at its origin, unscaled), walks: [Animation], stand: Animation,
 ## sex, body, outfit, head, face}. `sex` "" picks either.
 func person(rng: RandomNumberGenerator, sex := "") -> Dictionary:
-	var bodies: Array = []
-	for id in cat["bodies"]:
-		if sex == "" or cat["bodies"][id]["sex"] == sex:
-			bodies.append(id)
-	bodies.sort()
-	var body_id: String = bodies[rng.randi() % bodies.size()]
+	# Outfit first, across every body of the sex, weighted (uniforms are rare), so no one body's few outfits
+	# crowd the street (1 Dec 2026, the user: "so many ladies in blue jumpsuits").
+	var picks: Array = []   # [body id, outfit, weight]
+	var total := 0.0
+	var ids: Array = cat["bodies"].keys()
+	ids.sort()
+	for id in ids:
+		var bd: Dictionary = cat["bodies"][id]
+		if sex != "" and bd["sex"] != sex:
+			continue
+		for o in bd["outfits"]:
+			var wgt := _outfit_weight(str(o))
+			picks.append([id, str(o), wgt])
+			total += wgt
+	var roll := rng.randf() * total
+	var pick: Array = picks[picks.size() - 1]
+	for c in picks:
+		roll -= float(c[2])
+		if roll <= 0.0:
+			pick = c
+			break
+	var body_id: String = pick[0]
+	var outfit: String = pick[1]
 	var b: Dictionary = cat["bodies"][body_id]
-	var outfits: Array = b["outfits"]
-	var outfit: String = outfits[rng.randi() % outfits.size()]
 	var heads: Array = cat["heads"][b["sex"]]
 	var head_path: String = heads[rng.randi() % heads.size()]
 	var tone: Color = cat["outfits"][outfit]["tone"]
-	var faces: Array = (cat["faces"][b["sex"]] as Array).duplicate()
-	faces.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return _tone_gap(x["tone"], tone) < _tone_gap(y["tone"], tone))
-	var near := 1   # faces as close as the best (within FACE_SLACK), at most FACE_CHOICE
-	while near < mini(FACE_CHOICE, faces.size()) and _tone_gap(faces[near]["tone"], tone) <= _tone_gap(faces[0]["tone"], tone) + FACE_SLACK:
-		near += 1
-	var face: Dictionary = faces[rng.randi() % near]
+	# Faces from the same skin band as the body (FACE_BAND, by eye: the measured face tones take in hair and
+	# background, so a dark face could land on a pale body). Then tinted the rest of the way as before.
+	var band := _skin_band(tone)
+	var faces: Array = []
+	for f in cat["faces"][b["sex"]]:
+		if int(FACE_BAND.get(str(f["path"]).get_file().get_basename(), 0)) == band:
+			faces.append(f)
+	if faces.is_empty():
+		faces = (cat["faces"][b["sex"]] as Array).duplicate()
+		faces.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return _tone_gap(x["tone"], tone) < _tone_gap(y["tone"], tone))
+		faces = faces.slice(0, FACE_CHOICE)
+	var face: Dictionary = faces[rng.randi() % faces.size()]
 	return _assemble(body_id, outfit, head_path, face, false)
+
+
+## Uniform outfits (scrubs, the flight suit, the guard) are kept rare on the street.
+static func _outfit_weight(outfit: String) -> float:
+	if outfit.contains("scrubs") or outfit.contains("flight") or outfit.contains("guard"):
+		return 0.2
+	return 1.0
+
+
+## 0 light, 1 medium, 2 dark, from the body's skin colour (catalogue outfit tone; red channel separates them cleanly).
+static func _skin_band(tone: Color) -> int:
+	if tone.r < 0.35:
+		return 2
+	if tone.r < 0.63:
+		return 1
+	return 0
 
 
 ## One particular person (the cast, cast.gd `look`): {body, outfit, head (head file id, e.g. "f_head3"), face (face file
