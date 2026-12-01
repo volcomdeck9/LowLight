@@ -11,6 +11,7 @@ extends Node3D
 ##   chunk (up to the shader's MAX_LIGHTS), so the island can hold any number.
 ##   The vehicle being driven is re-lit from the same pool as it moves.
 
+const Sea := preload("res://scripts/sea.gd")
 const Tex := preload("res://scripts/textures.gd")
 const Facades := preload("res://scripts/facades.gd")
 const Stalls := preload("res://scripts/stalls.gd")
@@ -31,6 +32,7 @@ const SEA_Y := -0.45
 var w                        # the world
 var rng := RandomNumberGenerator.new()
 var centre := Vector3.ZERO   # middle of the island
+var sea: Node3D               # the water (sea.gd): height_at, normal_at, shore_dist, ripple
 var land := {}               # Vector2i -> true
 var zone := {}               # Vector2i -> "ward", "core", "mid" or "dock"
 var defs := {}               # material key -> {"tex", "emission", "tint"}
@@ -415,23 +417,13 @@ func _commit() -> void:
 # --- sea and coast ----------------------------------------------------------------
 
 func _sea() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(2600.0, 2600.0)
-	plane.subdivide_width = 129
-	plane.subdivide_depth = 129
-	var m := ShaderMaterial.new()
-	m.shader = w.SHADER
-	m.set_shader_parameter("albedo_tex", Tex.water(rng))
-	m.set_shader_parameter("uv_scale", Vector2(2600.0 / 8.0, 2600.0 / 8.0))
-	m.set_shader_parameter("uv_scroll", Vector2(0.012, 0.02))
-	m.set_shader_parameter("affine", 0.0)
-	m.set_shader_parameter("ambient", Vector3(0.5, 0.45, 0.62))
-	m.set_shader_parameter("fog_color", w.FOG)
-	var mi := MeshInstance3D.new()
-	mi.mesh = plane
-	mi.material_override = m
-	mi.position = centre + Vector3(0, SEA_Y, 0)
-	add_child(mi)
+	# The water itself is sea.gd (its own mesh, shader and baked maps). The old scrolling texture is still painted
+	# and dropped: its random numbers are shared with the city.
+	Tex.water(rng)
+	sea = Sea.new()
+	sea.name = "Sea"
+	add_child(sea)
+	sea.setup(w)
 	# The sea bed sits just under the surface, so the hover car can set down on the water.
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(3200.0, 1.0, 3200.0)
