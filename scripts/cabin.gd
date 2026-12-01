@@ -31,6 +31,17 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 	var sill: float = c["sill"]                    # where the glass starts
 	var front: float = c["front"]                  # windscreen base, z
 	var rear: float = c["rear"]                    # bulkhead behind the seats, z
+	# Keep the door cards, dash and bulkhead inside the body skin (1 Dec 2026: the dash's corners and the door
+	# cards poked out through the upper flank beside the windscreen's base on the narrowing contoured bodies):
+	# the width is the narrowest the body gets over the cabin, from knee height to just over the glass's base.
+	if car.has_method("_body_x"):
+		var dash_y := maxf(sill + 0.02, eye.y - 0.45)
+		for i in 9:
+			var z := lerpf(rear, front, float(i) / 8.0)
+			for y in [floor_y + 0.15, (floor_y + sill) / 2.0, sill, dash_y]:
+				hw = minf(hw, float(car._body_x(z, y)) - 0.035)
+		hw = maxf(hw, 0.4)
+		c["width"] = hw
 
 	var parts := {
 		"leather": [_tex_mat(w, "leather"), SurfaceTool.new()],

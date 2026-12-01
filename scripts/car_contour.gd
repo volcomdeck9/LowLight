@@ -141,7 +141,13 @@ static func ring(st: Array, top_ratio: float, wheels: Array, p: Dictionary, glas
 		var out := Vector2(d.y, -d.x).normalized()     # outward on the right half (up on the deck)
 		for i in range(1, n + 1):
 			var t := float(i) / float(n)
-			pts.append(a.lerp(b, t) + out * bow * sin(PI * t))
+			if r == RUNS.size() - 1:
+				# The crown (deck edge to centre line) rises straight up to one dome over the whole deck, flat at
+				# the centre: a bow that went back to zero there made a W across the bonnet (two humps over a
+				# sunken middle; 1 Dec 2026 cleanup).
+				pts.append(a.lerp(b, t) + Vector2(0.0, bow * (1.0 - (1.0 - t) * (1.0 - t))))
+			else:
+				pts.append(a.lerp(b, t) + out * bow * sin(PI * t))
 			vs.append(lerpf(Shape.RING_V[r], Shape.RING_V[r + 1], t))
 		# Creases: the key point doubled, so the faces either side keep their own normals.
 		if (r + 1 == 1 or (r + 1 == 3 and p["crease"]) or (r + 1 == 6 and p["deck_crease"])) and r + 1 < 7:

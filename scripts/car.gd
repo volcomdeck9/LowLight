@@ -130,6 +130,7 @@ var _contour_wheels: Array = []
 var _glass_front := 0.0
 var _glass_rear := 0.0
 var _tail_z := 0.0
+var _skin_faces := PackedVector3Array()   # the body skin's triangles, for `_surface_y` (parts laid flush on it)
 
 # Lamps (`_lamps`): the "lamp" and "tail" materials, where the beams start (body space), and what is lit now.
 var _lamp_mat: ShaderMaterial = null
@@ -297,11 +298,16 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	if spec.has("cabin"):
 		deck_hole = Cabin.deck_hole(canopy, spec["cabin"])
 	var axis_y := (float(mid[2]) + float(mid[4])) / 2.0
+	var skin_mesh: ArrayMesh
 	if contoured:
-		_add_array_mesh(Contour.skin(grid, uvs, axis_y, cuts, 0.4 * float(mid[1]), deck_hole), skin)
+		skin_mesh = Contour.skin(grid, uvs, axis_y, cuts, 0.4 * float(mid[1]), deck_hole)
 	else:
-		_add_array_mesh(Shape.flat_skin(grid, uvs, true, axis_y, cuts, 0.4 * float(mid[1]), deck_hole), skin)
-	_cap(grid[0], Vector3(0, 0, 1), mats["trim"])
+		skin_mesh = Shape.flat_skin(grid, uvs, true, axis_y, cuts, 0.4 * float(mid[1]), deck_hole)
+	_add_array_mesh(skin_mesh, skin)
+	_skin_faces = skin_mesh.get_faces()
+	# The nose's end face in the body colour (1 Dec 2026: it was black trim, which read as a ragged bolted-on
+	# bumper on the contoured noses); the facet craft keep their dark nose.
+	_cap(grid[0], Vector3(0, 0, 1), mats["trim"] if facet else mats["paint"])
 	_cap(grid[grid.size() - 1], Vector3(0, 0, -1), tail_panel)
 
 	# Greenhouse: faceted glass, black frames, a body-colour roof where it runs flat.
@@ -320,7 +326,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	if spec.get("auto_trim", true):
 		var n1: Array = body[1]
 		var tail_y: float = float(tail_st[2]) + 0.7 * (float(tail_st[4]) - float(tail_st[2]))
-		w.box(Vector3(0.0, tail_y, float(tail_st[0]) - 0.015), Vector3(1.83 * tail_st[1], 0.035, 0.03), mats["tail"], false, shell)  # rear light bar
+		w.box(Vector3(0.0, tail_y, float(tail_st[0]) - 0.004), Vector3(1.83 * tail_st[1], 0.035, 0.012), mats["tail"], false, shell)  # rear light bar, flush on the tail
 		var glow_len: float = _length * 0.5
 		var glow_z: float = _nose_z - _length / 2.0
 		if not wheels.is_empty():
@@ -328,8 +334,11 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			glow_z = (float(wheels[0][0]) + float(wheels[wheels.size() - 1][0])) / 2.0
 			if wells:   # stop short of the wheel openings
 				glow_len -= 2.0 * (float(wheels[0][2]) + 0.25)
+		if not facet and not flyer:
+			_nose_lamps(grid[0], body, mats)
 		for s in [-1.0, 1.0]:
-			w.box(Vector3(0.52 * n1[1] * s, float(n1[4]) + 0.037, float(n1[0]) - 0.02), Vector3(0.6 * n1[1], 0.02, 0.05), mats["lamp"], false, shell)  # front light strips
+			if facet or flyer:
+				w.box(Vector3(0.52 * n1[1] * s, float(n1[4]) + 0.037, float(n1[0]) - 0.02), Vector3(0.6 * n1[1], 0.02, 0.05), mats["lamp"], false, shell)  # front light strips
 			w.box(Vector3(0.9 * mid[1] * s, float(mid[2]) - 0.03, glow_z), Vector3(0.04, 0.02, glow_len), mats["glow"], false, shell)                  # underglow
 	if spec.get("mirrors", true):
 		var c1: Array = canopy[1]
@@ -337,8 +346,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			_mirror(Vector3(float(c1[1]) - 0.02, float(c1[2]) + 0.04, float(c1[0]) - 0.1),
 				Vector3(float(c1[1]) + 0.17, float(c1[2]) + 0.16, float(c1[0]) - 0.14), s, 1.0, glass, w, mats)
 	if spec.get("sport", false):
-		var n1: Array = body[1]
-		w.box(Vector3(0.0, float(n1[2]) + 0.03, _nose_z - 0.12), Vector3(1.88 * n1[1], 0.03, 0.34), mats["trim"], false, shell)  # front splitter
+		# (The black front splitter slab that stood out under the nose was taken off 1 Dec 2026.)
 		for s in [-1.0, 1.0]:
 			w.box(Vector3(0.25 * s, float(tail_st[2]) + 0.12, float(tail_st[0]) - 0.02), Vector3(0.16, 0.08, 0.05), mats["alloy"], false, shell)  # exhausts
 		for i in 5:
@@ -646,6 +654,87 @@ func _cap(ring: PackedVector3Array, facing: Vector3, material: ShaderMaterial) -
 
 
 ## Extrudes a side profile (z, y points) across a width centred on x = centre.
+## The body skin's top at (x, z): a ray straight down onto its triangles (-INF where it misses).
+func _surface_y(x: float, z: float) -> float:
+	var best := -INF
+	var from := Vector3(x, 10.0, z)
+	for i in range(0, _skin_faces.size(), 3):
+		var a := _skin_faces[i]
+		var b := _skin_faces[i + 1]
+		var c := _skin_faces[i + 2]
+		if minf(a.z, minf(b.z, c.z)) > z or maxf(a.z, maxf(b.z, c.z)) < z or minf(a.x, minf(b.x, c.x)) > x or maxf(a.x, maxf(b.x, c.x)) < x:
+			continue
+		var hit = Geometry3D.ray_intersects_triangle(from, Vector3.DOWN, a, b, c)
+		if hit != null:
+			best = maxf(best, (hit as Vector3).y)
+	return best
+
+
+## The nose ring's half width at height y (its widest crossing).
+func _ring_half(ring: PackedVector3Array, y: float) -> float:
+	var best := 0.0
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		if (a.y - y) * (b.y - y) <= 0.0 and not is_equal_approx(a.y, b.y):
+			best = maxf(best, absf(lerpf(a.x, b.x, (y - a.y) / (b.y - a.y))))
+	return best
+
+
+## Headlamps that sit on the skin (1 Dec 2026; they were boxes floating over the bonnet). A nose with a face at
+## least FACE_LAMPS tall gets two lamp strips let into that face, just proud of it; a low wedge nose gets two slit
+## lamps laid on the bonnet's own curve, a few millimetres over it. A recipe's "nose_lamps": 2 doubles each
+## strip into a twin-lamp cluster; "nose_lamp_y" sets their height as a share of the face (default 0.66).
+const FACE_LAMPS := 0.16
+func _nose_lamps(ring: PackedVector3Array, body: Array, mats: Dictionary) -> void:
+	var lo := INF
+	var hi := -INF
+	for v in ring:
+		lo = minf(lo, v.y)
+		hi = maxf(hi, v.y)
+	var face := hi - lo
+	var twin: bool = int(spec.get("nose_lamps", 1)) == 2
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if face >= FACE_LAMPS:
+		var y := lo + float(spec.get("nose_lamp_y", 0.66)) * face   # share of the face's height
+		var half := _ring_half(ring, y) - 0.06
+		var tall := clampf(0.2 * face, 0.035, 0.075)
+		var z := _nose_z + 0.004
+		for s in [-1.0, 1.0]:
+			var spans := [[0.42, 0.92]] if not twin else [[0.38, 0.62], [0.68, 0.92]]
+			for sp in spans:
+				var x0: float = half * float(sp[0]) * s
+				var x1: float = half * float(sp[1]) * s
+				_slab(st, Vector3(minf(x0, x1), y - tall / 2.0, z - 0.006), Vector3(maxf(x0, x1), y + tall / 2.0, z))
+		_add_mesh(st, mats["lamp"])
+		return
+	var n1: Array = body[1]
+	var zc := float(n1[0]) - 0.02
+	var w: float = float(n1[1])
+	for s in [-1.0, 1.0]:
+		var xs := []
+		for k in 5:
+			xs.append(s * w * lerpf(0.22, 0.82, float(k) / 4.0))
+		for k in 4:
+			var quad := []
+			for c in [[xs[k], zc + 0.025], [xs[k + 1], zc + 0.025], [xs[k + 1], zc - 0.025], [xs[k], zc - 0.025]]:
+				var y := _surface_y(c[0], c[1])
+				if y == -INF:
+					y = float(n1[4])
+				quad.append(Vector3(c[0], y + 0.006, c[1]))
+			Cabin._quad(st, quad[0], quad[1], quad[2], quad[3])
+	_add_mesh(st, mats["lamp"])
+
+
+## A box between two corners into a SurfaceTool (its six faces, double-sided not needed: closed).
+func _slab(st: SurfaceTool, a: Vector3, b: Vector3) -> void:
+	var p := [Vector3(a.x, a.y, a.z), Vector3(b.x, a.y, a.z), Vector3(b.x, b.y, a.z), Vector3(a.x, b.y, a.z),
+		Vector3(a.x, a.y, b.z), Vector3(b.x, a.y, b.z), Vector3(b.x, b.y, b.z), Vector3(a.x, b.y, b.z)]
+	for f in [[4, 5, 6, 7], [1, 0, 3, 2], [0, 4, 7, 3], [5, 1, 2, 6], [7, 6, 2, 3], [0, 1, 5, 4]]:
+		Cabin._quad(st, p[f[0]], p[f[1]], p[f[2]], p[f[3]])
+
+
 ## The body's half width at (z, y): its wedge section at z, read at height y.
 func _body_x(z: float, y: float) -> float:
 	if not _contour.is_empty():

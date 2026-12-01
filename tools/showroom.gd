@@ -2,7 +2,7 @@ extends SceneTree
 ## Vehicle showroom: builds vehicles from vehicles.gd on their own (no city, a few seconds) and saves pictures.
 ##   OUT=/tmp/cars.png CARS=all VIEW=3q xvfb-run -a godot --path . --rendering-driver opengl3 -s tools/showroom.gd
 ## CARS: "all", or indices / names separated by commas ("0,10", "VESPER GT,HALCYON").
-## VIEW: 3q (front three-quarter, default), rear (rear three-quarter), side, front, top, wheel (close on the
+## VIEW: 3q (front three-quarter, default), rear (rear three-quarter), side, front, top, nose (close on the nose), wheel (close on the
 ## front wheel). Several views: "3q,rear". One tile per vehicle and view, laid out in a contact sheet.
 ## TILE="480,300" sets a tile's size. STATS=1 prints each vehicle's triangle count and build time.
 ## A stand-in world gives car.gd the mat()/box()/face_uv() it needs and lights the vehicle with three
@@ -153,7 +153,11 @@ func _show(index: int, view: String) -> void:
 		"front": dir = Vector3(0.0, 0.2, 1.0)
 		"top": dir = Vector3(0.3, 2.2, 0.5)
 		"wheel": dir = Vector3(1.0, 0.25, 0.55)
+		"nose": dir = Vector3(0.75, 0.45, 1.0)
 	var look := centre
+	if view == "nose":   # close on the nose: bonnet, lamps and bumper
+		look = Vector3(0.0, aabb.position.y + aabb.size.y * 0.3, aabb.end.z - 0.4)
+		reach = 3.0
 	if view == "wheel":
 		var wheels: Array = recipe.get("wheels", [])
 		if not wheels.is_empty():
