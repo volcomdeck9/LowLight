@@ -11,6 +11,9 @@ extends RefCounted
 
 const Doors := preload("res://scripts/doors.gd")
 const Tex := preload("res://scripts/textures.gd")
+const Build := preload("res://scripts/housing/build.gd")
+const Shapes := preload("res://scripts/housing/shapes.gd")
+const Fitout := preload("res://scripts/housing/fitout.gd")
 
 const CEILING := 3.4
 
@@ -18,6 +21,8 @@ var w
 var o := Vector3.ZERO
 var rng := RandomNumberGenerator.new()
 var m := {}
+var ghost := false     # while set, `_b` keeps a box's collision and use but hides its mesh (`_dress` draws it shaped)
+var pm := {}           # shaped pieces' materials by key (`_pmat`)
 
 
 func build(world) -> void:
@@ -33,6 +38,7 @@ func build(world) -> void:
 	_kitchen()
 	_doors()
 	_lobby()
+	_dress()
 
 
 func _noise(c: Color, amount := 0.03) -> ShaderMaterial:
@@ -65,7 +71,15 @@ func _materials() -> void:
 
 ## Shorthand for a box at a position relative to the room.
 func _b(at: Vector3, size: Vector3, material: ShaderMaterial, collide := false, cell := 1.0) -> Node3D:
-	return w.box(o + at, size, material, collide, w, cell)
+	var node: Node3D = w.box(o + at, size, material, collide, w, cell)
+	if ghost:
+		if node is MeshInstance3D:
+			node.visible = false
+		else:
+			for c in node.get_children():
+				if c is MeshInstance3D:
+					(c as MeshInstance3D).visible = false
+	return node
 
 
 ## An invisible wall.
@@ -127,6 +141,7 @@ func _balcony() -> void:
 		_b(Vector3(8.96, 1.12, z), Vector3(0.1, 0.04, 3.5), m["cyan"])
 
 	# Two loungers and a low table, facing the sea, and planters at the ends.
+	ghost = true
 	for z in [-5.6, -4.2]:
 		_b(Vector3(6.6, 0.2, z), Vector3(1.9, 0.14, 0.7), m["wood"], true)
 		_b(Vector3(5.8, 0.42, z), Vector3(0.5, 0.36, 0.7), m["sheet"])
@@ -136,10 +151,12 @@ func _balcony() -> void:
 		_b(Vector3(5.2, 0.95, z), Vector3(1.4, 0.8, 0.5), m["plant"])
 	_b(Vector3(6.5, 0.5, 5.2), Vector3(0.9, 0.06, 0.9), m["dark"], true)   # bistro table
 	_b(Vector3(6.5, 0.25, 5.2), Vector3(0.1, 0.5, 0.1), m["dark"])
+	ghost = false
 
 
 func _bedroom() -> void:
 	# North-west corner: a low platform bed under a glowing headboard.
+	ghost = true
 	var bed: Node3D = _b(Vector3(-4.4, 0.15, -4.5), Vector3(2.6, 0.3, 2.8), m["wood"], true)
 	_b(Vector3(-4.4, 0.42, -4.5), Vector3(2.2, 0.24, 2.4), m["sheet"])
 	_b(Vector3(-4.4, 0.56, -4.0), Vector3(2.24, 0.08, 1.5), m["duvet"])
@@ -162,6 +179,7 @@ func _bedroom() -> void:
 	_b(Vector3(-2.75, 0.25, -5.6), Vector3(0.5, 0.5, 0.5), m["wood"], true)
 	_b(Vector3(-2.75, 0.62, -5.6), Vector3(0.2, 0.24, 0.2), m["warm"])
 	_b(Vector3(-1.2, 1.1, -5.68), Vector3(1.8, 2.2, 0.6), m["cabinet"], true)
+	ghost = false
 
 
 func _desk() -> void:
@@ -169,12 +187,15 @@ func _desk() -> void:
 	var use_pc := func() -> void: w.computer_used.emit()
 	var pc_prompt := func() -> String: return "E: Use computer"
 	var green: Color = w.NEON[4]
+	ghost = true
 	var desk: Node3D = _b(Vector3(1.6, 0.75, -5.5), Vector3(2.4, 0.06, 0.9), m["wood"], true)
 	_b(Vector3(0.45, 0.36, -5.5), Vector3(0.06, 0.72, 0.85), m["dark"])
 	_b(Vector3(2.75, 0.36, -5.5), Vector3(0.06, 0.72, 0.85), m["dark"])
+	ghost = false
 	var screen: ShaderMaterial = w.mat(Tex.screen(rng, green), w.face_uv(1, 1))
 	var monitor: Node3D = _b(Vector3(1.6, 1.22, -5.86), Vector3(1.1, 0.56, 0.05), screen, true)
 	_b(Vector3(2.55, 1.15, -5.78), Vector3(0.5, 0.4, 0.05), w.mat(Tex.screen(rng, w.NEON[1]), w.face_uv(1, 1)))
+	ghost = true
 	_b(Vector3(1.6, 0.86, -5.84), Vector3(0.3, 0.16, 0.08), m["dark"])
 	_b(Vector3(1.6, 0.795, -5.4), Vector3(0.5, 0.03, 0.18), m["dark"])
 	_b(Vector3(0.75, 0.26, -5.6), Vector3(0.24, 0.5, 0.5), w.mat(Tex.panel(rng, Color(0.2, 0.2, 0.24), green), w.face_uv(1, 1)))
@@ -195,11 +216,13 @@ func _desk() -> void:
 	uplink.set_meta("prompt", w.job_prompt)
 	uplink.set_meta("action", w.take_job.bind(o + Vector3(3.3, 0.0, -3.2)))
 	uplink.set_meta("gesture", "interact")
+	ghost = false
 
 
 func _lounge() -> void:
 	# A deep sofa facing the glass, a low table, a rug.
 	_b(Vector3(1.0, 0.012, 1.0), Vector3(4.2, 0.024, 4.4), m["rug"])
+	ghost = true
 	_b(Vector3(0.0, 0.21, 1.0), Vector3(1.1, 0.42, 3.4), m["sofa"], true)
 	_b(Vector3(-0.5, 0.62, 1.0), Vector3(0.28, 0.6, 3.4), m["sofa"])
 	for z in [-0.82, 2.82]:
@@ -214,6 +237,7 @@ func _lounge() -> void:
 	w.add_light(o + Vector3(-0.6, 1.6, 3.0), Color(1.0, 0.82, 0.58), 0.5)
 	_b(Vector3(3.4, 0.22, 5.3), Vector3(0.5, 0.44, 0.5), m["stone"], true)
 	_b(Vector3(3.4, 1.0, 5.3), Vector3(0.8, 1.2, 0.8), m["plant"])
+	ghost = false
 	# Neon piece on the west wall.
 	var art: ShaderMaterial = w.mat(w.sign_tex[1], w.face_uv(2, 1), w.NEON[1], 1.0)
 	_b(Vector3(-5.97, 1.9, -1.9), Vector3(0.04, 1.4, 2.8), art)
@@ -222,6 +246,7 @@ func _lounge() -> void:
 
 func _kitchen() -> void:
 	# South wall: a run of counters with a lit splashback, a fridge, and a bar.
+	ghost = true
 	_b(Vector3(-1.6, 0.45, 5.62), Vector3(4.6, 0.9, 0.7), m["cabinet"], true)
 	_b(Vector3(-1.6, 0.925, 5.6), Vector3(4.7, 0.05, 0.78), m["stone"])
 	_b(Vector3(-1.6, 2.35, 5.78), Vector3(4.6, 0.7, 0.4), m["cabinet"])
@@ -231,6 +256,7 @@ func _kitchen() -> void:
 	_b(Vector3(-2.6, 1.08, 5.7), Vector3(0.24, 0.26, 0.2), m["dark"])           # coffee machine
 	var fridge: Node3D = _b(Vector3(-5.0, 1.0, 5.58), Vector3(0.95, 2.0, 0.78),
 		w.mat(Tex.panel(rng, Color(0.4, 0.42, 0.46), Color(0.2, 0.9, 1.0)), w.face_uv(1, 1)), true)
+	ghost = true
 	fridge.set_meta("tip", "food")
 	fridge.set_meta("prompt", func() -> String: return "E: Eat from the fridge (%d cr)" % Game.HOME_FOOD_COST)
 	fridge.set_meta("action", func() -> void: Game.eat_at_home())
@@ -242,6 +268,7 @@ func _kitchen() -> void:
 	for x in [-2.7, -1.8, -0.9]:
 		_b(Vector3(x, 0.66, 2.85), Vector3(0.36, 0.06, 0.36), m["dark"], true)
 		_b(Vector3(x, 0.33, 2.85), Vector3(0.07, 0.66, 0.07), m["steel"])
+	ghost = false
 
 
 func _doors() -> void:
@@ -279,3 +306,203 @@ func _lobby() -> void:
 	door.set_meta("prompt", func() -> String: return "E: Lift to your penthouse")
 	door.set_meta("action", func() -> void: w.teleport(w.home_arrival, -PI / 2.0))
 	w.lobby_pos = c + Vector3(0.0, 0.1, 10.6)
+
+
+# --- the shaped penthouse (interiors branch) ------------------------------------------
+# The boxes above keep their collision and their use (bed, computer, uplink, fridge); their meshes are hidden and
+# what shows is drawn here with the housing kit (shapes.gd, fitout.gd's kitchen, build.gd's bed): art-deco futurism
+# for the harbour penthouse. No random numbers, no new lights: the fittings hang where the ward lights already are.
+
+func _pmat(key: String) -> ShaderMaterial:
+	if pm.has(key):
+		return pm[key]
+	Build._ensure_tex()
+	var tex: Texture2D = Build._tex.get(key, Build._tex["dark"])
+	var mt: ShaderMaterial
+	if key.begins_with("glow"):
+		mt = w.mat(Build._tex["glow"], Vector2(3, 2), Build._glow_tint(key), 1.0)
+	elif key == "paper":
+		mt = w.mat(tex, Vector2(3, 2), Color(1.0, 0.85, 0.62), 0.45)
+	elif key == "screen" or key == "screen_amber":
+		mt = w.mat(tex, Vector2(3, 2), Color.WHITE, 1.0)
+	else:
+		mt = w.mat(tex, Vector2(3, 2))
+	pm[key] = mt
+	return mt
+
+
+func _dress() -> void:
+	var root := Node3D.new()
+	root.name = "penthouse_dress"
+	root.position = o
+	w.add_child(root)
+	var s := Shapes.new()
+	var room := {"x": -1.0, "z": 0.0, "w": 10.14, "d": 12.14, "y": 0.0, "h": CEILING}
+	var c := {"home": {"blocked": [], "spec": {"windows": [], "lights": []}, "id": "penthouse"}, "s": s, "style": "deco",
+		"id": "penthouse", "rooms": [room], "root": root}
+	# kitchen along the south wall (x -3.9 .. 0.7), sink at -2.0, hob at -0.4, wall units over
+	Fitout._kitchen(c, {"room": 0, "side": "s", "a": [-2.9, 1.7], "sink": -1.0, "hob": 0.6, "upper": true})
+	s.xf = Transform3D.IDENTITY
+	# bed, on a stepped plinth, with a sunburst over it
+	s.xf = Transform3D(Basis.IDENTITY, Vector3(-4.4, 0, -4.6))
+	Build.bed_geometry(s, 2.5, 2.7, "deco", "penthouse")
+	s.xf = Transform3D.IDENTITY
+	var north := Fitout._frame(c, 0, "n")
+	s.xf = north["xf"]
+	var bu := Fitout._u(north, -3.4)
+	s.cyl("bronze", Vector3(bu, 2.45, 0.0), Vector3(bu, 2.45, 0.03), 0.16, 0.16, 16, 1)
+	for k in 13:
+		var ang := PI * float(k) / 12.0
+		var ln := 0.62 if k % 2 == 0 else 0.44
+		s.xf = (north["xf"] as Transform3D) * Transform3D(Basis(Vector3(0, 0, 1), ang), Vector3(bu, 2.45, 0.0))
+		s.cbox("brass" if k % 2 == 0 else "bronze", Vector3(0.2 + ln * 0.5, 0, 0.012), Vector3(ln, 0.02, 0.02), 0.003)
+	s.xf = Transform3D.IDENTITY
+	# nightstand and its lamp
+	s.cbox("lacquer", Vector3(-2.75, 0.25, -5.6), Vector3(0.5, 0.5, 0.48), 0.012)
+	for k in 2:
+		s.cbox("brass", Vector3(-2.75, 0.15 + float(k) * 0.2, -5.355), Vector3(0.14, 0.012, 0.012), 0.0)
+	s.cyl("bronze", Vector3(-2.75, 0.5, -5.6), Vector3(-2.75, 0.72, -5.6), 0.05, 0.03, 10)
+	s.cyl("paper", Vector3(-2.75, 0.7, -5.6), Vector3(-2.75, 0.9, -5.6), 0.14, 0.1, 12)
+	# wardrobe: two doors, fluted, a stepped top
+	s.cbox("lacquer", Vector3(-1.2, 1.08, -5.7), Vector3(1.8, 2.16, 0.56), 0.012)
+	for e: float in [-1.0, 1.0]:
+		s.cbox("wood_dark", Vector3(-1.2 + e * 0.45, 1.08, -5.41), Vector3(0.86, 2.0, 0.02), 0.006)
+		for f in 5:
+			s.cyl("bronze", Vector3(-1.2 + e * 0.45 - 0.24 + float(f) * 0.12, 0.2, -5.4), Vector3(-1.2 + e * 0.45 - 0.24 + float(f) * 0.12, 1.96, -5.4), 0.008, 0.008, 4, 0)
+		s.cyl("brass", Vector3(-1.2 + e * 0.05, 0.9, -5.38), Vector3(-1.2 + e * 0.05, 1.3, -5.38), 0.011, 0.011, 6)
+	s.cbox("lacquer", Vector3(-1.2, 2.2, -5.72), Vector3(1.7, 0.08, 0.5), 0.01)
+	# desk: a slab on two pedestals, a tower, bezels round the two screens, a chair
+	s.cbox("wood_dark", Vector3(1.6, 0.75, -5.5), Vector3(2.4, 0.05, 0.86), 0.012)
+	s.cbox("brass", Vector3(1.6, 0.722, -5.07), Vector3(2.4, 0.012, 0.01), 0.0)
+	for e: float in [-1.0, 1.0]:
+		s.cbox("lacquer", Vector3(1.6 + e * 1.05, 0.36, -5.5), Vector3(0.12, 0.72, 0.8), 0.01)
+	s.cbox("lacquer", Vector3(0.75, 0.26, -5.6), Vector3(0.24, 0.5, 0.5), 0.012)
+	s.cbox("glow_green", Vector3(0.75, 0.42, -5.348), Vector3(0.012, 0.12, 0.004), 0.0)
+	s.frame("dark", Vector3(1.6, 1.22, -5.84), 1.16, 0.62, 0.035, 0.07, 0.006)
+	s.frame("dark", Vector3(2.55, 1.15, -5.78), 0.56, 0.46, 0.03, 0.07, 0.006)
+	s.cbox("dark", Vector3(1.6, 1.22, -5.9), Vector3(1.1, 0.56, 0.04), 0.01)
+	s.cyl("steel", Vector3(1.6, 0.78, -5.84), Vector3(1.6, 0.95, -5.86), 0.03, 0.025, 8)
+	s.cbox("steel", Vector3(1.6, 0.785, -5.82), Vector3(0.28, 0.012, 0.18), 0.004)
+	s.cbox("dark", Vector3(1.6, 0.795, -5.4), Vector3(0.5, 0.025, 0.17), 0.006)
+	_chair(s, Vector3(1.6, 0, -4.55))
+	# courier uplink: a kiosk with a hooded amber screen
+	s.cbox("steel", Vector3(3.3, 0.05, -3.2), Vector3(0.62, 0.1, 0.62), 0.01)
+	s.cbox("lacquer", Vector3(3.3, 0.6, -3.2), Vector3(0.46, 1.0, 0.46), 0.02)
+	for k in 6:
+		s.cbox("dark", Vector3(3.3 - 0.235, 0.3 + float(k) * 0.05, -3.2), Vector3(0.004, 0.012, 0.3), 0.0)
+	s.xf = Transform3D(Basis(Vector3(0, 0, 1), 0.45), Vector3(3.3, 1.3, -3.2))
+	s.cbox("lacquer", Vector3.ZERO, Vector3(0.1, 0.5, 0.56), 0.012)
+	s.cbox("screen_amber", Vector3(-0.052, 0, 0), Vector3(0.006, 0.38, 0.46), 0.0)
+	s.xf = Transform3D.IDENTITY
+	s.cbox("glow_amber", Vector3(3.3, 1.58, -3.2), Vector3(0.48, 0.02, 0.48), 0.0)
+	# sofa facing the glass: base, three seat and back cushions, arms; a marble table on a bronze plinth
+	s.cbox("dark", Vector3(0.0, 0.07, 1.0), Vector3(1.04, 0.12, 3.3), 0.01)
+	s.cbox("fabric_teal", Vector3(0.0, 0.2, 1.0), Vector3(1.1, 0.2, 3.4), 0.05, true)
+	for k in 3:
+		var z := 1.0 - 1.04 + float(k) * 1.04
+		s.cbox("fabric_teal", Vector3(0.1, 0.38, z), Vector3(0.86, 0.16, 1.0), 0.06, true)
+		s.cbox("fabric_teal", Vector3(-0.38, 0.68, z), Vector3(0.26, 0.5, 1.0), 0.08, true)
+	for z: float in [-0.82, 2.82]:
+		s.cbox("fabric_teal", Vector3(0.0, 0.48, z), Vector3(1.1, 0.36, 0.22), 0.07, true)
+	s.cbox("fabric_wine", Vector3(0.05, 0.55, 0.2), Vector3(0.45, 0.3, 0.14), 0.07, true)
+	s.cbox("fabric_gold", Vector3(0.05, 0.55, 2.0), Vector3(0.45, 0.3, 0.14), 0.07, true)
+	for k in 3:
+		s.cbox("bronze", Vector3(1.9, 0.08 + float(k) * 0.08, 1.0), Vector3(0.6 - float(k) * 0.1, 0.08, 1.3 - float(k) * 0.12), 0.008)
+	s.cbox("marble", Vector3(1.9, 0.32, 1.0), Vector3(0.8, 0.04, 1.6), 0.01)
+	s.cbox("fabric_wine", Vector3(1.9, 0.355, 0.7), Vector3(0.3, 0.03, 0.22), 0.005)
+	s.cyl("smoked", Vector3(1.95, 0.34, 1.4), Vector3(1.95, 0.5, 1.4), 0.05, 0.04, 10)
+	# rug border
+	s.frame("bronze", Vector3(1.0, 0.028, 1.0), 4.2, 4.4, 0.08, 0.006, 0.0)
+	# floor lamp and a palm by the glass
+	s.cyl("dark", Vector3(-0.9, 0, 3.3), Vector3(-0.9, 0.03, 3.3), 0.18, 0.16, 14)
+	s.cyl("brass", Vector3(-0.9, 0.03, 3.3), Vector3(-0.9, 1.6, 3.3), 0.016, 0.016, 6)
+	s.cyl("paper", Vector3(-0.9, 1.6, 3.3), Vector3(-0.9, 1.9, 3.3), 0.22, 0.14, 14)
+	s.cyl("marble_dark", Vector3(3.4, 0, 5.3), Vector3(3.4, 0.44, 5.3), 0.2, 0.26, 12)
+	s.cyl("brass", Vector3(3.4, 0.42, 5.3), Vector3(3.4, 0.45, 5.3), 0.27, 0.27, 12)
+	s.blades("plant", Vector3(3.4, 0.44, 5.3), Vector3(0.45, 0.6, 0.45), 11)
+	s.clump("plant_dark", Vector3(3.4, 0.7, 5.3), Vector3(0.22, 0.2, 0.22))
+	# breakfast bar: lacquer with bronze reeds, a marble top, three stools
+	s.cbox("lacquer", Vector3(-1.8, 0.5, 3.6), Vector3(2.6, 1.0, 0.66), 0.012)
+	for k in 16:
+		s.cyl("bronze", Vector3(-3.05 + float(k) * 0.165, 0.08, 3.27), Vector3(-3.05 + float(k) * 0.165, 0.94, 3.27), 0.012, 0.012, 6, 0)
+	s.cbox("marble", Vector3(-1.8, 1.02, 3.6), Vector3(2.8, 0.05, 0.9), 0.01)
+	s.cbox("brass", Vector3(-1.8, 0.995, 3.15), Vector3(2.8, 0.01, 0.012), 0.0)
+	for x: float in [-2.7, -1.8, -0.9]:
+		s.cyl("fabric_ink", Vector3(x, 0.63, 2.85), Vector3(x, 0.69, 2.85), 0.18, 0.17, 14)
+		s.cyl("bronze", Vector3(x, 0.02, 2.85), Vector3(x, 0.63, 2.85), 0.025, 0.025, 8)
+		s.cyl("bronze", Vector3(x, 0.0, 2.85), Vector3(x, 0.03, 2.85), 0.2, 0.18, 14)
+		s.cyl("brass", Vector3(x, 0.26, 2.85), Vector3(x, 0.28, 2.85), 0.15, 0.15, 12, 0)
+	# pendants over the bar (no light of their own: the ceiling strip lights them)
+	for x: float in [-2.6, -1.0]:
+		s.cyl("rubber", Vector3(x, CEILING, 3.6), Vector3(x, 2.15, 3.6), 0.005, 0.005, 4, 0)
+		s.cyl("smoked", Vector3(x, 2.15, 3.6), Vector3(x, 1.95, 3.6), 0.05, 0.16, 14)
+		s.cyl("glow_warm", Vector3(x, 1.96, 3.6), Vector3(x, 1.94, 3.6), 0.1, 0.1, 10)
+	# fridge: a tall lacquer cabinet with brass pulls
+	s.cbox("lacquer", Vector3(-5.0, 1.0, 5.6), Vector3(0.95, 2.0, 0.76), 0.03)
+	for e: float in [-1.0, 1.0]:
+		s.cbox("lacquer", Vector3(-5.0 + e * 0.235, 1.02, 5.21), Vector3(0.46, 1.92, 0.03), 0.01)
+		s.cyl("brass", Vector3(-5.0 + e * 0.04, 0.8, 5.18), Vector3(-5.0 + e * 0.04, 1.4, 5.18), 0.012, 0.012, 6)
+	s.cbox("glow_cyan", Vector3(-5.27, 1.6, 5.19), Vector3(0.08, 0.04, 0.006), 0.0)
+	# west wall: a bronze frame round the neon piece, dado and pilasters, a cornice all round
+	var west := Fitout._frame(c, 0, "w")
+	s.xf = west["xf"]
+	var au := Fitout._u(west, -1.9)
+	s.frame("bronze", Vector3(au, 1.9, 0.03), 2.94, 1.54, 0.06, 0.05, 0.006)
+	for side in ["n", "s", "w"]:
+		var fr := Fitout._frame(c, 0, side)
+		s.xf = fr["xf"]
+		var L := float(fr["len"])
+		for k in 3:
+			s.cbox("plaster_deco", Vector3(0, CEILING - 0.04 - float(k) * 0.05, 0.02 + float(k) * 0.025), Vector3(L, 0.05, 0.04 + float(k) * 0.05), 0.006)
+		s.cbox("brass", Vector3(0, CEILING - 0.17, 0.012), Vector3(L, 0.012, 0.024), 0.0)
+		for e: float in [-1.0, 1.0]:
+			var px := e * (L * 0.5 - 0.17)
+			s.cbox("plaster_deco", Vector3(px, CEILING * 0.5, 0.03), Vector3(0.28, CEILING - 0.3, 0.06), 0.008)
+			for k in 3:
+				s.cbox("bronze", Vector3(px, CEILING - 0.24 - float(k) * 0.05, 0.035 + float(k) * 0.01), Vector3(0.34 - float(k) * 0.03, 0.04, 0.07 + float(k) * 0.02), 0.004)
+			s.cbox("bronze", Vector3(px, 0.1, 0.04), Vector3(0.34, 0.2, 0.08), 0.006)
+	s.xf = Transform3D.IDENTITY
+	# drapes gathered at the glass wall's ends, on a track under the head beam
+	s.cbox("dark", Vector3(3.86, CEILING - 0.3, 0.0), Vector3(0.06, 0.05, 11.8), 0.0)
+	for zc: float in [-5.6, 5.6]:
+		for k in 4:
+			s.cbox("fabric_ink", Vector3(3.8 - float(k % 2) * 0.03, (CEILING - 0.3) * 0.5, zc + (float(k) - 1.5) * 0.09 * signf(-zc)), Vector3(0.05, CEILING - 0.34, 0.1), 0.02, true)
+	# coffers on the ceiling (the two light strips run in the middle of their bays)
+	for x: float in [-4.6, -2.2, -0.2, 2.4]:
+		s.cbox("plaster_deco", Vector3(x, CEILING - 0.07, 0.0), Vector3(0.2, 0.14, 11.8), 0.01)
+		s.cbox("brass", Vector3(x, CEILING - 0.142, 0.0), Vector3(0.03, 0.006, 11.7), 0.0)
+	for z: float in [-3.0, 0.0, 3.0]:
+		s.cbox("plaster_deco", Vector3(-1.0, CEILING - 0.07, z), Vector3(9.8, 0.14, 0.2), 0.01)
+	# balcony: slatted loungers, stone planters with leaves, a round bistro table
+	for z: float in [-5.6, -4.2]:
+		for k in 7:
+			s.cbox("wood", Vector3(6.6 - 0.84 + float(k) * 0.28, 0.24, z), Vector3(0.24, 0.035, 0.66), 0.006)
+		for ex: float in [-0.8, 0.8]:
+			s.cbox("steel", Vector3(6.6 + ex, 0.11, z), Vector3(0.05, 0.22, 0.62), 0.005)
+		s.xf = Transform3D(Basis(Vector3(0, 0, 1), -0.55), Vector3(5.75, 0.42, z))
+		s.cbox("wood", Vector3.ZERO, Vector3(0.6, 0.04, 0.66), 0.006)
+		s.cbox("fabric_sand", Vector3(0, 0.05, 0), Vector3(0.56, 0.06, 0.6), 0.025, true)
+		s.xf = Transform3D.IDENTITY
+	s.cbox("dark", Vector3(6.4, 0.18, -4.9), Vector3(0.4, 0.36, 0.4), 0.02)
+	for z: float in [-7.3, 7.3]:
+		s.cbox("concrete", Vector3(5.2, 0.3, z), Vector3(1.6, 0.6, 0.7), 0.02)
+		s.cbox("bronze", Vector3(5.2, 0.6, z), Vector3(1.62, 0.02, 0.72), 0.0)
+		for k in 3:
+			s.clump("plant" if k % 2 == 0 else "plant_dark", Vector3(4.7 + float(k) * 0.5, 0.85, z), Vector3(0.32, 0.3, 0.26), k)
+	s.cyl("dark", Vector3(6.5, 0.48, 5.2), Vector3(6.5, 0.52, 5.2), 0.45, 0.45, 18)
+	s.cyl("dark", Vector3(6.5, 0.0, 5.2), Vector3(6.5, 0.48, 5.2), 0.03, 0.03, 8)
+	s.cyl("dark", Vector3(6.5, 0.0, 5.2), Vector3(6.5, 0.02, 5.2), 0.25, 0.25, 12)
+	s.commit(root, _pmat)
+
+
+## A desk chair: a five-star base on castors, a gas column, a padded seat and back.
+func _chair(s: Shapes, at: Vector3) -> void:
+	for k in 5:
+		var ang := TAU * float(k) / 5.0
+		var tip := at + Vector3(cos(ang) * 0.3, 0.06, sin(ang) * 0.3)
+		s.cyl("dark", at + Vector3(0, 0.08, 0), tip, 0.02, 0.016, 6)
+		s.cyl("rubber", tip - Vector3(0, 0.06, 0), tip - Vector3(0, 0.02, 0), 0.03, 0.03, 8)
+	s.cyl("steel", at + Vector3(0, 0.08, 0), at + Vector3(0, 0.42, 0), 0.025, 0.025, 8)
+	s.cbox("fabric_ink", at + Vector3(0, 0.46, 0), Vector3(0.5, 0.08, 0.48), 0.035, true)
+	s.cbox("dark", at + Vector3(0, 0.62, 0.24), Vector3(0.06, 0.3, 0.04), 0.01)
+	s.cbox("fabric_ink", at + Vector3(0, 0.86, 0.26), Vector3(0.46, 0.5, 0.07), 0.035, true)

@@ -142,9 +142,8 @@ static func plans() -> Dictionary:
 		"mansion": [
 			{"k": "kitchen", "room": 0, "side": "s", "a": [2.5, 5.35], "sink": 3.2, "hob": 4.4, "upper": true, "bar": true},
 			{"k": "hearth", "room": 0, "side": "w", "at": -1.2, "w": 1.9},
+			{"k": "pool_rim", "room": 0},
 			{"k": "sunburst", "room": 0, "side": "n", "at": -3.4, "y": 2.65, "r": 0.85},
-			{"k": "column", "x": -2.0, "z": 0.6, "r": 0.24},
-			{"k": "column", "x": 0.6, "z": 0.6, "r": 0.24},
 			{"k": "shelves", "room": 0, "side": "w", "a": [1.6, 3.6], "y": [0.0, 2.6], "deep": 0.36, "rows": 6},
 		],
 	}
@@ -188,6 +187,7 @@ static func build(home: Dictionary, mat_for: Callable) -> void:
 			"deck": _deck(c, f)
 	s.xf = Transform3D.IDENTITY
 	s.uv_metres = 0.0
+	_platforms(c)
 	_fittings(c)
 	_windows(c)
 	_details(c)
@@ -838,7 +838,7 @@ static func _column(c: Dictionary, f: Dictionary) -> void:
 		for k in 12:
 			var ang := TAU * float(k) / 12.0
 			var p := Vector3(x + cos(ang) * r, 0, z + sin(ang) * r)
-			s.cyl("marble_dark", Vector3(p.x, y0 + 0.3, p.z), Vector3(p.x, y1 - 0.4, p.z), 0.014, 0.014, 4, 0)
+			s.cyl("bronze", Vector3(p.x, y0 + 0.3, p.z), Vector3(p.x, y1 - 0.4, p.z), 0.006, 0.006, 4, 0)
 		for k in 3:
 			var rr := r + 0.12 - float(k) * 0.04
 			s.cyl("bronze", Vector3(x, y0 + float(k) * 0.07, z), Vector3(x, y0 + float(k) * 0.07 + 0.07, z), rr, rr, 16, 1)
@@ -1230,9 +1230,10 @@ static func _fittings(c: Dictionary) -> void:
 			_:
 				if (n + _h(p.x, p.z)) % 2 == 0:
 					# a paper lantern
-					s.cyl("paper", at + Vector3(0, 0.12, 0), at - Vector3(0, 0.12, 0), 0.17, 0.17, 12)
+					var lr := 0.17 if float(room["h"]) > 2.4 else 0.11
+					s.cyl("paper", at + Vector3(0, lr * 0.7, 0), at - Vector3(0, lr * 0.7, 0), lr, lr, 12)
 					for k in 3:
-						s.cyl("dark", at + Vector3(0, -0.1 + float(k) * 0.1, 0), at + Vector3(0, -0.095 + float(k) * 0.1, 0), 0.175, 0.175, 12, 0)
+						s.cyl("dark", at + Vector3(0, -lr * 0.6 + float(k) * lr * 0.6, 0), at + Vector3(0, -lr * 0.6 + 0.005 + float(k) * lr * 0.6, 0), lr + 0.005, lr + 0.005, 12, 0)
 					s.cyl(glow, at - Vector3(0, 0.125, 0), at - Vector3(0, 0.13, 0), 0.08, 0.08, 10)
 				else:
 					# an enamel cone shade
@@ -1278,7 +1279,7 @@ static func _windows(c: Dictionary) -> void:
 		s.frame(case_key, Vector3(u, (y0 + y1) * 0.5, 0.012), ww + 0.16, y1 - y0 + 0.16, 0.08, 0.024, 0.006)
 		if deco:
 			s.frame("brass", Vector3(u, (y0 + y1) * 0.5, 0.026), ww + 0.08, y1 - y0 + 0.08, 0.012, 0.006, 0.0)
-		if style == "ruin" or style == "grow" or ww < 0.7 and style != "deco":
+		if style == "ruin" or style == "grow" or ww < 0.7 and style != "deco" or y0 > 1.6:
 			if style == "ruin":
 				# boards nailed over half of it
 				for k in 2:
@@ -1405,7 +1406,7 @@ static func _deco_room(c: Dictionary) -> void:
 					continue
 				s.cbox("plaster_deco", Vector3(px, h * 0.5, 0.03), Vector3(0.28, h - 0.3, 0.06), 0.008)
 				for f in 4:
-					s.cyl("marble_dark", Vector3(px - 0.09 + float(f) * 0.06, 0.35, 0.058), Vector3(px - 0.09 + float(f) * 0.06, h - 0.45, 0.058), 0.012, 0.012, 4, 0)
+					s.cyl("bronze", Vector3(px - 0.09 + float(f) * 0.06, 0.35, 0.058), Vector3(px - 0.09 + float(f) * 0.06, h - 0.45, 0.058), 0.012, 0.012, 4, 0)
 				for k in 3:
 					s.cbox("bronze", Vector3(px, h - 0.24 - float(k) * 0.05, 0.035 + float(k) * 0.01), Vector3(0.34 - float(k) * 0.03, 0.04, 0.07 + float(k) * 0.02), 0.004)
 				s.cbox("bronze", Vector3(px, 0.1, 0.04), Vector3(0.34, 0.2, 0.08), 0.006)
@@ -1466,3 +1467,61 @@ static func _wall_open(c: Dictionary, ri: int, side: String, along: float, half:
 		if touch and hi - lo > 0.8 and along + half > lo and along - half < hi:
 			return true
 	return false
+
+
+## Mezzanines: joists and an edge beam under the deck, and a post under each open corner, so a platform reads as
+## built rather than floating.
+static func _platforms(c: Dictionary) -> void:
+	var s: Shapes = c["s"]
+	s.xf = Transform3D.IDENTITY
+	var works: bool = c["style"] == "works"
+	var beam := "steel" if works else ("lacquer" if _deco(c) else "wood_dark")
+	for room in c["rooms"]:
+		if not room.get("platform", false):
+			continue
+		var y := float(room["y"]) - 0.16
+		var x0 := float(room["x"]) - float(room["w"]) * 0.5
+		var x1 := float(room["x"]) + float(room["w"]) * 0.5
+		var z0 := float(room["z"]) - float(room["d"]) * 0.5
+		var z1 := float(room["z"]) + float(room["d"]) * 0.5
+		var along_x := float(room["w"]) < float(room["d"])
+		var span := float(room["w"]) if along_x else float(room["d"])
+		var n := int(span / 0.6)
+		for k in range(1, n):
+			var t := float(k) / float(n)
+			if along_x:
+				s.cbox(beam, Vector3(lerpf(x0, x1, t), y - 0.11, float(room["z"])), Vector3(0.07, 0.22, float(room["d"]) - 0.1), 0.006)
+			else:
+				s.cbox(beam, Vector3(float(room["x"]), y - 0.11, lerpf(z0, z1, t)), Vector3(float(room["w"]) - 0.1, 0.22, 0.07), 0.006)
+		var rails := str(room.get("rails", ""))
+		for side in ["n", "s", "e", "w"]:
+			if not rails.contains(side):
+				continue
+			var p := Vector3(float(room["x"]), y - 0.15, z0 + 0.06 if side == "n" else z1 - 0.06) if side in ["n", "s"] else Vector3(x0 + 0.06 if side == "w" else x1 - 0.06, y - 0.15, float(room["z"]))
+			var sz := Vector3(float(room["w"]), 0.3, 0.12) if side in ["n", "s"] else Vector3(0.12, 0.3, float(room["d"]))
+			s.cbox(beam, p, sz, 0.01)
+			if works:
+				s.cbox("steel", p + Vector3(0, -0.15, 0), sz * Vector3(1, 0, 1) + Vector3(0, 0.02, 0) + (Vector3(0, 0, 0.08) if side in ["n", "s"] else Vector3(0.08, 0, 0)), 0.0)
+		# posts under the open corners (a corner by a wall of the main room needs none)
+		var floor_y := 0.0
+		for r in c["rooms"]:
+			if not r.get("platform", false) and float(r["x"]) - float(r["w"]) * 0.5 <= x0 + 0.01 and float(r["x"]) + float(r["w"]) * 0.5 >= x1 - 0.01:
+				floor_y = float(r["y"])
+		for cx in [x0 + 0.1, x1 - 0.1]:
+			for cz in [z0 + 0.1, z1 - 0.1]:
+				var wall := false
+				for r in c["rooms"]:
+					if r.get("platform", false):
+						continue
+					var rx0 := float(r["x"]) - float(r["w"]) * 0.5
+					var rx1 := float(r["x"]) + float(r["w"]) * 0.5
+					var rz0 := float(r["z"]) - float(r["d"]) * 0.5
+					var rz1 := float(r["z"]) + float(r["d"]) * 0.5
+					if absf(float(cx) - rx0) < 0.35 or absf(float(cx) - rx1) < 0.35 or absf(float(cz) - rz0) < 0.35 or absf(float(cz) - rz1) < 0.35:
+						wall = true
+				if wall:
+					continue
+				var p := Vector3(float(cx), 0, float(cz))
+				s.cbox(beam, Vector3(p.x, (floor_y + y) * 0.5, p.z), Vector3(0.14, y - floor_y, 0.14), 0.012)
+				c["home"]["blocked"].append({"x": p.x, "z": p.z, "w": 0.3, "d": 0.3, "y": floor_y, "h": y - floor_y, "fit": true})
+				_solid(c, Transform3D.IDENTITY, Vector3(p.x, (floor_y + y) * 0.5, p.z), Vector3(0.14, y - floor_y, 0.14))
