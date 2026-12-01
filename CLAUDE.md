@@ -19,7 +19,7 @@ Back (O) JET assist.
 Aircraft (HALCYON, PETREL, ARCLIGHT, HALBERD, SCYTHE) fly in two modes; R-stick click or F switches between them in the air.
 | | pad | keys |
 |---|---|---|
-| HOVER | L-stick steer, RT/LT thrust, A up, LB down, hold RB (or L3) drift, on the ground or in the air | W/S thrust, A/D turn, Space up, Shift down, hold Left Ctrl drift |
+| HOVER | L-stick steer, R-stick look (springs back; car.gd `_look`, also in road cars, chase and seat view), RT/LT thrust, A up, LB down, hold RB (or L3) drift, on the ground or in the air | W/S thrust, A/D turn, Space up, Shift down, hold Left Ctrl drift |
 | JET (the layout before the twin-stick trial; the user asked for it back on 30 Nov) | L-stick pitch (pull back = nose up) and roll, RT faster, LT slower and airbrake, LB/RB yaw, A or L3 boost, R-stick look | W/S pitch, A/D roll, Q/E yaw, Shift faster, Ctrl slower/airbrake, Space boost |
 | weapons (both modes, airborne) | B gun (hold), X missile, D-pad down flares, D-pad left/right next target | LMB or J gun, RMB or K missile, X flares, R next target |
 On foot with a gun (bought on the phone's ARMS app; outdoors only): D-pad left / Q draws and holsters, RT / LMB or J fires,

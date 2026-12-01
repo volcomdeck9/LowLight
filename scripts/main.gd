@@ -507,10 +507,10 @@ func _help_line(driving: bool, flying: bool) -> String:
 		if flying:
 			if player.vehicle.in_cockpit:
 				return "%s outside view" % k.call("camera")
-			return "L-stick steer   RT/LT thrust   %s up   %s down   RB drift   %s view   %s phone   %s get out (stopped on the ground)" % [
+			return "L-stick steer   R-stick look   RT/LT thrust   %s up   %s down   RB drift   %s view   %s phone   %s get out (stopped on the ground)" % [
 				k.call("hover_up"), k.call("hover_down"), k.call("camera"), k.call("phone"), k.call("interact")]
 		if driving:
-			return "L-stick steer   RT gas   LT brake   %s handbrake (drift)   %s view   %s phone   %s get out" % [
+			return "L-stick steer   R-stick look   RT gas   LT brake   %s handbrake (drift)   %s view   %s phone   %s get out" % [
 				k.call("jump"), k.call("camera"), k.call("phone"), k.call("interact")]
 		if world.foot.drawn:
 			return "L-stick move  R-stick look  %s  %s run  %s jump  %s use" % [
@@ -566,7 +566,7 @@ func _air_help(car) -> String:
 			return "L-stick pitch/roll  RT/LT speed  LB/RB yaw  A boost  %s  R-stick look, click hover  D-pad up phone" % arms
 		return "W/S pitch   A/D roll   Q/E yaw   Shift/Ctrl speed   %s boost   %s   %s hover   %s phone" % [k.call("fly_boost"), arms, k.call("fly_mode"), k.call("phone")]
 	if Game.using_pad:
-		return "L-stick steer  RT/LT thrust  A up  LB down  RB drift  %s  R-stick click jet  D-pad up phone" % arms
+		return "L-stick steer  R-stick look  RT/LT thrust  A up  LB down  RB drift  %s  R-stick click jet  D-pad up phone" % arms
 	return "W/S thrust   A/D turn   Space up   Shift down   Ctrl drift   %s   %s jet   %s phone" % [arms, k.call("fly_mode"), k.call("phone")]
 
 
