@@ -105,6 +105,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   and service drops to the buildings, vending machines (vending.gd `Vend.stamp`) filling the gaps between buildings along
   a lot's street faces (solid; a cold light by some), and an orange traffic mirror on some corners. No random numbers
   (hashes). `LOWLIGHT_STREETKIT=off` / `LOWLIGHT_STREETKIT_STATS=1` (about 356 poles, 286 spans, 175 drops, 342 machines).
+- `scripts/deco_kit.gd` - (1 Dec 2026; the user: "art-deco futurism for high society") crowns on downtown's towers, read
+  back from `island.towers` after everything else: on each stepped tower's top tier a bronze cornice, three pale-stone
+  setbacks with pilaster ribs, warm-lit slots between the ribs, stepped corner blocks and a stepped bronze needle with a
+  beacon; on each slab a cornice and a stepped parapet. Inside the top's footprint (the cornice is flush where a landing
+  pad hangs off that roof, `_lip`); not `_mark`ed, so upper.gd and combat.gd's tower grid do not know it (machines may
+  clip a crown). No random numbers. `LOWLIGHT_DECO=off` / `LOWLIGHT_DECO_STATS=1` (15 towers, 14 slabs).
 - `scripts/roads.gd` - raised and sloped roads from a route table (`all()`, then `Highways.routes()`
   appended): the expressway ring offshore at 14 m (since 30 Nov 2026 a 3+3 highway, 25 m: plan.gd
   HW_WIDTH / HW_LANES, `lane_w` 3.5, `median` 1.0; a rounded polygon, `RING_POINTS`, corner radii
