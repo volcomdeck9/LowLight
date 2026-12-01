@@ -20,8 +20,8 @@ the Harbour Tower penthouse, this file is the direction for new work.
 - Racing and drifting: a side activity that pays, not a career. Driving skill runs through everything else.
 - Losing property: raids damage or shut a business for some days and impound vehicles (pay to recover). Outright
   seizure only at extreme debt or heat.
-- Open: the city's or world's name (LOWLIGHT is a working title the user does not like), the opening hook, more
-  factions later, first or third person, day/night lighting.
+- Interactions: the user accepted the starting direction at the end of this file; it is designed in its own session.
+- Open: the city's or world's name (LOWLIGHT is a working title the user does not like), more factions later, first or third person, day/night lighting.
 
 ## 1. Fantasy and feelings
 Fantasy: you carve your own path from the slums to the upper echelons, on whichever side of the law you choose.
@@ -40,9 +40,9 @@ over the sea at night, your crew there to meet you.
 | Money | Scraping by | Income starting to snowball | Businesses run themselves |
 | People | First key contacts, met while getting the car | Crew, friends, partners forming | A tangle of loyalties, rivals and partners to manage |
 | Feeling | Desperate, then ambitious | Competent, rising | Untouchable but entangled |
-Hook: a life-changing break in the first hour turns certain destitution into relentless ambition. Options put to the
-user (30 Nov 2026), not yet chosen:
-- THE CATCH: fishing off the shore, you haul up a sealed case from a craft that went down in the night. A gang, a corp
+Hook: a life-changing break in the first hour turns certain destitution into relentless ambition. Chosen (user,
+30 Nov 2026): THE CATCH. The other options, kept for reference:
+- THE CATCH (chosen): fishing off the shore, you haul up a sealed case from a craft that went down in the night. A gang, a corp
   and the police all want it. Sell it, return it or use it: the first side you choose.
 - REPRINTED: you die in the first minutes (a raid on the shore shacks) and wake in a cheap clinic body, owing for it.
   Teaches the reprint and gives you a debt and a grudge.
