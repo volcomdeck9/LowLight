@@ -45,6 +45,7 @@ var materials_done := {}         # ShaderMaterial -> true
 var floors := {}                 # ShaderMaterial -> lowest y of the scenery drawn with it
 var grime_off := {}              # ShaderMaterial -> true once a moving or indoor mesh uses it
 var flat_cache := {}             # textures that get no normal map (see _flat_tex)
+var window_cache := {}           # building-face textures whose windows come and go (see _window_tex)
 var pending: Array = []          # meshes added since the last frame
 var picked: Array = []           # for the readout and tests: [[pos, col, share], ...]
 var shader: Shader
@@ -213,6 +214,9 @@ func _mesh(mi: MeshInstance3D) -> void:
 		return
 	materials_done[m] = true
 	var tex = m.get_shader_parameter("albedo_tex")
+	if _window_tex().get(tex, false):
+		m.set_shader_parameter("windows", 1.0)    # rooms' lights go on and off over time (ps1_body `window_on`)
+		m.set_shader_parameter("window_shift", float(OS.get_environment("LOWLIGHT_WINDOW_SHIFT")))
 	var emission = m.get_shader_parameter("emission")
 	if not (tex is Texture2D) or (emission != null and float(emission) > 0.5) or (tex is ImageTexture and w.sign_tex.has(tex)) or _flat_tex().has(tex):
 		return   # self-lit surfaces stay flat
@@ -240,6 +244,23 @@ func _flat_tex() -> Dictionary:
 				if str(key).begins_with(pre):
 					flat_cache[w.island.defs[key]["tex"]] = true
 	return flat_cache
+
+
+## The building faces whose lit windows come and go (every island facade but the screen wall; the ward's are the same
+## textures). `LOWLIGHT_WINDOWS=off` leaves them steady.
+func _window_tex() -> Dictionary:
+	if window_cache.is_empty() and w.island != null:
+		window_cache[null] = false
+		if OS.get_environment("LOWLIGHT_WINDOWS") == "off":
+			return window_cache
+		var screens = w.island.defs.get("screens", {}).get("tex")
+		for key in w.island.defs:
+			var t = w.island.defs[key]["tex"]
+			if str(key).begins_with("facade") and t != screens:
+				window_cache[t] = true
+		for t in w.wall_tex:
+			window_cache[t] = true
+	return window_cache
 
 
 func _ground(tex) -> bool:

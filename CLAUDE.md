@@ -976,6 +976,12 @@ holds and this adds to it.
   ground (`wet`): darker, puddles from world-space noise that are darker still and flat (no bump), highlights from the
   per-pixel lights in their own colour, and the mirrored-light streaks as before. Roofed ground (`dry_mask` red below
   `dry_below`, green from there to `dry_below2`) keeps SHELTER_DAMP (0.4) of the wetness and no puddles.
+- Window lights over time (1 Dec 2026, the user): ps1_body.gdshaderinc `window_on` turns each room (5 m of face, one
+  2.5 m storey, by world position) of a building face's lit windows on or off for 5-20 minutes at a time (WINDOW_MIN,
+  WINDOW_SPAN), WINDOW_OFF (0.3) of them dark at any moment, each switch eased over half a second; an off room's window
+  pixels are dark glass. Only on materials with `windows` = 1, which lighting.gd sets on every facade texture but the
+  screen wall (`_window_tex`). It can only darken windows the textures paint lit (the mean drops a little).
+  `LOWLIGHT_WINDOWS=off` keeps them steady; `LOWLIGHT_WINDOW_SHIFT=seconds` moves their clock (pictures).
 - `shaders/post.gdshader` - ... then the colour grade (`grade`, 1 = on): saturation compressed on dull surfaces
   (`grade_sat` 0.72; bright saturated light keeps its own), a toe that lifts the deep shadows (`grade_lift`) paid for
   by slightly lower mids (`grade_pull`) so the mean does not rise, a soft shoulder above 0.8, teal into the shadows and

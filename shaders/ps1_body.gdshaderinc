@@ -117,6 +117,14 @@ uniform float blink = 0.0;
 uniform float cycle = 0.0;
 uniform vec3 cycle_tint : source_color = vec3(1.0);
 uniform float pulse_seed = 0.0;
+// Building faces (lighting.gd sets it on the facade textures): each room (5 m of face, one 2.5 m storey) keeps its
+// lit windows on or off for minutes at a time, so the pattern of lights changes slowly as the night goes on.
+uniform float windows = 0.0;
+uniform float window_shift = 0.0;  // seconds added to the clock (LOWLIGHT_WINDOW_SHIFT, for pictures)
+const float WINDOW_MIN = 300.0;    // seconds a room keeps its state, at least
+const float WINDOW_SPAN = 900.0;   // ... and up to this much longer
+const float WINDOW_OFF = 0.3;      // share of lit rooms that are dark at any moment
+const float WINDOW_EASE = 0.5;     // seconds a switch takes (no pop)
 
 varying vec3 v_uvw;
 varying vec3 v_light;
@@ -140,6 +148,31 @@ float value_noise(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
 		mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+float hash13(vec3 p3) {
+	p3 = fract(p3 * 0.1031);
+	p3 += dot(p3, p3.zyx + 31.32);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+// 1 while this pixel's room has its lights on, 0 while off, easing between over WINDOW_EASE.
+float window_on(vec3 p, vec3 n, float time) {
+	if (abs(n.y) > 0.5) {
+		return 1.0;
+	}
+	bool side_x = abs(n.x) > abs(n.z);
+	float along = side_x ? p.z : p.x;
+	float plane = side_x ? p.x : p.z;
+	vec3 cell = vec3(floor(along / 5.0), floor(p.y / 2.5), round(plane * 2.0) * 2.0 + step(0.0, n.x + n.z));
+	float period = WINDOW_MIN + hash13(cell) * WINDOW_SPAN;
+	float t = time / period + hash13(cell + 17.3);
+	float seg = floor(t);
+	float into = fract(t) * period;
+	vec3 k = vec3(1.7, 3.1, 5.3);
+	float cur = step(WINDOW_OFF, hash13(cell + seg * k));
+	float prev = step(WINDOW_OFF, hash13(cell + (seg - 1.0) * k));
+	return mix(prev, cur, smoothstep(0.0, WINDOW_EASE, into));
 }
 
 // Brightness of self-lit pixels under `flicker` and `blink` (1 when both are off).
@@ -415,6 +448,12 @@ void fragment() {
 	// Where a distant texel is a blend of lit and unlit pixels, the lit share keeps its
 	// full glow (the texel's colour is already dimmed by the blend), so far towers show the
 	// true average of their windows.
+	// A room with its lights off: its window pixels are dark glass lit like the wall round them.
+	if (windows > 0.5 && self_lit > 0.001) {
+		float off = 1.0 - window_on(v_world, v_nrm, TIME + window_shift);
+		base = mix(base, base * vec3(0.1, 0.11, 0.13), off * min(self_lit * 2.0, 1.0));
+		self_lit *= 1.0 - off;
+	}
 	vec3 lighting = (v_light + lit_px + lamp_px) * (1.0 - self_lit) + vec3(glow * mix(1.0, 0.8, v_far) * neon_level(TIME)) * min(self_lit * 8.0, 1.0);
 	vec3 col = base * lighting + min(shine_px, vec3(0.6)) * (1.0 - self_lit);
 	if (amount > 0.0) {
