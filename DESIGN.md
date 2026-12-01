@@ -248,7 +248,7 @@ free.
 9. Traffic on city streets and the boulevard.
 
 ## Open questions
-- Final title.
+- Final title: decided, DUSKRUN; the city is Dusk (GAMEPLAY.md). The rename in code is not done yet.
 - Combat and crime: decided (GAMEPLAY.md): violence against people is in, gore allowed. Still open: whether
   civilians and street traffic can be hurt.
 - Story: decided (GAMEPLAY.md): a three-act spine plus an open sandbox.

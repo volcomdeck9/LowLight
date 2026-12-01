@@ -1,4 +1,4 @@
-# LOWLIGHT - gameplay blueprint (30 Nov 2026)
+# DUSKRUN (was LOWLIGHT) - gameplay blueprint (30 Nov 2026)
 
 Worked out with the user in a design exercise, working backwards from feeling to systems (MDA, nested loops, economy
 map). Status: agreed direction, not built. Where DESIGN.md or CLAUDE.md still describe a peaceful world or a start in
@@ -24,7 +24,10 @@ the Harbour Tower penthouse, this file is the direction for new work.
 - Losing property: raids damage or shut a business for some days and impound vehicles (pay to recover). Outright
   seizure only at extreme debt or heat.
 - People and interactions: designed with the user on 30 Nov 2026 (the last section of this file). Not built.
-- Open: the city's or world's name (LOWLIGHT is a working title the user does not like), more factions later, first or third person.
+- Title and city (user, 30 Nov 2026): the game is DUSKRUN (one word); the city is Dusk, and "the run" is what you do
+  there (racing rep can be your standing on the run). Replaces the working title LOWLIGHT. Renaming code, repo, window
+  title and title screen is a separate job, not done yet.
+- Open: more factions later, first or third person.
 
 ## 1. Fantasy and feelings
 Fantasy: you carve your own path from the slums to the upper echelons, on whichever side of the law you choose.
