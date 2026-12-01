@@ -1186,8 +1186,14 @@ autoload is not ready there). Runs over 2 minutes go in the background writing t
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames (`LOWLIGHT_FRAMES=n` to change that) and quits. `LOWLIGHT_RES="320,240"` sets the 3D
 view's size and `LOWLIGHT_TEX=64` brings back the old 64x64 textures (`LOWLIGHT_TEX=256` paints the repainted ones at 256) (and removes the street ironwork), for before/after pictures.
-Steam Deck build: an export preset with custom feature `deck` (main.gd `deck()`; `LOWLIGHT_DECK=1` tries it in the editor, run with
-`--resolution 1280x800`). Full screen at 1280x800, canvas 1536x960 (keep height), 3D view 1280x800, post grid 320x200, ps1.gdshader
+Steam Deck build: the committed export preset "Steam Deck" (export_presets.cfg: Linux x86_64, custom feature `deck`, pck
+embedded, writes `build/LOWLIGHT.x86_64`; `build/` is git-ignored but for its .gdignore). In the editor: Project > Export >
+Steam Deck > Export Project (needs the 4.5 export templates installed). Headless:
+`godot --headless --path . --export-release "Steam Deck"`. `addons/build_id` (an editor plugin, enabled in project.godot)
+puts the HEAD commit id into every export as res://BUILD_ID, so the HUD shows it; it reads loose refs and packed-refs.
+Test an export: run the file from a folder with no .git, `--headless --quit-after 300`, then a LOWLIGHT_SHOT under xvfb with
+`--resolution 1280x800` (the build id bottom-left must be HEAD's). `main.gd deck()`; `LOWLIGHT_DECK=1` tries it in the editor, run with
+`--resolution 1280x800`. Full screen at 1280x800, canvas 1536x960 (keep height), 3D view 1280x800, post grid 320x200, ps1.gdshader
 widens `snap_res` to match; the computer, housing board and cockpit stay 1280-wide (4:3) and centred. The PC build is unchanged.
 `tools/layout_dump.gd` lists every mesh in the world; run it before and after touching generation to prove nothing moved. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
 `LOWLIGHT_PAD=1` shows pad prompts and help line from the start,

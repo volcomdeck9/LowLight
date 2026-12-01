@@ -89,3 +89,7 @@ gr_lc5={
 textures/canvas_textures/default_texture_filter=0
 anti_aliasing/quality/msaa_3d=0
 textures/default_filters/anisotropic_filtering_level=2
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/build_id/plugin.cfg")
