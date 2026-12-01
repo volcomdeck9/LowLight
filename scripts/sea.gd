@@ -15,7 +15,7 @@ extends Node3D
 ##   the shader smears it along the sight line into the long reflections. Rebuilt each run (a fraction of a second).
 ## - `sheet(state)`: the same water for another level surface (the Heights' reservoir): no shore map, hardly a wave.
 ## - `ripple(pos, strength)`: up to eight live rings (a float landing, a splash); drawn only, not in `height_at`.
-## Own RNG seed (the chop noise); draws nothing from the world's. `LOWLIGHT_SEA_STATS=1` prints bake times.
+## Own noise seed (the ripples' gusts); draws nothing from the world's. `LOWLIGHT_SEA_STATS=1` prints bake times.
 
 const SHADER := preload("res://shaders/sea.gdshader")
 
@@ -39,7 +39,7 @@ const SHORE_N := 1024
 const LIGHT_N := 512
 const SNAP := 8.0
 const RIPPLES := 8
-const WINDOW_GLOW := Vector3(0.50, 0.40, 0.27)   # a 50 m building's lit windows as one light in the light map
+const WINDOW_GLOW := Vector3(0.62, 0.44, 0.24)   # a 50 m building's lit windows as one light in the light map
 const CACHE := "user://texcache/sea/"
 const STAMP_FILES := ["sea.gd", "island.gd", "world.gd", "heights.gd", "terrain.gd", "roads.gd",
 	"expansion/plan.gd", "expansion/highways.gd", "expansion/saltflats.gd", "expansion/flats_props.gd",
@@ -72,9 +72,7 @@ func setup(world: Node3D) -> void:
 	material.set_shader_parameter("sea_state", sea_state)
 	material.set_shader_parameter("ripples", _ripples)
 	if DisplayServer.get_name() != "headless":
-		var chop := _chop_textures()
-		material.set_shader_parameter("chop_tex", chop[0])
-		material.set_shader_parameter("noise_tex", chop[1])
+		material.set_shader_parameter("noise_tex", _noise_texture())
 	mesh_node = MeshInstance3D.new()
 	mesh_node.mesh = _grid_mesh()
 	mesh_node.material_override = material
@@ -231,22 +229,19 @@ func _grid_mesh() -> ArrayMesh:
 
 # --- textures --------------------------------------------------------------------------------
 
-## [normal map of wind chop, the noise it came from], both 512 px, tiling, mipmapped.
-func _chop_textures() -> Array:
+## A soft tiling noise, 512 px, mipmapped: gusts and bends the shader's ripples and breaks up the foam.
+func _noise_texture() -> ImageTexture:
 	var noise := FastNoiseLite.new()
 	noise.seed = SEED
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.022
+	noise.frequency = 0.014
 	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
-	noise.fractal_octaves = 4
-	noise.fractal_gain = 0.55
+	noise.fractal_octaves = 2
+	noise.fractal_gain = 0.45
 	var height := noise.get_seamless_image(512, 512, false, false, 0.25)
 	height.convert(Image.FORMAT_RGBA8)
-	var normal: Image = height.duplicate()
-	normal.bump_map_to_normal_map(6.0)
-	normal.generate_mipmaps()
 	height.generate_mipmaps()
-	return [ImageTexture.create_from_image(normal), ImageTexture.create_from_image(height)]
+	return ImageTexture.create_from_image(height)
 
 
 func _stamp() -> String:
@@ -384,7 +379,7 @@ func _bake_shore() -> void:
 		print("SEA: shore map %d coast cells of %d" % [mixed.size(), cn * cn])
 
 
-## Every light in the pool splatted into a 512 px map (4 m a texel); high lights count for much less.
+## Every light in the pool splatted into a 512 px map (4 m a texel); high lights count for less.
 func _bake_lights() -> void:
 	var px := PackedFloat32Array()
 	px.resize(LIGHT_N * LIGHT_N * 3)
@@ -410,8 +405,7 @@ func _bake_lights() -> void:
 		var p: Vector3 = pos[k]
 		if p.y < LEVEL:
 			continue
-		# Lamps up on a deck or a roof are mostly hidden from the water by what they stand on.
-		var c: Vector3 = col[k] / (1.0 + pow(maxf(p.y, 0.0) / 12.0, 2.0))
+		var c: Vector3 = col[k] / (1.0 + maxf(p.y, 0.0) / 25.0)
 		var u := (p.x - MAP_ORIGIN.x) * scale - 0.5
 		var v := (p.z - MAP_ORIGIN.y) * scale - 0.5
 		var i0 := floori(u)

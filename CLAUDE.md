@@ -79,9 +79,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   user://texcache/sea/ until one of `STAMP_FILES` changes) and the light map (512 px, every light in the island pool
   and the ward's list, plus one warm glow per building noted by groundfloor.gd, by height, standing in for its lit
   windows; rebuilt each run in milliseconds). The shader: fresnel between black water and the sky's
-  horizon, the light map smeared along the sight line into reflections (5 samples on LIGHTING LOW, 8 on HIGH, plus
-  sharp streaks from the six per-pixel lights on HIGH), two scrolling chop layers, rain rings within 38 m, foam within
-  about 3 m of land, and the city's smog (same maths and `fog_color`). A district added outside the map's square
+  horizon, the light map smeared along the sight line into reflections (6 samples on LIGHTING LOW, 10 on HIGH, plus
+  sharp streaks from the six per-pixel lights on HIGH), six short wind ripples (plain sines bent and gusted by one soft
+  noise: a normal-map texture read as cracked paving, do not bring one back), rain rings within 38 m, foam within about
+  4 m of land, and the city's smog (same maths and `fog_color`, but thinned to 30% on the mirrored share so the far sea
+  carries the horizon's glow and the sea meets the sky at a visible line). The sea may be brighter than the old flat one. A district added outside the map's square
   needs `MAP_ORIGIN` / `MAP_SIZE` widened; new land anywhere needs its script in `STAMP_FILES` or the cached shore
   map goes stale. `LOWLIGHT_SEA_STATS=1` prints the bake times.
 - `scripts/roads.gd` - raised and sloped roads from a route table (`all()`, then `Highways.routes()`

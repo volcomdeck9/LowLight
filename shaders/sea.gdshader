@@ -3,7 +3,8 @@
 // fades exactly like everything else, and the grit pass's per-pixel lights (the gr_* globals from lighting.gd).
 // - vertex: four summed sine waves (two swells, two chops), calmed against the shore and flattened beyond the
 //   moving grid's middle. sea.gd mirrors this exactly on the CPU (`height_at`): change WAVES in both together.
-// - fragment: normals from the same waves plus two scrolling detail layers, rain rings and ripples; fresnel between
+// - fragment: normals from the same waves plus six short wind ripples (sines, bent by a soft noise), rain rings
+//   and ripples; fresnel between
 //   deep water and the sky's horizon; light streaks from a baked map of every light in the pool, smeared along the
 //   sight line, plus sharp streaks from the six per-pixel lights on LIGHTING HIGH; foam and slop against the land.
 shader_type spatial;
@@ -22,12 +23,12 @@ uniform float rain = 1.0;
 
 uniform vec3 deep_color : source_color = vec3(0.013, 0.022, 0.026);
 uniform vec3 murk_color : source_color = vec3(0.030, 0.040, 0.036);
-uniform vec3 foam_color : source_color = vec3(0.17, 0.18, 0.18);
+uniform vec3 foam_color : source_color = vec3(0.32, 0.33, 0.33);
 // The sky's own numbers (sky.gdshader): what the water mirrors at a glancing angle.
 uniform vec3 zenith : source_color = vec3(0.012, 0.012, 0.035);
 uniform vec3 glow_warm : source_color = vec3(0.85, 0.30, 0.16);
 uniform vec3 glow_cool : source_color = vec3(0.10, 0.42, 0.50);
-uniform float sky_share = 0.72;
+uniform float sky_share = 0.9;
 uniform float streak_gain = 1.0;
 
 // Smog, as in ps1_body.gdshaderinc.
@@ -42,8 +43,7 @@ uniform sampler2D shore_tex : hint_default_white, filter_linear, repeat_disable;
 // every light in the pool splatted where it stands (half-float, mipmapped).
 uniform sampler2D light_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform vec4 map_rect = vec4(0.0, 0.0, 1.0, 1.0);
-// Tiling detail: a normal map of wind chop, and the noise it came from (foam break-up).
-uniform sampler2D chop_tex : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
+// A soft tiling noise (512 px): gusts and bends the ripples, breaks up the foam.
 uniform sampler2D noise_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
 // Up to eight ripples (sea.gd `ripple`): x, z, birth time, strength.
 uniform vec4 ripples[8];
@@ -63,6 +63,14 @@ global uniform vec4 gr_lc4;
 global uniform vec4 gr_lc5;
 
 const float SHORE_RANGE = 32.0;
+// Fragment-only ripples: direction, length m, speed m/s, slope, how far the noise bends the phase (radians).
+const int RIPPLE_COUNT = 6;
+const vec2 RIPPLE_DIR[6] = vec2[](vec2(0.829, 0.559), vec2(0.940, 0.342), vec2(0.669, 0.743), vec2(0.985, 0.174), vec2(0.766, 0.643), vec2(0.899, 0.438));
+const float RIPPLE_LEN[6] = float[](5.3, 3.7, 2.6, 1.9, 1.3, 0.85);
+const float RIPPLE_SPEED[6] = float[](2.3, 1.9, 1.6, 1.4, 1.15, 0.95);
+const float RIPPLE_SLOPE[6] = float[](0.050, 0.045, 0.040, 0.034, 0.028, 0.022);
+const float RIPPLE_BEND[6] = float[](3.0, 4.0, 5.0, 6.0, 7.0, 8.5);
+const float STREAK_REACH = 300.0;   // metres a light's column runs toward the viewer
 const float TAU2 = 6.2831853;
 // The waves: direction (unit), length (m), period (s), height (m). sea.gd WAVES must match.
 const int WAVE_COUNT = 4;
@@ -116,9 +124,9 @@ vec3 sky_mirror(vec3 dir) {
 	vec3 glow = mix(glow_cool, glow_warm, smoothstep(-0.5, 0.6, side));
 	float band = smoothstep(0.0, 0.07, up) * exp(-up * 7.0);
 	vec3 col = mix(fog_color, zenith, smoothstep(0.0, 0.55, up));
-	col += glow * band * 0.75 * 0.6;                              // the clouds hide some of the band
-	col += vec3(0.036, 0.044, 0.052) * smoothstep(0.08, 0.6, up);   // starlight and the nebula, averaged
-	return mix(fog_color, col, smoothstep(0.0, 0.05, dir.y));
+	col += glow * band * 0.75;
+	col += vec3(0.040, 0.048, 0.056) * smoothstep(0.08, 0.6, up);   // starlight and the nebula, averaged
+	return col;
 }
 
 float hash2(vec2 p) {
@@ -165,16 +173,24 @@ void fragment() {
 	slope *= calm;
 	lift *= calm;
 
-	// Wind chop: two layers of the baked normal map drifting across each other.
-	vec2 c1 = texture(chop_tex, p.xz / 7.0 + t * vec2(0.031, 0.017)).xy * 2.0 - 1.0;
-	vec2 c2 = texture(chop_tex, vec2(p.z, -p.x) / 19.0 + t * vec2(-0.011, 0.019)).xy * 2.0 - 1.0;
-	vec2 chop = (c1 * 0.55 + c2 * 0.8) * (0.16 + 0.24 * sea_state) * mix(0.6, 1.0, smoothstep(0.0, 12.0, metres));
+	// Wind ripples: short sines running with the wind (crests lie across it), their phase bent and their height
+	// gusted by one soft noise, so there is no grid and no cell edge anywhere. Each drops out once it is too fine.
+	float gust = texture(noise_tex, p.xz / 37.0 + t * vec2(0.012, 0.007)).r;
+	float bend = texture(noise_tex, p.xz / 11.0 - t * vec2(0.010, 0.016)).r;
+	vec2 chop = vec2(0.0);
+	for (int i = 0; i < RIPPLE_COUNT; i++) {
+		float k = TAU2 / RIPPLE_LEN[i];
+		float keep = 1.0 - smoothstep(RIPPLE_LEN[i] * 22.0, RIPPLE_LEN[i] * 55.0, dist);
+		float phase = dot(RIPPLE_DIR[i], p.xz) * k - t * RIPPLE_SPEED[i] * k + bend * RIPPLE_BEND[i];
+		chop += RIPPLE_DIR[i] * (RIPPLE_SLOPE[i] * cos(phase) * keep);
+	}
+	chop *= (0.35 + 1.3 * gust) * (0.45 + 0.55 * sea_state) * mix(0.6, 1.0, smoothstep(0.0, 12.0, metres));
 	slope += chop;
 
 	// Rain rings near the eye, and ripples asked for by the game.
 	if (rain > 0.0 && dist < 38.0) {
 		float near = (1.0 - smoothstep(14.0, 38.0, dist)) * rain;
-		slope += (rain_rings(p.xz, 0.83, 0.0) + rain_rings(p.xz + 11.3, 1.31, 5.0)) * 0.35 * near;
+		slope += (rain_rings(p.xz, 0.83, 0.0) + rain_rings(p.xz + 11.3, 1.31, 5.0)) * 0.22 * near;
 	}
 	float ripple_lift = 0.0;
 	for (int i = 0; i < 8; i++) {
@@ -192,51 +208,53 @@ void fragment() {
 	}
 
 	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
-
-	// Fresnel: black water looking down, the sky's horizon at a glancing angle.
-	float facing = clamp(dot(n, v), 0.0, 1.0);
-	float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
-	vec3 r = reflect(-v, n);
-	r.y = abs(r.y);
-	vec3 local = textureLod(light_tex, (p.xz - map_rect.xy) / map_rect.zw, 3.0).rgb;   // lamp light falling here
-	vec3 body = mix(deep_color, murk_color, (1.0 - smoothstep(0.0, 10.0, metres)) * shore_on);
-	body += murk_color * local * 2.5;
-	vec3 col = mix(body, sky_mirror(r), fresnel * sky_share);
-
-	// Light streaks. A light beyond this point along the sight line is mirrored here, smeared toward the viewer:
-	// walk the baked light map away from the eye, wider and softer with each step, pushed about by the waves.
 	vec2 flat_to = p.xz - eye.xz;
 	float flat_len = length(flat_to);
 	vec2 sight = flat_len > 0.05 ? flat_to / flat_len : vec2(1.0, 0.0);
-	float graze = pow(1.0 - clamp(v.y, 0.0, 1.0), 2.0);
-	vec3 streaks = vec3(0.0);
-	float wander = texture(noise_tex, p.xz / 3.1 + t * vec2(0.05, 0.03)).r;
-	// Each pixel walks its own steps, so the samples never line up as bands. The map is read softer as the walk
-	// lengthens (its blur about a third of the reach, so the steps overlap into one smear), and what the softer
-	// level spread sideways is given back: a smear is long, not wide.
+	// How far a facet tips toward the eye: the back of a wave mirrors the bright low sky, its face the dark above.
+	float tilt = dot(slope, -sight);
+
+	// Fresnel: black water looking down, a mirror of the sky's horizon at a glancing angle. The mirror's strength
+	// follows the level surface (per-facet fresnel is noise at a distance); where it looks follows the waves.
+	float facing = clamp(mix(v.y, dot(n, v), 0.3), 0.0, 1.0);
+	float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 3.6);   // rough water mirrors more at middling angles than glass
+	vec3 r = reflect(-v, n);
+	vec2 map_uv = (p.xz - map_rect.xy) / map_rect.zw;
+	vec3 local = textureLod(light_tex, map_uv, 3.0).rgb;   // lamp light falling here
+	vec3 body = mix(deep_color, murk_color, (1.0 - smoothstep(0.0, 10.0, metres)) * shore_on);
+	body += murk_color * local * 2.0;
+	vec3 mirror = sky_mirror(vec3(r.x, abs(r.y) + 0.035, r.z));
+	vec3 col = mix(body, mirror, fresnel * sky_share);
+
+	// Light streaks. A light beyond this point along the sight line is mirrored here, smeared toward the viewer into
+	// a column. Walk the baked light map away from the eye: each pixel takes its own steps (from drifting noise, so
+	// the column breaks into moving flecks instead of bands), reading the map sharp so the column stays narrow.
 	bool high = gr_quality > 0.5;
-	int steps = high ? 8 : 5;
-	float stride = high ? 1.7 : 2.3;
-	float reach = 3.0 + 2.5 * wander;
-	float weight = 1.0;
+	int steps = high ? 10 : 6;
+	float count = float(steps);
+	// 0..1, smooth everywhere (no clamp, no fract: either would draw contour lines on the water).
+	float wander = 0.5 + 0.5 * sin(dot(p.xz, vec2(1.31, 0.83)) + bend * 14.0 + gust * 9.0 + t * 0.9);
+	float view_lod = max(log2(dist * 0.012), 0.0);   // a column as wide as a few hundredths of the distance to the eye
+	vec3 streaks = vec3(0.0);
 	for (int i = 0; i < steps; i++) {
-		float lod = max(log2(reach * 0.075), 0.0);
-		vec2 q = p.xz + sight * reach + slope * reach * 1.6;
-		streaks += textureLod(light_tex, (q - map_rect.xy) / map_rect.zw, lod).rgb * (weight * exp2(lod));
-		reach *= stride;
-		weight *= high ? 0.9 : 0.84;
+		float f = (float(i) + wander) / count;
+		float reach = 2.0 + STREAK_REACH * f * f;
+		float gap = STREAK_REACH * 2.0 * f / count + 1.0;      // metres this step stands for
+		float lod = max(view_lod, log2(gap / 14.0));
+		vec2 q = p.xz + sight * reach + vec2(-sight.y, sight.x) * (slope.x * sight.y - slope.y * sight.x) * reach * 1.5
+			+ slope * reach * 0.6;
+		// What the softer level spread sideways is given back: a smear is long, not wide.
+		streaks += textureLod(light_tex, (q - map_rect.xy) / map_rect.zw, lod).rgb * (exp2(lod) * gap * 0.25 / (1.0 + reach / 110.0));
 	}
-	streaks *= high ? 0.75 : 1.2;   // the same light from either count of steps
-	// One strong lamp should read as a streak; a faint spread of far ones should not grey the water.
-	float strong = dot(streaks, vec3(0.3, 0.5, 0.2));
-	streaks *= 1.4 * strong / (strong + 0.12);
-	// The chop breaks a streak into flecks: bright where a facet tips toward the eye.
-	float tip = smoothstep(-0.6, 0.8, dot(c1 + c2, -sight) + lift * 2.0);
-	float fleck = 0.12 + 2.0 * tip * tip;
-	vec3 shine = streaks * fleck * (0.3 + 0.7 * graze) * 0.21 * streak_gain;
+	// Brightest where a facet tips the right way; the faces between stay dark, so the column is broken by the waves.
+	float glint = 0.3 + 1.6 * smoothstep(-0.09, 0.13, -tilt);
+	float graze = pow(1.0 - clamp(v.y, 0.0, 1.0), 1.5);
+	// Far columns are thin on screen and sit in the smog: they are lifted so the harbour still carries them.
+	float far_lift = 1.0 + min(dist / 110.0, 3.2);
+	vec3 shine = streaks * glint * (0.35 + 0.65 * graze) * 0.12 * far_lift * streak_gain;
 
 	// The six per-pixel lights: a sharp streak on the sight line to each one's mirror image (as on wet streets).
-	if (gr_quality > 0.5) {
+	if (high) {
 		vec4 lp[6] = vec4[](gr_lp0, gr_lp1, gr_lp2, gr_lp3, gr_lp4, gr_lp5);
 		vec4 lc[6] = vec4[](gr_lc0, gr_lc1, gr_lc2, gr_lc3, gr_lc4, gr_lc5);
 		vec3 d = -v;
@@ -252,36 +270,39 @@ void fragment() {
 			if (dot(sight, flat_l) < 0.0) {
 				continue;
 			}
-			float across = (sight.x * flat_l.y - sight.y * flat_l.x) * dm + (slope.x * sight.y - slope.y * sight.x) * dm * 0.5;
-			float along = dl.y - d.y + dot(slope, sight) * 0.6;
-			float spread = along > 0.0 ? 0.30 : 0.05;
-			float w = exp(-across * across * 0.9) * exp(-along * along / (spread * spread));
-			sum += lc[i].rgb * (lp[i].w * w / (1.0 + dm * 0.04));
+			float across = (sight.x * flat_l.y - sight.y * flat_l.x) * dm + (slope.x * sight.y - slope.y * sight.x) * dm * 0.8;
+			float along = dl.y - d.y + tilt * 0.8;
+			float spread = along > 0.0 ? 0.34 : 0.05;
+			float w = exp(-across * across * 1.6) * exp(-along * along / (spread * spread));
+			sum += lc[i].rgb * (lp[i].w * w / (1.0 + dm * 0.03));
 		}
-		shine += sum * fleck * 0.35 * streak_gain;
+		shine += sum * glint * 0.8 * streak_gain;
 	}
+	float shine_lum = dot(shine, vec3(0.3, 0.5, 0.2));
+	shine = mix(vec3(shine_lum), shine, 0.62);   // many colours mixed on the water grey out a little: no rainbow film
+	shine /= 1.0 + shine_lum * 1.3;   // many lamps together glare, they do not white the water out
 
 	// Foam and slop against the land: a ragged band that breathes with the swell, and a thin lapping line.
 	float foam = 0.0;
-	if (shore_on > 0.5 && metres < 6.0) {
+	if (shore_on > 0.5 && metres < 8.0) {
 		float n1 = texture(noise_tex, p.xz / 5.5 + t * vec2(0.02, -0.013)).r;
 		float n2 = texture(noise_tex, p.xz / 1.7 - t * vec2(0.035, 0.02)).r;
 		float breath = sin(t * 0.73 + n1 * 5.0 + (p.x + p.z) * 0.05);
-		float width = 2.3 + 0.9 * breath;
-		float band = 1.0 - smoothstep(0.3, width, metres);
-		foam = smoothstep(0.50, 0.95, band * 0.85 + (n1 * 0.6 + n2 * 0.4 - 0.5) * 0.9 + band * band * 0.3);
-		float lap = exp(-pow((metres - width - 0.5 - n1) * 2.4, 2.0)) * smoothstep(0.35, 0.7, n2);
-		foam = clamp(foam + lap * 0.35, 0.0, 1.0);
+		float width = 3.6 + 1.2 * breath;
+		float band = 1.0 - smoothstep(0.2, width, metres);
+		foam = smoothstep(0.42, 0.85, band * 0.9 + (n1 * 0.6 + n2 * 0.4 - 0.5) * 0.9 + band * band * 0.35);
+		float lap = exp(-pow((metres - width - 0.6 - n1) * 2.2, 2.0)) * smoothstep(0.3, 0.65, n2);
+		foam = clamp(foam + lap * 0.45, 0.0, 1.0);
 	}
 	foam = clamp(foam + clamp(ripple_lift, 0.0, 1.0) * 0.25, 0.0, 1.0);
-	vec3 foam_lit = foam_color * (vec3(0.80, 0.78, 0.86) + local * 12.0);
-	col = mix(col, foam_lit, foam * 0.8);
-	shine *= 1.0 - foam * 0.7;
-	shine /= 1.0 + dot(shine, vec3(0.3, 0.5, 0.2)) * 2.6;   // many lamps together glare, they do not white the water out
+	vec3 foam_lit = foam_color * (vec3(0.95, 0.95, 1.0) + local * 14.0);
+	col = mix(col, foam_lit, foam * 0.85);
+	shine *= 1.0 - foam * 0.6;
 
-	// Smog, exactly as on every other surface; the streaks are light and carry a little further.
+	// Smog, as on every other surface; but what the far water shows is mirrored light, which carries further (as
+	// lit windows do), so the sea meets the sky as a band of the horizon's glow and not as one haze.
 	float mean_height = max((p.y + eye.y) * 0.5, 0.0);
 	float thickness = exp(-mean_height / fog_height);
 	float fog = 1.0 - exp(-max(dist - fog_start, 0.0) * thickness / fog_length);
-	ALBEDO = mix(col, fog_color, fog) + shine * (1.0 - fog * 0.8);
+	ALBEDO = mix(col, fog_color, fog * mix(1.0, 0.3, fresnel)) + shine * (1.0 - fog * 0.45);
 }
