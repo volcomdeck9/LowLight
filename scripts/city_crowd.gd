@@ -25,7 +25,7 @@ const STAY := Vector2i(0, 2)   # people who stay put on a block (range; a pair c
 const WALK_CHANCE := 0.5    # chance a block has a walker
 const SPACING := 2.5        # metres between two groups that stay put
 const CLEAR_USE := 1.6      # from anything the player can use
-const CLEAR_CAST := 2.5     # from where a named person (cast.gd) stands on their round
+const CLEAR_CAST := 2.5     # from where a named person (cast.gd, cast_sim.gd) stands or will stand
 const PAVE_Y := 0.06
 const PARK_WALL := 8.85     # a pocket park's low wall stands 8.7 from the block centre (plus its half width)
 const SEED := 52817
@@ -96,6 +96,26 @@ func _wake() -> void:
 			if sp is Vector4:
 				_cast_spots.append(Vector3(sp.x, sp.y, sp.z))
 	_awake = true
+
+
+## Where the named people stand or will stand: the story sites' spots, the places cast_sim.gd has resolved so far,
+## and wherever each of the seven is now.
+func _cast_points() -> Array:
+	var out: Array = _cast_spots.duplicate()
+	var cast = w.get("cast")
+	if cast != null:
+		var sp = cast.get("spots")
+		if sp is Dictionary:
+			for k in sp:
+				if (sp[k] as Dictionary).has("pos"):
+					out.append(sp[k]["pos"])
+		var on = cast.get("on")
+		if on is Dictionary:
+			for id in on:
+				var n = (on[id] as Dictionary).get("npc")
+				if n != null and is_instance_valid(n):
+					out.append((n as Node3D).global_position)
+	return out
 
 
 func _process(delta: float) -> void:
@@ -253,8 +273,8 @@ func _room_for(spot: Dictionary, taken: Array[Vector3]) -> bool:
 		for u in _uses:
 			if _flat(u, p) < CLEAR_USE:
 				return false
-		for cs in _cast_spots:
-			if _flat(cs, p) < CLEAR_CAST:
+		for cs in _cast_points():
+			if absf(cs.y - p.y) < 3.0 and _flat(cs, p) < CLEAR_CAST:
 				return false
 		var y := (float(one["seat"]) + 0.45) if one.has("seat") else p.y + 1.05
 		q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, y, p.z))

@@ -836,8 +836,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   Nobody is out while the camera is above KILN_UP (10 m: on the decks).
   Story sites (story/sites.gd): a site script may hold `var crowd := [{pos, face, clip, seat?}]` (world points, a POSES
   clip; `seat` = seat top for sit_idle): kiln_crowd.gd puts generic people there first when its block wakes. Every
-  crowd keeps CLEAR_CAST (2.5 m) from each cast.gd PLACES spot that `world.story.spot(place)` gives, so the street
-  people never stand where a named person stands.
+  crowd keeps CLEAR_CAST (2.5 m) from each cast.gd PLACES spot that `world.story.spot(place)` gives, every spot
+  cast_sim.gd has resolved (`world.cast.spots`) and wherever each of the seven is now, so the street people never stand
+  where a named person stands.
 - Every street person is in the group "street_people" with meta `person_seed` (the same person each visit: GAMEPLAY.md's
   generic recruits can be made from it). `world.people_near(p, radius)` lists them: the crowd that witnesses deeds.
 - `scripts/people.gd` - the street people (30 Nov 2026): Ink Ribbon's "PSX Rigged Character Bases" (bought by the
