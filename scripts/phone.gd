@@ -71,7 +71,8 @@ const CHEATS := [
 	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
 	["perf", "PERF READOUT", "switch"], ["body", "UNKILLABLE ON FOOT", "switch"], ["die", "DIE (TEST REPRINT)", "do"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"],
-	["fishkit", "GIVE ROD + BAIT", "do"], ["bite", "INSTANT BITE", "switch"], ["fishlog", "FILL FISH JOURNAL", "do"]]
+	["fishkit", "GIVE ROD + BAIT", "do"], ["bite", "INSTANT BITE", "switch"], ["fishlog", "FILL FISH JOURNAL", "do"],
+	["marina", "WARP TO MARINA", "do"]]
 ## The BANK app's rows: [id, label]. Amounts are wallet <-> bank, fee on the phone (Game.BANK_FEE).
 const BANK_ROWS := [["dep_all", "DEPOSIT ALL"], ["dep100", "DEPOSIT 100"], ["wd100", "WITHDRAW 100"],
 	["wd500", "WITHDRAW 500"], ["debt", "PAY DEBT FROM BANK"], ["fines", "PAY LAW FINES"], ["tribute", "PAY STREET TRIBUTE"]]
@@ -585,6 +586,12 @@ func _cheat(id: String, kind: String) -> void:
 						owned.append(gun)
 				if Game.guns["held"] == "":
 					Game.guns["held"] = Foot.ORDER[0]
+			"marina":   # marina.gd: onto the pontoons, or the boat at the helm to open water off them
+				if world != null and world.get("marina") != null:
+					note = world.marina.warp(player)
+					if note == "":
+						close()
+						return
 			"warp":
 				if not has_waypoint:
 					note = "SET A WAYPOINT IN MAP FIRST"
@@ -1570,6 +1577,8 @@ func _destinations() -> Array:
 		out.append_array(world.cast.marks())   # people you know, where they are now
 	if world.get("fishing") != null:
 		out.append_array(world.fishing.map_marks())   # the nearest tackle kiosk; tonight's hotspots once he has a rod
+	if world.get("marina") != null:
+		out.append_array(world.marina.map_marks())
 	var from: Vector3 = player.global_position if player != null else Vector3.ZERO
 	var best := INF
 	var market := Vector3.ZERO

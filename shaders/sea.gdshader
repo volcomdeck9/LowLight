@@ -47,6 +47,12 @@ uniform vec4 map_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform sampler2D noise_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
 // Up to eight ripples (sea.gd `ripple`): x, z, birth time, strength.
 uniform vec4 ripples[8];
+// Up to eight hulls on the water (sea.gd `hull`): x, z, bow direction xz; half length, half beam, speed m/s, (time).
+uniform vec4 hull_a[8];
+uniform vec4 hull_b[8];
+// Whitecaps on the steepest crests (0 = none) and the sparkle that breaks the light columns into glints.
+uniform float crest_foam = 1.0;
+uniform float glitter = 1.0;
 
 global uniform float gr_quality;
 global uniform vec4 gr_lp0;
@@ -77,7 +83,9 @@ const int WAVE_COUNT = 4;
 const vec2 WAVE_DIR[4] = vec2[](vec2(0.8602, 0.5099), vec2(0.5524, 0.8336), vec2(0.9798, -0.2000), vec2(-0.3015, 0.9535));
 const float WAVE_LEN[4] = float[](52.0, 31.0, 14.0, 8.5);
 const float WAVE_PERIOD[4] = float[](8.6, 6.4, 3.9, 2.9);
-const float WAVE_AMP[4] = float[](0.15, 0.09, 0.04, 0.022);
+const float WAVE_AMP[4] = float[](0.17, 0.10, 0.05, 0.025);
+// Stokes-like sharpness: sin(x) - sharp * cos(2x) (narrow crests, flat troughs). sea.gd WAVES[4] must match.
+const float WAVE_SHARP[4] = float[](0.22, 0.28, 0.34, 0.38);
 // Where each wave leaves the geometry (metres from grid_centre along the further axis): the grid is 2 m to 40,
 // 4 m to 104, 8 m to 200 and flat beyond.
 const vec2 WAVE_FADE[4] = vec2[](vec2(110.0, 190.0), vec2(110.0, 190.0), vec2(70.0, 100.0), vec2(28.0, 40.0));
@@ -110,7 +118,7 @@ void vertex() {
 	for (int i = 0; i < WAVE_COUNT; i++) {
 		float keep = 1.0 - smoothstep(WAVE_FADE[i].x, WAVE_FADE[i].y, reach);
 		float phase = dot(WAVE_DIR[i], world.xz) * TAU2 / WAVE_LEN[i] - sea_time * TAU2 / WAVE_PERIOD[i];
-		h += WAVE_AMP[i] * keep * sin(phase);
+		h += WAVE_AMP[i] * keep * (sin(phase) - WAVE_SHARP[i] * cos(2.0 * phase));
 	}
 	world.y += h * calm;
 	v_world = world;
@@ -163,12 +171,15 @@ void fragment() {
 	// Slope of the waves, each one dropped once it is finer than the picture can hold.
 	vec2 slope = vec2(0.0);
 	float lift = 0.0;
+	float crest = 0.0;   // how near the top of its sharpest crests this point is, the short waves weighted up
 	for (int i = 0; i < WAVE_COUNT; i++) {
 		float k = TAU2 / WAVE_LEN[i];
 		float phase = dot(WAVE_DIR[i], p.xz) * k - t * TAU2 / WAVE_PERIOD[i];
 		float keep = 1.0 - smoothstep(WAVE_LEN[i] * 25.0, WAVE_LEN[i] * 60.0, dist);
-		slope += WAVE_DIR[i] * (WAVE_AMP[i] * k * cos(phase) * keep);
-		lift += WAVE_AMP[i] * sin(phase) * keep;
+		slope += WAVE_DIR[i] * (WAVE_AMP[i] * k * (cos(phase) + 2.0 * WAVE_SHARP[i] * sin(2.0 * phase)) * keep);
+		float shaped = sin(phase) - WAVE_SHARP[i] * cos(2.0 * phase);
+		lift += WAVE_AMP[i] * shaped * keep;
+		crest += smoothstep(0.75, 1.0 + WAVE_SHARP[i], shaped) * keep * (0.18 + float(i) * 0.12);
 	}
 	slope *= calm;
 	lift *= calm;
@@ -280,6 +291,12 @@ void fragment() {
 		}
 		shine += sum * glint * 0.8 * streak_gain;
 	}
+	// Glitter: the light columns break into small sharp glints where the fine ripples face the right way (bright
+	// flecks on a darker column: about the same light overall).
+	float g1 = texture(noise_tex, p.xz / 0.9 + t * vec2(0.11, -0.07)).r;
+	float g2 = texture(noise_tex, p.xz / 0.55 - t * vec2(0.06, 0.13)).r;
+	float flecks = smoothstep(0.6, 0.85, g1 * 0.55 + g2 * 0.55 + tilt * 2.0) * (1.0 - smoothstep(30.0, 140.0, dist));
+	shine *= mix(1.0, 0.55 + 2.6 * flecks, glitter * (1.0 - smoothstep(30.0, 140.0, dist)));
 	float shine_lum = dot(shine, vec3(0.3, 0.5, 0.2));
 	shine = mix(vec3(shine_lum), shine, 0.62);   // many colours mixed on the water grey out a little: no rainbow film
 	shine /= 1.0 + shine_lum * 1.3;   // many lamps together glare, they do not white the water out
@@ -297,6 +314,50 @@ void fragment() {
 		foam = clamp(foam + lap * 0.45, 0.0, 1.0);
 	}
 	foam = clamp(foam + clamp(ripple_lift, 0.0, 1.0) * 0.25, 0.0, 1.0);
+
+	// Whitecaps: thin, streaky foam on the sharp tops of the crests, gusted, out to about 150 m.
+	float streak_n = texture(noise_tex, vec2(p.x * 0.31 + p.z * 0.12, p.z * 0.31 - p.x * 0.12) / 2.3 + t * vec2(0.05, 0.03)).r;
+	float caps = crest * calm * smoothstep(0.35, 0.8, gust * 0.6 + streak_n * 0.6) * (1.0 - smoothstep(60.0, 150.0, dist));
+	foam = max(foam, clamp(caps * 1.6, 0.0, 0.55) * crest_foam);
+
+	// Hulls: a ring of churned water at the waterline, the wash straight behind, and the two arms of the V.
+	for (int i = 0; i < 8; i++) {
+		vec4 ha = hull_a[i];
+		vec4 hb = hull_b[i];
+		if (hb.x <= 0.0) {
+			continue;
+		}
+		vec2 d = p.xz - ha.xy;
+		if (dot(d, d) > 40000.0) {
+			continue;
+		}
+		vec2 f = ha.zw;
+		float al = dot(d, f);
+		float ac = dot(d, vec2(-f.y, f.x));
+		float spd = hb.z;
+		float go = smoothstep(1.0, 9.0, spd);
+		float churn = texture(noise_tex, p.xz / 1.9 - f * t * 0.4).r;
+		// Waterline: metres outside the hull's ellipse (squashed to its beam), a band that widens with speed.
+		float out_m = length(vec2(al * hb.y / max(hb.x, 0.1), ac)) - hb.y;
+		float band = 0.35 + spd * 0.05;
+		float ring = (1.0 - smoothstep(0.0, band, out_m)) * step(-0.4, out_m) * (0.35 + 0.65 * go);
+		// Behind the stern.
+		float back = -al - hb.x * 0.9;
+		float wash = 0.0;
+		float arms = 0.0;
+		if (back > 0.0) {
+			float reach_w = 6.0 + spd * 3.0;
+			float fade = 1.0 - smoothstep(0.0, reach_w, back);
+			float wide = hb.y * 0.8 + back * 0.06;
+			wash = exp(-(ac * ac) / (wide * wide)) * fade * go;
+			float arm_at = hb.y * 0.9 + back * 0.36;   // the Kelvin wedge, about 19.5 degrees each side
+			float arm_w = 0.5 + back * 0.04;
+			float off = abs(ac) - arm_at;
+			arms = exp(-(off * off) / (arm_w * arm_w)) * (1.0 - smoothstep(0.0, reach_w * 1.6, back)) * go * 0.8;
+		}
+		float hull_foam = max(ring, max(wash, arms)) * smoothstep(0.2, 0.7, churn * 0.7 + 0.45 - back * 0.004);
+		foam = max(foam, clamp(hull_foam, 0.0, 0.9));
+	}
 	vec3 foam_lit = foam_color * (vec3(0.95, 0.95, 1.0) + local * 14.0);
 	col = mix(col, foam_lit, foam * 0.85);
 	shine *= 1.0 - foam * 0.6;
