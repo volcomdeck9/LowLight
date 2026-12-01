@@ -297,7 +297,7 @@ void fragment() {
 	float g1 = texture(noise_tex, p.xz / 0.9 + t * vec2(0.11, -0.07)).r;
 	float g2 = texture(noise_tex, p.xz / 0.55 - t * vec2(0.06, 0.13)).r;
 	float flecks = smoothstep(0.6, 0.85, g1 * 0.55 + g2 * 0.55 + tilt * 2.0) * (1.0 - smoothstep(30.0, 140.0, dist));
-	shine *= mix(1.0, 0.55 + 2.6 * flecks, glitter * (1.0 - smoothstep(30.0, 140.0, dist)));
+	shine *= mix(1.0, 0.6 + 2.4 * flecks, glitter * (1.0 - smoothstep(30.0, 140.0, dist)));
 	float shine_lum = dot(shine, vec3(0.3, 0.5, 0.2));
 	shine = mix(vec3(shine_lum), shine, 0.62);   // many colours mixed on the water grey out a little: no rainbow film
 	shine /= 1.0 + shine_lum * 1.3;   // many lamps together glare, they do not white the water out
@@ -319,7 +319,7 @@ void fragment() {
 	// Whitecaps: thin, streaky foam on the sharp tops of the crests, gusted, out to about 150 m.
 	float streak_n = texture(noise_tex, vec2(p.x * 0.31 + p.z * 0.12, p.z * 0.31 - p.x * 0.12) / 2.3 + t * vec2(0.05, 0.03)).r;
 	float caps = crest * calm * smoothstep(0.5, 0.85, gust * 0.5 + streak_n * 0.7) * (1.0 - smoothstep(60.0, 150.0, dist));
-	foam = max(foam, clamp(caps, 0.0, 0.4) * crest_foam);
+	foam = max(foam, clamp(caps, 0.0, 0.3) * crest_foam);
 
 	// Hulls: a ring of churned water at the waterline, the wash straight behind, and the two arms of the V.
 	for (int i = 0; i < 8; i++) {
