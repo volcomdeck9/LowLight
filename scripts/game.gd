@@ -576,6 +576,7 @@ func reset_game() -> void:
 	housing = {"owned": [], "home": "", "layouts": {}}
 	hulls = {}
 	social = Cast.fresh()
+	social["story"]["act1"] = "nets"   # NEW GAME starts Act 1, THE CATCH (act1.gd); old saves never get this key
 	fishing = FISHING_DEFAULTS.duplicate(true)
 
 

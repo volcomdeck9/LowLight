@@ -63,6 +63,10 @@ var on := {}          # id -> {"npc", "place", "act", "clip", "pos", "mats"}
 var spots := {}       # "place#slot" -> {"pos": Vector3, "face": Vector3} ({} when none was found)
 var _clock := 0.0
 var _hour_pin := -1.0
+## Story pins (act1.gd): id -> [place, activity] that wins over the round, moved at once (a story beat needs them).
+var pins := {}
+## talk.gd's ring: called with the person's id when the player uses them.
+var talk_to: Callable
 
 
 func setup(world) -> void:
@@ -98,6 +102,12 @@ func _process(delta: float) -> void:
 	_tick(false)
 
 
+## Puts pinned people where their pins say now (act1.gd calls it when a step changes).
+func repin() -> void:
+	if kiln != null and not on.is_empty():
+		_tick(false)
+
+
 func hour() -> float:
 	return _hour_pin if _hour_pin >= 0.0 else fposmod(Game.minutes / 60.0, 24.0)
 
@@ -107,14 +117,14 @@ func _tick(force: bool) -> void:
 	var h := hour()
 	var from := _player_pos()
 	for id in Cast.PEOPLE:
-		var want: Array = Cast.where_at(id, h)
+		var want: Array = pins[id] if pins.has(id) else Cast.where_at(id, h)
 		var place: String = want[0]
 		var act: String = want[1]
 		var cur: Dictionary = on.get(id, {})
 		if not cur.is_empty() and cur["place"] == place and cur["act"] == act:
 			continue
 		var spot := _spot(id, place)
-		if not force and not cur.is_empty():
+		if not force and not cur.is_empty() and not pins.has(id):
 			var old: Vector3 = cur["pos"]
 			var new_pos: Vector3 = spot["pos"] if not spot.is_empty() else old
 			if _flat(from, old) < NEAR or _flat(from, new_pos) < NEAR:
@@ -139,6 +149,9 @@ func _put(id: String, place: String, act: String, spot: Dictionary) -> void:
 		npc.global_position = pos
 		npc.rotation.y = atan2(face.x, face.z)
 	npc.visible = not hidden
+	var use := npc.get_node_or_null("Use") as StaticBody3D
+	if use != null:
+		use.collision_layer = 0 if hidden else 2
 	npc.process_mode = Node.PROCESS_MODE_DISABLED if hidden else Node.PROCESS_MODE_INHERIT
 	on[id] = {"npc": npc, "place": place, "act": act, "clip": clip, "pos": pos, "mats": cur.get("mats", [])}
 	if cur.get("npc") != npc:
@@ -160,9 +173,34 @@ func _body(id: String, clip: String) -> Node3D:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(id + clip)   # where in the pose clip they start, and its speed: fixed per person
 	npc.setup_pose(w, r, p, clip, float(look.get("height", 1.72)))
+	_use_body(npc, id)
 	if clip == "smoke" and w.get("crowd") != null and w.crowd.has_method("_cig_materials"):
 		npc.light_up(w.crowd._cig_materials())
 	return npc
+
+
+## The use body the player's ray finds (layer 2: not solid): prompt and action open talk.gd's ring.
+func _use_body(npc: Node3D, id: String) -> void:
+	var b := StaticBody3D.new()
+	b.name = "Use"
+	b.collision_layer = 2
+	b.collision_mask = 0
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.42
+	shape.height = 1.8
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.position = Vector3(0, 0.95, 0)
+	b.add_child(cs)
+	b.set_meta("tip", "talk")
+	b.set_meta("prompt", func() -> String:
+		var st: Dictionary = Game.social["people"].get(id, {})
+		var who: String = Cast.PEOPLE[id]["short"] if bool(st.get("met", false)) else "the " + str(Cast.PEOPLE[id]["role"]).get_slice(",", 0)
+		return "E: Talk to %s" % who)
+	b.set_meta("action", func() -> void:
+		if talk_to.is_valid():
+			talk_to.call(id))
+	npc.add_child(b)
 
 
 ## Every ShaderMaterial on the body, so they can be lit from the island's pool where the person stands (people.gd
