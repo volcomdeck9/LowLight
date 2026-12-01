@@ -1,5 +1,9 @@
 # LOWLIGHT - design notes
 
+The agreed gameplay direction (30 Nov 2026: rise from the slums on either side of the law, height is class,
+factions, heat, reprint, relationships, businesses) is GAMEPLAY.md. Where this file disagrees with it, GAMEPLAY.md
+is the direction for new work; this file describes what is built.
+
 ## Pitch
 You arrive in an island city of an off-world megacity with 60 credits and a leased penthouse on
 Harbour Tower you cannot yet afford. Earn enough each day to eat and make rent, buy out the lease,
@@ -245,9 +249,9 @@ free.
 
 ## Open questions
 - Final title.
-- Is there combat or crime, or is it purely economic? (Air combat against machines is in, opt-in;
-  on foot there are guns that only hit harmless street machines. Nothing hurts the player or the city.)
-- Fixed story arc, or open-ended sandbox with goals?
+- Combat and crime: decided (GAMEPLAY.md): violence against people is in, gore allowed. Still open: whether
+  civilians and street traffic can be hurt.
+- Story: decided (GAMEPLAY.md): a three-act spine plus an open sandbox.
 - Does the day/night cycle change the light, or is the island always dark?
 - First person or third person as the main view?
 - Does the window go widescreen (it is 4:3 now)?

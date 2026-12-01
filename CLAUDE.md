@@ -3,7 +3,8 @@
 Single-player life sim in a neon sci-fi dystopia. The picture is clean, in the spirit of Shenmue-era console games
 with more modern textures (the user's call, 29 Nov 2026 evening): low-poly shapes, smooth filtered textures, no pixel
 treatment. It began as a PS1-style game; file and shader names still say so.
-Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for the game design.
+Engine: Godot 4.4+ (developed against 4.5), GDScript. Read DESIGN.md for what is built and GAMEPLAY.md for the agreed
+gameplay direction (the loop, tiers, factions, heat, reprint, systems, build order).
 
 ## Run
 Open the folder in Godot and press F5. The title screen (CONTINUE, NEW GAME, SETTINGS, QUIT) comes up over the city first;
@@ -1105,9 +1106,10 @@ Nothing sampled or copied from a game, film or song unless the user supplies it.
   foot.gd `GUNS`, `ORDER` and `SHAPES`. A street machine: strays.gd `STRAYS` and `PARTS`. A pest site: strays.gd `SITES`
   (check it with /home/claude/ftests/strays/sites.gd: solid ground, outdoors, open air).
 - Street machines do not shoot and the player has no health on foot. Guns on foot can also hit an air-combat machine in range.
-- Keep it opt-in and machines-only: nothing spawns without a contract or the test hook; the world is never in
-  `targets`; rounds stop on geometry. The user lifted the old "no on-foot violence" rule (29 Nov 2026) and wants
-  on-foot combat; still no gore. No flashes over large parts of the screen (hit flash is the frame edge only).
+- Today it is opt-in and machines-only: nothing spawns without a contract or the test hook; the world is never in
+  `targets`; rounds stop on geometry. The direction has changed (30 Nov 2026, GAMEPLAY.md): violence against people
+  is in and gore is allowed; heat and pursuit will spawn enemies without a contract. Whether civilians and street
+  traffic can be hurt is undecided: ask the user before building it. No flashes over large parts of the screen (hit flash is the frame edge only).
 
 ## Conventions
 - Interactable objects are StaticBody3D with three metas: `prompt` (Callable -> String), `action` (Callable) and
