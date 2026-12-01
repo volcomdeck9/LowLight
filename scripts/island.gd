@@ -19,6 +19,7 @@ const Avenues := preload("res://scripts/avenues.gd")
 const GroundFloor := preload("res://scripts/groundfloor.gd")
 const Boulevards := preload("res://scripts/boulevards.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
+const StreetKit := preload("res://scripts/street_kit.gd")
 
 const LO := -6               # first and last lattice cell on each axis
 const HI := 11
@@ -102,6 +103,7 @@ func build(world) -> void:
 	upper.build()
 	gf.dress()
 	FacadeKit.new().build(self)   # balconies, AC units, sign stacks, ledges on the ordinary blocks' street faces
+	StreetKit.new().build(self)   # utility poles and wires, vending machines in the gaps, traffic mirrors
 	_commit()
 	_air_traffic()
 

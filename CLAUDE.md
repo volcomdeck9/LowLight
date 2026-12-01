@@ -99,6 +99,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   office). Storeys and bays snap to the facade textures' 2.5 m world grid, so slabs fall between painted windows.
   Faces that front no street or are blocked (groundfloor.gd `_blocked_ahead`) get nothing; anything that would meet a
   sign already on the wall is skipped. No random numbers. `LOWLIGHT_FACADE=off` / `LOWLIGHT_FACADE_STATS=1`.
+- `scripts/street_kit.gd` - (1 Dec 2026) Tokyo street furniture on the ordinary blocks (boulevards.gd `lots`), after
+  facade_kit.gd (it borrows its fk_ac / fk_grille keys): concrete utility poles on the side streets (not boulevards; two
+  per cell street, moved clear of lamps and gf obstacles; transformer can, ad plate, solid), sagging wires between them
+  and service drops to the buildings, vending machines (vending.gd `Vend.stamp`) filling the gaps between buildings along
+  a lot's street faces (solid; a cold light by some), and an orange traffic mirror on some corners. No random numbers
+  (hashes). `LOWLIGHT_STREETKIT=off` / `LOWLIGHT_STREETKIT_STATS=1` (about 356 poles, 286 spans, 175 drops, 342 machines).
 - `scripts/roads.gd` - raised and sloped roads from a route table (`all()`, then `Highways.routes()`
   appended): the expressway ring offshore at 14 m (since 30 Nov 2026 a 3+3 highway, 25 m: plan.gd
   HW_WIDTH / HW_LANES, `lane_w` 3.5, `median` 1.0; a rounded polygon, `RING_POINTS`, corner radii
