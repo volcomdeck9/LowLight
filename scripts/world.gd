@@ -384,8 +384,13 @@ func _build_props() -> void:
 	var door := box(street_door_pos, Vector3(1.2, 2.4, 2.4),
 		mat(Tex.panel(rng, casing, cyan), face_uv(1, 1)), true)
 	door.set_meta("tip", "transit")
-	door.set_meta("prompt", func() -> String: return "E: Tube home (Harbour Tower penthouse)")
-	door.set_meta("action", func() -> void: teleport(home_arrival, -PI / 2.0))
+	door.set_meta("prompt", func() -> String:
+		if not Game.has_penthouse():
+			return "E: Lease the Harbour Tower penthouse (%d cr deposit)" % Game.LEASE_DEPOSIT
+		return "E: Tube home (Harbour Tower penthouse)")
+	door.set_meta("action", func() -> void:
+		if Game.sign_lease():
+			teleport(home_arrival, -PI / 2.0))
 	add_light(Vector3(kerb - 1.5, 2.0, -10.0), cyan, 0.9)
 
 	# Courier terminal (work).

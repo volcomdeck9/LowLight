@@ -34,11 +34,17 @@ const BANK_FEE := 0.02
 ## fails, and the body costs REPRINT_FEE (bank first, then debt, never so far that it alone evicts you).
 ## `health` is the body on foot (0..100): falls hurt it (player.gd), it heals HEAL_RATE a game minute.
 const REPRINT_FEE := 150
+## Where you live (GAMEPLAY.md: the slum start). New games start at "squat" (Nell's lean-to on Kiln's west shore, story
+## site west_shore: no rent); the Harbour Tower penthouse is leased later for LEASE_DEPOSIT at its street doors, which
+## makes `base` "penthouse" (its nightly RENT and the lease buy-out as before). Saves from before the slum start load as
+## "penthouse".
+const LEASE_DEPOSIT := 1200
 const HEAL_RATE := 0.4
 
 var credits := 60
 var bank := 0
 var debt := 0
+var base := "penthouse"
 var health := 100.0
 var reprints := 0
 var _exhausted := 0.0   # game minutes spent on an empty energy bar (not saved: sleeping clears it)
@@ -476,10 +482,13 @@ func sleep(passed_out := false) -> void:
 			due = int(housing.lodging_due(passed_out))
 	var service := due >= 0
 	if due < 0:
-		due = 0 if owns_home() else RENT
+		due = 0 if owns_home() or base == "squat" else RENT
 	var note := ""
 	if due <= 0:
-		note = "No rent due. The place is yours." if owns_home() and not service else "No charge for the night."
+		if base == "squat" and not service:
+			note = "Nell's lean-to. No rent."
+		else:
+			note = "No rent due. The place is yours." if owns_home() and not service else "No charge for the night."
 	elif credits + bank >= due:
 		pay_bill(due)
 		note = ("Service charge. -%d cr" if service else "Rent paid. -%d cr") % due
@@ -501,6 +510,7 @@ func sleep(passed_out := false) -> void:
 func reset_game() -> void:
 	credits = 60
 	bank = 0
+	base = "squat"
 	health = 100.0
 	reprints = 0
 	debt = 0
@@ -648,6 +658,26 @@ func reprint(cause: String) -> void:
 	save_game()
 
 
+# --- where you live ----------------------------------------------------------------------------
+
+func has_penthouse() -> bool:
+	return base != "squat"
+
+
+## Signs the Harbour Tower lease (deposit from wallet then bank). True if it is now yours to live in.
+func sign_lease() -> bool:
+	if has_penthouse():
+		return true
+	if credits + bank < LEASE_DEPOSIT:
+		message.emit("The lease needs a %d cr deposit. You have %d." % [LEASE_DEPOSIT, credits + bank])
+		return false
+	pay_bill(LEASE_DEPOSIT)
+	base = "penthouse"
+	message.emit("Lease signed. Harbour Tower penthouse. Rent %d cr a night. -%d cr" % [RENT, LEASE_DEPOSIT])
+	save_game()
+	return true
+
+
 # --- the bank -----------------------------------------------------------------------------
 
 ## The phone's fee for moving `amount` between wallet and bank.
@@ -703,7 +733,7 @@ func toggle_music() -> void:
 
 func save_game() -> void:
 	var data := {
-		"credits": credits, "bank": bank, "health": health, "reprints": reprints, "debt": debt, "day": day, "minutes": minutes,
+		"credits": credits, "bank": bank, "base": base, "health": health, "reprints": reprints, "debt": debt, "day": day, "minutes": minutes,
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
@@ -729,6 +759,7 @@ func load_game() -> void:
 	credits = int(data.get("credits", credits))
 	bank = maxi(0, int(data.get("bank", 0)))
 	health = clampf(float(data.get("health", 100.0)), 1.0, 100.0)
+	base = str(data.get("base", "penthouse"))
 	reprints = int(data.get("reprints", 0))   # saves from before the bank have none
 	debt = int(data.get("debt", debt))
 	day = int(data.get("day", day))

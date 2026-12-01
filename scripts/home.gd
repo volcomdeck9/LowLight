@@ -276,6 +276,11 @@ func _lobby() -> void:
 	Doors.frame(func(at: Vector3, dims: Vector3, m) -> void: w.box(at, dims, m, false), w.mat(Doors.steel(), w.face_uv(1, 2)),
 		w.mat(Doors.white(), w.face_uv(1, 1), w.NEON[2], 1.0), c + Vector3(0.0, 0.0, 8.2), false, 2.0, 2.4, 0.44, 0.3, 0.3)
 	door.set_meta("tip", "transit")
-	door.set_meta("prompt", func() -> String: return "E: Lift to your penthouse")
-	door.set_meta("action", func() -> void: w.teleport(w.home_arrival, -PI / 2.0))
+	door.set_meta("prompt", func() -> String:
+		if not Game.has_penthouse():
+			return "E: Lease the penthouse upstairs (%d cr deposit)" % Game.LEASE_DEPOSIT
+		return "E: Lift to your penthouse")
+	door.set_meta("action", func() -> void:
+		if Game.sign_lease():
+			w.teleport(w.home_arrival, -PI / 2.0))
 	w.lobby_pos = c + Vector3(0.0, 0.1, 10.6)

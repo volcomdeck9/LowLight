@@ -48,7 +48,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   (safe; `deposit` / `withdraw` with the phone's BANK_FEE, `pay_bill` takes wallet then bank: rent and debt), `health`
   (the body on foot: player.gd falls past HARD_FALL hurt it, LETHAL_FALL 22 m/s kills; `hurt`, heals HEAL_RATE) and the
   REPRINT (`reprint(cause)`: wallet and cargo lost, jobs fail, REPRINT_FEE, signal `reprinted`; main.gd `_on_reprinted`
-  fades in at story spot "reprint_wake", the penthouse if no clinic is built; CHEATS: UNKILLABLE ON FOOT, DIE), hunger, energy, rent, courier rank and
+  fades in at story spot "reprint_wake", the penthouse if no clinic is built; CHEATS: UNKILLABLE ON FOOT, DIE), `base`
+  (the slum start: NEW GAME sets "squat": you wake at story spot "squat_bed", no rent; the Harbour Tower doors offer
+  the lease for LEASE_DEPOSIT, `sign_lease` -> "penthouse". With no save at all, and for old saves, it is "penthouse",
+  so the test hooks still start upstairs; `LOWLIGHT_START=squat` tries the slum start), hunger, energy, rent, courier rank and
   fees, the express clock, the lease buy-out (the goal), save file, and the input table
   `BINDINGS` (key and pad inputs per action). `Game.prompt_key(action)` names the control for
   the device in use ("E" or "X"); use it for any text that mentions a key.

@@ -175,6 +175,15 @@ func _ready() -> void:
 	player = Player.new()
 	player.position = world.spawn_point
 	player.rotation.y = world.spawn_yaw
+	if OS.get_environment("LOWLIGHT_START") == "squat":
+		Game.base = "squat"
+	if not Game.has_penthouse():   # the slum start: wake on the squat's mattress (story/west_shore.gd)
+		var bed = world.story.spot("squat_bed") if world.story != null else null
+		if bed == null and world.story != null:
+			bed = world.story.spot("squat")
+		if bed is Vector4:
+			player.position = Vector3(bed.x, bed.y + 0.05, bed.z)
+			player.rotation.y = bed.w
 	view.add_child(player)
 	world.player = player
 	player.add_body(world)
@@ -196,7 +205,10 @@ func _ready() -> void:
 	Game.message.connect(_show_toast)
 	Game.reprinted.connect(_on_reprinted)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_show_toast("Home. The door leads to the street; work is at the amber terminal.")
+	if Game.has_penthouse():
+		_show_toast("Home. The door leads to the street; work is at the amber terminal.")
+	else:
+		_show_toast("Nell's lean-to on the west shore. Work is on the phone: JOBS.")
 	_apply_debug_camera()
 	housing = Homes.new()
 	housing.name = "Housing"
