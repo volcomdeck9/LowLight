@@ -1017,7 +1017,7 @@ func _place_line() -> void:
 			var p := a.lerp(b, k) - Vector3.UP * sag * 4.0 * k * (1.0 - k)
 			var to_eye: Vector3 = eye - p
 			var wide := maxf(0.004, to_eye.length() * 0.0014)
-			var side := along.cross(to_eye).normalized() * wide * flip
+			var side: Vector3 = along.cross(to_eye).normalized() * wide * float(flip)
 			line_mesh.surface_set_normal(Vector3.UP)
 			line_mesh.surface_set_uv(Vector2(k, 0.0))
 			line_mesh.surface_add_vertex(p - side)
