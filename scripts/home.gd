@@ -412,7 +412,7 @@ func _dress() -> void:
 	s.cbox("fabric_wine", Vector3(1.9, 0.355, 0.7), Vector3(0.3, 0.03, 0.22), 0.005)
 	s.cyl("smoked", Vector3(1.95, 0.34, 1.4), Vector3(1.95, 0.5, 1.4), 0.05, 0.04, 10)
 	# rug border
-	s.frame("bronze", Vector3(1.0, 0.028, 1.0), 4.2, 4.4, 0.08, 0.006, 0.0)
+	s.frame_flat("bronze", Vector3(1.0, 0.028, 1.0), 4.2, 4.4, 0.08, 0.008)
 	# floor lamp and a palm by the glass
 	s.cyl("dark", Vector3(-0.9, 0, 3.3), Vector3(-0.9, 0.03, 3.3), 0.18, 0.16, 14)
 	s.cyl("brass", Vector3(-0.9, 0.03, 3.3), Vector3(-0.9, 1.6, 3.3), 0.016, 0.016, 6)

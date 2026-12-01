@@ -1335,7 +1335,7 @@ static func _details(c: Dictionary) -> void:
 		elif style == "deco":
 			# an inlaid mat of dark marble with a brass edge
 			s.cbox("marble_dark", Vector3(u, 0.004, 0.55), Vector3(1.3, 0.008, 1.0), 0.0)
-			s.frame("brass", Vector3(u, 0.009, 0.55), 1.3, 1.0, 0.02, 0.002, 0.0)
+			s.frame_flat("brass", Vector3(u, 0.009, 0.55), 1.3, 1.0, 0.02, 0.004)
 		# switch plate and intercom beside the door, sockets low along the wall
 		var sx := u - 0.85
 		s.cbox("enamel" if style != "deco" else "brass", Vector3(sx, 1.15, 0.006), Vector3(0.09, 0.12, 0.012), 0.002)

@@ -398,6 +398,14 @@ func frame(key: String, c: Vector3, w: float, h: float, bar: float, depth: float
 	cbox(key, c - Vector3((w - bar) * 0.5, 0, 0), Vector3(bar, h - bar * 2.0, depth), bevel)
 
 
+## The same frame lying flat (a rug's border, an inlay): w along x, d along z, `thick` tall.
+func frame_flat(key: String, c: Vector3, w: float, d: float, bar: float, thick: float) -> void:
+	cbox(key, c + Vector3(0, 0, (d - bar) * 0.5), Vector3(w, thick, bar), 0.0)
+	cbox(key, c - Vector3(0, 0, (d - bar) * 0.5), Vector3(w, thick, bar), 0.0)
+	cbox(key, c + Vector3((w - bar) * 0.5, 0, 0), Vector3(bar, thick, d - bar * 2.0), 0.0)
+	cbox(key, c - Vector3((w - bar) * 0.5, 0, 0), Vector3(bar, thick, d - bar * 2.0), 0.0)
+
+
 # --- catalogue pieces ----------------------------------------------------------
 
 ## Shaped meshes for a catalogue piece: { material key: ArrayMesh }, cached per id.
