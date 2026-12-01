@@ -457,6 +457,16 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     `=kiosk`; `LOWLIGHT_FISH_ID=<species>`. Bot fights: /home/claude/fishtests/fights.gd (BOT=good|none|hold, IDS, RUNS,
     ROD; headless `--fixed-fps 60 -s`), saveload.gd (STEP=write|read|old), lineup.gd (fish meshes), shot.sh.
   - Not done: noodle counters do not buy fish; no fishing animations yet.
+- `scripts/boats.gd` - `world.boats` (30 Nov 2026, experimental branch; the user asked for "a few futuristic boats"): four
+  invented designs built in code (lofted hull from `HULLS` stations, lofted cabin, boxes): SKIMMER hydrofoil water taxi,
+  BARGEHAND crewless container barge, NETWINCH night trawler, WARDEN patrol hydrofoil (`KINDS`: size, speed, colours).
+  Seven boats on ellipse loops (`ROUTES`); `_clear_route` checks every route at start (open water with room either side,
+  no highway column, no deck too low for the mast) and leaves a failing one out. They ride `island.sea.height_at` (pitch
+  and roll from four points; hydrofoils lift 0.75 m and ride flatter), leave spray puffs and `sea.ripple` near the camera,
+  carry their own lamps in their material light lists (`_relight`, 4x a second, plus the nearest city lights), and are
+  AnimatableBody3D boxes (cars hit them; the barge can be landed on). Made after fishing in world.gd; own numbers only.
+  Hooks: `LOWLIGHT_BOAT_T=0..1`, `LOWLIGHT_BOAT_HOLD=1`, `LOWLIGHT_BOAT_STATS=1`. Tests: /home/claude/boattests (probe.gd
+  water map, run.gd 60 s run, shot.sh pictures). Not done: boat lamps do not light the water, no boarding or driving.
 - `scripts/vending.gd` - the vending machines: the user's three models (`models/vending/vm<n>.res`; 1 drinks 1.09 m wide,
   2 drinks with a lit top sign 1.14 m, 3 hot food 0.74 m; all about 1.9 m tall, 142-202 triangles) in nine repainted skins (`vm<n>_<skin>.res`, island material keys of the same name, defined by
   stalls.gd). They stand wherever a box machine used to: the bodega recess (`stalls._machine`), vending rows (`_vending`
