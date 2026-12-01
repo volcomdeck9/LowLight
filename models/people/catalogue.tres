@@ -1,0 +1,335 @@
+[gd_resource type="Resource" format=3]
+
+[resource]
+metadata/people = {
+"bodies": {
+"f_pants": {
+"head": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.049111128, 0.016728915),
+"head_bone": "mixamorig_Head",
+"outfits": ["f_scrubs1", "f_scrubs2", "f_scrubs3", "f_scrubs4"],
+"scene": "res://models/people/bodies/f_pants.scn",
+"sex": "f"
+},
+"f_skirt": {
+"head": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.041689396, 0.019530922),
+"head_bone": "mixamorig_Head",
+"outfits": ["f_skirt1", "f_skirt2", "f_skirt3", "f_skirt4", "f_skirt5", "f_skirt6", "f_skirt7", "f_skirt8", "f_skirt9", "f_skirt10", "f_skirt11", "f_flight"],
+"scene": "res://models/people/bodies/f_skirt.scn",
+"sex": "f"
+},
+"m_pants": {
+"head": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.039046288, 0.022857282),
+"head_bone": "mixamorig_Head",
+"outfits": ["m_pants1", "m_pants2", "m_pants3", "m_pants4", "m_pants5", "m_pants6", "m_pants7", "m_pants8", "m_guard", "m_scrubs1", "m_scrubs2", "m_scrubs3"],
+"scene": "res://models/people/bodies/m_pants.scn",
+"sex": "m"
+},
+"m_shorts": {
+"head": Transform3D(1, 0, 0, 0, 1, -1.4901161e-08, 0, 1.4901161e-08, 1, -7.450581e-09, -0.03153515, 0.026755407),
+"head_bone": "mixamorig_Head",
+"outfits": ["m_shorts1", "m_shorts2", "m_shorts3", "m_shorts4", "m_shorts5", "m_shorts6", "m_shorts7"],
+"scene": "res://models/people/bodies/m_shorts.scn",
+"sex": "m"
+}
+},
+"faces": {
+"f": [{
+"path": "res://models/people/faces/f_1.png",
+"tone": Color(0.7968254, 0.53492093, 0.45228758, 1)
+}, {
+"path": "res://models/people/faces/f_1_2.png",
+"tone": Color(0.795985, 0.5335203, 0.45060688, 1)
+}, {
+"path": "res://models/people/faces/f_2.png",
+"tone": Color(0.8925303, 0.69757247, 0.6103641, 1)
+}, {
+"path": "res://models/people/faces/f_2_2.png",
+"tone": Color(0.8925303, 0.69757247, 0.6103641, 1)
+}, {
+"path": "res://models/people/faces/f_3.png",
+"tone": Color(0.8182075, 0.57338935, 0.467507, 1)
+}, {
+"path": "res://models/people/faces/f_3_2.png",
+"tone": Color(0.8182075, 0.57338935, 0.467507, 1)
+}, {
+"path": "res://models/people/faces/f_4.png",
+"tone": Color(0.817087, 0.62334263, 0.52997196, 1)
+}, {
+"path": "res://models/people/faces/f_5.png",
+"tone": Color(0.7929972, 0.52035487, 0.43464056, 1)
+}, {
+"path": "res://models/people/faces/f_5_2.png",
+"tone": Color(0.7931838, 0.5223157, 0.43688148, 1)
+}, {
+"path": "res://models/people/faces/f_6.png",
+"tone": Color(0.82026166, 0.6916903, 0.65667576, 1)
+}, {
+"path": "res://models/people/faces/f_7.png",
+"tone": Color(0.8056025, 0.5899159, 0.5304389, 1)
+}, {
+"path": "res://models/people/faces/f_8.png",
+"tone": Color(0.74061626, 0.49981314, 0.367787, 1)
+}, {
+"path": "res://models/people/faces/f_9.png",
+"tone": Color(0.62931824, 0.39589173, 0.28440705, 1)
+}, {
+"path": "res://models/people/faces/f_10.png",
+"tone": Color(0.8183008, 0.5976657, 0.511858, 1)
+}, {
+"path": "res://models/people/faces/f_11.png",
+"tone": Color(0.8100842, 0.56153136, 0.4513538, 1)
+}, {
+"path": "res://models/people/faces/f_12.png",
+"tone": Color(0.8265174, 0.5873016, 0.47992525, 1)
+}, {
+"path": "res://models/people/faces/f_13.png",
+"tone": Color(0.86050445, 0.6544352, 0.5626518, 1)
+}, {
+"path": "res://models/people/faces/f_14.png",
+"tone": Color(0.6157797, 0.41045755, 0.31661996, 1)
+}, {
+"path": "res://models/people/faces/f_15.png",
+"tone": Color(0.7610642, 0.5205414, 0.39878628, 1)
+}, {
+"path": "res://models/people/faces/f_16.png",
+"tone": Color(0.87068176, 0.64771223, 0.52446306, 1)
+}, {
+"path": "res://models/people/faces/f_17.png",
+"tone": Color(0.87936527, 0.6853412, 0.580579, 1)
+}, {
+"path": "res://models/people/faces/f_18.png",
+"tone": Color(0.8164335, 0.60242766, 0.49561146, 1)
+}, {
+"path": "res://models/people/faces/f_19.png",
+"tone": Color(0.89962643, 0.60308135, 0.44640514, 1)
+}, {
+"path": "res://models/people/faces/f_20.png",
+"tone": Color(0.7028012, 0.5028943, 0.39701217, 1)
+}, {
+"path": "res://models/people/faces/f_21.png",
+"tone": Color(0.80775, 0.5872083, 0.46965453, 1)
+}, {
+"path": "res://models/people/faces/f_22.png",
+"tone": Color(0.9301589, 0.7685338, 0.6922504, 1)
+}],
+"m": [{
+"path": "res://models/people/faces/m_1.png",
+"tone": Color(0.8247434, 0.6111111, 0.5106441, 1)
+}, {
+"path": "res://models/people/faces/m_2.png",
+"tone": Color(0.84379095, 0.6547153, 0.5739497, 1)
+}, {
+"path": "res://models/people/faces/m_3.png",
+"tone": Color(0.5619048, 0.37002805, 0.2788982, 1)
+}, {
+"path": "res://models/people/faces/m_4.png",
+"tone": Color(0.81419253, 0.5661066, 0.44397762, 1)
+}, {
+"path": "res://models/people/faces/m_5.png",
+"tone": Color(0.7868344, 0.57077515, 0.49402422, 1)
+}, {
+"path": "res://models/people/faces/m_6.png",
+"tone": Color(0.8509806, 0.6023344, 0.49178338, 1)
+}, {
+"path": "res://models/people/faces/m_8.png",
+"tone": Color(0.884874, 0.6873019, 0.6214753, 1)
+}, {
+"path": "res://models/people/faces/m_9.png",
+"tone": Color(0.84061635, 0.63482714, 0.5452849, 1)
+}, {
+"path": "res://models/people/faces/m_10.png",
+"tone": Color(0.8157798, 0.5677872, 0.46638653, 1)
+}, {
+"path": "res://models/people/faces/m_11.png",
+"tone": Color(0.8642391, 0.6661062, 0.59598523, 1)
+}, {
+"path": "res://models/people/faces/m_12.png",
+"tone": Color(0.8200748, 0.59215695, 0.49813247, 1)
+}, {
+"path": "res://models/people/faces/m_13.png",
+"tone": Color(0.828198, 0.6250233, 0.5476193, 1)
+}, {
+"path": "res://models/people/faces/m_14.png",
+"tone": Color(0.7756301, 0.5569563, 0.4671336, 1)
+}, {
+"path": "res://models/people/faces/m_15.png",
+"tone": Color(0.79131633, 0.5701215, 0.47422975, 1)
+}, {
+"path": "res://models/people/faces/m_16.png",
+"tone": Color(0.7457515, 0.49393073, 0.35686275, 1)
+}, {
+"path": "res://models/people/faces/m_17.png",
+"tone": Color(0.72063506, 0.5202612, 0.46778724, 1)
+}, {
+"path": "res://models/people/faces/m_18.png",
+"tone": Color(0.6896361, 0.47208223, 0.414846, 1)
+}, {
+"path": "res://models/people/faces/m_19.png",
+"tone": Color(0.83874905, 0.6388419, 0.55219436, 1)
+}, {
+"path": "res://models/people/faces/m_20.png",
+"tone": Color(0.6123249, 0.43230623, 0.35574228, 1)
+}, {
+"path": "res://models/people/faces/m_21.png",
+"tone": Color(0.83081245, 0.62857133, 0.556116, 1)
+}, {
+"path": "res://models/people/faces/m_25.png",
+"tone": Color(0.81783396, 0.59710556, 0.49187666, 1)
+}, {
+"path": "res://models/people/faces/m_26.png",
+"tone": Color(0.85536885, 0.65798295, 0.59271723, 1)
+}, {
+"path": "res://models/people/faces/m_28.png",
+"tone": Color(0.7069095, 0.50971043, 0.40812334, 1)
+}, {
+"path": "res://models/people/faces/m_29.png",
+"tone": Color(0.76078415, 0.53296, 0.41353878, 1)
+}]
+},
+"heads": {
+"f": ["res://models/people/heads/f_head1.res", "res://models/people/heads/f_head2.res", "res://models/people/heads/f_head3.res", "res://models/people/heads/f_head4.res", "res://models/people/heads/f_head5.res", "res://models/people/heads/f_head6.res", "res://models/people/heads/f_head7.res", "res://models/people/heads/f_head8.res", "res://models/people/heads/f_head9.res", "res://models/people/heads/f_head10.res"],
+"m": ["res://models/people/heads/m_head1.res", "res://models/people/heads/m_head2.res", "res://models/people/heads/m_head3.res", "res://models/people/heads/m_head4.res", "res://models/people/heads/m_head5.res", "res://models/people/heads/m_head6.res", "res://models/people/heads/m_head7.res", "res://models/people/heads/m_head8.res", "res://models/people/heads/m_head9.res", "res://models/people/heads/m_head10.res"]
+},
+"outfits": {
+"f_flight": {
+"path": "res://models/people/outfits/f_flight.png",
+"tone": Color(0.67118025, 0.5081759, 0.4522383, 1)
+},
+"f_scrubs1": {
+"path": "res://models/people/outfits/f_scrubs1.png",
+"tone": Color(0.68531275, 0.5180908, 0.46045142, 1)
+},
+"f_scrubs2": {
+"path": "res://models/people/outfits/f_scrubs2.png",
+"tone": Color(0.56581587, 0.37669244, 0.3209027, 1)
+},
+"f_scrubs3": {
+"path": "res://models/people/outfits/f_scrubs3.png",
+"tone": Color(0.28109512, 0.16781355, 0.14354424, 1)
+},
+"f_scrubs4": {
+"path": "res://models/people/outfits/f_scrubs4.png",
+"tone": Color(0.21291813, 0.12356788, 0.10449829, 1)
+},
+"f_skirt1": {
+"path": "res://models/people/outfits/f_skirt1.png",
+"tone": Color(0.6794674, 0.5152052, 0.45734373, 1)
+},
+"f_skirt10": {
+"path": "res://models/people/outfits/f_skirt10.png",
+"tone": Color(0.6794674, 0.5152052, 0.45734373, 1)
+},
+"f_skirt11": {
+"path": "res://models/people/outfits/f_skirt11.png",
+"tone": Color(0.28109512, 0.16781355, 0.14354424, 1)
+},
+"f_skirt2": {
+"path": "res://models/people/outfits/f_skirt2.png",
+"tone": Color(0.6794674, 0.5152052, 0.45734373, 1)
+},
+"f_skirt3": {
+"path": "res://models/people/outfits/f_skirt3.png",
+"tone": Color(0.28109512, 0.16781355, 0.14354424, 1)
+},
+"f_skirt4": {
+"path": "res://models/people/outfits/f_skirt4.png",
+"tone": Color(0.28109512, 0.16781355, 0.14354424, 1)
+},
+"f_skirt5": {
+"path": "res://models/people/outfits/f_skirt5.png",
+"tone": Color(0.28109512, 0.16781355, 0.14354424, 1)
+},
+"f_skirt6": {
+"path": "res://models/people/outfits/f_skirt6.png",
+"tone": Color(0.83448, 0.7061785, 0.65090626, 1)
+},
+"f_skirt7": {
+"path": "res://models/people/outfits/f_skirt7.png",
+"tone": Color(0.83448, 0.7061785, 0.65090626, 1)
+},
+"f_skirt8": {
+"path": "res://models/people/outfits/f_skirt8.png",
+"tone": Color(0.83448, 0.7061785, 0.65090626, 1)
+},
+"f_skirt9": {
+"path": "res://models/people/outfits/f_skirt9.png",
+"tone": Color(0.6794674, 0.5152052, 0.45734373, 1)
+},
+"m_guard": {
+"path": "res://models/people/outfits/m_guard.png",
+"tone": Color(0.40799117, 0.32179058, 0.3097299, 1)
+},
+"m_pants1": {
+"path": "res://models/people/outfits/m_pants1.png",
+"tone": Color(0.6723641, 0.5046983, 0.44935262, 1)
+},
+"m_pants2": {
+"path": "res://models/people/outfits/m_pants2.png",
+"tone": Color(0.8128004, 0.6939698, 0.63780975, 1)
+},
+"m_pants3": {
+"path": "res://models/people/outfits/m_pants3.png",
+"tone": Color(0.23506784, 0.14426848, 0.12677227, 1)
+},
+"m_pants4": {
+"path": "res://models/people/outfits/m_pants4.png",
+"tone": Color(0.23506784, 0.14426848, 0.12677227, 1)
+},
+"m_pants5": {
+"path": "res://models/people/outfits/m_pants5.png",
+"tone": Color(0.6017757, 0.410359, 0.35353312, 1)
+},
+"m_pants6": {
+"path": "res://models/people/outfits/m_pants6.png",
+"tone": Color(0.23506784, 0.14426848, 0.12677227, 1)
+},
+"m_pants7": {
+"path": "res://models/people/outfits/m_pants7.png",
+"tone": Color(0.6910841, 0.5351832, 0.48079914, 1)
+},
+"m_pants8": {
+"path": "res://models/people/outfits/m_pants8.png",
+"tone": Color(0.5361451, 0.39089882, 0.38668147, 1)
+},
+"m_scrubs1": {
+"path": "res://models/people/outfits/m_scrubs1.png",
+"tone": Color(0.6879764, 0.5292636, 0.46999636, 1)
+},
+"m_scrubs2": {
+"path": "res://models/people/outfits/m_scrubs2.png",
+"tone": Color(0.8297445, 0.710026, 0.65431, 1)
+},
+"m_scrubs3": {
+"path": "res://models/people/outfits/m_scrubs3.png",
+"tone": Color(0.2211161, 0.13831075, 0.12149322, 1)
+},
+"m_shorts1": {
+"path": "res://models/people/outfits/m_shorts1.png",
+"tone": Color(0.69870526, 0.5328894, 0.46970043, 1)
+},
+"m_shorts2": {
+"path": "res://models/people/outfits/m_shorts2.png",
+"tone": Color(0.21591257, 0.13672705, 0.12013575, 1)
+},
+"m_shorts3": {
+"path": "res://models/people/outfits/m_shorts3.png",
+"tone": Color(0.5940806, 0.40118375, 0.33799487, 1)
+},
+"m_shorts4": {
+"path": "res://models/people/outfits/m_shorts4.png",
+"tone": Color(0.21591257, 0.13672705, 0.12013575, 1)
+},
+"m_shorts5": {
+"path": "res://models/people/outfits/m_shorts5.png",
+"tone": Color(0.5940806, 0.40118375, 0.33799487, 1)
+},
+"m_shorts6": {
+"path": "res://models/people/outfits/m_shorts6.png",
+"tone": Color(0.5940806, 0.40118375, 0.33799487, 1)
+},
+"m_shorts7": {
+"path": "res://models/people/outfits/m_shorts7.png",
+"tone": Color(0.69870526, 0.5328894, 0.46970043, 1)
+}
+}
+}

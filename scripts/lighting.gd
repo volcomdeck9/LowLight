@@ -214,7 +214,7 @@ func _mesh(mi: MeshInstance3D) -> void:
 	materials_done[m] = true
 	var tex = m.get_shader_parameter("albedo_tex")
 	var emission = m.get_shader_parameter("emission")
-	if not (tex is Texture2D) or (emission != null and float(emission) > 0.5) or w.sign_tex.has(tex) or _flat_tex().has(tex):
+	if not (tex is Texture2D) or (emission != null and float(emission) > 0.5) or (tex is ImageTexture and w.sign_tex.has(tex)) or _flat_tex().has(tex):
 		return   # self-lit surfaces stay flat
 	var kind: Array = KIND_SMALL if (tex as Texture2D).get_width() < 256 else KIND_WALL
 	if _ground(tex):

@@ -17,7 +17,7 @@ const LOD_BIAS := 8.0      # high value = always use the full-detail mesh
 const SOLE := 0.01         # model units between the lowest foot bone and the sole
 const TURN_SPEED := 6.0
 
-## Ground level (model units) per animation name, measured once and shared.
+## Ground level (model units) per animation (name and instance), measured once and shared.
 static var ground := {}
 
 var world
@@ -35,8 +35,23 @@ var target := Vector3.ZERO
 
 ## walk_index picks an entry of WALKS; -1 means dance on the spot, STANDING means stand still.
 func setup(w, rng: RandomNumberGenerator, body: ShaderMaterial, walk_index: int, height: float) -> void:
-	world = w
 	var model: Node3D = MODEL.instantiate()
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = node
+		mi.mesh = PAINTED
+		mi.material_override = body
+		mi.lod_bias = LOD_BIAS
+	_setup(w, rng, model, WALKS, STAND, walk_index, height)
+
+
+## A street person from people.gd (`person` is what its `person()` returns): their own body, head and
+## outfit, and the walk clips fitted to that body. No dancing (the clip is the old character's).
+func setup_person(w, rng: RandomNumberGenerator, person: Dictionary, walk_index: int, height: float) -> void:
+	_setup(w, rng, person["model"], person["walks"], person["stand"], walk_index, height)
+
+
+func _setup(w, rng: RandomNumberGenerator, model: Node3D, walks: Array, stand: Animation, walk_index: int, height: float) -> void:
+	world = w
 
 	# Scale the model to the requested height using its rest pose.
 	var feet := 0.0
@@ -54,12 +69,6 @@ func setup(w, rng: RandomNumberGenerator, body: ShaderMaterial, walk_index: int,
 	model.scale = Vector3.ONE * s
 	add_child(model)
 
-	for node in model.find_children("*", "MeshInstance3D", true, false):
-		var mi: MeshInstance3D = node
-		mi.mesh = PAINTED
-		mi.material_override = body
-		mi.lod_bias = LOD_BIAS
-
 	var players := model.find_children("*", "AnimationPlayer", true, false)
 	if players.is_empty():
 		model.position.y = -feet * s
@@ -70,12 +79,12 @@ func setup(w, rng: RandomNumberGenerator, body: ShaderMaterial, walk_index: int,
 		clip = "stand"
 		var library := anim.get_animation_library("")
 		if not library.has_animation(clip):
-			library.add_animation(clip, STAND)
+			library.add_animation(clip, stand)
 	elif walk_index >= 0:
 		clip = "walk_%d" % walk_index
 		var library := anim.get_animation_library("")
 		if not library.has_animation(clip):
-			library.add_animation(clip, WALKS[walk_index])
+			library.add_animation(clip, walks[walk_index])
 	else:
 		for n in anim.get_animation_list():
 			if not n.begins_with("walk_"):
@@ -90,16 +99,17 @@ func setup(w, rng: RandomNumberGenerator, body: ShaderMaterial, walk_index: int,
 	# Stand on the ground. Animations place the feet at a different height from
 	# the rest pose (this model rests with its origin at the waist), so the
 	# ground level is measured from the animation itself.
-	if not ground.has(clip):
-		ground[clip] = _measure_ground(feet)
-	model.position.y = -float(ground[clip]) * s
+	var key := "%s:%d" % [clip, anim.get_animation(clip).get_instance_id()]   # clips differ per body
+	if not ground.has(key):
+		ground[key] = _measure_ground(feet)
+	model.position.y = -float(ground[key]) * s
 
 	anim.seek(rng.randf() * anim.current_animation_length, true)
 	anim.speed_scale = rng.randf_range(0.9, 1.1)
 
 	if walk_index >= 0:
 		walking = true
-		speed = float(WALKS[walk_index].get_meta("speed", 1.2)) * s * anim.speed_scale
+		speed = float(walks[walk_index].get_meta("speed", 1.2)) * s * anim.speed_scale
 		# Walk close to the kerb, outside the parked vehicles.
 		side = rng.randf_range(3.2, 3.75) * (1.0 if rng.randf() < 0.5 else -1.0)
 		k = rng.randi_range(0, world.GRID)

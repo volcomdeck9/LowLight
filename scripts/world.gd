@@ -30,9 +30,9 @@ const STREET := 8.0
 const PITCH := BLOCK + STREET
 const HALF := (GRID * BLOCK + (GRID + 1) * STREET) / 2.0  # 60
 const INSET := 1.5         # pavement strip between kerb and building face
-const NPCS_ENABLED := false  # street characters are switched off for now; set true to bring them back
-const WALKER_COUNT := 16
-const NPC_LOOKS := 8
+const NPCS_ENABLED := true   # street people (people.gd); LOWLIGHT_NPCS=off leaves them out
+const WALKER_COUNT := 24
+const PEOPLE_SEED := 61207   # the street people's own RNG
 const FOG := Color(0.11, 0.06, 0.15)   # smog colour; sky.gdshader's horizon must match
 
 const NEON := [
@@ -510,42 +510,42 @@ func _place_figure(mesh: Mesh, pos: Vector3, yaw: float, height: float) -> MeshI
 	return mi
 
 
+## The street people (people.gd: the character pack's bodies, heads, faces and outfits), walking the ward's
+## street grid, and a few standing about. Their own RNG (PEOPLE_SEED), so nothing else in the city moves.
 func _spawn_npcs() -> void:
-	# Loaded here, not preloaded, so the character model costs nothing while NPCs are off.
+	var People = load("res://scripts/people.gd")
+	if not People.available() or OS.get_environment("LOWLIGHT_NPCS") == "off":
+		return
 	var Npc = load("res://scripts/npc.gd")
-	# Each look is one material: the painted character recoloured through the
-	# shader's outfit, hair and skin tints.
-	var outfits := [
-		Color(0.95, 0.2, 0.55), Color(0.1, 0.8, 0.9), Color(0.92, 0.92, 0.95), Color(0.12, 0.12, 0.16),
-		Color(0.95, 0.8, 0.15), Color(0.85, 0.12, 0.12), Color(0.5, 0.25, 0.9), Color(0.35, 0.9, 0.3),
-	]
-	var hairs := [
-		Color(0.16, 0.09, 0.06), Color(0.04, 0.04, 0.05), Color(0.8, 0.65, 0.3),
-		Color(0.45, 0.14, 0.06), Color(0.1, 0.5, 0.9), Color(0.9, 0.3, 0.6),
-	]
-	var skins := [Color(1.0, 1.0, 1.0), Color(1.15, 1.1, 1.05), Color(0.8, 0.72, 0.68), Color(0.55, 0.47, 0.43)]
-	var looks: Array[ShaderMaterial] = []
-	for i in NPC_LOOKS:
-		looks.append(_npc_look(outfits[i % outfits.size()], hairs[rng.randi() % hairs.size()], skins[rng.randi() % skins.size()]))
-
+	var people = People.new(self)
+	var prng := RandomNumberGenerator.new()
+	prng.seed = PEOPLE_SEED
 	for n in WALKER_COUNT:
+		var p: Dictionary = people.person(prng)
+		var choices: Array = People.walk_choices(p["sex"])
 		var npc: Node3D = Npc.new()
 		add_child(npc)
-		npc.setup(self, rng, looks[n % looks.size()], n % Npc.WALKS.size(), rng.randf_range(1.58, 1.78))
-
-	# A few dancers: one outside the apartment door, the rest on street corners.
+		npc.setup_person(self, prng, p, choices[prng.randi() % choices.size()], _person_height(prng, p["sex"]))
 	var corner := STREET / 2.0 + INSET / 2.0
 	var spots: Array[Vector3] = [
 		Vector3(-2.0, 0.0, -7.0),
 		intersection(2, 2) + Vector3(corner, 0.0, corner),
 		intersection(1, 1) + Vector3(-corner, 0.0, corner),
+		intersection(3, 1) + Vector3(corner, 0.0, -corner),
+		intersection(1, 3) + Vector3(-corner, 0.0, -corner),
 	]
-	for n in spots.size():
+	for spot in spots:
+		var p: Dictionary = people.person(prng)
 		var npc: Node3D = Npc.new()
-		npc.position = spots[n]
-		npc.rotation.y = rng.randf() * TAU
+		npc.position = spot
+		npc.rotation.y = prng.randf() * TAU
 		add_child(npc)
-		npc.setup(self, rng, looks[(n * 3 + 1) % looks.size()], -1, rng.randf_range(1.58, 1.78))
+		npc.setup_person(self, prng, p, Npc.STANDING, _person_height(prng, p["sex"]))
+
+
+## Height for npc.gd's scale (hips-to-head-top bone span over the feet, a little under true height).
+func _person_height(r: RandomNumberGenerator, sex: String) -> float:
+	return r.randf_range(1.66, 1.84) if sex == "m" else r.randf_range(1.55, 1.72)
 
 
 # --- courier job ----------------------------------------------------------
