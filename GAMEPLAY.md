@@ -18,7 +18,8 @@ the Harbour Tower penthouse, this file is the direction for new work.
   job fails, and you pay for the body. Body quality is a tier. A difficulty setting scales the losses.
 - Day: about 24 real minutes (from 9.5). No hard 02:00 cutoff; fatigue pushes you to bed.
 - Racing and drifting: a side activity, not a career, but with its own reputation (racing rep, separate from the three
-  factions) that unlocks special vehicles and access (user, 30 Nov 2026). Driving skill runs through everything else.
+  factions) that unlocks special vehicles, garages and access (user, 30 Nov 2026). Driving skill runs through everything else.
+- Garages are in for sure: places you own to keep, repair and tune your vehicles; racing rep opens the special ones.
 - Always night: the city never sees day (user, 30 Nov 2026). The clock still runs (shops, rounds, rent, overnight).
 - Losing property: raids damage or shut a business for some days and impound vehicles (pay to recover). Outright
   seizure only at extreme debt or heat.
@@ -90,7 +91,7 @@ Contract = verb x flavour x tier: the same mechanic with different fiction and a
 | Needs | food, sleep | time, effort | strong on the street, fade upward |
 Factions: the Law (police, corp security), the Street (gangs, the underworld), the Spire (high society, the ruling
 corps). More rival gangs or corps can come later.
-Businesses: noodle stall, garage or chop shop, nightclub, clinic, cab or hover-cab firm, black-market dealer, race
+Businesses: noodle stall, garage or chop shop (also your own vehicle garages), nightclub, clinic, cab or hover-cab firm, black-market dealer, race
 circuit.
 Snowball brakes: upkeep grows with each property, crew wages, partners' rising expectations, status costs in the sky
 tier, heat that scales with the size of the crime, elite money in deals and stakes rather than wages.
