@@ -172,6 +172,12 @@ const TIPS := [
 	{"id": "home_door", "tag": "HOMES", "title": "Homes for sale",
 		"body": "Look around inside before you buy. A home you own can be where you wake.",
 		"rows": [[["interact"], "view or enter"]], "done": ["interact"]},
+	{"id": "garage", "tag": "HOMES", "title": "Garages",
+		"body": "Each home has its own garage. Drive up in any of your vehicles and the shutter rolls up.",
+		"rows": [[["interact"], "walk in / out"], [["drive_gas"], "drive in"]], "done": ["interact"]},
+	{"id": "garage_park", "tag": "HOMES", "title": "Parking",
+		"body": "Leave a vehicle in a garage you own and it stays there. The phone's GARAGE shows where each one is.",
+		"rows": [[["interact"], "get out: parked"], [["phone"], "phone: GARAGE"]], "done": ["interact"]},
 	{"id": "decorate", "tag": "HOMES", "title": "Decorating",
 		"body": "The plates by the door: furnish and finish the place, or make it where you wake.",
 		"rows": [[["interact"], "use the plate"]], "done": ["interact"]},
@@ -313,6 +319,9 @@ func _wanted() -> Array:
 		if not bool(player.get_meta("seated", false)):
 			want.append_array(["move", "run_jump", "free_look", "phone"])
 		return want
+	var garages = main.housing.get("garages") if main.housing != null else null
+	if garages != null and garages.at_own(car):
+		want.append("garage_park")
 	if car.flyer:
 		if car.jet.mode == "hover" and car.kmh() > 35:
 			want.append("hover_drift3")
