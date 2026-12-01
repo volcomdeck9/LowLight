@@ -989,15 +989,25 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     home's own door, a few metres along it (`_wall_ok` proves the wall, the ground, the approach, posts, other doors),
     else another ground-floor bay of the block; the room behind it stands in a row at INSIDE (out over the sea, inside
     the airspace; own lamps, like a home's). Tiers by price: lockup (<1000), garage, level (4000+: three bays). Heights
-    homes get a carport, the penthouse its landing pad, the squat nothing. A vehicle of yours driven at the door of a
-    garage you own rolls the shutter up and is moved inside (`_try_in` / `_try_out`, same heading, a crawl); getting out
-    inside keeps it there (`Game.garages`: name -> garage id and pose, saved; old saves none; restored on load). Side
+    homes get a carport, the penthouse its landing pad plus a street garage in Harbour Tower's own wall ("penthouse_street",
+    ground vehicles; owned with the lease), the squat nothing. The street side is a portal built DEPTH (2.6 m) out from the
+    wall: solid side walls, roof, lit floor and its own lamp, a dark BACK block that hides the ground floor's piers,
+    sills, steps and fascia behind it, the shutter at the mouth (solid while shut, `_set_gate`). `_wall_ok` also refuses
+    a spot whose portal meets a gf.avoids box or a bay with an awning, canopy or pictogram (`_gf_clash`). A vehicle of
+    yours driven into an open portal is taken inside once its near end is within BACK + 0.6 m of the back (`_try_in`;
+    lined up, straight in or backing in; it comes out straight too, `_try_out`); getting out inside keeps it there
+    (`Game.garages`: name -> garage id, pose and `slot`, saved; old saves none, records without a slot get the nearest
+    on load). One vehicle per slot (`slots`: three in a level, one elsewhere; `_free_slot`, `_held`): a full garage
+    refuses at the door and PARK HOME skips it. `street_point(p)` (and homes.gd `street_point`, which adds a home's door)
+    is the street outside a garage room or home: world.gd `summon_vehicle` and the phone's GARAGE list and MAP use it. Side
     door and shutter prompt walk you in and out; unowned shutters stay shut (red lamp) and offer the listing. Workbench:
     patches aircraft hulls for a fee. Phone GARAGE: where each one is (`where_label`), D-pad right / D: PARK HOME
     (`send_home`). Tips `garage`, `garage_park`. No random numbers from shared RNGs; the layout dump only gains its
-    meshes. Hooks: LOWLIGHT_GARAGE=<home id> (+ LOWLIGHT_GARAGE_VIEW=out|open|in), LOWLIGHT_GARAGE_STATS=1,
+    meshes. Hooks: LOWLIGHT_GARAGE=<home id> (+ LOWLIGHT_GARAGE_VIEW=out|open|enter|in), LOWLIGHT_GARAGE_STATS=1,
     LOWLIGHT_GARAGE_TEST=park, then =check on the same XDG_DATA_HOME (drives in, saves, reloads, drives out: GARAGE
-    TEST: OK), =old (a save without the key).
+    TEST: OK), =old (a save without the key), =slots (three in a level, the fourth to Harbour Tower, the fifth refused,
+    a sixth driven at the full door stays out), =tower (drive into Harbour Tower's garage, SUMMON from inside), =pad,
+    =carport, =bench (workbench patches a hull and charges).
   - `listings.gd` - the 18 homes: rooms (axis-aligned boxes; shared edges become doorways), windows, lights,
     built-ins, price, the nightly service `fee` table, and the door's zone. Add a home here and give it a `MOOD_FOR`.
   - `build.gd` - builds a home's shell and each prop from its recipe. A home's materials are its own (own light

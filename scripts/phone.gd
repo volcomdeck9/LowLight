@@ -1086,7 +1086,7 @@ func _draw_garage() -> void:
 	var housing := world.get_node_or_null("Housing") if world != null else null
 	var garages = housing.get("garages") if housing != null else null
 	var list := p + Vector2(12, 58)
-	var from: Vector3 = player.global_position if player != null else Vector3.ZERO
+	var from: Vector3 = _here()
 	for n in ROWS:
 		var i := top + n
 		if i >= cars.size():
@@ -1579,7 +1579,7 @@ func _target_view(fp: Vector3) -> Vector3:
 	var tall := MAP_SPAN * MAP_H / SCREEN.size.x
 	var home := Rect2(MAP_X0, MAP_Z0, MAP_SPAN, tall)
 	var want := home
-	for p: Vector3 in [player.global_position, fp]:
+	for p: Vector3 in [_here(), fp]:
 		var q := Vector2(p.x, p.z)
 		if not home.grow(-40.0).has_point(q):
 			want = want.merge(Rect2(q - Vector2(MAP_MARGIN, MAP_MARGIN), Vector2(MAP_MARGIN, MAP_MARGIN) * 2.0))
@@ -1675,7 +1675,7 @@ func _destinations() -> Array:
 		out.append_array(world.fishing.map_marks())   # the nearest tackle kiosk; tonight's hotspots once he has a rod
 	if world.get("marina") != null:
 		out.append_array(world.marina.map_marks())
-	var from: Vector3 = player.global_position if player != null else Vector3.ZERO
+	var from: Vector3 = _here()
 	var best := INF
 	var market := Vector3.ZERO
 	for c: Vector2i in _markets():
@@ -1732,9 +1732,20 @@ func _build_map() -> void:
 			_labels.append_array(shapes.get("labels", []))
 
 
+## Where the player is for the GARAGE list and the MAP: inside a garage room or a home (both stand far off the
+## island), the street outside its door (housing/homes.gd `street_point`).
+func _here() -> Vector3:
+	if player == null:
+		return Vector3.ZERO
+	var housing = world.get_node_or_null("Housing") if world != null else null
+	if housing != null and housing.has_method("street_point"):
+		return housing.street_point(player.global_position)
+	return player.global_position
+
+
 ## 8-point compass word for the bearing from the player to `to`.
 func _bearing(to: Vector3) -> String:
-	var from: Vector3 = player.global_position
+	var from: Vector3 = _here()
 	var a := atan2(to.x - from.x, -(to.z - from.z))
 	return COMPASS[posmod(roundi(a / (PI / 4.0)), 8)]
 
@@ -1884,7 +1895,8 @@ func _draw_map() -> void:
 		draw_arc(fm, 9.0 + 2.0 * pulse, 0.0, TAU, 24, CYAN, 2.0)
 
 	# The player, an arrow facing the way he faces.
-	var pm := _to_map(player.global_position.x, player.global_position.z) + o
+	var here := _here()
+	var pm := _to_map(here.x, here.z) + o
 	var fwd := -player.global_transform.basis.z
 	var f2 := Vector2(fwd.x, fwd.z).normalized()
 	if _in_map(pm, -8.0):
@@ -1904,7 +1916,7 @@ func _draw_map() -> void:
 
 	# The focused place, then the list.
 	var y := o.y + MAP_H + 4.0
-	var to := fp - player.global_position
+	var to := fp - _here()
 	to.y = 0.0
 	_t(HEAD, Vector2(o.x + 14, y + 17), str(fd["name"]), 15, CYAN)
 	_t(MONO, Vector2(o.x, y + 16), "%d m  %s" % [int(to.length()), _bearing(fp)], 12, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, w - 14.0)

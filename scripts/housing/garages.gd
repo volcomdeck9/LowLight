@@ -23,11 +23,14 @@ const INSIDE := Vector3(-700, 50, 1100)   # the first interior; the rest follow 
 const ROW := 30.0
 const REPAIR := 4                         # cr per point of hull
 const MAX_LENGTH := 6.6                   # longer vehicles (the bus) do not fit
+const DEPTH := 2.6                        # the street portal: a lit bay built out from the wall, shutter at its mouth
+const BACK := 0.42                        # the portal's dark back block (hides piers, sills, steps and fascia behind it)
+const CHEEK := 0.3                        # the portal's side walls
 const TIER := {
-	# [door width, door height, room width, room depth, room height, label]
-	"lockup": [3.0, 2.6, 5.2, 7.6, 3.0, "LOCK-UP"],
-	"garage": [3.2, 2.7, 6.6, 8.6, 3.2, "GARAGE"],
-	"level": [3.8, 2.9, 12.4, 10.0, 3.5, "PRIVATE LEVEL"],
+	# [door width, door height, room width, room depth, room height, label, inner door width]
+	"lockup": [3.0, 2.6, 5.8, 7.6, 3.0, "LOCK-UP", 3.0],
+	"garage": [3.2, 2.7, 6.6, 8.6, 3.2, "GARAGE", 3.2],
+	"level": [3.8, 2.9, 12.4, 10.0, 3.5, "PRIVATE LEVEL", 9.6],
 }
 
 var homes          # homes.gd, the parent
@@ -41,6 +44,7 @@ var _restored := {}
 var _warned := {}
 var _rng := RandomNumberGenerator.new()
 var _tex := {}
+var last_hand := NAN      # tests: how far the vehicle's near end was from the wall when it was taken in
 
 
 func setup(host) -> void:
@@ -73,8 +77,25 @@ func setup(host) -> void:
 		else:
 			_build_carport(g)
 		_add(g)
-	# The penthouse's landing pad (home.gd) is its parking place: flyers.
-	var pad := {"id": "penthouse", "name": "Harbour Tower penthouse", "tier": "pad", "kind": "stall",
+	# The penthouse: a street-level garage in Harbour Tower's own walls (ground vehicles), and its landing pad (flyers).
+	if w.island != null:
+		var c: Vector3 = w.island._centre_of(w.island.HOME)
+		for face in [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, -1)]:
+			var g: Dictionary = _find_bay({"door_spot": {"foot": Vector3(c.x, 0, c.z) + face * 8.0, "n": face}}, "garage")
+			if g.is_empty():
+				continue
+			g["id"] = "penthouse_street"
+			g["name"] = "Harbour Tower"
+			g["tier"] = "garage"
+			g["trim"] = w.NEON[2]
+			g["room"] = INSIDE + Vector3(ROW * float(row), 0, 0)
+			row += 1
+			_build_bay(g)
+			_add(g)
+			break
+		if not by_id.has("penthouse_street"):
+			push_warning("Garages: no room for Harbour Tower's street garage")
+	var pad :={"id": "penthouse", "name": "Harbour Tower penthouse", "tier": "pad", "kind": "stall",
 		"centre": w.APT + Vector3(12.5, 0.0, 0.0), "yaw": 0.0, "half": Vector2(3.6, 4.6), "slots": [Vector3.ZERO]}
 	_add(pad)
 	_restore_all()
@@ -103,7 +124,7 @@ func _tier(spec: Dictionary) -> String:
 
 
 func owned(g: Dictionary) -> bool:
-	if g["id"] == "penthouse":
+	if str(g["id"]).begins_with("penthouse"):
 		return Game.has_penthouse()
 	return homes.owns(str(g["id"]))
 
@@ -181,15 +202,22 @@ func _wall_ok(guess: Vector3, n: Vector3, width: float, tier: String) -> Diction
 	if absf(ground - foot.y) > 0.4:
 		return {}
 	foot.y = ground
-	# Nothing hung over the opening (signs, awnings) and nothing in the way of a car driving up.
-	var over: Vector3 = foot + n * 0.45 + Vector3(0, high + 0.3, 0)
-	if not homes._ray(over - t * (width / 2.0 + 0.4), over + t * (width / 2.0 + 0.4)).is_empty():
-		return {}
-	for s in [-width / 2.0 + 0.2, 0.0, width / 2.0 - 0.2]:
+	# Nothing hung over the portal (signs, awnings) and nothing in the way of it or of a car driving up.
+	var half_out := width / 2.0 + CHEEK
+	for d in [0.45, 1.4, DEPTH + 0.1]:
+		for h in [high + 0.3, high + 0.6]:
+			var over: Vector3 = foot + n * float(d) + Vector3(0, h, 0)
+			if not homes._ray(over - t * (half_out + 0.1), over + t * (half_out + 0.1)).is_empty():
+				return {}
+	for s in [-half_out, -width / 2.0 + 0.2, 0.0, width / 2.0 - 0.2, half_out]:
 		for h in [0.5, 1.4, 2.3]:
 			var from: Vector3 = foot + n * 0.3 + t * float(s) + Vector3(0, h, 0)
 			if not homes._ray(from, from + n * 6.0).is_empty():
 				return {}
+	if _gf_clash(foot, n, t, half_out, high):
+		return {}
+	if w.roads != null and w.roads.blocks_street(foot + n * DEPTH):
+		return {}
 	for post: Vector3 in homes._lamp_posts():
 		if absf(post.y - foot.y) > 3.0:
 			continue
@@ -199,7 +227,7 @@ func _wall_ok(guess: Vector3, n: Vector3, width: float, tier: String) -> Diction
 	if w.roads != null and w.roads.blocks_street(foot + n * 2.0):
 		return {}
 	var here := Vector2(foot.x, foot.z)
-	for q in [w.street_door_pos, w.terminal_pos, w.stall_pos]:
+	for q in [w.street_door_pos, w.terminal_pos, w.stall_pos, w.lobby_pos]:
 		if here.distance_to(Vector2(q.x, q.z)) < 4.5:
 			return {}
 	for q: Vector2 in homes._taken:
@@ -209,6 +237,37 @@ func _wall_ok(guess: Vector3, n: Vector3, width: float, tier: String) -> Diction
 		if g["kind"] == "bay" and here.distance_to(Vector2(g["foot"].x, g["foot"].z)) < width + 1.5:
 			return {}
 	return {"kind": "bay", "foot": foot, "n": n, "t": t, "yaw": atan2(n.x, n.z), "width": width, "high": high}
+
+
+## True if the portal (half_out either side of the door's middle, DEPTH out, up to the header) would meet a sign or
+## fixture groundfloor.gd was told to keep clear of, or an awning, canopy or pictogram box over a bay of this face.
+## Piers, sills, steps and the fascia behind it are covered by the portal's back block and cheeks.
+func _gf_clash(foot: Vector3, n: Vector3, t: Vector3, half_out: float, high: float) -> bool:
+	var a: Vector3 = foot - t * half_out
+	var b: Vector3 = foot + t * half_out + n * (DEPTH + 0.2) + Vector3(0, high + 0.6, 0)
+	var box := AABB(Vector3(minf(a.x, b.x), foot.y + 0.2, minf(a.z, b.z)), Vector3(absf(b.x - a.x), high + 0.4, absf(b.z - a.z)))
+	var gf = w.island.get("gf") if w.island != null else null
+	if gf != null:
+		for av: AABB in gf.avoids:
+			if av.intersects(box):
+				return true
+	var recs: Array = []
+	if gf != null:
+		recs.append_array(gf.bays)
+	if w.has_meta("gf_ward_bays"):
+		recs.append_array(w.get_meta("gf_ward_bays"))
+	for rec: Dictionary in recs:
+		if str(rec.get("over", "")) == "":
+			continue
+		var rn: Vector3 = rec["n"]
+		if rn.dot(n) < 0.98 or absf((rec["o"] - foot).dot(n)) > 0.6:
+			continue
+		var rt: Vector3 = rec["t"]
+		var s0: float = (rec["o"] + rt * float(rec["b0"]) - foot).dot(t)
+		var s1: float = (rec["o"] + rt * float(rec["b1"]) - foot).dot(t)
+		if maxf(s0, s1) > -half_out - 0.3 and minf(s0, s1) < half_out + 0.3:
+			return true
+	return false
 
 
 ## The Heights: a carport on level open ground near the house, its long side pointing out from the door.
@@ -312,8 +371,9 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, m: ShaderMaterial, solid :
 	return w.box(at, size, m, solid, parent)
 
 
-## The street side: frame, roll housing, the shutter (rolls up), the dark opening behind it, a lamp (green yours, red
-## not), the home's colour bar, and the use plate.
+## The street side: a portal built DEPTH out from the wall (side walls, a roof, a lit floor, a dark back block where
+## the drive continues into the building), the shutter at its mouth (rolls up; solid while shut), a lamp (green
+## yours, red not), the home's colour bar, and the use plate. A car is taken inside once its nose is deep in the bay.
 func _build_bay(g: Dictionary) -> void:
 	var pivot := Node3D.new()
 	pivot.name = "Garage_%s" % str(g["id"])
@@ -323,28 +383,49 @@ func _build_bay(g: Dictionary) -> void:
 	var width: float = g["width"]
 	var high: float = g["high"]
 	var steel := _street_mat("steel", Color(0.7, 0.72, 0.76), 0.0, w.face_uv(1, 2))
-	var dark := _street_mat("dark")
+	var wall := _street_mat("concrete", Color(0.62, 0.62, 0.64), 0.0, Vector2(2, 2))
+	var floor_m := _street_mat("floor", Color(0.8, 0.8, 0.82), 0.0, Vector2(2, 2))
+	var dark := _street_mat("dark", Color(0.4, 0.4, 0.42))
+	var hazard := _street_mat("hazard", Color.WHITE, 0.0, Vector2(3, 2))
 	var rusty: bool = g["tier"] == "lockup"
+	var half := width / 2.0
+	var top := high + 0.55
+	# Side walls, roof, floor, back block.
 	for side in [-1.0, 1.0]:
-		_box(pivot, Vector3(side * (width / 2.0 + 0.14), (high + 0.45) / 2.0, 0.17), Vector3(0.28, high + 0.45, 0.34), steel)
-		if g["tier"] == "level":
-			_box(pivot, Vector3(side * (width / 2.0 + 0.14), 0.55, 0.35), Vector3(0.3, 1.1, 0.04), _street_mat("hazard", Color.WHITE, 0.0, Vector2(3, 2)))
-	_box(pivot, Vector3(0, high + 0.25, 0.22), Vector3(width + 0.56, 0.5, 0.44), steel)
-	_box(pivot, Vector3(0, high / 2.0, 0.08), Vector3(width, high, 0.03), dark)
+		_box(pivot, Vector3(side * (half + CHEEK / 2.0), top / 2.0, DEPTH / 2.0), Vector3(CHEEK, top, DEPTH), wall, true)
+		_box(pivot, Vector3(side * (half + CHEEK / 2.0), 0.5, DEPTH + 0.01), Vector3(CHEEK, 1.0, 0.03), hazard)
+		_box(pivot, Vector3(side * (half - 0.08), 0.02, (DEPTH + BACK) / 2.0), Vector3(0.12, 0.02, DEPTH - BACK - 0.2), hazard)
+	_box(pivot, Vector3(0, high + 0.3, DEPTH / 2.0 + 0.05), Vector3(width + CHEEK * 2.0 + 0.1, 0.5, DEPTH + 0.1), steel)
+	_box(pivot, Vector3(0, 0.015, DEPTH / 2.0), Vector3(width, 0.03, DEPTH), floor_m)
+	_box(pivot, Vector3(0, (high + 0.06) / 2.0, BACK / 2.0), Vector3(width + 0.02, high + 0.06, BACK), dark, true)
+	# The lit ceiling and the strip lamps down each wall.
+	var warm := _street_mat("glow", Color(1.0, 0.86, 0.6), 1.0)
+	_box(pivot, Vector3(0, high + 0.03, (DEPTH + BACK) / 2.0), Vector3(width * 0.5, 0.04, 0.16), warm)
+	for side in [-1.0, 1.0]:
+		_box(pivot, Vector3(side * (half - 0.02), high - 0.25, (DEPTH + BACK) / 2.0), Vector3(0.03, 0.05, DEPTH - BACK - 0.4), warm)
 	var glow := _street_mat("glow", (g["trim"] as Color).lightened(0.1), 1.0)
-	_box(pivot, Vector3(0, high + 0.25, 0.45), Vector3(width * 0.7, 0.07, 0.03), glow)
-	_box(pivot, Vector3(0, high - 0.12, 0.08), Vector3(width - 0.3, 0.06, 0.04), _street_mat("glow", Color(1.0, 0.86, 0.6), 1.0))
+	_box(pivot, Vector3(0, high + 0.3, DEPTH + 0.12), Vector3(width * 0.7, 0.07, 0.03), glow)
+	# The shutter at the mouth.
 	var shutter := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(width, high, 0.06)
 	shutter.mesh = mesh
 	shutter.material_override = _street_mat("shutter_rust" if rusty else "shutter")
-	shutter.position = Vector3(0, high / 2.0, 0.12)
+	shutter.position = Vector3(0, high / 2.0, DEPTH - 0.08)
 	pivot.add_child(shutter)
 	g["shutter"] = shutter
+	var gate := StaticBody3D.new()
+	var gshape := BoxShape3D.new()
+	gshape.size = Vector3(width, high, 0.12)
+	var gcs := CollisionShape3D.new()
+	gcs.shape = gshape
+	gate.add_child(gcs)
+	gate.position = Vector3(0, high / 2.0, DEPTH - 0.08)
+	pivot.add_child(gate)
+	g["gate"] = gcs
 	var red := _street_mat("glow", Color(1.0, 0.18, 0.12), 1.0)
 	var green := _street_mat("glow", Color(0.3, 1.0, 0.45), 1.0)
-	var lamp := _box(pivot, Vector3(width / 2.0 + 0.14, high - 0.3, 0.36), Vector3(0.16, 0.16, 0.06), red)
+	var lamp := _box(pivot, Vector3(half + CHEEK / 2.0, high - 0.3, DEPTH + 0.03), Vector3(0.16, 0.16, 0.06), red)
 	g["lamp"] = lamp
 	g["lamp_mats"] = [red, green]
 	var body := StaticBody3D.new()
@@ -355,15 +436,29 @@ func _build_bay(g: Dictionary) -> void:
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	body.add_child(cs)
-	body.position = Vector3(0, 1.1, 0.3)
+	body.position = Vector3(0, 1.1, DEPTH + 0.2)
 	pivot.add_child(body)
 	body.set_meta("tip", "garage")
 	body.set_meta("prompt", func() -> String: return _door_prompt(g))
 	body.set_meta("action", func() -> void: _door_use(g))
-	var mats: Array = [steel, dark, glow, shutter.material_override, red, green]
+	var mats: Array = [steel, wall, floor_m, dark, hazard, warm, glow, shutter.material_override, red, green]
 	g["street_mats"] = mats
 	if w.island != null:
 		w.island._light_materials(mats, g["foot"], 26.0, 48)
+	# The bay's own lamp under its roof, first in its materials' lists.
+	var lamp_at: Vector3 = (g["foot"] as Vector3) + (g["n"] as Vector3) * ((DEPTH + BACK) / 2.0) + Vector3(0, high - 0.2, 0)
+	for m: ShaderMaterial in mats:
+		var lp: PackedVector3Array = m.get_shader_parameter("light_pos")
+		var lc: PackedVector3Array = m.get_shader_parameter("light_col")
+		if lp == null or lp.is_empty():
+			continue
+		lp.insert(0, lamp_at)
+		lc.insert(0, Vector3(1.0, 0.82, 0.55) * 0.9)
+		lp.resize(w.MAX_LIGHTS)
+		lc.resize(w.MAX_LIGHTS)
+		m.set_shader_parameter("light_pos", lp)
+		m.set_shader_parameter("light_col", lc)
+		m.set_shader_parameter("light_count", mini(int(m.get_shader_parameter("light_count")) + 1, w.MAX_LIGHTS))
 	_build_room(g)
 
 
@@ -371,7 +466,7 @@ func _build_bay(g: Dictionary) -> void:
 func _build_room(g: Dictionary) -> void:
 	var tier: String = g["tier"]
 	var spec: Array = TIER[tier]
-	var dw: float = spec[0]
+	var dw: float = spec[6]
 	var dh: float = spec[1]
 	var rw: float = spec[2]
 	var rd: float = spec[3]
@@ -433,7 +528,7 @@ func _build_room(g: Dictionary) -> void:
 	for side in [-1.0, 1.0]:
 		_box(root, Vector3(side * (dw / 2.0 + 0.12), (dh + 0.3) / 2.0, -0.12), Vector3(0.24, dh + 0.3, 0.2), steel)
 	_box(root, Vector3(0, dh + 0.2, -0.16), Vector3(dw + 0.48, 0.4, 0.3), steel)
-	var walk_x: float = dw / 2.0 + 1.0
+	var walk_x: float = minf(dw / 2.0 + 0.8, rw / 2.0 - 0.55)
 	var leaf := _room_mat(g, "door", Color.WHITE, 0.0, Vector2(3, 2))
 	_box(root, Vector3(walk_x, 1.05, -0.03), Vector3(0.95, 2.1, 0.06), leaf)
 	_box(root, Vector3(walk_x, 2.2, -0.05), Vector3(0.6, 0.06, 0.04), _room_mat(g, "glow", Color(0.3, 1.0, 0.45), 1.0))
@@ -539,12 +634,17 @@ func _door_prompt(g: Dictionary) -> String:
 	var key := Game.prompt_key("interact")
 	if owned(g):
 		return "%s: Walk into the garage (%s)" % [key, str(g["name"])]
+	if not homes.places.has(g["id"]):
+		return "Garage locked: it comes with the Harbour Tower lease (%d cr deposit at the tower door)" % Game.LEASE_DEPOSIT
 	return "Garage locked: %s is for sale (%d cr). %s: Listing" % [str(g["name"]), int(homes.places[g["id"]]["spec"]["price"]), key]
 
 
 func _door_use(g: Dictionary) -> void:
 	if not owned(g):
-		homes.open_board(str(g["id"]))
+		if homes.places.has(g["id"]):
+			homes.open_board(str(g["id"]))
+		else:
+			Game.message.emit("Lease the Harbour Tower penthouse at the tower's door and this garage is yours.")
 		return
 	walk_in(g)
 
@@ -563,7 +663,7 @@ func _walk_out(g: Dictionary) -> void:
 	var p = homes.player
 	var n: Vector3 = g["n"]
 	var t: Vector3 = g["t"]
-	p.global_position = (g["foot"] as Vector3) + n * 1.6 - t * (float(g["width"]) / 2.0 + 1.0) + Vector3(0, 0.12, 0)
+	p.global_position = (g["foot"] as Vector3) + n * 1.4 - t * (float(g["width"]) / 2.0 + CHEEK + 0.75) + Vector3(0, 0.12, 0)
 	p.velocity = Vector3.ZERO
 	p.rotation.y = g["yaw"]
 	p.pitch = 0.0
@@ -636,6 +736,15 @@ func _inside(g: Dictionary, p: Vector3) -> bool:
 	return absf(l.x) < half.x and absf(l.z) < half.y and l.y > -1.0 and l.y < 3.0
 
 
+## Where a point inside a garage room is on the street: the middle of the pavement before its portal (the phone's
+## SUMMON and MAP use this, not the far-off room). Points elsewhere come back as they are.
+func street_point(p: Vector3) -> Vector3:
+	for g: Dictionary in list:
+		if g["kind"] == "bay" and _inside(g, p):
+			return (g["foot"] as Vector3) + (g["n"] as Vector3) * (DEPTH + 1.2) + Vector3(0, 0.1, 0)
+	return p
+
+
 func garage_at(p: Vector3) -> Dictionary:
 	for g: Dictionary in list:
 		if _inside(g, p):
@@ -666,13 +775,58 @@ func where_label(car) -> String:
 	return ""
 
 
+## Which slot each kept vehicle holds in `g`: slot index -> vehicle name (records without a slot are given the
+## nearest one on load, `_restore`).
+func _held(g: Dictionary) -> Dictionary:
+	var out := {}
+	for name in Game.garages.keys():
+		var rec = Game.garages[name]
+		if rec is Dictionary and str(rec.get("at", "")) == str(g["id"]) and rec.has("slot"):
+			out[int(rec["slot"])] = str(name)
+	return out
+
+
+## A free slot in `g` for `car` (-1 if every one is taken): not held by another kept vehicle and no other vehicle
+## standing on it. `near` picks the free one nearest that point (else the first in order).
+func _free_slot(g: Dictionary, car, near = null) -> int:
+	var held := _held(g)
+	var name := str(car.spec["name"]) if car != null else ""
+	var best := -1
+	var best_d := INF
+	var slots: Array = g["slots"]
+	for i in slots.size():
+		if held.has(i) and held[i] != name:
+			continue
+		var spot: Vector3 = _frame(g) * (slots[i] as Vector3)
+		var taken := false
+		for other in w.cars:
+			if other != car and Vector2(other.global_position.x - spot.x, other.global_position.z - spot.z).length() < 2.4:
+				taken = true
+		if taken:
+			continue
+		var d := 0.0 if near == null else Vector2(spot.x - near.x, spot.z - near.z).length()
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
 func _keep(car, g: Dictionary) -> void:
 	var local: Transform3D = _frame(g).affine_inverse() * car.global_transform
 	var name := str(car.spec["name"])
 	var was = Game.garages.get(name)
+	var slot := -1
+	if was is Dictionary and str(was.get("at", "")) == str(g["id"]) and was.has("slot"):
+		slot = int(was["slot"])
+	else:
+		slot = _free_slot(g, car, car.global_position)
+	if slot < 0:
+		Game.message.emit("Every bay in the %s garage is taken: the %s is not kept here." % [str(g["name"]), car.title])
+		_forget(car)
+		return
 	var y: float = maxf(local.origin.y, 0.0) if g["kind"] == "bay" else local.origin.y
 	Game.garages[name] = {"at": str(g["id"]), "p": [local.origin.x, y, local.origin.z],
-		"yaw": local.basis.get_euler().y}
+		"yaw": local.basis.get_euler().y, "slot": slot}
 	if not (was is Dictionary and str(was.get("at", "")) == str(g["id"])):
 		var where := "on the pad" if g["tier"] == "pad" else "in the %s garage" % str(g["name"])
 		Game.message.emit("%s parked %s. It stays there." % [car.title, where])
@@ -718,7 +872,22 @@ func _restore(name: String) -> void:
 	if car == null or car.driver != null:
 		return
 	var p: Array = rec.get("p", [0, 0, 0])
-	_place(car, by_id[str(rec["at"])], Vector3(float(p[0]), float(p[1]), float(p[2])), float(rec.get("yaw", 0.0)))
+	var g: Dictionary = by_id[str(rec["at"])]
+	var local := Vector3(float(p[0]), float(p[1]), float(p[2]))
+	if not rec.has("slot"):    # a save from before slots: the nearest slot not yet held
+		var held := _held(g)
+		var best := -1
+		var best_d := INF
+		for i in (g["slots"] as Array).size():
+			var d: float = (g["slots"][i] as Vector3).distance_to(local)
+			if not held.has(i) and d < best_d:
+				best_d = d
+				best = i
+		if best < 0:
+			Game.garages.erase(name)
+			return
+		rec["slot"] = best
+	_place(car, g, local, float(rec.get("yaw", 0.0)))
 	_restored[name] = true
 
 
@@ -747,6 +916,8 @@ func send_home(car) -> String:
 	var home := str(Game.housing.get("home", ""))
 	if car.flyer and by_id.has("penthouse"):
 		order.append(by_id["penthouse"])
+	if not car.flyer and by_id.has("penthouse_street") and (home == "" or home == "penthouse"):
+		order.append(by_id["penthouse_street"])
 	if by_id.has(home):
 		order.append(by_id[home])
 	for g: Dictionary in list:
@@ -757,17 +928,16 @@ func send_home(car) -> String:
 			continue
 		if not garage_at(car.global_position).is_empty() and garage_at(car.global_position)["id"] == g["id"]:
 			return "ALREADY THERE"
-		for slot: Vector3 in g["slots"]:
-			var spot: Vector3 = _frame(g) * slot
-			var free := true
-			for other in w.cars:
-				if other != car and other.global_position.distance_to(spot) < 3.2:
-					free = false
-			if free:
-				_place(car, g, slot, 0.0)
-				_keep(car, g)
-				_restored[str(car.spec["name"])] = true
-				return "SENT TO %s" % ("THE PAD" if g["tier"] == "pad" else str(g["name"]).to_upper())
+		var slot := _free_slot(g, car)
+		if slot < 0:
+			continue
+		_place(car, g, g["slots"][slot], 0.0)
+		Game.garages.erase(str(car.spec["name"]))
+		var local: Vector3 = g["slots"][slot]
+		Game.garages[str(car.spec["name"])] = {"at": str(g["id"]), "p": [local.x, local.y, local.z], "yaw": 0.0, "slot": slot}
+		Game.save_game()
+		_restored[str(car.spec["name"])] = true
+		return "SENT TO %s" % ("THE PAD" if g["tier"] == "pad" else str(g["name"]).to_upper())
 	return "NO GARAGE WITH ROOM"
 
 
@@ -817,7 +987,10 @@ func _door(g: Dictionary, car, delta: float) -> void:
 				want = 1.0
 			elif dn < 7.0 and not _warned.has(g["id"]):
 				_warned[g["id"]] = true
-				Game.message.emit("Garage locked. It comes with %s (HOMES app)." % str(g["name"]))
+				if homes.places.has(g["id"]):
+					Game.message.emit("Garage locked. It comes with %s (HOMES app)." % str(g["name"]))
+				else:
+					Game.message.emit("Garage locked. It comes with the Harbour Tower lease.")
 			if mine and _cool <= 0.0 and float(g["open"]) > 0.6:
 				_try_in(g, car, dn, dt)
 		elif _warned.has(g["id"]) and rel.length() > 25.0:
@@ -828,6 +1001,8 @@ func _door(g: Dictionary, car, delta: float) -> void:
 			want = 1.0 if inside.z > -6.0 else 0.0
 			if _cool <= 0.0:
 				_try_out(g, car, inside)
+	if g.get("hold_open", false):    # pictures
+		want = 1.0
 	g["open"] = move_toward(float(g["open"]), want, delta * 1.6)
 	var o: float = g["open"]
 	var high: float = g["high"]
@@ -837,11 +1012,16 @@ func _door(g: Dictionary, car, delta: float) -> void:
 	var dh: float = TIER[g["tier"]][1]
 	g["inner"].scale = Vector3(1, keep, 1)
 	g["inner"].position.y = dh - dh * keep / 2.0
+	_set_gate(g)
 
 
 func _try_in(g: Dictionary, car, dn: float, dt: float) -> void:
 	var n: Vector3 = g["n"]
-	if absf(dt) > float(g["width"]) / 2.0 or dn > car._length / 2.0 + 1.2:
+	# In the portal, its near end deep in the bay (nose-first or backing in), lined up with it.
+	if absf(dt) > float(g["width"]) / 2.0 - 0.2 or dn - car._length / 2.0 > BACK + 0.6:
+		return
+	var fwd: Vector3 = car.global_transform.basis.z
+	if absf(fwd.dot(n)) < 0.75:
 		return
 	if not _pushing(car, -n):
 		return
@@ -850,31 +1030,48 @@ func _try_in(g: Dictionary, car, dn: float, dt: float) -> void:
 		return
 	if car.flyer and not car.is_on_floor() and car.global_position.y - (g["foot"] as Vector3).y > 2.0:
 		return
-	var depth: float = car._length / 2.0 + 1.3
-	var spot: Vector3 = (g["room"] as Vector3) + Vector3(0, 0.3, -depth)
+	var slot := _free_slot(g, car)
+	if slot < 0:
+		var n_slots: int = (g["slots"] as Array).size()
+		_say(g, "full", "The %s garage is full (%d %s)." % [str(g["name"]), n_slots, "bay" if n_slots == 1 else "bays"])
+		return
+	var lane: float = (g["slots"][slot] as Vector3).x
+	var spot: Vector3 = (g["room"] as Vector3) + Vector3(lane, 0.3, -(car._length / 2.0 + 1.0))
 	for other in w.cars:
-		if other != car and other.global_position.distance_to(spot) < 3.0:
-			_say(g, "full", "The %s is in the way inside." % other.title)
+		if other == car:
+			continue
+		var d: Vector3 = other.global_position - spot
+		if absf(d.x) < 2.2 and absf(d.z) < 4.2 and absf(d.y) < 3.0:
+			_say(g, "inway", "The %s is in the way inside." % other.title)
 			return
-	var yaw: float = car.rotation.y - float(g["yaw"])
+	var yaw := PI if fwd.dot(n) < 0.0 else 0.0     # straight in, nose-first or backing in
+	last_hand = dn - car._length / 2.0
 	_shift(car, spot, yaw)
 	_cool = 1.0
 
 
 func _try_out(g: Dictionary, car, inside: Vector3) -> void:
-	if inside.z < -(car._length / 2.0 + 0.9):
+	if inside.z < -(car._length / 2.0 + 0.9) or absf(inside.x) > float(TIER[g["tier"]][6]) / 2.0:
 		return
 	if not _pushing(car, Vector3(0, 0, 1)):
 		return
 	var n: Vector3 = g["n"]
-	var spot: Vector3 = (g["foot"] as Vector3) + n * (car._length / 2.0 + 1.0) + Vector3(0, 0.3, 0)
+	var spot: Vector3 = (g["foot"] as Vector3) + n * (BACK + car._length / 2.0 + 0.4) + Vector3(0, 0.3, 0)
 	for other in w.cars:
 		if other != car and other.global_position.distance_to(spot) < 3.0:
 			_say(g, "blocked", "The %s is blocking the door outside." % other.title)
 			return
 	g["open"] = 1.0
-	_shift(car, spot, car.rotation.y + float(g["yaw"]))
+	_set_gate(g)
+	var out_yaw: float = float(g["yaw"]) if car.global_transform.basis.z.z > 0.0 else float(g["yaw"]) + PI
+	_shift(car, spot, out_yaw)
 	_cool = 1.0
+
+
+func _set_gate(g: Dictionary) -> void:
+	var shut: bool = float(g["open"]) < 0.5
+	if g["gate"].disabled == shut:
+		g["gate"].set_deferred("disabled", not shut)
 
 
 ## True while the driver moves the vehicle along `dir`, or drives it at a wall that way (stopped against it).
@@ -967,7 +1164,8 @@ func _hooks() -> void:
 		for id in homes.order:
 			if not by_id.has(id):
 				missing.append(id)
-		print("GARAGES: %d built, none for %s" % [list.size(), str(missing)])
+		var gf = w.island.get("gf") if w.island != null else null
+		print("GARAGES: %d built, none for %s (gf avoids %d)" % [list.size(), str(missing), gf.avoids.size() if gf != null else -1])
 	var test := OS.get_environment("LOWLIGHT_GARAGE_TEST")
 	if test != "":
 		_run_test.call_deferred(test)
@@ -1001,6 +1199,17 @@ func _shot(g: Dictionary, view: String) -> void:
 			_place(w.cars[16], g, g["slots"][2], 0.0)
 		p.global_position = (g["room"] as Vector3) + Vector3(0.8, 0.1, -float(g["size"].z) + 1.6)
 		p.rotation.y = PI * 0.92
+		return
+	if view == "enter":    # driving into the open portal, the hand-off held back: the chase camera sees it go in
+		car.global_transform = Transform3D(Basis(Vector3.UP, atan2(-n.x, -n.z)), foot + n * 7.0 + Vector3(0, 0.3, 0))
+		car.reset_physics_interpolation()
+		p.enter_vehicle(car)
+		g["open"] = 1.0
+		g["hold_open"] = true
+		_set_gate(g)
+		_cool = 1000.0
+		Input.action_press("drive_gas")
+		get_tree().create_timer(0.6).timeout.connect(func() -> void: Input.action_release("drive_gas"))
 		return
 	if view == "open":
 		car.global_transform = Transform3D(Basis(Vector3.UP, atan2(-n.x, -n.z)), foot + n * 7.5 + Vector3(0, 0.3, 0))
@@ -1048,6 +1257,9 @@ func _run_test(kind: String) -> void:
 		Input.action_release("drive_gas")
 		if not inside:
 			fails.append("never got in: car at %s, open %.2f" % [str(car.global_position), float(g["open"])])
+		print("GARAGE TEST park: taken in with its near end %.2f m from the wall (portal %.1f deep)" % [last_hand, DEPTH])
+		if not (last_hand < DEPTH - 1.0):
+			fails.append("taken in outside the portal: %.2f" % last_hand)
 		for i in 150:
 			await get_tree().physics_frame
 		print("GARAGE TEST park: rolled to %s, speed %.2f" % [str(car.global_position - (g["room"] as Vector3)), car.speed])
@@ -1117,5 +1329,149 @@ func _run_test(kind: String) -> void:
 		print("GARAGE TEST send_home: %s -> %s" % [other.title, said])
 		if not said.begins_with("SENT") or str(garage_at(other.global_position).get("id", "")) != str(Game.garages.get(str(other.spec["name"]), {}).get("at", "?")):
 			fails.append("send_home: %s" % said)
+	elif kind == "slots":
+		var lv: Dictionary = _first("level")
+		homes.owned.clear()
+		homes.owned.append(str(lv["id"]))
+		Game.housing["home"] = str(lv["id"])
+		Game.garages = {}
+		var ground: Array = []
+		for c in w.cars:
+			if c.get("boat") != true and not c.flyer and c._length <= MAX_LENGTH:
+				ground.append(c)
+		var said: Array = []
+		for i in 5:
+			said.append(send_home(ground[i]))
+		print("GARAGE TEST slots: %s" % str(said))
+		var held := _held(lv)
+		if held.size() != 3:
+			fails.append("level holds %d, want 3: %s" % [held.size(), str(held)])
+		for i in 3:
+			if not str(said[i]).begins_with("SENT TO %s" % str(lv["name"]).to_upper()):
+				fails.append("car %d: %s" % [i, said[i]])
+		var tower_ok: bool = by_id.has("penthouse_street")
+		if tower_ok and not str(said[3]).begins_with("SENT TO HARBOUR TOWER"):
+			fails.append("4th not to Harbour Tower: %s" % said[3])
+		if str(said[4 if tower_ok else 3]) != "NO GARAGE WITH ROOM":
+			fails.append("over-full garage took one: %s" % str(said))
+		# A sixth driven at the full level's door is refused.
+		var sixth = ground[5]
+		var got := await _drive_in(lv, sixth, 300)
+		homes.player.exit_vehicle()
+		if got:
+			fails.append("a car got into the full level")
+		Game.garages = {}
+	elif kind == "tower":
+		if not by_id.has("penthouse_street"):
+			fails.append("no Harbour Tower garage")
+		else:
+			var tg: Dictionary = by_id["penthouse_street"]
+			print("GARAGE TEST tower: at %s n %s" % [str(tg["foot"]), str(tg["n"])])
+			Game.garages = {}
+			if not await _drive_in(tg, car, 600):
+				fails.append("never got into the Harbour Tower garage: %s" % str(car.global_position))
+			for i in 60:
+				await get_tree().physics_frame
+			homes.player.exit_vehicle()
+			for i in 5:
+				await get_tree().physics_frame
+			if str(Game.garages.get(name, {}).get("at", "")) != "penthouse_street":
+				fails.append("not kept at Harbour Tower: %s" % str(Game.garages))
+			# SUMMON and MAP from inside the room: the street outside.
+			var here: Vector3 = homes.street_point(homes.player.global_position)
+			if here.distance_to(tg["foot"]) > 6.0:
+				fails.append("street_point inside: %s" % str(here))
+			var other = w.cars[2]
+			if not w.summon_vehicle(other):
+				fails.append("summon from inside the garage failed")
+			elif Vector2(other.global_position.x - here.x, other.global_position.z - here.z).length() > 60.0:
+				fails.append("summoned to %s, far from the door %s" % [str(other.global_position), str(here)])
+			print("GARAGE TEST tower: summoned %s to %s" % [other.title, str(other.global_position)])
+			Game.garages = {}
+	elif kind == "pad":
+		var pad: Dictionary = by_id["penthouse"]
+		var fl = w.cars[10]
+		Game.garages = {}
+		var p = homes.player
+		_place(fl, pad, Vector3(0, 0.6, 0), 0.0)
+		p.enter_vehicle(fl)
+		for i in 60:
+			await get_tree().physics_frame
+		p.exit_vehicle()
+		for i in 5:
+			await get_tree().physics_frame
+		if str(Game.garages.get(str(fl.spec["name"]), {}).get("at", "")) != "penthouse":
+			fails.append("flyer not kept on the pad: %s at %s (vehicle %s)" % [str(Game.garages), str(fl.global_position), str(p.vehicle)])
+		# A ground car on the pad is not kept there.
+		_place(car, pad, Vector3(0, 0.6, 0), 0.0)
+		p.enter_vehicle(car)
+		for i in 30:
+			await get_tree().physics_frame
+		p.exit_vehicle()
+		for i in 5:
+			await get_tree().physics_frame
+		if Game.garages.has(name):
+			fails.append("ground car kept on the pad")
+		Game.garages = {}
+	elif kind == "carport":
+		var cp: Dictionary = _first("carport")
+		if cp.is_empty():
+			fails.append("no carport")
+		else:
+			homes.owned.append(str(cp["id"]))
+			Game.garages = {}
+			var p = homes.player
+			_place(car, cp, Vector3(0, 0.5, 0), 0.0)
+			p.enter_vehicle(car)
+			for i in 30:
+				await get_tree().physics_frame
+			p.exit_vehicle()
+			for i in 5:
+				await get_tree().physics_frame
+			if str(Game.garages.get(name, {}).get("at", "")) != str(cp["id"]):
+				fails.append("not kept in the carport: %s, car %s" % [str(Game.garages), str(car.global_position)])
+			Game.garages = {}
+	elif kind == "bench":
+		var fl = w.cars[10]
+		if not owned(g):
+			homes.owned.append(str(g["id"]))
+		_place(fl, g, g["slots"][0], 0.0)
+		var fname := str(fl.spec["name"])
+		var most := float(fl.spec.get("armour", {"hull": 100.0})["hull"])
+		Game.hulls[fname] = most - 30.0
+		Game.credits = 1000
+		var before: int = Game.credits + Game.bank
+		print("GARAGE TEST bench: %s" % _bench_prompt(g))
+		_bench_use(g)
+		if Game.hulls.has(fname):
+			fails.append("hull not patched: %s" % str(Game.hulls))
+		if Game.credits + Game.bank != before - 30 * REPAIR:
+			fails.append("charged %d, want %d" % [before - Game.credits - Game.bank, 30 * REPAIR])
 	print("GARAGE TEST: OK" if fails.is_empty() else "GARAGE TEST: FAIL %s" % str(fails))
 	get_tree().quit()
+
+
+func _first(tier: String) -> Dictionary:
+	for x: Dictionary in list:
+		if x["tier"] == tier:
+			return x
+	return {}
+
+
+## Test: drives `car` straight at `g`'s portal from 9 m out; true once it is inside the room.
+func _drive_in(g: Dictionary, car, frames: int) -> bool:
+	if not owned(g):
+		homes.owned.append(str(g["id"]))
+	var n: Vector3 = g["n"]
+	car.global_transform = Transform3D(Basis(Vector3.UP, atan2(-n.x, -n.z)), (g["foot"] as Vector3) + n * 9.0 + Vector3(0, 0.3, 0))
+	car.reset_physics_interpolation()
+	homes.player.enter_vehicle(car)
+	Input.action_press("drive_gas")
+	var inside := false
+	for i in frames:
+		await get_tree().physics_frame
+		if _inside(g, car.global_position):
+			inside = true
+			break
+	Input.action_release("drive_gas")
+	return inside

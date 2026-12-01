@@ -810,6 +810,9 @@ func summon_vehicle(car) -> bool:
 		Game.message.emit("%s is being driven." % car.title)
 		return false
 	var at: Vector3 = player.global_position
+	var housing := get_node_or_null("Housing")
+	if housing != null and housing.has_method("street_point"):
+		at = housing.street_point(at)     # inside a garage room or a home: its street door
 	var facing: Vector3 = -player.global_transform.basis.z
 	if heights != null and heights.covers(at):
 		var spot: Array = heights.summon_spot(at, facing, car)
