@@ -6,7 +6,8 @@ extends CharacterBody3D
 ## and narrows it. With the gun put away nothing here behaves differently.
 
 const SPEED := 2.2          # a brisk walk; matches the walk clip without hurrying it much
-const SPRINT := 4.4
+const SPRINT := 6.2         # 1 Dec 2026, was 4.4 (the user: "so slow"); played with the sprint clip (tools/make_sprint.gd)
+const ARMED_RUN := 4.4      # running with a gun out: the gun run clips are jogs, faster would slide the feet
 const GRAVITY := 18.0
 const JUMP := 5.5
 const EYE_HEIGHT := 1.55
@@ -179,7 +180,7 @@ func _physics_process(delta: float) -> void:
 		hero.rotation.y = lerp_angle(hero.rotation.y, turn_to, minf(1.0, 9.0 * delta))
 	var dir := (transform.basis * Vector3(input.x, 0.0, input.y)).limit_length(1.0)   # a half-pushed stick walks slower
 	var running := Input.is_action_pressed("sprint")
-	var top := (SPRINT if running else SPEED) * Game.speed_factor()
+	var top := ((ARMED_RUN if armed else SPRINT) if running else SPEED) * Game.speed_factor()
 	if armed and foot.steady():   # aiming or shooting: no running, and aiming slows the walk
 		running = false
 		top = SPEED * (AIM_WALK if foot.aiming else 1.0) * Game.speed_factor()
@@ -232,7 +233,7 @@ func _physics_process(delta: float) -> void:
 		elif moving:
 			# The plain walk everywhere. walk_rain (hunched, head down) was tried outdoors and dropped:
 			# it read as miserable, and flipping clips under every awning made the body jump.
-			hero.move("run" if running else "walk", sp)
+			hero.move(("sprint" if hero.has("sprint") else "run") if running else "walk", sp)
 		else:
 			hero.play("idle" if armed else _standing(), 1.0)
 			if still > next_fidget:
