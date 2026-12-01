@@ -629,10 +629,18 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   body's own section (`_body_x(z, y)` reads the wedge ring), so they meet the skin with no gaps; `_mirror` builds a
   stalked door mirror (wedge housing in paint, mirror glass, amber repeater); an extras entry
   `["mirror", housing centre, scale]` puts one each side (the van and the bus).
+- car.gd nose cleanup (1 Dec 2026, the user found the raised hoods and bolted-on front details sloppy): the nose's end
+  face is body colour (it was black trim, a ragged "bumper"; facet craft keep theirs dark), the sport cars' front
+  splitter slab is gone, and road cars' headlamps sit on the skin (`_nose_lamps`): strips let into the nose face when
+  it is FACE_LAMPS tall or more (recipe `nose_lamps: 2` for twin clusters, `nose_lamp_y` for their height), else slit
+  lamps laid on the bonnet's curve via `_surface_y` (a ray onto the skin's triangles). No bonnet scoops, bull bars,
+  grille/air-dam boxes or painted bonnet vents on the road cars any more; keep nose detail flush with the skin.
+  `tools/fit_check.gd` prints how far each loose box part floats over (+) or sinks into (-) the skin.
 - `scripts/cabin.gd` - road cars' 3D cabins (30 Nov 2026): `auto(spec)` works each one out from the recipe's glasshouse
   and body (eye 0.55 of the way from the glass's base to the roof, 1.36 m behind the windscreen's base; seat, floor, inner
   width, single-seater under 0.6 m of glass, a raised dash 0.45 m under the eye in tall cabs, view fov 68 and pitch);
-  a recipe's own "cabin" dictionary overrides any key, `"no_cabin": true` opts out (KESTREL, DUNE RAT). car.gd builds it
+  a recipe's own "cabin" dictionary overrides any key, `"no_cabin": true` opts out (KESTREL, DUNE RAT). `build` narrows
+  the width to the body's narrowest over the cabin (car.gd `_body_x`), so dash and door cards never poke through the flank. car.gd builds it
   for every non-flyer and sets "cockpit" to its eye; road cars still start in the chase view (Y / C swaps). The body's
   deck is cut away under the glass (`deck_hole`, car_shape.gd `flat_skin`'s `opening`), so from inside the cabin is
   closed by its own door cards, sill shelf, headliner, pillars on the glass edge and a rear bulkhead. Parts: suede dash
@@ -669,7 +677,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   (`sill`, `flank`, `shoulder`, `crown`), creases kept by doubling the floor edge and character line (`crease`,
   `deck_crease`), fenders that swell out (`haunch`) and rise over each wheel (`lift`, over `reach` wheel radii; each
   fender rises at least enough for its shoulder to clear the arch lip by CLEAR: `params` works that out per wheel;
-  open-wheeled and flying vehicles get no swell), a bonnet set down between the wings (`valley`, ahead of the glass;
+  open-wheeled and flying vehicles get no swell; the `crown` run rises straight up to one dome flat at the centre line,
+  since a bow back to zero there made a W of two humps across the bonnet), a bonnet set down between the wings (`valley`, ahead of the glass;
   `rear_valley` behind it), and smooth shading (`skin`: vertex normals from the faces round each point, one outward
   sign for the whole grid by vote). The wheel openings cut every panel they pass through but near-flat tops and
   bottoms, and `half_x` (the width at a height, stopping at the deck edge) is what car.gd's `_body_x` fits the arch
@@ -686,7 +695,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   do not change (vehicles are built before the rest of the city).
 - `tools/showroom.gd` - pictures of vehicles on their own in a few seconds (no city): `OUT=/tmp/c.png CARS=all
   VIEW=3q,rear,side,front,top,wheel TILE=640,400 STATS=1 xvfb-run -a godot --path . --rendering-driver opengl3 -s
-  tools/showroom.gd` (STATS prints triangles and build time per vehicle). Use it for any vehicle change.
+  tools/showroom.gd` (STATS prints triangles and build time per vehicle; VIEW=nose is a close look at the nose). Use it for any vehicle change.
+  For vehicle-only changes, `SKIP_VEHICLES=1` on tools/layout_dump.gd leaves the vehicles' meshes out: before and after
+  must then match (boats bob, so their y may differ by a few cm).
 - `scripts/skid.gd` - shared tyre marks (one MultiMesh) for sliding cars; their smoke is billow puffs in vfx_steam.gd's pool
   (none with the effects off). Its setup still paints the old box-smoke texture it no longer uses: the world RNG draws must stay.
 - `scripts/flight.gd` - JET mode for the aircraft (`car.jet`): car.gd's `_fly` calls `step` first, which returns

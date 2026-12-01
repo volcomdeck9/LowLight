@@ -56,7 +56,7 @@ static func all() -> Array:
 				[-0.90, 0.62, 0.72, 0.98], [-1.50, 0.48, 0.74, 0.82], [-1.85, 0.30, 0.76, 0.775],
 			],
 			"wheels": [[1.38, 0.855, 0.31, 0.26], [-1.32, 0.915, 0.31, 0.26]],
-			"skin": {"doors": 2, "intake": true, "vents": true, "louvres": true},
+			"skin": {"doors": 2, "intake": true, "louvres": true},
 			"sport": true, "wing": [-2.05, 1.03, 1.72],
 			"spot": [-2.0, -12.5, PI],
 		},
@@ -152,7 +152,7 @@ static func all() -> Array:
 			"mirrors": false,
 			"extras": [
 				["mirror", Vector3(1.08, 1.3, 1.75), 1.5],                       # door mirrors, both sides
-				["glow", Vector3(0.0, 2.13, -0.9), Vector3(1.2, 0.03, 2.2)],       # roof signal panel
+				["glow", Vector3(0.0, 2.175, -0.9), Vector3(1.2, 0.03, 2.2)],      # roof signal panel, on the crowned roof
 			],
 			"spot": [8.0, -26.0, -PI / 2.0],
 		},
@@ -178,7 +178,6 @@ static func all() -> Array:
 				["lamp", Vector3(0.0, 1.80, 0.35), Vector3(1.1, 0.05, 0.08)],      # roof light bar
 				["trim", Vector3(0.6, 1.79, -0.7), Vector3(0.05, 0.04, 1.5)],      # roof rails
 				["trim", Vector3(-0.6, 1.79, -0.7), Vector3(0.05, 0.04, 1.5)],
-				["trim", Vector3(0.0, 0.52, 2.38), Vector3(1.5, 0.14, 0.08)],      # bull bar
 			],
 			"spot": [30.0, 14.0, PI],
 		},
@@ -199,11 +198,10 @@ static func all() -> Array:
 				[-1.7, 0.64, 0.85, 1.02], [-2.2, 0.46, 0.86, 0.87],
 			],
 			"wheels": [[1.55, 0.87, 0.34, 0.28], [-1.50, 0.89, 0.36, 0.30]],
-			"skin": {"doors": 2, "vents": true, "stripe": Color(0.92, 0.92, 0.95)},
+			"skin": {"doors": 2, "stripe": Color(0.92, 0.92, 0.95)},
 			"sport": true,
 			"extras": [
-				["trim", Vector3(0.0, 0.87, 1.0), Vector3(0.5, 0.07, 0.7)],        # bonnet scoop
-				["paint", Vector3(0.0, 0.93, -2.38), Vector3(1.7, 0.04, 0.14)],    # boot spoiler
+				["paint", Vector3(0.0, 0.935, -2.38), Vector3(1.7, 0.04, 0.14)],   # boot spoiler, just over the deck
 			],
 			"spot": [-14.0, -30.0, -PI / 2.0],
 		},
@@ -224,10 +222,10 @@ static func all() -> Array:
 				[-2.8, 1.0, 1.70, 2.46], [-3.3, 0.96, 1.60, 2.20], [-3.48, 0.80, 1.50, 1.72],
 			],
 			"wheels": [[2.45, 0.96, 0.40, 0.28], [-2.30, 0.96, 0.40, 0.28]],
-			"skin": {"doors": 4, "band": Color(0.92, 0.92, 0.95)},
+			"skin": {"doors": 4, "band": Color(0.92, 0.92, 0.95)}, "nose_lamp_y": 0.42,   # lamps under the destination board
 			"mirrors": false,
 			"extras": [
-				["lamp", Vector3(0.0, 1.16, 3.5), Vector3(1.0, 0.12, 0.05)],       # destination board
+				["lamp", Vector3(0.0, 1.16, 3.505), Vector3(1.0, 0.12, 0.01)],     # destination board, flush on the nose
 				["mirror", Vector3(1.22, 1.6, 3.0), 1.8],                        # mirrors, both sides
 			],
 			"spot": [14.0, 30.0, PI / 2.0],
@@ -629,11 +627,9 @@ static func all() -> Array:
 				[-2.06, 0.30, 0.79, 0.795],
 			],
 			"wheels": [[1.30, 0.80, 0.31, 0.24], [-1.00, 0.86, 0.33, 0.30]],
-			"skin": {"doors": 2, "vents": true},
-			"sport": true, "wing": [-1.90, 0.88, 1.60],
+			"skin": {"doors": 2},
+			"sport": true, "wing": [-1.90, 0.99, 1.60],
 			"extras": [
-				["lamp", Vector3(0.56, 0.60, 1.86), Vector3(0.20, 0.06, 0.04)],    # round-shouldered headlamps on the wings
-				["lamp", Vector3(-0.56, 0.60, 1.86), Vector3(0.20, 0.06, 0.04)],
 				["trim", Vector3(0.0, 0.48, -2.16), Vector3(1.40, 0.05, 0.03)],    # full-width tail reflector
 			],
 			"spot": [-2.0, -19.5, PI],
@@ -658,13 +654,9 @@ static func all() -> Array:
 				[-1.12, 0.70, 0.82, 1.30], [-1.45, 0.60, 0.85, 0.865],
 			],
 			"wheels": [[1.35, 0.83, 0.31, 0.24], [-1.30, 0.83, 0.31, 0.24]],
-			"skin": {"doors": 2, "band": Color(0.25, 0.60, 1.0)},
+			"skin": {"doors": 2, "band": Color(0.25, 0.60, 1.0)}, "nose_lamps": 2,   # twin-lamp clusters let into the nose
 			"extras": [
-				["paint", Vector3(0.0, 0.89, -2.02), Vector3(1.46, 0.04, 0.20)],    # boot lip spoiler
-				["trim", Vector3(0.0, 0.52, 2.185), Vector3(0.30, 0.14, 0.03)],     # centre grille
-				["lamp", Vector3(0.52, 0.53, 2.185), Vector3(0.36, 0.08, 0.03)],     # twin-lamp clusters
-				["lamp", Vector3(-0.52, 0.53, 2.185), Vector3(0.36, 0.08, 0.03)],
-				["trim", Vector3(0.0, 0.28, 2.09), Vector3(1.66, 0.10, 0.10)],      # deep front air dam
+				["paint", Vector3(0.0, 0.915, -2.02), Vector3(1.46, 0.04, 0.20)],   # boot lip spoiler
 			],
 			"spot": [-2.0, -26.0, PI],
 		},
