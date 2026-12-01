@@ -305,7 +305,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	_cap(grid[grid.size() - 1], Vector3(0, 0, -1), tail_panel)
 
 	# Greenhouse: faceted glass, black frames, a body-colour roof where it runs flat.
-	var house := Shape.greenhouse(canopy, spec.get("greenhouse", "framed"))
+	var house := Shape.greenhouse(canopy, spec.get("greenhouse", "framed"), not _contour.is_empty())
 	var roof_mat: ShaderMaterial = mats["paint"]
 	match spec.get("roof", "paint"):
 		"trim": roof_mat = mats["trim"]
@@ -493,6 +493,8 @@ func _rear_louvres(canopy: Array, material: ShaderMaterial) -> void:
 		var t := 0.12 + 0.76 * float(n) / 5.0
 		var z := lerpf(a[0], b[0], t)
 		var y := lerpf(a[3], b[3], t) + 0.025
+		if not _contour.is_empty():     # the curved glasshouse crowns its roof: sit on it, not under it
+			y += Shape.ROOF_CROWN * (lerpf(a[3], b[3], t) - lerpf(a[2], b[2], t))
 		var half := lerpf(a[1], b[1], t) * 0.8
 		var slat: Node3D = world.box(Vector3(0.0, y, z), Vector3(2.0 * half, 0.02, 0.1), material, false, shell)
 		slat.rotation.x = -atan(slope)

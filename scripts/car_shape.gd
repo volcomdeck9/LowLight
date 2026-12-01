@@ -201,7 +201,9 @@ static func arch(z: float, r: float, floor_y: float, lip: float) -> Array:
 
 ## The glasshouse over canopy stations [z, half width, base, top] (straight between them). Returns meshes
 ## {glass, roof, frame}; roof is empty when `kind` is "bubble" (all glass, no frames).
-static func greenhouse(stations: Array, kind := "framed") -> Dictionary:
+static func greenhouse(stations: Array, kind := "framed", smooth := false) -> Dictionary:
+	if smooth:
+		return _curved_greenhouse(stations, kind)
 	var framed := kind != "bubble"
 	var grid: Array = []
 	var uvs: Array = []
@@ -275,6 +277,157 @@ static func greenhouse(stations: Array, kind := "framed") -> Dictionary:
 	var out := {}
 	for k in tools:
 		out[k] = (tools[k] as SurfaceTool).commit() if used[k] else null
+	return out
+
+
+## The glasshouse for a contoured body (1 Dec 2026): the same bands as `greenhouse` (sill frame, side glass, roof
+## rail, roof) but lofted along a curve (the windscreen rolls into the roof and the roof into the rear glass), the
+## side glass bowed out (GLASS_BOW of its height: tumblehome) and the roof crowned (ROOF_CROWN), each band shaded
+## smoothly on its own so the frames stay crisp against the glass.
+const GLASS_BOW := 0.06
+const ROOF_CROWN := 0.05
+const GLASS_STEPS := 4
+const ROOF_STEPS := 4
+
+
+static func _curved_greenhouse(stations: Array, kind: String) -> Dictionary:
+	var framed := kind != "bubble"
+	var rows := _curve_loft(stations, 0.15)
+	# Labels of the runs across one ring, left sill round to right sill.
+	var half_runs: Array = ["frame"]
+	for k in GLASS_STEPS:
+		half_runs.append("glass")
+	half_runs.append("frame")
+	for k in ROOF_STEPS:
+		half_runs.append("top")
+	var runs: Array = half_runs.duplicate()
+	for k in range(half_runs.size() - 1, -1, -1):
+		runs.append(half_runs[k])
+	var grid: Array = []
+	var uvs: Array = []
+	for i in rows.size():
+		var s: Array = rows[i]
+		var w: float = s[1]
+		var base: float = s[2]
+		var top: float = s[3]
+		var h := maxf(top - base, 0.0)
+		var p1 := Vector2(0.97 * w, base + 0.07 * h)
+		var p2 := Vector2(0.80 * w, top - 0.06 * h)
+		var p3 := Vector2(0.74 * w, top)
+		var p4 := Vector2(0.0, top + 0.012 * h)
+		var half: Array = [Vector2(w, base), p1]
+		var d := p2 - p1
+		var out := Vector2(d.y, -d.x).normalized() * GLASS_BOW * h
+		for k in range(1, GLASS_STEPS + 1):
+			var t := float(k) / float(GLASS_STEPS)
+			half.append(p1.lerp(p2, t) + out * sin(PI * t))
+		half.append(p3)
+		for k in range(1, ROOF_STEPS + 1):
+			var t := float(k) / float(ROOF_STEPS)
+			var q := p3.lerp(p4, t)
+			q.y += ROOF_CROWN * h * sin(0.5 * PI * t)          # rising to the centre line
+			half.append(q)
+		var ring := PackedVector3Array()
+		var last := half.size() - 1
+		for j in range(0, last + 1):            # left sill to centre...
+			ring.append(Vector3(-half[j].x, half[j].y, s[0]))
+		for j in range(1, last + 1):            # ...and on to the right sill
+			ring.append(Vector3(half[last - j].x, half[last - j].y, s[0]))
+		var ring_uv := PackedVector2Array()
+		for j in ring.size():
+			ring_uv.append(Vector2(float(i) / float(rows.size() - 1), float(j) / float(ring.size() - 1)))
+		grid.append(ring)
+		uvs.append(ring_uv)
+	var cols: int = grid[0].size()
+	var axis_y: float = float(stations[stations.size() / 2][2]) - 0.1
+	# Faces, each with its part; normals summed per part so each band shades smoothly on its own.
+	var faces: Array = []
+	var acc := {"glass": {}, "roof": {}, "frame": {}}
+	for i in grid.size() - 1:
+		for j in cols - 1:
+			for t in [[Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1)], [Vector2i(i, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]]:
+				var a: Vector3 = grid[t[0].x][t[0].y]
+				var b: Vector3 = grid[t[1].x][t[1].y]
+				var c: Vector3 = grid[t[2].x][t[2].y]
+				var n := (b - a).cross(c - a)
+				if n.length_squared() < 1e-12:
+					continue
+				var centre := (a + b + c) / 3.0
+				if n.dot(centre - Vector3(0.0, axis_y, centre.z)) < 0.0:
+					n = -n
+				var part := "glass"
+				if framed:
+					if runs[j] == "frame":
+						part = "frame"
+					elif runs[j] == "top" and n.normalized().y > ROOF_FLAT:
+						part = "roof"
+				for v in t:
+					acc[part][v] = acc[part].get(v, Vector3.ZERO) + n
+				faces.append([t, n.normalized(), part])
+	var tools := {"glass": SurfaceTool.new(), "roof": SurfaceTool.new(), "frame": SurfaceTool.new()}
+	for t in tools.values():
+		(t as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+	var used := {"glass": false, "roof": false, "frame": false}
+	for f in faces:
+		var t: Array = f[0]
+		var n: Vector3 = f[1]
+		var part: String = f[2]
+		var st: SurfaceTool = tools[part]
+		var order := [0, 1, 2]
+		var a: Vector3 = grid[t[0].x][t[0].y]
+		var b: Vector3 = grid[t[1].x][t[1].y]
+		var c: Vector3 = grid[t[2].x][t[2].y]
+		if (b - a).cross(c - a).dot(n) > 0.0:
+			order = [0, 2, 1]
+		for o in order:
+			var v: Vector2i = t[o]
+			var vn: Vector3 = acc[part][v]
+			st.set_normal(vn.normalized() if vn.length_squared() > 1e-12 else n)
+			st.set_uv(uvs[v.x][v.y])
+			st.add_vertex(grid[v.x][v.y])
+		used[part] = true
+	# Ends that do not taper to nothing: glass panels, as in `greenhouse`.
+	for end in [[0, 1.0], [grid.size() - 1, -1.0]]:
+		var ring: PackedVector3Array = grid[end[0]]
+		if ring[cols / 2].y - ring[0].y < 0.03:
+			continue
+		var flat := PackedVector2Array()
+		for v in ring:
+			flat.append(Vector2(v.x, v.y))
+		var idx := Geometry2D.triangulate_polygon(flat)
+		for i in range(0, idx.size(), 3):
+			var p: Array = [ring[idx[i]], ring[idx[i + 1]], ring[idx[i + 2]]]
+			var q: Array = []
+			for v in p:
+				q.append(Vector2(0.5 + v.x * 0.3, 0.5 - v.y * 0.3))
+			_emit(tools["glass"], p, q, Vector3(0.0, 0.0, end[1]))
+			used["glass"] = true
+	var res := {}
+	for k in tools:
+		res[k] = (tools[k] as SurfaceTool).commit() if used[k] else null
+	return res
+
+
+## Stations joined by a Catmull-Rom curve, no gap longer than `step`; each value held inside its two stations.
+static func _curve_loft(stations: Array, step: float) -> Array:
+	var out: Array = []
+	var n := stations.size()
+	for i in n - 1:
+		var p0: Array = stations[maxi(i - 1, 0)]
+		var p1: Array = stations[i]
+		var p2: Array = stations[i + 1]
+		var p3: Array = stations[mini(i + 2, n - 1)]
+		var steps := maxi(1, int(ceil(absf(float(p1[0]) - float(p2[0])) / step)))
+		for k in steps:
+			var t := float(k) / float(steps)
+			var row: Array = [lerpf(p1[0], p2[0], t)]
+			for c in range(1, p1.size()):
+				var v: float = 0.5 * ((2.0 * p1[c]) + (-p0[c] + p2[c]) * t
+					+ (2.0 * p0[c] - 5.0 * p1[c] + 4.0 * p2[c] - p3[c]) * t * t
+					+ (-p0[c] + 3.0 * p1[c] - 3.0 * p2[c] + p3[c]) * t * t * t)
+				row.append(clampf(v, minf(p1[c], p2[c]), maxf(p1[c], p2[c])))
+			out.append(row)
+	out.append(stations[n - 1])
 	return out
 
 

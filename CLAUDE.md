@@ -595,6 +595,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   bottoms, and `half_x` (the width at a height, stopping at the deck edge) is what car.gd's `_body_x` fits the arch
   pieces to; a contoured fender has no paint lip (a crisp cut edge and the well's tunnel), flares keep theirs.
   Nothing here draws random numbers (layout dump: only the parked vehicles' meshes change).
+  The glasshouse of a contoured car is car_shape.gd `_curved_greenhouse` (`greenhouse(..., smooth)`): the same bands, lofted
+  along a curve (`_curve_loft`), side glass bowed out GLASS_BOW, roof crowned ROOF_CROWN, each band smooth-shaded on its own;
+  rear louvres sit on the crown.
 - `scripts/vehicle_tex.gd` - vehicle textures: body skin 512 (bands in v that the wedge ring lands on: carbon sill,
   glow pinstripe, flank, character line, shoulder, deck; door and bonnet lines, intake, vents, louvres, stripe,
   band, two-tone `lower`, side markers), glass, tail panel and wheels (styles turbine/dial/mesh/spoke/dish, road
