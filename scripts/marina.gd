@@ -363,9 +363,7 @@ func warp(player) -> String:
 		var p := fw(Vector3(0, 0, HEAD[1] + 22.0))
 		var d := F.basis.z
 		v.global_transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), Vector3(p.x, island.SEA_Y, p.z))
-		v.vel = Vector3.ZERO
-		v.speed = 0.0
-		v.reset_physics_interpolation()
+		v.place(v.global_position)
 		player.global_position = v.global_position
 		return ""
 	var at := fw(Vector3(0, DECK + 1.0, 5.0))

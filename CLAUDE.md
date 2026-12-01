@@ -614,7 +614,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   carry their own lamps in their material light lists (`_relight`, 4x a second, plus the nearest city lights), and are
   AnimatableBody3D boxes (cars hit them; the barge can be landed on). Made after fishing in world.gd; own numbers only.
   Hooks: `LOWLIGHT_BOAT_T=0..1`, `LOWLIGHT_BOAT_HOLD=1`, `LOWLIGHT_BOAT_STATS=1`. Tests: /home/claude/boattests (probe.gd
-  water map, run.gd 60 s run, shot.sh pictures). Not done: boat lamps do not light the water.
+  water map, run.gd 60 s run, shot.sh pictures). Boat lamps light the water: each boat in range sends its own lamps (`world_lamps`) to sea.gd
+  `lamps(key, list)`; the 6 nearest the camera (LAMPS, LAMP_RANGE) go to sea.gdshader `boat_lp`/`boat_lc` (a pool round
+  the hull and a mirrored streak, both LIGHTING settings). Running lights are 7 cm (mast 9 cm).
   KINDS also has ZEPHRAN GT (`_zephran`, 1 Dec 2026): an invented 80s offshore wedge in the VESPER's colours (oxblood,
   cyan flank glow lines, red tail bars, raked faceted screen, louvred engine deck, fins and wing); marina only, no route.
   Every boat in range also marks `sea.hull` each tick (foam ring and wake in sea.gdshader).
@@ -638,10 +640,15 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     foil `rise`, planing `plane` trim, voice). Rides `sea.height_at` at four points (heavy hulls follow slowly), lifts
     and trims with speed, leans into turns; only `shell` tilts. The collision box starts BOX_LIFT above the
     waterline (never the sea bed; the island's sea-bed body is a collision exception too). Chase camera with R-stick
-    look, no seat view yet. Spray (vfx steam) at bow and stern, ripples, `sea.hull` foam. Relit by boats.gd `_relight`.
+    look; the view button gives the helm view (`HELM` eye per kind, a camera in `shell` so it rolls with the hull;
+    the BARGEHAND's is its sensor mast; `roofed` ones draw no rain). Stepping off where it cannot says `exit_hint`
+    (player.gd asks any vehicle that has it). `open_water(near)` finds the nearest water the hull floats clear in
+    (phone WARP TO WAYPOINT at the helm goes there, never onto land); on land for AGROUND_TIME it is towed back
+    (`_check_aground`). Moored (never driven off, or left within 2.5 m of its berth) it surges and swings on its lines
+    (`_moored`). Spray (vfx steam) at bow and stern, ripples, `sea.hull` foam. Relit by boats.gd `_relight`.
     Test: /home/claude/bdtests/drive.gd (headless `--fixed-fps 60 -s`, LOWLIGHT_MARINA=zephran: throttle, slide,
     reverse, step off onto the spine).
-  - Tips: boat_board (the moored boats), boat, boat_slide.
+  - Tips: boat_board (the moored boats), boat, boat_view (helm view), boat_slide.
 - `scripts/vending.gd` - the vending machines: the user's three models (`models/vending/vm<n>.res`; 1 drinks 1.09 m wide,
   2 drinks with a lit top sign 1.14 m, 3 hot food 0.74 m; all about 1.9 m tall, 142-202 triangles) in nine repainted skins (`vm<n>_<skin>.res`, island material keys of the same name, defined by
   stalls.gd). They stand wherever a box machine used to: the bodega recess (`stalls._machine`), vending rows (`_vending`

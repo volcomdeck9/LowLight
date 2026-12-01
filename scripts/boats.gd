@@ -158,6 +158,7 @@ func _physics_process(delta: float) -> void:
 				var k: Dictionary = KINDS[b["kind"]]
 				sea.hull(body, body.global_position, body.global_transform.basis.z, float(k["len"]) * 0.5, float(k["beam"]) * 0.5,
 					0.0 if hold else float(b["speed"]))
+				sea.lamps(body, world_lamps(b))
 
 
 func _water(xz: Vector2) -> float:
@@ -224,6 +225,15 @@ func _wake(b: Dictionary, delta: float) -> void:
 	var sea = w.island.get("sea")
 	if sea != null and sea.has_method("ripple"):
 		sea.ripple(Vector3(stern.x, sea_y, stern.z), clampf(float(k["speed"]) / 13.0, 0.3, 1.0))
+
+
+## A boat's own lamps in world space, [position, colour] each (sea.gd `lamps`: they light the water).
+func world_lamps(b: Dictionary) -> Array:
+	var body: Node3D = b["body"]
+	var out: Array = []
+	for l in b["lamps"]:
+		out.append([body.global_transform * (l[0] as Vector3), l[1]])
+	return out
 
 
 ## Each boat's materials: its own lamps first, then the nearest city lights.
@@ -421,9 +431,10 @@ func _running_lights(parts: Dictionary, b: Dictionary, k: Dictionary, mast_top: 
 	var z := float(k["len"]) * 0.18
 	var x := float(k["beam"]) * 0.5
 	var y := float(k["deck"]) + 0.5
-	_lamp(parts, b, Vector3(-x, y, z), 0.16, Color(0.95, 0.15, 0.1))    # port, red
-	_lamp(parts, b, Vector3(x, y, z), 0.16, Color(0.15, 0.95, 0.35))    # starboard, green
-	_lamp(parts, b, mast_top, 0.2, Color(1.0, 0.96, 0.86))
+	# Bow +Z, so +X is port (left): red there, green to starboard. Small (1 Dec: they read oversized).
+	_lamp(parts, b, Vector3(x, y, z), 0.07, Color(0.95, 0.15, 0.1))     # port, red
+	_lamp(parts, b, Vector3(-x, y, z), 0.07, Color(0.15, 0.95, 0.35))   # starboard, green
+	_lamp(parts, b, mast_top, 0.09, Color(1.0, 0.96, 0.86))
 
 
 func _skimmer(parts: Dictionary, b: Dictionary, k: Dictionary) -> void:
