@@ -7,9 +7,11 @@ extends Node3D
 const Tex := preload("res://scripts/textures.gd")
 
 const MARKS := 500
-const SMOKE_LIFE := 1.3          # s a puff of tyre smoke lasts
-const SMOKE_SIZE := 0.55         # its scale in the shared puff pool (grows to ~1.6 m)
-const SMOKE_TINT := Color(0.66, 0.66, 0.72)
+const SMOKE_LIFE := 1.7          # s a puff of tyre smoke lasts
+const SMOKE_SIZE := 0.6          # its scale in the shared puff pool (grows to ~2 m)
+const SMOKE_TINT := Color(0.7, 0.7, 0.75)
+const SMOKE_RISE := 0.3          # rises slowly and rolls out low behind the car
+const SMOKE_GROW := 1.15
 const EVERYWHERE := AABB(Vector3(-320, -5, -320), Vector3(640, 100, 640))   # the island and the expressway ring
 
 var w                            # the world
@@ -56,4 +58,5 @@ func puff(pos: Vector3, drift: Vector3) -> void:
 		return
 	var at := pos + Vector3(randf_range(-0.15, 0.15), 0.25, randf_range(-0.15, 0.15))
 	var carry := Vector2(drift.x, drift.z) * 0.12 + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3))
-	w.vfx.steam.puff(at, SMOKE_LIFE * randf_range(0.8, 1.2), carry, SMOKE_TINT, 0.75, SMOKE_SIZE * randf_range(0.85, 1.15))
+	w.vfx.steam.puff(at, SMOKE_LIFE * randf_range(0.8, 1.2), carry, SMOKE_TINT, 0.6,
+		SMOKE_SIZE * randf_range(0.85, 1.15), SMOKE_RISE, SMOKE_GROW)

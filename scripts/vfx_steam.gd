@@ -1,18 +1,24 @@
 extends Node3D
-## Puffs for vfx.gd: steam from street vents, noodle counters and rooftop stacks near the
-## camera, and the spray and downwash vfx.gd adds through `puff`. One MultiMesh ring buffer;
-## a puff is written once at birth and vfx_puff.gdshader moves and fades it from then on.
-## Vents are fixed from this node's own RNG; add more in `_plan_emitters` with `_emitter`.
+## Puffs for vfx.gd: steam from street ironwork (manholes and gully grates that island.gd and
+## detail.gd draw), noodle counters and rooftop stacks near the camera, and the spray and
+## downwash vfx.gd adds through `puff`. One MultiMesh ring buffer; a puff is written once at
+## birth and vfx_puff.gdshader moves and fades it from then on. Which iron steams is a hash of
+## its position; stacks come from this node's own RNG. Add more in `_plan_emitters` with `_emitter`.
 
 const Tex := preload("res://scripts/textures.gd")
 const PUFF_SHADER := preload("res://shaders/vfx_puff.gdshader")
 
-const PUFFS := 256                # the whole pool: steam, spray, downwash, tyre and cigarette smoke share it
+const PUFFS := 384                # the whole pool: steam, spray, downwash, tyre and cigarette smoke share it
 const STEAM_RANGE := 80.0         # vents further from the camera than this are idle
 const STEAM_VENTS := 14           # and only this many of the nearest ones steam, to fit the pool
 const STEAM_LIFE := 3.6           # seconds a steam puff lives
 const STEAM_RATE := 1.6           # puffs per second per vent (counters and stacks vary it)
-const VENT_ONE_IN := 3            # one street edge in this many has a steaming vent
+const VENT_ONE_IN := 3            # (the old random street-edge vents: their RNG draws are kept, nothing is built)
+const MANHOLE_ONE_IN := 3         # one manhole in this many steams...
+const GRATE_ONE_IN := 6           # ...and one gully grate in this many
+const SMOKE_TEX_SIZE := 256       # one wisp's cell in the 2 x 2 atlas
+const SMOKE_TEX_VERSION := 3      # bump to repaint the cached wisps
+const SMOKE_CACHE := "user://texcache/smoke/"
 const STACK_ONE_IN := 3           # one rooftop in this many has a steaming stack
 const PUFF_WRAP := 60.0           # birth times count round this (some renderers keep them as half floats)
 ## Where unused instances are parked: shrunk to nothing, below the ground.
@@ -37,7 +43,8 @@ func setup(world, rng_seed: int) -> void:
 	rng.seed = rng_seed
 	puff_mat = ShaderMaterial.new()
 	puff_mat.shader = PUFF_SHADER
-	puff_mat.set_shader_parameter("puff_tex", Tex.puff(rng))
+	Tex.puff(rng)   # the old lumpy puffs: no longer drawn, but painting them draws from this RNG
+	puff_mat.set_shader_parameter("puff_tex", smoke_tex())
 	puff_mat.set_shader_parameter("fog_color", w.FOG)
 	var quad := QuadMesh.new()
 	puffs = pool(self, "Puffs", quad, PUFFS, puff_mat)
@@ -65,27 +72,42 @@ static func pool(parent: Node, title: String, mesh: Mesh, count: int, material: 
 	return mm
 
 
-func _emitter(pos: Vector3, rate: float, life: float, density: float, size: float) -> void:
+func _emitter(pos: Vector3, rate: float, life: float, density: float, size: float, rise := 1.0, grow := 1.0) -> void:
 	emitters.append({"pos": pos, "rate": rate, "life": life, "density": density, "size": size,
-		"tint": null, "due": 0.0})
+		"rise": rise, "grow": grow, "tint": null, "due": 0.0})
 
 
-## Vents, fixed from this node's RNG: every noodle counter, one street edge in VENT_ONE_IN
-## (between two land cells, not under a low ramp), one rooftop in STACK_ONE_IN.
+## Vents: every noodle counter, some of the street ironwork (a hash of where it is: one manhole in
+## MANHOLE_ONE_IN, one grate in GRATE_ONE_IN; not under a low ramp or a paved-over avenue corner),
+## one rooftop in STACK_ONE_IN (this node's RNG).
 func _plan_emitters() -> void:
 	var island = w.island
 	for c in island.stalls.counters:
-		_emitter((c as Node3D).global_position + Vector3(0, 1.2, 0), STEAM_RATE * 1.5, 2.4, 0.7, 0.7)
-	var h: float = w.PITCH / 2.0
+		_emitter((c as Node3D).global_position + Vector3(0, 1.2, 0), STEAM_RATE * 2.0, 2.4, 0.75, 0.6, 0.8, 0.8)
+	# The old street-edge vents rose from bare road. Their draws are kept so the rooftop stacks
+	# below stay where they were; nothing is made from them.
 	for cell in island.land:
 		for side in [Vector2i(1, 0), Vector2i(0, 1)]:
 			if rng.randi() % VENT_ONE_IN != 0 or not island.land.has(cell + side):
 				continue
-			var along := rng.randf_range(-9.0, 9.0) + (2.0 if rng.randf() < 0.5 else -2.0)
-			var c: Vector3 = island._centre_of(cell)
-			var p := c + (Vector3(h, 0.05, along) if side.x == 1 else Vector3(along, 0.05, h))
-			if not w.roads.blocks_street(p):
-				_emitter(p, STEAM_RATE, STEAM_LIFE, 0.8, 1.1)
+			rng.randf_range(-9.0, 9.0)
+			rng.randf()
+	var iron: Array = island.iron.duplicate()
+	iron.append_array(w.get_meta("ward_iron", []))
+	for spot in iron:
+		var p: Vector3 = spot[0]
+		var manhole: bool = spot[1] == "manhole"
+		var roll: int = absi(hash(Vector2i(roundi(p.x * 10.0), roundi(p.z * 10.0))))
+		if roll % (MANHOLE_ONE_IN if manhole else GRATE_ONE_IN) != 0:
+			continue
+		if spot.size() > 2 and island.avenues.owns(spot[2]) and island.avenues.open(Vector2(p.x, p.z)) > 0.0:
+			continue   # an avenue's pavement is laid over it
+		if w.roads.blocks_street(p):
+			continue
+		if manhole:   # a steady column through the lid's holes
+			_emitter(p + Vector3(0, 0.05, 0), STEAM_RATE * 2.2, STEAM_LIFE, 0.9, 0.75, 1.1, 1.1)
+		else:         # thinner, drifting off the kerb
+			_emitter(p + Vector3(0, 0.05, 0), STEAM_RATE * 1.4, STEAM_LIFE * 0.8, 0.7, 0.6, 0.8, 0.9)
 	# Rooftops: the top of the highest part of each downtown tower, and the ward's towers.
 	var tops := {}
 	for part in island.towers:
@@ -108,7 +130,7 @@ func _plan_emitters() -> void:
 
 ## The colour of the light round a vent: a smoggy grey plus the nearest lamps and signs.
 func _tint_at(p: Vector3) -> Color:
-	var sum := Vector3(0.28, 0.26, 0.33)
+	var sum := Vector3(0.36, 0.34, 0.42)
 	var island = w.island
 	for pool in [[island.lights_pos, island.lights_col], [w.light_pos, w.light_col]]:
 		var at: Array = pool[0]
@@ -117,12 +139,13 @@ func _tint_at(p: Vector3) -> Color:
 			var d: float = (at[i] as Vector3).distance_to(p)
 			if d < 14.0:
 				var f := 1.0 - d / 14.0
-				sum += (col[i] as Vector3) * f * f * 0.3
-	return Color(minf(sum.x, 0.8), minf(sum.y, 0.8), minf(sum.z, 0.8))
+				sum += (col[i] as Vector3) * f * f * 0.4
+	return Color(minf(sum.x, 0.85), minf(sum.y, 0.85), minf(sum.z, 0.85))
 
 
-func puff(pos: Vector3, life: float, drift: Vector2, tint: Color, density: float, size: float) -> void:
-	puffs.set_instance_transform(next_puff, Transform3D(Basis.from_scale(Vector3.ONE * size), pos))
+## One puff. `rise` and `grow` scale how fast it climbs and how wide it spreads (1 = the material's).
+func puff(pos: Vector3, life: float, drift: Vector2, tint: Color, density: float, size: float, rise := 1.0, grow := 1.0) -> void:
+	puffs.set_instance_transform(next_puff, Transform3D(Basis.from_scale(Vector3(size, size * rise, size * grow)), pos))
 	puffs.set_instance_custom_data(next_puff, Color(fposmod(clock, PUFF_WRAP), life, drift.x, drift.y))
 	puff_death[next_puff] = clock + life
 	puffs.set_instance_color(next_puff, Color(tint.r, tint.g, tint.b, density))
@@ -175,4 +198,66 @@ func tick(delta: float, eye: Vector3, vents: bool) -> void:
 		e["due"] = (0.6 + rng.randf() * 0.8) / float(e["rate"])
 		var p: Vector3 = e["pos"] + Vector3(rng.randf_range(-0.3, 0.3), 0.0, rng.randf_range(-0.3, 0.3))
 		var drift := Vector2(0.25 + rng.randf_range(-0.2, 0.2), 0.1 + rng.randf_range(-0.2, 0.2))   # a light breeze
-		puff(p, float(e["life"]) * rng.randf_range(0.8, 1.2), drift, e["tint"], e["density"], e["size"])
+		puff(p, float(e["life"]) * rng.randf_range(0.8, 1.2), drift, e["tint"], e["density"], e["size"],
+			float(e.get("rise", 1.0)), float(e.get("grow", 1.0)))
+
+
+## The four smoke wisps, 2 x 2 in one atlas (A density, R light from the top-left, G fine detail the
+## shader erodes by). Fractal noise inside a noise-warped round edge, so each reads as a ragged
+## wisp, not a ball. Painted once and kept in SMOKE_CACHE; mipmapped. Draws on no shared RNG.
+static var _smoke: ImageTexture
+
+
+static func smoke_tex() -> ImageTexture:
+	if _smoke != null:
+		return _smoke
+	var path := SMOKE_CACHE + "wisps_%d_%d.res" % [SMOKE_TEX_SIZE, SMOKE_TEX_VERSION]
+	if FileAccess.file_exists(path):
+		var hit = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		if hit is ImageTexture:
+			_smoke = hit
+			return _smoke
+	var n := SMOKE_TEX_SIZE
+	var img := Image.create(n * 2, n * 2, false, Image.FORMAT_RGBA8)
+	for cell in 4:
+		var fine := FastNoiseLite.new()
+		fine.seed = 5101 + cell * 17
+		fine.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		fine.fractal_type = FastNoiseLite.FRACTAL_FBM
+		fine.fractal_octaves = 4
+		fine.fractal_gain = 0.42
+		fine.frequency = 2.4 / n
+		var broad := FastNoiseLite.new()
+		broad.seed = 7303 + cell * 29
+		broad.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		broad.fractal_octaves = 2
+		broad.frequency = 1.6 / n
+		var a := fine.get_image(n, n, false, false, true).get_data()
+		var b := broad.get_image(n, n, false, false, true).get_data()
+		var ox := (cell % 2) * n
+		var oy := (cell / 2) * n
+		var half := n * 0.5
+		var lift := int(n * 0.04)   # how far up-left the light is sampled from
+		for y in n:
+			for x in n:
+				var i := y * n + x
+				var f := a[i] / 255.0
+				var dx := (x - half + 0.5) / half
+				var dy := (y - half + 0.5) / half
+				# A ragged edge: the radius pushed in and out by the broad noise.
+				var dist := sqrt(dx * dx + dy * dy)
+				var r := dist * (0.8 + (b[i] / 255.0) * 0.55)
+				# Never reaches the cell's border (turned quads and mipmaps would cut or bleed it).
+				var edge := clampf((0.95 - r) / 0.55, 0.0, 1.0) * clampf((0.9 - dist) / 0.15, 0.0, 1.0)
+				edge = edge * edge * (3.0 - 2.0 * edge)
+				var dens := clampf(edge * 1.35 - (1.0 - f) * 0.8, 0.0, 1.0)
+				if dens <= 0.0:
+					continue
+				var up := a[maxi(y - lift, 0) * n + maxi(x - lift, 0)] / 255.0
+				var light := clampf(0.55 + (f - up) * 1.8 - dy * 0.22 - dx * 0.1, 0.0, 1.0)
+				img.set_pixel(ox + x, oy + y, Color(light, f, 0.0, pow(dens, 0.85)))
+	img.generate_mipmaps()
+	_smoke = ImageTexture.create_from_image(img)
+	DirAccess.make_dir_recursive_absolute(SMOKE_CACHE)
+	ResourceSaver.save(_smoke, path)
+	return _smoke

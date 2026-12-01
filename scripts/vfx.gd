@@ -38,7 +38,7 @@ const CYCLE_RATE := 0.35          # radians per second
 const BLINK := 0.8                # how far tower beacons dim between flashes
 
 const SPRAY_SPEED := 9.0          # m/s above which a car throws up spray
-const SPRAY_EVERY := 0.05         # seconds between spray puffs per rear tyre
+const SPRAY_EVERY := 0.06         # seconds between spray puffs per rear tyre (a faint low mist, not clouds)
 
 const BEAMS := 3
 const BEAM_LENGTH := 230.0
@@ -235,11 +235,15 @@ func _vehicles(delta: float) -> void:
 		and car.is_on_floor() and not sheltered(car.global_position)
 	if spraying and spray_clock <= 0.0:
 		spray_clock = SPRAY_EVERY
-		var grey := Color(0.3, 0.3, 0.36)
-		var drag: Vector3 = car.vel * 0.35
+		var grey := Color(0.42, 0.44, 0.52)
+		var drag: Vector3 = car.vel * 0.3
+		var fast: float = clampf((absf(car.speed) - SPRAY_SPEED) / 25.0, 0.0, 1.0)
 		for tyre in car.rear_tyres:
 			var at: Vector3 = car.global_transform * (tyre as Vector3)
-			steam.puff(at + Vector3(0, 0.1, 0), 0.7, Vector2(drag.x, drag.z), grey, 0.45, 0.55)
+			var jig := Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6))
+			# Low and short-lived: it hangs at wheel height and is gone in half a second.
+			steam.puff(at + Vector3(0, 0.12, 0), 0.5, Vector2(drag.x, drag.z) + jig, grey,
+				0.12 + 0.1 * fast, 0.45, 0.12, 0.7)
 	var slot := thruster_first
 	for v in w.cars:
 		if not v.flyer:
@@ -262,7 +266,7 @@ func _vehicles(delta: float) -> void:
 				spray_clock = SPRAY_EVERY * 1.5
 				var out := Vector2.from_angle(rng.randf() * TAU) * 3.5
 				var foot := Vector3(v.global_position.x, below + 0.2, v.global_position.z)
-				steam.puff(foot, 1.0, out, Color(0.32, 0.34, 0.42), 0.5 * (1.0 - height / 9.0), 0.9)
+				steam.puff(foot, 1.0, out, Color(0.38, 0.4, 0.48), 0.4 * (1.0 - height / 9.0), 0.9, 0.25, 1.3)
 
 
 # --- holograms -----------------------------------------------------------------------------

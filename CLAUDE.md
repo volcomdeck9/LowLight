@@ -755,12 +755,18 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/vfx.gd` - every visual effect, one node (`world.vfx`, made last in world.gd's `_ready`), reading the
   finished world and never changing how it is built: wet streets (sets `wet` and the Crown's `dry_mask` on
   road/paving/deck-tile materials, found by texture), neon life (one sign material in 8 flickers, one in 12
-  drifts in colour, tower beacons blink), steam (one pooled MultiMesh of dithered puffs from noodle counters,
-  street vents and rooftop stacks, the nearest 14 vents within 80 m; also car spray and aircraft downwash),
+  drifts in colour, tower beacons blink), steam (one pooled MultiMesh of smoke wisps from noodle counters,
+  street ironwork and rooftop stacks, the nearest 14 vents within 80 m; also car spray, a faint low mist that is gone
+  in half a second, and aircraft downwash),
   five holograms (Crown plaza figure, Spire banner, market koi, harbour emblem, ward banner; textures
   `Tex.holo_*`), three searchlights, strobes on the air traffic and tallest towers, thruster glow, and
-  the post-pass settings. The puffs themselves (steam, spray, downwash: one MultiMesh ring buffer, vents from its
-  own RNG) are `scripts/vfx_steam.gd`, which weapons.gd also uses for smoke. Engine exhaust (part of "vehicle") is
+  the post-pass settings. The puffs themselves (steam, spray, downwash: one MultiMesh ring buffer) are `scripts/vfx_steam.gd`,
+  which weapons.gd also uses for smoke. Street steam rises only from ironwork that is drawn: island.gd's and
+  detail.gd's `_street_iron` record each grate and manhole (`island.iron`, world meta "ward_iron"), and a hash of
+  its position picks one manhole in MANHOLE_ONE_IN and one grate in GRATE_ONE_IN (none under a low ramp or an
+  avenue's pavement); never from bare road (30 Nov 2026, the user). `puff(..., rise, grow)` scales one puff's climb
+  and spread; the wisps are `smoke_tex()` (512 atlas of four, FastNoiseLite, cached in user://texcache/smoke/;
+  `Tex.puff` still runs for its RNG draws). Engine exhaust (part of "vehicle") is
   `scripts/vfx_jet.gd`: a plume per nozzle in a recipe's `engines` (outer flame in the craft's glow colour, white-hot
   core, flare disc; `shaders/vfx_flame.gdshader`), short in HOVER, growing with speed in JET, long with shock diamonds
   and a violet fringe on boost (the length rides a spring, so lighting the boost overshoots), sputtering when disabled;
@@ -770,8 +776,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `sheltered(p)` says where the deck keeps the rain off. Add an effect: a name in `EFFECTS`, a `_build_`
   function called from `setup`, a branch in `set_enabled`. Add steam vents in `_plan_emitters`.
 - `shaders/vfx_*.gdshader` - the effects' shaders, all sharing `vfx_common.gdshaderinc` (ps1's vertex snap and
-  smog, a Bayer dither): `vfx_puff` (puffs moved by the shader from their birth time: one of four billow clouds in `Tex.puff`'s atlas,
-  turned and lit top-left, blended in a few hard alpha steps with no depth write; screen-door dither read as a checkerboard),
+  smog, a Bayer dither): `vfx_puff` (puffs moved by the shader from their birth time: one of four noise wisps from vfx_steam.gd
+  `smoke_tex`, turned and lit top-left, read twice counter-turning so the detail churns, thin parts eroded as it ages,
+  smooth alpha, soft edges against the scene's depth (`skip_vertex_transform`: VERTEX is the billboard in view space);
+  the instance basis carries size, rise and spread),
   `vfx_glow` (camera-facing lights, blinking per instance, never under 1.6 pixels), `vfx_holo` (additive mask
   with scanlines, sweep and glitch tear), `vfx_beam` (additive cone), `vfx_flame` (engine plumes, see vfx_jet.gd).
 

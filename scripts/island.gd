@@ -48,6 +48,7 @@ var safe_spot := Transform3D()
 var soaked := 0.0                  # how long it has been in the water
 var stalls := Stalls.new()   # night markets and pavement stalls (stalls.gd)
 var upper := Upper.new()     # the Crown's raised street level (upper.gd)
+var iron := []               # street ironwork drawn: [position, "grate" | "manhole", cell] (vfx_steam.gd steams some)
 var avenues := Avenues.new() # the boulevard, roundabout, crescent and plaza cut across the grid (avenues.gd)
 var towers: Array = []       # downtown tower parts as they are built: {"kind", "box": AABB} (see _mark)
 var sink := Callable()       # while set, _batch takes its surfaces from here (upper.gd's own light patches)
@@ -521,6 +522,7 @@ func _street_iron(cell: Vector2i) -> void:
 			var at: Vector2 = spot[0]
 			var p := Vector3(at.x, 0.008, at.y) if street == 0 else Vector3(at.y, 0.008, at.x)
 			_box(spot[1], c + p, Vector3(spot[2], 0.016, spot[2]), 0.0)
+			iron.append([c + p, "grate" if spot[1] == "road_grate" else "manhole", cell])
 
 
 ## The block's pavement, the lane dashes down its two streets, its kerb line and lamps.

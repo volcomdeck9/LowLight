@@ -68,6 +68,9 @@ func _street_iron() -> void:
 					var at: Vector2 = spot[0]
 					var p := Vector3(at.x, 0.0, at.y) if street == 0 else Vector3(at.y, 0.0, at.x)
 					_box(spot[1], c + p, Vector3(spot[2], 0.016, spot[2]), 0.0)
+					var seen: Array = w.get_meta("ward_iron", [])   # the island is not built yet: vfx_steam.gd reads this
+					seen.append([c + p, "grate" if spot[1] == grate else "manhole"])
+					w.set_meta("ward_iron", seen)
 
 
 # --- helpers -------------------------------------------------------------------

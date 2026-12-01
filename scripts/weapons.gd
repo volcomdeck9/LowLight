@@ -200,7 +200,8 @@ func setup(world) -> void:
 	_glow_mm = _pool("Glows", QuadMesh.new(), GLOWS, glow, true, true)
 	_puff_mat = ShaderMaterial.new()
 	_puff_mat.shader = PUFF_SHADER
-	_puff_mat.set_shader_parameter("puff_tex", Tex.puff(rng))
+	Tex.puff(rng)   # the old lumpy puffs: painting them draws from the shared RNG, so it still runs
+	_puff_mat.set_shader_parameter("puff_tex", Steam.smoke_tex())
 	_puff_mat.set_shader_parameter("fog_color", w.FOG)
 	_puff_mat.set_shader_parameter("wrap", PUFF_WRAP)
 	_puff_mat.set_shader_parameter("rise", 0.5)

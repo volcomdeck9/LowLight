@@ -942,7 +942,9 @@ func _vents() -> void:
 	if w.vfx == null or w.vfx.get("steam") == null:
 		return
 	for p: Vector3 in ground.vents:
-		w.vfx.steam._emitter(p, 1.4, 3.0, 0.75, 1.1)
+		if p.y < 0.5:
+			continue   # a bare spot of yard: steam only from braziers, kitchens and roofs
+		w.vfx.steam._emitter(p, 1.4, 3.0, 0.6, 1.0)
 
 
 # --- commit ----------------------------------------------------------------------------------
