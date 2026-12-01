@@ -90,6 +90,8 @@ func build(world) -> void:
 				_home_tower(cell)
 			elif stalls.markets.has(cell):
 				stalls.market(cell)
+			elif blvd.open_lots.has(cell):
+				_discard(_block.bind(cell))     # a pocket park or a coin car park (boulevards.gd); same numbers drawn
 			else:
 				_block(cell)
 	stalls.dress()

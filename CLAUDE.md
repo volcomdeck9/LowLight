@@ -83,6 +83,14 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   builds: sedan, hatch, kei box, van; two bays in three taken, by hash; solid). Add a boulevard: an entry in
   SEGMENTS; `plan` leaves out a segment whose cells are not all plain mid/dock blocks or that a ramp comes down.
   `LOWLIGHT_BLVD_STATS=1` prints counts, `LOWLIGHT_BLVD_DEBUG=1` what it drops past the lot.
+  Since batch 2 (1 Dec) it governs every ordinary block (`_plain`: mid or dock, not avenue, market, landmark, core or
+  ward): `lots[cell]` is the lot's new span per axis, stepped back SIDE_GAIN (1.5 m) from each side street (pavements
+  1.5 -> 3 m) and to FACE on a boulevard; `fit` maps the old lot onto it linearly per axis. About one block in
+  LOT_ONE_IN (by `island._cell_hash`; none beside a boulevard) is an `open_lots` block: island.gd builds its buildings
+  into scratch (`_discard`) and `build` draws a Tokyo pocket park (`_park`: low wall, lawns round a paved cross, trees,
+  benches, short lamps, and a swing frame, a public toilet or a small shrine) or a coin car park (`_coin_parking`:
+  asphalt, bays with lock plates and wheel stops, parked cars, a lit P sign and pay machine, floodlights; docks are
+  always car parks).
 - `scripts/roads.gd` - raised and sloped roads from a route table (`all()`, then `Highways.routes()`
   appended): the expressway ring offshore at 14 m (since 30 Nov 2026 a 3+3 highway, 25 m: plan.gd
   HW_WIDTH / HW_LANES, `lane_w` 3.5, `median` 1.0; a rounded polygon, `RING_POINTS`, corner radii

@@ -38,6 +38,8 @@ const KERB := 8.6          # kerb line
 const FACE := 12.6         # building line: a 4 m sidewalk
 const OLD_FACE := 5.5      # where the block's buildings stood (island: half the block 10 m, less the 1.5 m pavement)
 const LOT := 8.5           # block centre to the old building line
+const SIDE_GAIN := 1.5     # ordinary blocks step back this far from every side street (pavement 1.5 -> 3 m)
+const LOT_ONE_IN := 9      # about one ordinary block in this many becomes a pocket park or a coin car park
 const DROP := 5.0          # small things whose middle is nearer the centre line than this are dropped
 const SPAN := 10.0         # a block's paving runs this far either way of its centre along the boulevard
 const SEED := 11226
@@ -49,6 +51,8 @@ var isl
 var w
 var on := false            # `fit` acts only while island.gd builds the blocks
 var maps := {}             # Vector2i cell -> [[axis 0 | 2, X (the line), s (+1: the line is on the cell's + side)]]
+var lots := {}             # Vector2i cell -> {0: Vector2 x span, 2: Vector2 z span}: where an ordinary block's lot now is
+var open_lots := {}        # Vector2i cell -> "park" | "parking": blocks with no buildings
 var segments: Array = []   # the segments kept by `plan`: [axis 0 | 2, X, along from, along to, cells]
 var stats := {"squeezed": 0, "cut": 0, "dropped": 0, "lights_dropped": 0}
 var rng := RandomNumberGenerator.new()
@@ -88,6 +92,28 @@ func plan(island) -> void:
 			_add_map(pair[0], ax, X, 1.0)
 			_add_map(pair[1], ax, X, -1.0)
 		segments.append([ax, X, w.block_centre(int(seg[2])), w.block_centre(int(seg[3])), cells])
+	# Every ordinary block: its buildings step back SIDE_GAIN from each side street (a 3 m pavement), FACE from a
+	# boulevard; some blocks are given over to a pocket park or a coin car park instead (`open_lots`).
+	for i in range(isl.LO, isl.HI + 1):
+		for j in range(isl.LO, isl.HI + 1):
+			var cell := Vector2i(i, j)
+			if not _plain(cell):
+				continue
+			var c := Vector2(w.block_centre(i), w.block_centre(j))
+			var lot := {0: Vector2(c.x - LOT + SIDE_GAIN, c.x + LOT - SIDE_GAIN), 2: Vector2(c.y - LOT + SIDE_GAIN, c.y + LOT - SIDE_GAIN)}
+			for m in maps.get(cell, []):
+				var ax: int = m[0]
+				var edge: float = float(m[1]) - float(m[2]) * FACE
+				var span: Vector2 = lot[ax]
+				if float(m[2]) > 0.0:
+					span.y = edge
+				else:
+					span.x = edge
+				lot[ax] = span
+			lots[cell] = lot
+			var h: int = isl._cell_hash(cell)
+			if not maps.has(cell) and h % LOT_ONE_IN == 3:
+				open_lots[cell] = "parking" if (isl.zone[cell] == "dock" or absi(hash(cell)) % 5 < 2) else "park"
 
 
 func _plain(cell: Vector2i) -> bool:
@@ -114,25 +140,25 @@ func touches(cell: Vector2i) -> bool:
 
 # --- the squeeze -------------------------------------------------------------------------------------------
 
-## A box (or a collision box: `solid`) of a block beside a boulevard, as it should now be: [pos, size], or [] to
-## leave it out. Anything not in such a block comes back unchanged.
+## A box (or a collision box: `solid`) of an ordinary block, as it should now be: [pos, size], or [] to leave it
+## out. Anything not in such a block comes back unchanged.
 func fit(pos: Vector3, size: Vector3, solid := false) -> Array:
 	if not on:
 		return [pos, size]
 	var cell: Vector2i = w.cell_at(pos)
-	if not maps.has(cell):
+	if not lots.has(cell):
 		return [pos, size]
 	var top := pos.y + size.y / 2.0
-	for m in maps[cell]:
-		var ax: int = m[0]
-		var X: float = m[1]
-		var s: float = m[2]
-		var b0: float = pos[ax] - size[ax] / 2.0
-		var b1: float = pos[ax] + size[ax] / 2.0
-		if top <= 0.2:
-			if solid:
-				continue                       # the ground's collision stays whole
-			# Flat on the ground: cut back to the new kerb.
+	if top <= 0.2:
+		if solid:
+			return [pos, size]                 # the ground's collision stays whole
+		# Flat on the ground: cut back to a boulevard's new kerb.
+		for m in maps.get(cell, []):
+			var ax: int = m[0]
+			var X: float = m[1]
+			var s: float = m[2]
+			var b0: float = pos[ax] - size[ax] / 2.0
+			var b1: float = pos[ax] + size[ax] / 2.0
 			var kerb := X - s * KERB
 			if s > 0.0:
 				b1 = minf(b1, kerb)
@@ -145,22 +171,38 @@ func fit(pos: Vector3, size: Vector3, solid := false) -> Array:
 				stats["cut"] += 1
 			pos[ax] = (b0 + b1) / 2.0
 			size[ax] = b1 - b0
-			continue
-		var r := _squeeze(ax, X, s, b0, b1)
-		if r.size() == 2:
-			pos[ax] = (r[0] + r[1]) / 2.0
+		return [pos, size]
+	var c := Vector3(w.block_centre(cell.x), 0.0, w.block_centre(cell.y))
+	var lot: Dictionary = lots[cell]
+	for ax in [0, 2]:
+		var b0: float = pos[ax] - size[ax] / 2.0
+		var b1: float = pos[ax] + size[ax] / 2.0
+		var lo: float = c[ax] - LOT
+		var hi: float = c[ax] + LOT
+		if b0 >= lo - 0.6 and b1 <= hi + 0.6:
+			# In the lot (or hung on its walls): squeezed into the lot's new span on this axis.
+			var span: Vector2 = lot[ax]
+			var k := (span.y - span.x) / (hi - lo)
+			var n0 := span.x + (b0 - lo) * k
+			var n1 := span.x + (b1 - lo) * k
+			pos[ax] = (n0 + n1) / 2.0
 			if size[ax] > 2.5:
-				size[ax] = r[1] - r[0]
+				size[ax] = n1 - n0
 			stats["squeezed"] += 1
-		elif absf(pos[ax] - X) < DROP and size[ax] < 4.0:
-			stats["dropped"] += 1
-			return []
-		elif minf(absf(b0 - X), absf(b1 - X)) < FACE - 0.3 and size[ax] < 20.0:
-			# Something set out past the lot (a dock's container stack) that would stand in the new street.
-			if DEBUG:
-				print("BLVD DROPPED ", cell, " ax", ax, " pos ", pos, " size ", size)
-			stats["dropped"] += 1
-			return []
+			continue
+		for m in maps.get(cell, []):
+			if m[0] != ax:
+				continue
+			var X: float = m[1]
+			if absf(pos[ax] - X) < DROP and size[ax] < 4.0:
+				stats["dropped"] += 1
+				return []
+			if minf(absf(b0 - X), absf(b1 - X)) < FACE - 0.3 and size[ax] < 20.0:
+				# Something set out past the lot (a dock's container stack) that would stand in the new street.
+				if DEBUG:
+					print("BLVD DROPPED ", cell, " ax", ax, " pos ", pos, " size ", size)
+				stats["dropped"] += 1
+				return []
 	return [pos, size]
 
 
@@ -169,7 +211,7 @@ func fit_light(p: Vector3) -> Vector3:
 	if not on:
 		return p
 	var cell: Vector2i = w.cell_at(p)
-	if not maps.has(cell):
+	if not lots.has(cell):
 		return p
 	var q := _fit_light(cell, p)
 	if is_equal_approx(p.y, 4.2) and q != p:
@@ -180,30 +222,19 @@ func fit_light(p: Vector3) -> Vector3:
 
 
 func _fit_light(cell: Vector2i, p: Vector3) -> Vector3:
-	for m in maps[cell]:
-		var ax: int = m[0]
-		var X: float = m[1]
-		var s: float = m[2]
-		var r := _squeeze(ax, X, s, p[ax], p[ax])
-		if r.size() == 2:
-			p[ax] = r[0]
-		elif absf(p[ax] - X) < DROP:
-			stats["lights_dropped"] += 1
-			return Vector3(NAN, NAN, NAN)
+	var c := Vector3(w.block_centre(cell.x), 0.0, w.block_centre(cell.y))
+	for ax in [0, 2]:
+		var lo: float = c[ax] - LOT
+		var hi: float = c[ax] + LOT
+		if p[ax] >= lo - 0.6 and p[ax] <= hi + 0.6:
+			var span: Vector2 = lots[cell][ax]
+			p[ax] = span.x + (p[ax] - lo) * (span.y - span.x) / (hi - lo)
+			continue
+		for m in maps.get(cell, []):
+			if m[0] == ax and absf(p[ax] - float(m[1])) < DROP:
+				stats["lights_dropped"] += 1
+				return Vector3(NAN, NAN, NAN)
 	return p
-
-
-## [b0, b1] after the squeeze, if the span lies within the block's old lot (give or take what hangs on its walls);
-## [] if it does not.
-func _squeeze(ax: int, X: float, s: float, b0: float, b1: float) -> Array:
-	var far: float = X - s * (w.PITCH / 2.0 + LOT)        # the lot's far edge, which stays put
-	var near: float = X - s * OLD_FACE                     # the old building line
-	var lo := minf(far, near) - 0.6
-	var hi := maxf(far, near) + 0.6
-	if b0 < lo or b1 > hi:
-		return []
-	var k: float = (FACE - (w.PITCH / 2.0 + LOT)) / (OLD_FACE - (w.PITCH / 2.0 + LOT))   # new depth / old depth
-	return [far + (b0 - far) * k, far + (b1 - far) * k]
 
 
 ## For groundfloor.gd: does this face (its plane's middle and outward normal) front a boulevard?
@@ -249,6 +280,10 @@ func _materials() -> void:
 	isl._def("bv_paint", G.call(Tex.noise(rng, Color(0.55, 0.52, 0.44), 0.06), "paint"))
 	isl._def("bv_bin", G.call(Tex.noise(rng, Color(0.16, 0.19, 0.16), 0.06), "plastic"))
 	isl._def("bv_bench", G.call(Tex.noise(rng, Color(0.24, 0.17, 0.11), 0.1), "wood"))
+	isl._def("bv_lawn", Tex.Hd.cached("lawn") if hd else Tex.noise(rng, Color(0.14, 0.24, 0.13), 0.14))
+	isl._def("bv_kerb", G.call(Tex.noise(rng, Color(0.40, 0.39, 0.37), 0.05), "wall"))
+	isl._def("bv_stone", G.call(Tex.noise(rng, Color(0.33, 0.32, 0.30), 0.08), "wall"))
+	isl._def("bv_yellow", G.call(Tex.noise(rng, Color(0.62, 0.52, 0.16), 0.05), "paint"))
 	isl._def("bv_rail", G.call(Tex.noise(rng, Color(0.62, 0.64, 0.60), 0.05), "paint"))
 	for i in PAINTS.size():
 		isl._def("pc_paint%d" % i, G.call(Tex.noise(rng, PAINTS[i], 0.02), "paint"))
@@ -264,6 +299,11 @@ func build() -> void:
 	_materials()
 	for seg in segments:
 		_segment(seg)
+	for cell in open_lots:
+		if open_lots[cell] == "park":
+			_park(cell)
+		else:
+			_coin_parking(cell)
 	if OS.get_environment("LOWLIGHT_BLVD_STATS") != "":
 		print("BOULEVARDS: ", segments.size(), " segments, ", stats)
 
@@ -430,6 +470,165 @@ func _bollard(seg: Array, along: float, u: float) -> void:
 
 ## A bus shelter on the sidewalk, its back to the buildings: posts, a roof, a glass back and ends, a bench and a lit
 ## panel (a worn lightbox with the invented script).
+# --- pocket parks and coin car parks ------------------------------------------------------------------------
+
+## A box in a block's own frame (x, z from its centre).
+func _lb(c: Vector3, key: String, x: float, y: float, z: float, sx: float, sy: float, sz: float, tile := 2.0, solid := false) -> void:
+	isl._box(key, c + Vector3(x, y + sy / 2.0, z), Vector3(sx, sy, sz), tile, solid)
+
+
+## A Tokyo pocket park: a low wall with a gap in each side, four lawns round a paved cross, a tree in each lawn,
+## benches facing in, short lamps, and one of a swing frame, a public toilet or a small shrine in a corner.
+func _park(cell: Vector2i) -> void:
+	var c := Vector3(w.block_centre(cell.x), 0.06, w.block_centre(cell.y))
+	var h: int = isl._cell_hash(cell)
+	var e := 8.7
+	for side in [-1.0, 1.0]:
+		for half in [-1.0, 1.0]:
+			# Walls in two pieces per side, leaving a 2.4 m way in at the middle.
+			var mid: float = half * (1.2 + (e - 1.2) / 2.0)
+			_lb(c, "bv_kerb", side * e, 0.0, mid, 0.3, 0.5, e - 1.2, 2.0, true)
+			_lb(c, "bv_kerb", mid, 0.0, side * e, e - 1.2, 0.5, 0.3, 2.0, true)
+	var feature: int = (h >> 7) % 3
+	var corner := Vector2(1.0 if (h >> 9) % 2 == 0 else -1.0, 1.0 if (h >> 10) % 2 == 0 else -1.0)
+	for qx in [-1.0, 1.0]:
+		for qz in [-1.0, 1.0]:
+			var q := Vector3(qx * 4.65, 0.0, qz * 4.65)
+			_lb(c, "bv_kerb", q.x, 0.0, q.z, 6.3, 0.16, 6.3, 2.0)
+			_lb(c, "bv_lawn", q.x, 0.0, q.z, 6.0, 0.18, 6.0, 3.0)
+			if Vector2(qx, qz) == corner:
+				match feature:
+					0: _swings(c + q + Vector3(0, 0.18, 0))
+					1: _toilet(c + q + Vector3(qx * 0.6, 0.0, qz * 0.6), qx)
+					_: _shrine(c + q + Vector3(0, 0.18, 0), Vector3(-qx, 0, 0))
+				continue
+			var tq := c + q + Vector3(qx * 0.6, 0.12, qz * 0.6)
+			_tree_at(tq, 1.1)
+	# Benches along the cross, facing the middle, and four short lamps at the lawn corners.
+	for k in 4:
+		var d: Vector3 = [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)][k]
+		var at := c + d * 3.2 + Vector3(d.z, 0, d.x) * 1.1
+		var sz := Vector3(0.45, 0.06, 1.8) if d.x != 0.0 else Vector3(1.8, 0.06, 0.45)
+		isl._box("bv_bench", at + Vector3(0, 0.45, 0), sz, 1.0)
+		isl._box("bv_pole", at + Vector3(0, 0.21, 0), Vector3(sz.x * 0.7, 0.42, sz.z * 0.7), 1.0)
+	for qx in [-1.0, 1.0]:
+		for qz in [-1.0, 1.0]:
+			var foot := c + Vector3(qx * 1.55, 0.0, qz * 1.55)
+			Props.cyl(self, "bv_pole", foot, 0.06, 3.6, 6, MIDT, 0.0, 3.6, "bv_pole")
+			isl._box("lamp", foot + Vector3(0, 3.7, 0), Vector3(0.36, 0.22, 0.36), 0.0)
+			isl._light(foot + Vector3(0, 3.4, 0), Color(1.0, 0.82, 0.56), 0.6)
+
+
+## A tree on any foot (the street tree's shape, scaled).
+func _tree_at(foot: Vector3, scale: float) -> void:
+	var h := absi(hash(Vector3i(roundi(foot.x * 10.0), 7, roundi(foot.z * 10.0))))
+	var sc := scale * (0.95 + float(h % 5) * 0.06)
+	var turn := float(h % 360) * PI / 180.0
+	Props.cyl(self, "bv_bark", foot, 0.16 * sc, 3.0 * sc, 6, MIDT, 0.0, 3.0, "", 0.0, 0.1 * sc)
+	for k in 2:
+		var a := turn + PI * float(k) + 0.5
+		var from := foot + Vector3(0.0, 2.4 * sc, 0.0)
+		Props.beam(self, "bv_bark", from, from + Vector3(cos(a) * 0.8 * sc, 0.9 * sc, sin(a) * 0.8 * sc), 0.08 * sc, NEAR)
+	var clumps := [[Vector3(0.0, 4.0, 0.0), 1.4], [Vector3(0.9, 3.5, 0.15), 1.05], [Vector3(-0.8, 3.6, 0.4), 1.0],
+		[Vector3(0.0, 3.55, -0.9), 1.0], [Vector3(0.3, 4.7, 0.2), 0.85]]
+	for i in clumps.size():
+		var o: Vector3 = clumps[i][0]
+		var jx := float((h >> (i * 3)) % 7) / 7.0 - 0.5
+		var jz := float((h >> (i * 3 + 9)) % 7) / 7.0 - 0.5
+		o = Vector3(o.x + jx * 0.4, o.y + jz * 0.25, o.z + jz * 0.4).rotated(Vector3.UP, turn)
+		_clump(foot + o * sc, float(clumps[i][1]) * sc * (0.9 + 0.2 * float((h >> (i + 4)) % 5) / 4.0), h + i * 7919)
+	isl._solid(foot + Vector3(0, 1.5, 0), Vector3(0.35, 3.0, 0.35))
+
+
+## A swing frame: two A-frames, a top bar, two seats on chains.
+func _swings(at: Vector3) -> void:
+	for e in [-1.6, 1.6]:
+		for f in [-0.7, 0.7]:
+			Props.beam(self, "bv_yellow", at + Vector3(e, 0, f), at + Vector3(e, 2.3, 0), 0.08, NEAR)
+	Props.pipe(self, "bv_yellow", at + Vector3(-1.7, 2.3, 0), at + Vector3(1.7, 2.3, 0), 0.06, 6, NEAR)
+	for e in [-0.7, 0.7]:
+		for g in [-0.22, 0.22]:
+			Props.beam(self, "bv_pole", at + Vector3(e + g, 2.3, 0), at + Vector3(e + g, 0.5, 0), 0.02, NEAR)
+		isl._box("bv_bench", at + Vector3(e, 0.48, 0), Vector3(0.55, 0.05, 0.25), 1.0)
+	isl._solid(at + Vector3(0, 1.2, 0), Vector3(3.4, 2.4, 0.3))
+
+
+## A small public toilet: a concrete box with a flat roof slab, two dark doorways and a lit sign strip.
+func _toilet(at: Vector3, face: float) -> void:
+	isl._box("bv_stone", at + Vector3(0, 1.3, 0), Vector3(3.2, 2.6, 2.6), 2.0, true, "roof")
+	isl._box("concrete", at + Vector3(0, 2.7, 0), Vector3(3.6, 0.18, 3.0), 2.0)
+	for k in [-0.75, 0.75]:
+		isl._box("metal", at + Vector3(face * -1.61, 1.0, k), Vector3(0.04, 2.0, 0.9), 1.0)
+	isl._box("lamp_cool", at + Vector3(face * -1.62, 2.3, 0), Vector3(0.04, 0.18, 2.2), 0.0)
+	isl._light(at + Vector3(face * -2.4, 2.2, 0), Color(0.8, 0.9, 1.0), 0.45)
+
+
+## A small neighbourhood shrine: a stone base, a little gabled house, two stone lanterns, a dim light.
+func _shrine(at: Vector3, facing: Vector3) -> void:
+	isl._box("bv_stone", at + Vector3(0, 0.25, 0), Vector3(2.2, 0.5, 2.2), 1.0, true)
+	isl._box("bv_bench", at + Vector3(0, 1.0, 0), Vector3(1.2, 1.0, 1.0), 1.0)
+	var roof := batch("bv_pole", at)
+	for sgn in [-1.0, 1.0]:
+		var a := at + Vector3(-0.8, 1.5, 0.0)
+		var b := at + Vector3(0.8, 1.5, 0.0)
+		var d := at + Vector3(0.8, 1.5 + 0.0, sgn * 0.75) + Vector3(0, -0.35, 0)
+		var g := at + Vector3(-0.8, 1.5, sgn * 0.75) + Vector3(0, -0.35, 0)
+		_quad(roof, a, b, d, g, Vector3(0, 1, sgn * 0.6))
+	for k in [-0.85, 0.85]:
+		var lp: Vector3 = at + facing * 1.4 + Vector3(facing.z, 0, facing.x) * k
+		isl._box("bv_stone", lp + Vector3(0, 0.45, 0), Vector3(0.28, 0.9, 0.28), 1.0)
+		isl._box("bv_stone", lp + Vector3(0, 1.0, 0), Vector3(0.45, 0.2, 0.45), 1.0)
+		isl._box("lamp", lp + Vector3(0, 0.82, 0), Vector3(0.2, 0.14, 0.2), 0.0)
+	isl._light(at + facing * 1.4 + Vector3(0, 1.0, 0), Color(1.0, 0.7, 0.4), 0.35)
+
+
+## A coin car park: dark asphalt, two rows of bays off a middle aisle with lock plates and wheel stops, parked cars,
+## a lit P sign on a pole, a pay machine and two floodlights.
+func _coin_parking(cell: Vector2i) -> void:
+	var c := Vector3(w.block_centre(cell.x), 0.06, w.block_centre(cell.y))
+	var h: int = isl._cell_hash(cell)
+	var along_x := (h >> 6) % 2 == 0          # the aisle's direction
+	var A := func(a: float, b: float) -> Vector3: return Vector3(a, 0, b) if along_x else Vector3(b, 0, a)
+	isl._box("road", c + Vector3(0, 0.012, 0), Vector3(17.6, 0.024, 17.6), 4.0)
+	for row in [-1.0, 1.0]:
+		for k in 7:
+			var a := -7.5 + float(k) * 2.5
+			# Bay lines: a line down each side of a bay, from the aisle's edge to the lot's.
+			var lp: Vector3 = c + A.call(a - 1.25, row * 5.6) + Vector3(0, 0.026, 0)
+			isl._box("bv_paint", lp, (Vector3(0.1, 0.01, 5.0) if along_x else Vector3(5.0, 0.01, 0.1)), 1.0)
+			if k == 6:
+				lp = c + A.call(a + 1.25, row * 5.6) + Vector3(0, 0.026, 0)
+				isl._box("bv_paint", lp, (Vector3(0.1, 0.01, 5.0) if along_x else Vector3(5.0, 0.01, 0.1)), 1.0)
+			if k == 6:
+				continue
+			var bay: Vector3 = c + A.call(a, row * 5.6)
+			var out: Vector3 = A.call(0.0, row).normalized()
+			isl._box("bv_stone", bay + out * 2.1 + Vector3(0, 0.07, 0), (Vector3(1.4, 0.1, 0.2) if along_x else Vector3(0.2, 0.1, 1.4)), 1.0)
+			isl._box("metal", bay + Vector3(0, 0.05, 0), Vector3(0.7, 0.06, 0.7), 1.0)
+			var hb := absi(hash(Vector3i(cell.x, cell.y, k * 2 + int(row > 0.0))))
+			if hb % 10 < 7:
+				var fwd := out if (hb >> 4) % 3 != 0 else -out
+				_parked(bay - out * 0.2 + Vector3(0, -0.06, 0) + Vector3(0, 0.06, 0), fwd, hb)
+	# The P sign: a lightbox on a pole at a corner, a pay machine beside it, floodlights.
+	var corner: Vector3 = c + A.call(-7.9, 7.9 if (h >> 8) % 2 == 0 else -7.9)
+	Props.cyl(self, "bv_pole", corner, 0.09, 4.6, 6, MIDT, 0.0, 4.6, "bv_pole")
+	isl._box("bv_yellow", corner + Vector3(0, 4.9, 0), Vector3(1.1, 1.1, 1.1), 1.0)
+	var sign_key := "sign%d" % (h % w.NEON.size())
+	isl._box(sign_key, corner + Vector3(0, 4.9, 0), Vector3(1.0, 0.8, 1.16), 0.0)
+	isl._box(sign_key, corner + Vector3(0, 4.9, 0), Vector3(1.16, 0.8, 1.0), 0.0)
+	isl._solid(corner + Vector3(0, 2.3, 0), Vector3(0.2, 4.6, 0.2))
+	var pay: Vector3 = corner + A.call(1.6, 0.0)
+	isl._box("bv_yellow", pay + Vector3(0, 0.7, 0), Vector3(0.55, 1.4, 0.45), 1.0, true)
+	isl._box("lamp_cool", pay + Vector3(0, 1.05, 0), Vector3(0.58, 0.25, 0.3), 0.0)
+	isl._light(corner + Vector3(0, 4.4, 0), Color(1.0, 0.92, 0.7), 0.5)
+	for e in [-1.0, 1.0]:
+		var foot: Vector3 = c + A.call(e * 8.2, 0.0)
+		Props.cyl(self, "bv_pole", foot, 0.08, 6.5, 6, MIDT, 0.0, 6.5, "bv_pole")
+		isl._box("lamp_cool", foot + Vector3(0, 6.5, 0), Vector3(0.5, 0.15, 0.5), 0.0)
+		isl._light(foot + Vector3(0, 6.0, 0), Color(0.85, 0.92, 1.0), 0.8)
+		isl._solid(foot + Vector3(0, 2.0, 0), Vector3(0.2, 4.0, 0.2))
+
+
 ## A Tokyo-style pedestrian guard rail along the kerb: posts and two rails, pale paint, `length` along the line.
 func _rail(seg: Array, along: float, u: float, length: float) -> void:
 	var n := int(ceil(length / 2.0))
