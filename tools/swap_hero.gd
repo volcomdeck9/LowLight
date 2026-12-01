@@ -17,6 +17,14 @@ extends SceneTree
 ##   carried over to the new bone (the two rigs both rest in an A pose); the hips' movement is
 ##   scaled by the ratio of hip heights, and so are the "speed" and "travel" metas.
 ## The sources (the FBX and the picture) are kept in the repo: models/hero_src/, tools/ref/.
+##
+## From the street people's pack (since 30 Nov 2026): HERO_LOOK="body,outfit,head,face" (ids from
+## models/people/catalogue.tres, e.g. "m_pants,m_guard,m_head8,m_5") takes the body from
+## models/people/bodies/<body>.scn instead, keeps its UVs (no paint), hangs the head mesh on the head bone
+## and records the textures as `tex` metas, which hero.gd turns into materials. The pack's rig rests in a
+## wider A pose than the clips' rig, so each bone's rest is first turned onto the old rest's direction
+## (`_align`) before the clip's turn is applied. To go back: restore models/hero.scn from git (this reads the
+## clips from the hero.scn it replaces).
 
 const SRC := "res://models/hero_src/hero.fbx"
 const CLIPS := "res://models/hero.scn"   # clips are taken from the current hero
@@ -24,8 +32,18 @@ const OUT := "res://models/hero.scn"
 
 const HeroPaint := preload("res://tools/hero_paint.gd")
 
+const PEOPLE := "res://models/people/catalogue.tres"
+
 func _init() -> void:
-	var src: Node3D = load(SRC).instantiate()
+	var look := OS.get_environment("HERO_LOOK").split(",", false)
+	var people := look.size() == 4
+	var cat := {}
+	var src: Node3D
+	if people:
+		cat = (load(PEOPLE) as Resource).get_meta("people")
+		src = (load(cat["bodies"][look[0]]["scene"]) as PackedScene).instantiate()
+	else:
+		src = load(SRC).instantiate()
 	root.add_child(src)
 	var sk_src: Skeleton3D = src.find_children("*", "Skeleton3D", true, false)[0]
 	var mi_src: MeshInstance3D = src.find_children("*", "MeshInstance3D", true, false)[0]
@@ -85,13 +103,13 @@ func _init() -> void:
 	var top := -INF
 	for v in verts:
 		top = maxf(top, v.y)
-	var colours := HeroPaint.paint(sk, verts, norms, bones, weights)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = norms
 	arrays[Mesh.ARRAY_BONES] = bones
-	arrays[Mesh.ARRAY_COLOR] = colours
 	arrays[Mesh.ARRAY_TANGENT] = null
-	arrays[Mesh.ARRAY_TEX_UV] = null
+	if not people:
+		arrays[Mesh.ARRAY_COLOR] = HeroPaint.paint(sk, verts, norms, bones, weights)
+		arrays[Mesh.ARRAY_TEX_UV] = null
 	var flags := 0
 	if per == 8:
 		flags |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
@@ -108,6 +126,26 @@ func _init() -> void:
 	sk.add_child(mi)
 	mi.skeleton = NodePath("..")
 	print("## vertices ", verts.size(), " height ", top - low, " m")
+	var extra: Array[Node] = []
+	if people:
+		var body: Dictionary = cat["bodies"][look[0]]
+		mi.set_meta("tex", cat["outfits"][look[1]]["path"])
+		var attach := BoneAttachment3D.new()
+		attach.name = "head_attach"
+		attach.bone_name = body["head_bone"]
+		sk.add_child(attach)
+		var head := MeshInstance3D.new()
+		head.name = "head"
+		head.mesh = load("res://models/people/heads/%s.res" % look[2])
+		head.transform = body["head"]
+		var face := ""
+		for f in cat["faces"][look[0].substr(0, 1)]:
+			if (f["path"] as String).get_file().get_basename() == look[3]:
+				face = f["path"]
+		head.set_meta("tex", face)
+		attach.add_child(head)
+		extra = [attach, head]
+		print("## people look ", look)
 
 	# --- Retarget the clips.
 	var old: Node3D = load(CLIPS).instantiate()
@@ -130,6 +168,9 @@ func _init() -> void:
 	var new_rest_q: Array[Quaternion] = []
 	for b in sk.get_bone_count():
 		new_rest_q.append(rest_g[b].basis.get_rotation_quaternion())
+	var align: Array[Quaternion] = []   # per new bone: turns its rest onto the old rest's direction
+	for b in sk.get_bone_count():
+		align.append(_align(sk, sk_old, b, map, rest_g, q_a, align) if people else Quaternion.IDENTITY)
 	var toe_rest := INF   # lowest bone above the soles, rest pose
 	for b in sk.get_bone_count():
 		toe_rest = minf(toe_rest, rest_g[b].origin.y - low)
@@ -189,7 +230,7 @@ func _init() -> void:
 				var parent := sk.get_bone_parent(b)
 				if map[b] >= 0 and rot_track.has(map[b]):
 					var delta: Quaternion = q_a * g_old[map[b]] * old_rest_q[map[b]].inverse() * q_a.inverse()
-					g_new[b] = (delta * new_rest_q[b]).normalized()
+					g_new[b] = (delta * align[b] * new_rest_q[b]).normalized()
 				else:
 					var lq := sk.get_bone_rest(b).basis.get_rotation_quaternion()
 					g_new[b] = (g_new[parent] * lq if parent >= 0 else lq).normalized()
@@ -226,13 +267,31 @@ func _init() -> void:
 	player.add_animation_library("", lib)
 	print("## clips ", lib.get_animation_list().size())
 
-	for n in [sk, mi, player]:
+	for n in [sk, mi, player] + extra:
 		n.owner = hero
 	var packed := PackedScene.new()
 	packed.pack(hero)
 	var err := ResourceSaver.save(packed, OUT, ResourceSaver.FLAG_COMPRESS)
 	print("## saved ", OUT, " err ", err)
 	quit()
+
+
+## The turn that lays new bone b's rest direction (towards its child) onto the mapped old bone's, in the
+## scene's space. Bones without a mapped child take their parent's turn.
+func _align(sk: Skeleton3D, sk_old: Skeleton3D, b: int, map: Array[int], rest_g: Array[Transform3D], q_a: Quaternion, done: Array[Quaternion]) -> Quaternion:
+	var parent := sk.get_bone_parent(b)
+	var inherit: Quaternion = done[parent] if parent >= 0 else Quaternion.IDENTITY
+	var c := _child(sk, b)
+	if c < 0 or map[b] < 0 or map[c] < 0:
+		return inherit
+	var d_new := rest_g[c].origin - rest_g[b].origin
+	var d_old := q_a * (sk_old.get_bone_global_rest(map[c]).origin - sk_old.get_bone_global_rest(map[b]).origin)
+	if d_new.length() < 1e-5 or d_old.length() < 1e-5:
+		return inherit
+	var short := _short(sk.get_bone_name(b))
+	if not (short.contains("Arm") or short.contains("Shoulder") or short.contains("Hand") or short.contains("Leg") or short.contains("Foot")):
+		return inherit   # spine and head: the rigs agree; turning them only adds lean
+	return Quaternion(d_new.normalized(), d_old.normalized())
 
 
 ## A node's transform in its scene's space (works before the tree runs).

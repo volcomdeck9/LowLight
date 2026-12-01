@@ -707,8 +707,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `tools/paint_character.gd` - bakes vertex colours and outfit/hair masks (in UV2) onto the
   character from the two reference views in `tools/ref/`, writes `character_painted.res`.
   Rerun it after changing the FBX or the reference images.
-- `tools/swap_hero.gd` - builds `models/hero.scn` (the current body, since 29 Nov: a Meshy model in a black
-  jacket) from `models/hero_src/hero.fbx` (rigged, Mixamo bone names) and the front picture
+- `tools/swap_hero.gd` - builds `models/hero.scn` (the current body, since 30 Nov: the street people's pack, look
+  "m_pants,m_guard,m_head8,m_5" via `HERO_LOOK="body,outfit,head,face"`: textured through `tex` metas that hero.gd
+  turns into materials, the head on a BoneAttachment3D, each limb's rest turned onto the clips' rig first (`_align`).
+  Before that: a Meshy model in a black jacket) from `models/hero_src/hero.fbx` (rigged, Mixamo bone names) and the front picture
   `tools/ref/hero2_front.png`, keeping every clip the old hero.scn had. Raises the skeleton so the soles sit at y = 0
   (Meshy puts the origin at the hips), moves the mesh into rest space, paints vertex colours with `tools/hero_paint.gd`
   (below), retargets each clip by every bone's turn from rest in scene space (both rigs rest in an A pose), scales

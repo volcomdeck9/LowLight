@@ -73,6 +73,7 @@ var cig: Node3D
 var ember: MeshInstance3D
 var hand := -1
 var mats: Array = []   # every material on the body, for re-lighting (player.gd "mats" meta)
+var _extra_mats: Array = []   # the textured body's own materials (pack body), also re-lit
 const CIG_GRIP := Vector3(0.0, 0.085, 0.025)   # from the hand bone, metres in the bone's frame
 
 
@@ -99,16 +100,26 @@ func setup(world) -> void:
 	material.set_shader_parameter("ambient", Vector3(0.95, 0.92, 1.0))
 	material.set_shader_parameter("snap_res", Vector2(4000.0, 3000.0))
 	material.set_meta("light_cap", world.SIGN_LIGHTS)
+	var extra_mats: Array = []
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = node
-		mi.material_override = material
 		mi.lod_bias = 8.0
+		if mi.has_meta("tex"):   # a body from the street people's pack (tools/swap_hero.gd HERO_LOOK): textured
+			var m: ShaderMaterial = world.mat(load(mi.get_meta("tex")))
+			m.set_shader_parameter("ambient", Vector3(0.95, 0.92, 1.0))
+			m.set_shader_parameter("snap_res", Vector2(4000.0, 3000.0))
+			m.set_meta("light_cap", world.SIGN_LIGHTS)
+			mi.material_override = m
+			extra_mats.append(m)
+		else:
+			mi.material_override = material
 
 	for name in anim.get_animation_list():
 		ground[name] = _measure_ground(name)
 		# How fast each clip's feet cover ground at this body's size.
 		pace[name] = float(anim.get_animation(name).get_meta("speed", 0.0)) * scale_factor
 	ground["jump"] = ground["run"]   # feet are off the floor for most of it; stand where the run stands
+	_extra_mats = extra_mats
 	_make_cig(world)
 	play("idle", 1.0)
 	_find_arms()
@@ -229,7 +240,7 @@ func _make_cig(world) -> void:
 		m.set_shader_parameter("ambient", Vector3(0.95, 0.92, 1.0))   # lit like the body, or it is a dark speck
 		m.set_shader_parameter("snap_res", Vector2(4000.0, 3000.0))
 		m.set_meta("light_cap", world.SIGN_LIGHTS)
-	mats = [material, paper, filter, ember.material_override]
+	mats = [material, paper, filter, ember.material_override] + _extra_mats
 
 
 func show_cig(on: bool) -> void:
