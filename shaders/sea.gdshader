@@ -233,7 +233,8 @@ void fragment() {
 	int steps = high ? 10 : 6;
 	float count = float(steps);
 	// 0..1, smooth everywhere (no clamp, no fract: either would draw contour lines on the water).
-	float wander = 0.5 + 0.5 * sin(dot(p.xz, vec2(1.31, 0.83)) + bend * 14.0 + gust * 9.0 + t * 0.9);
+	float fine = texture(noise_tex, p.xz / 4.3 + t * vec2(0.04, -0.03)).r;
+	float wander = 0.5 + 0.5 * sin(fine * 23.0 + bend * 17.0 + gust * 11.0 + t * 0.9);   // no straight term: that drew rows
 	float view_lod = max(log2(dist * 0.012), 0.0);   // a column as wide as a few hundredths of the distance to the eye
 	vec3 streaks = vec3(0.0);
 	for (int i = 0; i < steps; i++) {
@@ -250,8 +251,8 @@ void fragment() {
 	float glint = 0.3 + 1.6 * smoothstep(-0.09, 0.13, -tilt);
 	float graze = pow(1.0 - clamp(v.y, 0.0, 1.0), 1.5);
 	// Far columns are thin on screen and sit in the smog: they are lifted so the harbour still carries them.
-	float far_lift = 1.0 + min(dist / 110.0, 3.2);
-	vec3 shine = streaks * glint * (0.35 + 0.65 * graze) * 0.12 * far_lift * streak_gain;
+	float far_lift = 1.0 + min(dist / 130.0, 2.2);
+	vec3 shine = streaks * glint * (0.35 + 0.65 * graze) * 0.10 * far_lift * streak_gain;
 
 	// The six per-pixel lights: a sharp streak on the sight line to each one's mirror image (as on wet streets).
 	if (high) {
