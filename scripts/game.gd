@@ -8,6 +8,7 @@ signal reprinted(cause: String, lost: int)
 
 const SAVE_PATH := "user://save.json"
 const Cast := preload("res://scripts/cast.gd")
+const Contracts := preload("res://scripts/contracts.gd")
 const RENT := 40
 const FOOD_COST := 12
 const HOME_FOOD_COST := 6      # eating from your own fridge is cheaper than the stall
@@ -65,6 +66,8 @@ var has_parcel := false
 var parcel_pay := 0
 var parcel_bonus := 0     # extra paid if the parcel arrives before the express clock runs out
 var parcel_clock := 0.0   # seconds left on the express clock
+var parcel_flavour := "mail"   # contracts.gd FLAVOURS id: the fiction, the side and its reputation
+var run_style := 0.0           # drift points scored while carrying (car.gd `note_style`): the run score's style
 var paused := false
 
 # Air combat (combat.gd). A sortie is an accepted combat contract: the index of its entry in
@@ -335,8 +338,10 @@ func owns_home() -> bool:
 
 
 ## `express` is how many seconds the bonus stays on offer.
-func take_parcel(pay: int, bonus := 0, express := 0.0) -> void:
+func take_parcel(pay: int, bonus := 0, express := 0.0, flavour := "mail") -> void:
 	has_parcel = true
+	parcel_flavour = flavour
+	run_style = 0.0
 	parcel_pay = pay
 	parcel_bonus = bonus
 	parcel_clock = express
@@ -344,7 +349,8 @@ func take_parcel(pay: int, bonus := 0, express := 0.0) -> void:
 
 func deliver_parcel() -> void:
 	var before := rank()
-	var total := parcel_pay + (parcel_bonus if parcel_clock > 0.0 else 0)
+	var style := Contracts.style_pay(run_style, parcel_pay)
+	var total := parcel_pay + (parcel_bonus if parcel_clock > 0.0 else 0) + style
 	credits += total
 	deliveries += 1
 	has_parcel = false
@@ -352,12 +358,41 @@ func deliver_parcel() -> void:
 		message.emit("Delivered on the express clock. +%d cr" % total)
 	else:
 		message.emit("Delivered. +%d cr" % total)
+	if style > 0:
+		message.emit("Style on the run. +%d cr" % style)
+	var f: Dictionary = Contracts.FLAVOURS.get(parcel_flavour, Contracts.FLAVOURS["mail"])
+	if int(f["rep"]) != 0:
+		add_rep(str(f["side"]), int(f["rep"]))
 	if rank() > before:
 		message.emit("Rank up: %s. Fees +15%%." % rank_title())
 	parcel_pay = 0
 	parcel_bonus = 0
 	parcel_clock = 0.0
+	parcel_flavour = "mail"
+	run_style = 0.0
 	save_game()
+
+
+## Drift points scored by the player's vehicle; they count toward the run score while a parcel is carried.
+func note_style(points: float) -> void:
+	if has_parcel:
+		run_style += points
+
+
+## Reputation with a side (Cast.REPS), -100..100. Gaining with one side costs its rival a third as much
+## (Cast.RIVAL). The BANK app's STANDING shows it in words.
+func add_rep(side: String, amount: int) -> void:
+	var rep: Dictionary = social.get("rep", {})
+	if not rep.has(side):
+		return
+	var before := Cast.rep_word(int(rep[side]))
+	rep[side] = clampi(int(rep[side]) + amount, -100, 100)
+	var rival: String = Cast.RIVAL.get(side, "")
+	if rival != "" and amount > 0:
+		rep[rival] = clampi(int(rep[rival]) - maxi(1, amount / 3), -100, 100)
+	var after := Cast.rep_word(int(rep[side]))
+	if after != before:
+		message.emit("%s now see you as %s." % [{"law": "The Law", "street": "The Street", "spire": "The Spire", "racing": "The run"}.get(side, side), after.to_upper()])
 
 
 func eat_at_home() -> void:

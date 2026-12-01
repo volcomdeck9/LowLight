@@ -16,6 +16,7 @@ const Traffic := preload("res://scripts/traffic.gd")
 const Heights := preload("res://scripts/heights.gd")
 const Outlands := preload("res://scripts/expansion/outlands.gd")
 const Story := preload("res://scripts/story/sites.gd")
+const Contracts := preload("res://scripts/contracts.gd")
 const Vfx := preload("res://scripts/vfx.gd")
 const CigMachines := preload("res://scripts/cig_machines.gd")
 const Combat := preload("res://scripts/combat.gd")
@@ -542,10 +543,23 @@ func job_prompt() -> String:
 
 
 ## Fee, express bonus and express window for carrying a parcel from one place to another.
-func quote(from: Vector3, drop: Node3D) -> Dictionary:
+func quote(from: Vector3, drop: Node3D, flavour := "mail") -> Dictionary:
 	var dist := Vector2(from.x - drop.position.x, from.z - drop.position.z).length() + absf(from.y - drop.position.y)
-	var pay := int((18.0 + dist * 0.30) * Game.pay_scale())
-	return {"drop": drop, "pay": pay, "bonus": int(pay * 0.5), "time": 40.0 + dist / 7.0, "dist": dist}
+	var f: Dictionary = Contracts.FLAVOURS.get(flavour, Contracts.FLAVOURS["mail"])
+	var side := str(f["side"])
+	var pay := int((18.0 + dist * 0.30) * Game.pay_scale() * float(f["mult"]) * Contracts.rep_bonus(side))
+	return {"drop": drop, "pay": pay, "bonus": int(pay * 0.5), "time": 40.0 + dist / 7.0, "dist": dist,
+		"flavour": flavour, "side": side}
+
+
+## Contract flavours draw from their own RNG, so the world's (which builds the city) is never touched by them.
+var _job_rng := RandomNumberGenerator.new()
+
+
+func _flavour() -> String:
+	if _job_rng.seed == 0 or _job_rng.state == 0:
+		_job_rng.seed = 80112026
+	return Contracts.pick(_job_rng)
 
 
 ## A terminal hands out one job at random, somewhere not too close.
@@ -557,7 +571,7 @@ func take_job(from: Vector3) -> void:
 	for d in drop_points:
 		if d.position.distance_to(from) > 45.0:
 			far.append(d)
-	_start(quote(from, far[rng.randi() % far.size()]))
+	_start(quote(from, far[rng.randi() % far.size()], _flavour()))
 
 
 ## Three contracts to choose from on the computer, priced from home. Rebuilt
@@ -568,7 +582,7 @@ func make_offers() -> void:
 	while offers.size() < 3 and not pool.is_empty():
 		var d: Node3D = pool.pop_at(rng.randi() % pool.size())
 		if d.position.distance_to(APT) > 60.0:
-			offers.append(quote(APT, d))
+			offers.append(quote(APT, d, _flavour()))
 	offers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["pay"] < b["pay"])
 
 
@@ -587,12 +601,13 @@ func accept_sortie() -> bool:
 
 func _start(job: Dictionary) -> void:
 	target_drop = job["drop"]
-	Game.take_parcel(job["pay"], job["bonus"], job["time"])
+	Game.take_parcel(job["pay"], job["bonus"], job["time"], str(job.get("flavour", "mail")))
 	marker.position = target_drop.position + Vector3(0.0, 1.6, 0.0)
 	marker.visible = true
 	beam.position = target_drop.position + Vector3(0.0, 132.0, 0.0)
 	beam.visible = true
-	Game.message.emit("Parcel for %s. Pays %d cr, +%d inside %d s." % [target_drop.name, job["pay"], job["bonus"], int(job["time"])])
+	Game.message.emit("%s for %s. Pays %d cr, +%d inside %d s." % [Contracts.label(str(job.get("flavour", "mail"))).capitalize(),
+		target_drop.name, job["pay"], job["bonus"], int(job["time"])])
 
 
 func _drop_prompt(drop: Node3D) -> String:
@@ -634,7 +649,7 @@ func delivery_hint(player: Node3D) -> String:
 	var clock := ""
 	if Game.parcel_clock > 0.0:
 		clock = "   EXPRESS %d:%02d  +%d" % [int(Game.parcel_clock) / 60, int(Game.parcel_clock) % 60, Game.parcel_bonus]
-	return "PARCEL > %s  %dm  %s%s" % [target_drop.name, int(to.length()), arrow, clock]
+	return "%s > %s  %dm  %s%s" % [Contracts.label(Game.parcel_flavour), target_drop.name, int(to.length()), arrow, clock]
 
 
 # --- the phone's garage ---------------------------------------------------

@@ -1017,6 +1017,7 @@ func _physics_process(delta: float) -> void:
 	elif drift_points > 0.0:
 		if drift_points >= 150.0:
 			Game.best_drift = maxi(Game.best_drift, int(drift_points))
+			Game.note_style(drift_points)
 			Game.message.emit("DRIFT  +%d" % int(drift_points))
 		drift_points = 0.0
 	fx_clock += delta
@@ -1337,6 +1338,7 @@ func _hover_score(drifting: bool, delta: float) -> void:
 		if drift_points >= 150.0:
 			# Hover drifts score far higher than tyres can; they keep their own best.
 			Game.best_hover_drift = maxi(Game.best_hover_drift, int(drift_points))
+			Game.note_style(drift_points * 0.5)
 			Game.message.emit("HOVER DRIFT  +%d" % int(drift_points))
 		drift_points = 0.0
 

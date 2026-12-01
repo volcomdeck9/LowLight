@@ -56,6 +56,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   props and lights, and runs the courier work: quotes, the three offers on the computer,
   terminals, drop points, the target marker and beam. `APT` is the penthouse floor.
   `summon_vehicle(car)` puts a parked vehicle in a lane of the land street nearest the player.
+- `scripts/contracts.gd` - (1 Dec 2026) the contract framework's first layer (GAMEPLAY.md "one verb, many flavours"):
+  `FLAVOURS` (mail, medical, evidence, corp, street, run: label, side, pay `mult`, `rep`, `weight`, `min_rep`). world.gd
+  `quote(from, drop, flavour)` prices a courier job by distance x mult x `rep_bonus(side)`; offers and terminal jobs pick
+  a flavour from their own RNG (`_job_rng`, `Contracts.pick`, tipped by reputation). `Game.deliver_parcel` adds the
+  STYLE pay (drift points scored while carrying, `Game.note_style` from car.gd, up to STYLE_CAP of the fee) and the
+  side's reputation (`Game.add_rep`: its rival loses a third; a new standing word is announced). The JOBS rows show
+  the flavour and side; the HUD line names it.
 - `scripts/home.gd` - the player's penthouse on Harbour Tower (block `Island.HOME`, floor at
   60 m): room, glass wall, balcony, landing pad for HALCYON, furniture, bed, computer, fridge,
   courier uplink, lift (to the tower's street door) and tube (to Tallow Ward). Positions are

@@ -13,6 +13,7 @@ signal closed
 
 const Poker := preload("res://scripts/poker.gd")
 const Foot := preload("res://scripts/foot.gd")
+const Contracts := preload("res://scripts/contracts.gd")
 const HEAD := preload("res://fonts/ChakraPetch-SemiBold.ttf")
 const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
 
@@ -417,6 +418,11 @@ func _draw_jobs() -> void:
 		_t(HEAD, r.position + Vector2(34 + w, ROW_TITLE), str(job["drop"].name), 26, FG)
 		var high: bool = job["drop"].position.y > 20.0
 		_pill(r.position + Vector2(r.size.x - 150, 11), "AIR ONLY" if high else "STREET", MAGENTA if high else CYAN)
+		var flav := str(job.get("flavour", "mail"))
+		var side := str(job.get("side", "none"))
+		var side_col: Color = {"law": CYAN, "street": BAD, "spire": AMBER}.get(side, MUTE)
+		var tw := HEAD.get_string_size(str(job["drop"].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+		_pill(r.position + Vector2(34 + w + tw + 18, 11), Contracts.label(flav) + ("" if side == "none" else " // " + side.to_upper()), side_col)
 		_t(MONO, r.position + Vector2(18, ROW_LABEL), "DISTANCE", 12, MUTE)
 		_t(MONO, r.position + Vector2(18, ROW_VALUE), "%d m" % int(job["dist"]), 20, FG)
 		_t(MONO, r.position + Vector2(200, ROW_LABEL), "FEE", 12, MUTE)
