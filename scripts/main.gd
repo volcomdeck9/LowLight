@@ -530,7 +530,7 @@ func _process(delta: float) -> void:
 	var p := player.global_position
 	var dry: bool = world.indoors(p) or (world.vfx != null and world.vfx.sheltered(p))
 	var seat = player.vehicle
-	if seat != null and seat.in_cockpit and (seat.spec.has("cabin") or seat.cockpit3d != null):
+	if seat != null and seat.in_cockpit and (seat.spec.has("cabin") or seat.cockpit3d != null or seat.get("roofed") == true):
 		dry = true   # under a road car's roof (cabin.gd) or a canopy (cockpit3d.gd): no rain drawn over the view
 	post_material.set_shader_parameter("rain", 0.0 if dry else 1.0)
 	var lines := [
@@ -616,8 +616,8 @@ func _help_line(driving: bool, flying: bool) -> String:
 			return "L-stick steer   R-stick look   RT/LT thrust   %s up   %s down   RB drift   %s view   %s phone   %s get out (stopped on the ground)" % [
 				k.call("hover_up"), k.call("hover_down"), k.call("camera"), k.call("phone"), k.call("interact")]
 		if driving and player.vehicle.get("boat") == true:
-			return "L-stick steer   R-stick look   RT throttle   LT reverse   %s power slide   %s phone   %s step off (alongside)" % [
-				k.call("jump"), k.call("phone"), k.call("interact")]
+			return "L-stick steer   R-stick look   RT throttle   LT reverse   %s power slide   %s view   %s phone   %s step off (alongside)" % [
+				k.call("jump"), k.call("camera"), k.call("phone"), k.call("interact")]
 		if driving:
 			return "L-stick steer   R-stick look   RT gas   LT brake   %s handbrake (drift)   %s view   %s phone   %s get out" % [
 				k.call("jump"), k.call("camera"), k.call("phone"), k.call("interact")]
@@ -639,9 +639,9 @@ func _help_line(driving: bool, flying: bool) -> String:
 			return "C outside view"
 		return "W/S thrust   A/D turn   Space up   Shift down   Ctrl drift   C view   Tab phone   E get out (stopped on the ground)"
 	if driving and player.vehicle.get("boat") == true:
-		return "%s/%s steer   %s throttle   %s reverse   %s power slide   %s phone   %s step off (alongside)" % [
+		return "%s/%s steer   %s throttle   %s reverse   %s power slide   %s view   %s phone   %s step off (alongside)" % [
 			k.call("move_left"), k.call("move_right"), k.call("drive_gas"), k.call("drive_brake"), k.call("jump"),
-			k.call("phone"), k.call("interact")]
+			k.call("camera"), k.call("phone"), k.call("interact")]
 	if driving:
 		return "WASD drive   S brake   Space handbrake (drift)   C view   Tab phone   E get out"
 	if world.foot.drawn:

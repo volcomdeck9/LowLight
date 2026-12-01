@@ -680,7 +680,9 @@ func _keep(car, g: Dictionary) -> void:
 
 
 func _forget(car) -> void:
-	var name := str(car.spec["name"])
+	var name := str(car.spec.get("name", ""))   # boats (boat_drive.gd) have no name here and are never kept
+	if name == "":
+		return
 	if Game.garages.has(name):
 		Game.garages.erase(name)
 		Game.save_game()
@@ -780,7 +782,7 @@ func _process(delta: float) -> void:
 	# Got out: parked if inside a garage of yours, else no longer kept anywhere.
 	if _last_vehicle != null and car == null:
 		var g := garage_at(_last_vehicle.global_position)
-		if not g.is_empty() and owned(g) and (g["tier"] != "pad" or _last_vehicle.flyer):
+		if not g.is_empty() and owned(g) and (g["tier"] != "pad" or _last_vehicle.flyer) and _last_vehicle.get("boat") != true:
 			_keep(_last_vehicle, g)
 		else:
 			_forget(_last_vehicle)

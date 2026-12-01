@@ -50,6 +50,11 @@ uniform vec4 ripples[8];
 // Up to eight hulls on the water (sea.gd `hull`): x, z, bow direction xz; half length, half beam, speed m/s, (time).
 uniform vec4 hull_a[8];
 uniform vec4 hull_b[8];
+// Up to six boat lamps near the camera (sea.gd `lamps`): xyz, strength; colour. Lit on both LIGHTING settings: a pool
+// on the water under each and a sharp streak toward the eye.
+uniform int boat_lamps = 0;
+uniform vec4 boat_lp[6];
+uniform vec4 boat_lc[6];
 // Whitecaps on the steepest crests (0 = none) and the sparkle that breaks the light columns into glints.
 uniform float crest_foam = 1.0;
 uniform float glitter = 1.0;
@@ -155,6 +160,25 @@ vec2 rain_rings(vec2 xz, float cell, float seed) {
 	float x = (r - front) * 26.0;
 	float ring = sin(x) * exp(-x * x * 0.35) * (1.0 - age) * (1.0 - age);
 	return d / max(r, 0.001) * ring;
+}
+
+// A light's mirror image: a sharp streak along the sight line toward the eye (as on wet streets).
+vec3 mirror_streak(vec4 lp, vec3 lc, vec3 p, vec3 eye, vec3 v, vec2 sight, vec2 slope, float tilt) {
+	if (lp.w <= 0.0 || lp.y < p.y + 0.3) {
+		return vec3(0.0);
+	}
+	vec3 to_m = vec3(lp.x, 2.0 * p.y - lp.y, lp.z) - eye;
+	float dm = length(to_m);
+	vec3 dl = to_m / dm;
+	vec2 flat_l = normalize(dl.xz);
+	if (dot(sight, flat_l) < 0.0) {
+		return vec3(0.0);
+	}
+	float across = (sight.x * flat_l.y - sight.y * flat_l.x) * dm + (slope.x * sight.y - slope.y * sight.x) * dm * 0.8;
+	float along = dl.y + v.y + tilt * 0.8;
+	float spread = along > 0.0 ? 0.34 : 0.05;
+	float w = exp(-across * across * 1.6) * exp(-along * along / (spread * spread));
+	return lc * (lp.w * w / (1.0 + dm * 0.03));
 }
 
 void fragment() {
@@ -271,27 +295,22 @@ void fragment() {
 	if (high) {
 		vec4 lp[6] = vec4[](gr_lp0, gr_lp1, gr_lp2, gr_lp3, gr_lp4, gr_lp5);
 		vec4 lc[6] = vec4[](gr_lc0, gr_lc1, gr_lc2, gr_lc3, gr_lc4, gr_lc5);
-		vec3 d = -v;
 		vec3 sum = vec3(0.0);
 		for (int i = 0; i < 6; i++) {
-			if (lp[i].w <= 0.0 || lp[i].y < p.y + 0.3) {
-				continue;
-			}
-			vec3 to_m = vec3(lp[i].x, 2.0 * p.y - lp[i].y, lp[i].z) - eye;
-			float dm = length(to_m);
-			vec3 dl = to_m / dm;
-			vec2 flat_l = normalize(dl.xz);
-			if (dot(sight, flat_l) < 0.0) {
-				continue;
-			}
-			float across = (sight.x * flat_l.y - sight.y * flat_l.x) * dm + (slope.x * sight.y - slope.y * sight.x) * dm * 0.8;
-			float along = dl.y - d.y + tilt * 0.8;
-			float spread = along > 0.0 ? 0.34 : 0.05;
-			float w = exp(-across * across * 1.6) * exp(-along * along / (spread * spread));
-			sum += lc[i].rgb * (lp[i].w * w / (1.0 + dm * 0.03));
+			sum += mirror_streak(lp[i], lc[i].rgb, p, eye, v, sight, slope, tilt);
 		}
 		shine += sum * glint * 0.8 * streak_gain;
 	}
+	// Boat lamps: their streaks (both settings), and a soft pool of their light on the water round each hull.
+	vec3 boat_sum = vec3(0.0);
+	for (int i = 0; i < boat_lamps; i++) {
+		boat_sum += mirror_streak(boat_lp[i], boat_lc[i].rgb, p, eye, v, sight, slope, tilt);
+		vec3 dl = boat_lp[i].xyz - p;
+		float h = max(dl.y, 0.3);
+		float d2 = dot(dl.xz, dl.xz);
+		col += boat_lc[i].rgb * boat_lp[i].w * (h * h / (d2 + h * h)) * exp(-sqrt(d2) / 9.0) * 0.05;
+	}
+	shine += boat_sum * glint * 0.8 * streak_gain;
 	// Glitter: the light columns break into small sharp glints where the fine ripples face the right way (bright
 	// flecks on a darker column: about the same light overall).
 	float g1 = texture(noise_tex, p.xz / 0.9 + t * vec2(0.11, -0.07)).r;
@@ -349,8 +368,10 @@ void fragment() {
 		if (back > 0.0) {
 			float reach_w = 6.0 + spd * 3.0;
 			float fade = 1.0 - smoothstep(0.0, reach_w, back);
-			float wide = hb.y * 0.6 + back * 0.04;
-			wash = exp(-(ac * ac) / (wide * wide)) * fade * fade * go * 0.5;
+			// The wash: a churned band no wider than the hull at first, broken up by the noise (not a white sheet).
+			float wide = hb.y * 0.45 + back * 0.03;
+			float broken = smoothstep(0.5, 0.9, churn + texture(noise_tex, p.xz / 3.7 + f * t * 0.25).r * 0.5 - 0.15);
+			wash = exp(-(ac * ac) / (wide * wide)) * fade * fade * go * 0.2 * broken;
 			float arm_at = hb.y * 0.9 + back * 0.36;   // the Kelvin wedge, about 19.5 degrees each side
 			float arm_w = 0.5 + back * 0.04;
 			float off = abs(ac) - arm_at;

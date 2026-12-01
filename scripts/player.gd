@@ -478,7 +478,7 @@ func interact() -> void:
 		if vehicle.can_exit():
 			exit_vehicle()
 		else:
-			Game.message.emit("Land and stop before getting out.")
+			Game.message.emit(vehicle.exit_hint() if vehicle.has_method("exit_hint") else "Land and stop before getting out.")
 		return
 	if focus != null:
 		var gesture: String = focus.get_meta("gesture", "")

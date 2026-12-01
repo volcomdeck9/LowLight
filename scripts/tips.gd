@@ -145,6 +145,10 @@ const TIPS := [
 		"rows": [[["move_left", "move_right"], "steer"], [["drive_gas"], "throttle"], [["drive_brake"], "reverse"],
 			[["interact"], "step off (alongside)"]],
 		"done": ["drive_gas"], "delay": 0.5},
+	{"id": "boat_view", "tag": "BOATS", "title": "Helm view",
+		"body": "Look out from the wheelhouse or cockpit. Press it again for the view behind the boat.",
+		"rows": [[["camera"], "helm view"], [["look_left", "look_right", "look_up", "look_down"], "look round"]],
+		"done": ["camera"], "after": "boat", "delay": 8.0},
 	{"id": "boat_slide", "tag": "BOATS", "title": "Power slide",
 		"body": "Hold it into a turn and the stern lets go. Long slides score.",
 		"rows": [[["jump"], "power slide"], [["move_left", "move_right"], "hold the line"]],
@@ -363,6 +367,7 @@ func _wanted() -> Array:
 		if car.kmh() > 40:
 			want.append("boat_slide")
 		want.append("boat")
+		want.append("boat_view")
 		want.append("drive_look")
 	else:
 		if car.kmh() > 45:
