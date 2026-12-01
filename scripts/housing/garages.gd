@@ -1160,7 +1160,8 @@ func _hooks() -> void:
 		for id in homes.order:
 			if not by_id.has(id):
 				missing.append(id)
-		print("GARAGES: %d built, none for %s" % [list.size(), str(missing)])
+		var gf = w.island.get("gf") if w.island != null else null
+		print("GARAGES: %d built, none for %s (gf avoids %d)" % [list.size(), str(missing), gf.avoids.size() if gf != null else -1])
 	var test := OS.get_environment("LOWLIGHT_GARAGE_TEST")
 	if test != "":
 		_run_test.call_deferred(test)
