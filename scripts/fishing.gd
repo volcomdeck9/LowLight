@@ -96,6 +96,7 @@ var _hot_clock := 0.0
 var _frames := 0
 var _hook_done := false
 var force_id := ""
+var demo := false              # LOWLIGHT_FISH=fight with LOWLIGHT_SHOT: the fight holds still for the picture
 
 var cam: Camera3D
 var gear: Node3D               # holds the rod, float, line, held fish and camera
@@ -106,6 +107,7 @@ var bobber: Node3D
 var line: MeshInstance3D
 var line_mesh := ImmediateMesh.new()
 var trophy: MeshInstance3D
+var trophy_len := 0.3
 var mats: Array = []
 var _fish_mats := {}
 var hand_pos := Vector3.ZERO
@@ -640,6 +642,13 @@ func _fight(delta: float) -> void:
 		if reel_tick <= 0.0:
 			reel_tick = 0.11 if tension >= SAFE_LOW else 0.2
 			_snd("fish_reel", hand_pos, 0.85 + 0.5 * tension)
+	if demo:   # a held moment for pictures: mid-fight, the fish running right
+		tension = 0.7 + 0.16 * sin(fight_t * 1.3)
+		progress = 0.45
+		phase = "surge"
+		phase_left = 1.0
+		dir = 1.0
+		return
 	# Ends.
 	over = over + delta if tension > 1.0 else 0.0
 	slack = slack + delta if tension < SLACK_AT else 0.0
@@ -906,7 +915,7 @@ func _process(delta: float) -> void:
 			bob = target + Vector3(0.0, -0.16 + 0.02 * sin(state_t * 30.0), 0.0)
 			hook_left -= delta
 			if hook_left <= 0.0:
-				Game.message.emit("Too slow. It took the bait and went.") if str(st().get("use_bait", "")) != "" else Game.message.emit("Too slow. It is gone.")
+				Game.message.emit("Too slow. It is gone.")
 				hooked = {}
 				_go("wait")
 				_plan_bite()
@@ -972,11 +981,18 @@ func _place_rod() -> void:
 	var last: Node3D = rod_parts[rod_parts.size() - 1][0]
 	tip = last.global_transform * Vector3(0.0, 0.0, -float(rod_parts[rod_parts.size() - 1][1]))
 	# The float.
+	var eye: Vector3 = cam.global_position if cam.current else player.cam.global_position
 	if bobber.visible:
 		bobber.global_position = bob
+		# Drawn larger the further off it floats, so it still reads at the end of a long cast.
+		bobber.scale = Vector3.ONE * clampf(eye.distance_to(bob) / 7.0, 1.2, 3.2)
 	if trophy.visible:
-		var len := trophy.scale.x
-		trophy.global_position = tip - Vector3(0.0, 0.25 + len * 0.5, 0.0)
+		# Hung by the mouth from the rod's tip, its flank to the camera.
+		var len := trophy_len
+		var n := eye - tip
+		n = Vector3(n.x, 0.0, n.z).normalized()
+		var x := Vector3.DOWN
+		trophy.global_transform = Transform3D(Basis(x, n.cross(x), n).scaled(Vector3.ONE * len), tip - Vector3(0.0, 0.2 + len * 0.5, 0.0))
 
 
 func _place_line() -> void:
@@ -986,28 +1002,29 @@ func _place_line() -> void:
 	var a := tip
 	var b := bob
 	if state == "card":
-		b = trophy.global_position + Vector3(0.0, trophy.scale.x * 0.5, 0.0)
+		b = tip - Vector3(0.0, 0.2, 0.0)
 	var eye: Vector3 = cam.global_position if cam.current else player.cam.global_position
 	var sag := 0.0
 	match state:
 		"wait", "bite": sag = a.distance_to(b) * (0.07 if state == "wait" else 0.01)
 		"fight": sag = a.distance_to(b) * 0.06 * clampf(1.0 - tension * 1.6, 0.0, 1.0)
-	line_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	var n := 12
-	for i in n + 1:
-		var k := float(i) / float(n)
-		var p := a.lerp(b, k) - Vector3.UP * sag * 4.0 * k * (1.0 - k)
-		var along := (b - a).normalized()
-		var to_eye: Vector3 = eye - p
-		var wide := maxf(0.004, to_eye.length() * 0.0011)
-		var side := along.cross(to_eye).normalized() * wide
-		line_mesh.surface_set_normal(Vector3.UP)
-		line_mesh.surface_set_uv(Vector2(k, 0.0))
-		line_mesh.surface_add_vertex(p - side)
-		line_mesh.surface_set_normal(Vector3.UP)
-		line_mesh.surface_set_uv(Vector2(k, 1.0))
-		line_mesh.surface_add_vertex(p + side)
-	line_mesh.surface_end()
+	var along := (b - a).normalized()
+	for flip in [1.0, -1.0]:   # drawn from both sides
+		line_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for i in n + 1:
+			var k := float(i) / float(n)
+			var p := a.lerp(b, k) - Vector3.UP * sag * 4.0 * k * (1.0 - k)
+			var to_eye: Vector3 = eye - p
+			var wide := maxf(0.004, to_eye.length() * 0.0014)
+			var side := along.cross(to_eye).normalized() * wide * flip
+			line_mesh.surface_set_normal(Vector3.UP)
+			line_mesh.surface_set_uv(Vector2(k, 0.0))
+			line_mesh.surface_add_vertex(p - side)
+			line_mesh.surface_set_normal(Vector3.UP)
+			line_mesh.surface_set_uv(Vector2(k, 1.0))
+			line_mesh.surface_add_vertex(p + side)
+		line_mesh.surface_end()
 
 
 func _place_camera(delta: float) -> void:
@@ -1170,9 +1187,7 @@ func _show_trophy(entry: Dictionary) -> void:
 	trophy.mesh = FishMesh.mesh(id)
 	trophy.material_override = fish_material(id)
 	var len := maxf(0.12, float(entry["cm"]) / 100.0) if not Data.is_junk(id) else 1.0
-	# Hung by the mouth: nose up.
-	trophy.global_transform = Transform3D(Basis(Vector3(0, 0, 1), PI / 2.0).scaled(Vector3.ONE * len), tip)
-	trophy.scale = Vector3.ONE * len
+	trophy_len = len
 	trophy.visible = true
 
 
@@ -1225,6 +1240,8 @@ func _test_hook() -> void:
 	if int(st().get("rod", 0)) <= 0:
 		st()["rod"] = 1
 		st()["equip"] = 1
+	if OS.get_environment("LOWLIGHT_SHOT") != "" and OS.get_environment("LOWLIGHT_TIP") == "":
+		Game.tips_on = false   # pictures of the mode without a tip card over them
 	if mode == "kiosk" or mode == "menu":
 		if not tackle.placed.is_empty():
 			var k: Node3D = tackle.placed[0]
@@ -1281,6 +1298,7 @@ func _hook_step(mode: String) -> void:
 	_strike()
 	if mode == "fight":
 		progress = 0.45
+		demo = OS.get_environment("LOWLIGHT_SHOT") != ""
 		return
 	progress = 1.0
 	_land()

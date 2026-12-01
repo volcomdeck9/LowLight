@@ -6,7 +6,7 @@ extends RefCounted
 ## the outer shores, sump = Kiln's shore, the Saltflats' west side and the flood channel's mouth, fresh = the Heights
 ## reservoir), `time` (any / day / dusk / night), `rar` (0 common .. 4 legend), `cm` [least, most], `heft` (kg of a
 ## metre-long one), `val` (credits per kg), `beh` (how it fights: steady, darting, diving, thrashing), `str`
-## (0..1 at full size), `bait` (the bait it likes, "" for none), `rod` (lowest rod tier that can hook it), `far`
+## (0.1 small fry .. 1.5 the legends, at full size), `bait` (the bait it likes, "" for none), `rod` (lowest rod tier that can hook it), `far`
 ## (it bites only this far out, metres), and its looks for fish_mesh.gd: `shape`, `cols` [back, flank, belly,
 ## accent], `mark` (pattern) and `glow` (self-lit marks).
 ## To add a fish: an entry here. The journal, the kiosk, the card and the mesh all follow from the table.
@@ -69,7 +69,7 @@ const SPECIES := [
 		"hab": ["harbour"], "time": "dusk", "rar": 1, "cm": [18, 38], "heft": 16.0, "val": 30, "beh": "thrashing", "str": 0.3,
 		"bait": "crumb", "rod": 1, "far": 0.0, "shape": "perch", "cols": [Color(0.2, 0.24, 0.16), Color(0.48, 0.46, 0.26), Color(0.7, 0.66, 0.5), Color(0.75, 0.3, 0.14)], "mark": "bars", "glow": false},
 	{"id": "harbourmaster", "name": "The Harbourmaster", "line": "Older than the seawall. The dock crews pour it a drink on launch days.",
-		"hab": ["harbour"], "time": "night", "rar": 4, "cm": [150, 210], "heft": 9.5, "val": 34, "beh": "thrashing", "str": 1.0,
+		"hab": ["harbour"], "time": "night", "rar": 4, "cm": [150, 210], "heft": 9.5, "val": 34, "beh": "thrashing", "str": 1.5,
 		"bait": "grub", "rod": 3, "far": 14.0, "shape": "gar", "cols": [Color(0.14, 0.17, 0.15), Color(0.3, 0.34, 0.27), Color(0.6, 0.58, 0.46), Color(0.7, 0.55, 0.2)], "mark": "plates", "glow": false},
 	# --- open water ---
 	{"id": "mackerel", "name": "Ringroad Mackerel", "line": "Runs the expressway's shadow in loops, like everything else out here.",
@@ -82,7 +82,7 @@ const SPECIES := [
 		"hab": ["open"], "time": "day", "rar": 1, "cm": [30, 70], "heft": 6.5, "val": 26, "beh": "diving", "str": 0.45,
 		"bait": "grub", "rod": 1, "far": 6.0, "shape": "goby", "cols": [Color(0.16, 0.15, 0.14), Color(0.3, 0.28, 0.26), Color(0.52, 0.5, 0.46), Color(0.7, 0.7, 0.66)], "mark": "line", "glow": false},
 	{"id": "lanternsquid", "name": "Lantern Squid", "line": "Comes up far out, after dark, to see what the city is.",
-		"hab": ["open"], "time": "night", "rar": 3, "cm": [35, 80], "heft": 5.0, "val": 150, "beh": "diving", "str": 0.6,
+		"hab": ["open"], "time": "night", "rar": 3, "cm": [35, 80], "heft": 5.0, "val": 150, "beh": "diving", "str": 0.8,
 		"bait": "glow", "rod": 2, "far": 16.0, "shape": "squid", "cols": [Color(0.3, 0.16, 0.2), Color(0.46, 0.26, 0.3), Color(0.6, 0.44, 0.44), Color(0.5, 0.95, 0.9)], "mark": "lights", "glow": true},
 	{"id": "girdergar", "name": "Girder Gar", "line": "A steel-grey needle that waits under the bridge piers.",
 		"hab": ["open"], "time": "any", "rar": 2, "cm": [70, 130], "heft": 4.2, "val": 42, "beh": "darting", "str": 0.7,
@@ -91,7 +91,7 @@ const SPECIES := [
 		"hab": ["open"], "time": "any", "rar": 2, "cm": [50, 110], "heft": 13.0, "val": 20, "beh": "diving", "str": 0.75,
 		"bait": "", "rod": 2, "far": 12.0, "shape": "flat", "cols": [Color(0.3, 0.27, 0.2), Color(0.42, 0.38, 0.28), Color(0.74, 0.72, 0.66), Color(0.2, 0.18, 0.14)], "mark": "blotch", "glow": false},
 	{"id": "ghost", "name": "The Breakwater Ghost", "line": "Pale as a ship's wake and as long as a bus. Crane drivers swear to it.",
-		"hab": ["open"], "time": "night", "rar": 4, "cm": [170, 260], "heft": 6.0, "val": 38, "beh": "diving", "str": 1.0,
+		"hab": ["open"], "time": "night", "rar": 4, "cm": [170, 260], "heft": 6.0, "val": 38, "beh": "diving", "str": 1.5,
 		"bait": "glow", "rod": 3, "far": 18.0, "shape": "eel", "cols": [Color(0.62, 0.66, 0.68), Color(0.76, 0.8, 0.8), Color(0.86, 0.88, 0.86), Color(0.7, 0.95, 1.0)], "mark": "lights", "glow": true},
 	# --- sump outflows ---
 	{"id": "tetra", "name": "Coolant Tetra", "line": "Breeds in datacentre outflow. Warm to the touch for an hour after.",
@@ -107,10 +107,10 @@ const SPECIES := [
 		"hab": ["sump"], "time": "dusk", "rar": 1, "cm": [30, 62], "heft": 17.0, "val": 16, "beh": "thrashing", "str": 0.55,
 		"bait": "grub", "rod": 1, "far": 0.0, "shape": "perch", "cols": [Color(0.22, 0.15, 0.12), Color(0.46, 0.3, 0.2), Color(0.66, 0.54, 0.42), Color(0.85, 0.4, 0.12)], "mark": "ember", "glow": false},
 	{"id": "blindfish", "name": "Culvert Blindfish", "line": "No eyes, no colour, no hurry. It has never needed the sky.",
-		"hab": ["sump"], "time": "night", "rar": 3, "cm": [25, 55], "heft": 10.0, "val": 120, "beh": "steady", "str": 0.5,
+		"hab": ["sump"], "time": "night", "rar": 3, "cm": [25, 55], "heft": 10.0, "val": 120, "beh": "steady", "str": 0.7,
 		"bait": "glow", "rod": 2, "far": 0.0, "shape": "carp", "cols": [Color(0.7, 0.64, 0.62), Color(0.8, 0.74, 0.72), Color(0.86, 0.82, 0.8), Color(0.75, 0.5, 0.5)], "mark": "blind", "glow": false},
 	{"id": "sumpking", "name": "The Sump King", "line": "Whiskers like live wire. Kiln kids dare each other to name it out loud.",
-		"hab": ["sump"], "time": "any", "rar": 4, "cm": [140, 200], "heft": 13.0, "val": 30, "beh": "steady", "str": 1.0,
+		"hab": ["sump"], "time": "any", "rar": 4, "cm": [140, 200], "heft": 13.0, "val": 30, "beh": "steady", "str": 1.5,
 		"bait": "glow", "rod": 3, "far": 10.0, "shape": "cat", "cols": [Color(0.1, 0.1, 0.11), Color(0.22, 0.2, 0.2), Color(0.42, 0.38, 0.34), Color(1.0, 0.7, 0.2)], "mark": "wire", "glow": true},
 	# --- the reservoir ---
 	{"id": "trout", "name": "Spillway Trout", "line": "Clean water, clean fish. The village will not say how many are left.",
@@ -120,10 +120,10 @@ const SPECIES := [
 		"hab": ["fresh"], "time": "day", "rar": 1, "cm": [30, 75], "heft": 15.0, "val": 34, "beh": "steady", "str": 0.42,
 		"bait": "crumb", "rod": 1, "far": 0.0, "shape": "carp", "cols": [Color(0.66, 0.36, 0.16), Color(0.74, 0.66, 0.56), Color(0.8, 0.76, 0.7), Color(0.16, 0.14, 0.13)], "mark": "patches", "glow": false},
 	{"id": "pike", "name": "Mastshadow Pike", "line": "Holds dead still where the radio mast's shadow falls, then is not there.",
-		"hab": ["fresh"], "time": "dusk", "rar": 3, "cm": [60, 120], "heft": 7.5, "val": 60, "beh": "darting", "str": 0.8,
+		"hab": ["fresh"], "time": "dusk", "rar": 3, "cm": [60, 120], "heft": 7.5, "val": 60, "beh": "darting", "str": 0.95,
 		"bait": "grub", "rod": 2, "far": 8.0, "shape": "gar", "cols": [Color(0.17, 0.24, 0.14), Color(0.36, 0.42, 0.24), Color(0.68, 0.68, 0.52), Color(0.6, 0.56, 0.3)], "mark": "spots", "glow": false},
 	{"id": "tenant", "name": "The Deep Tenant", "line": "It was in the valley's river before the dam. It did not agree to the dam.",
-		"hab": ["fresh"], "time": "any", "rar": 4, "cm": [160, 240], "heft": 8.5, "val": 32, "beh": "diving", "str": 1.0,
+		"hab": ["fresh"], "time": "any", "rar": 4, "cm": [160, 240], "heft": 8.5, "val": 32, "beh": "diving", "str": 1.5,
 		"bait": "grub", "rod": 3, "far": 14.0, "shape": "sturgeon", "cols": [Color(0.2, 0.2, 0.18), Color(0.36, 0.35, 0.3), Color(0.62, 0.6, 0.52), Color(0.5, 0.46, 0.36)], "mark": "plates", "glow": false},
 ]
 

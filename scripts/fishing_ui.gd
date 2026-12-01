@@ -87,7 +87,10 @@ func _process(delta: float) -> void:
 		var len := 1.0
 		if not card.is_empty() and Data.is_junk(str(card["id"])):
 			len = 2.2
-		stage_fish.transform = Transform3D(Basis(Vector3.UP, 0.5 * sin(_spin * 0.9)) * Basis(Vector3(0, 0, 1), 0.06 * sin(_spin * 1.7)), STAGE_AT).scaled_local(Vector3.ONE * len)
+		var tilt := 0.0
+		if not card.is_empty() and str(Data.by_id(str(card["id"])).get("shape", "")) == "flat":
+			tilt = 1.15    # a flat fish is shown from above
+		stage_fish.transform = Transform3D(Basis(Vector3.RIGHT, tilt) * Basis(Vector3.UP, 0.5 * sin(_spin * 0.9)) * Basis(Vector3(0, 0, 1), 0.06 * sin(_spin * 1.7)), STAGE_AT).scaled_local(Vector3.ONE * len)
 	var show: bool = menu or card_t > 0.0 or (fishing != null and fishing.active())
 	visible = show
 	if show:
@@ -472,7 +475,7 @@ func _draw_card(wide: float) -> void:
 		draw_line(view.position + Vector2(0, view.size.y * i / 6.0), view.position + Vector2(view.size.x, view.size.y * i / 6.0), Color(LINE, 0.6))
 	draw_texture_rect(stage.get_texture(), view, false)
 	draw_rect(view, LINE2, false, 1.0)
-	var y := view.end.y + 40.0
+	var y := view.end.y - p.y + 40.0    # from here down, y is measured from the card's top
 	_t(HEAD, p + Vector2(22, y), str(s["name"]), 30, FG)
 	y += 22.0
 	if not junk:
@@ -489,8 +492,8 @@ func _draw_card(wide: float) -> void:
 	var cols := [["LENGTH", "%.1f CM" % float(card["cm"]) if not junk else "-"], ["WEIGHT", "%.2f KG" % float(card["kg"])], ["WORTH", "%d CR" % int(card["value"])]]
 	for i in cols.size():
 		var cx := p.x + 22.0 + (CARD.x - 44.0) * i / 3.0
-		_t(MONO, Vector2(cx, y + 4), cols[i][0], 10, MUTE)
-		_t(HEAD, Vector2(cx, y + 28), cols[i][1], 20, AMBER if i == 2 else FG)
+		_t(MONO, Vector2(cx, p.y + y + 4), cols[i][0], 10, MUTE)
+		_t(HEAD, Vector2(cx, p.y + y + 28), cols[i][1], 20, AMBER if i == 2 else FG)
 	y += 52.0
 	var n := (fishing.st()["cooler"] as Array).size()
 	if card.get("kept", true):

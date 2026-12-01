@@ -2,7 +2,7 @@ extends RefCounted
 ## Fish as low-poly meshes, from the species table (fish_data.gd): a body lofted through the stations of a side
 ## profile (`SHAPES`: [t along the body, half height, half width, lift]), eight points a ring, flat fins (drawn from
 ## both sides), a tail by kind, and a 256 x 128 skin painted from the species' four colours and its `mark`.
-## Self-lit marks (alpha 0) are kept to small dots and one thin stripe. The mesh is one metre long, nose to +X, back
+## Self-lit marks (alpha 0) are kept to small dots and one thin stripe. The mesh is one metre long, nose to -X, back
 ## to +Y; scale it to the fish. Everything is cached per species; the only random numbers come from an RNG seeded
 ## from the species id. `outline(id)` gives the same profile as a 2D polygon (the phone's journal and the kiosk).
 ## Junk (`j_*` ids) is a few boxes with a plain worn colour.
