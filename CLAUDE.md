@@ -886,6 +886,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   phone's MAP (people met at Friend or more: a filled amber dot, hollow while asleep); CHEATS has MEET THE CAST.
   `LOWLIGHT_CAST=off`, `LOWLIGHT_CAST_LIST=1` (where everyone resolved), `LOWLIGHT_CAST_HOUR=h` (pins the hour: pictures).
   Test: /home/claude/ctests/cast.gd (headless `-s`: CAST TEST: OK).
+- `scripts/story/` - the story's places (sites.gd registry; one script per site, KEEP footprints Kiln's ground leaves empty).
+  - `clinker.gd` (+ `clinker_kit.gd` mesh/texture kit, `clinker_garage.gd`) - the CLINKER crew: their two-storey tenement on
+    Sump block (2, 0)'s v = 48 face (opening steel door, den with sofas, pool, dice, darts, bonnet bar, gun rack, crates,
+    switchable screen; Veya's room upstairs: desk under the Sump map, lamp switch, cot, window) and their chop shop on the
+    outer streets (block (-2, -3), off u = -96: lift that lowers, roller door, engine stand, booth, bench `repair_action`,
+    stash). Local-frame root node, own lights per interior, `crowd` spots for kiln_crowd.gd. Test: /home/claude/stests_clinker.
 - `tools/bake_people.gd` - `godot --headless --path . -s res://tools/bake_people.gd`. Sources in
   `models/people/src/` (.gdignore): `bodies/<id>.fbx` (Mixamo, with skin; BODIES table), `heads/*.fbx` (the pack's
   heads, all in one frame: origin at the neck). Writes bodies/<id>.scn (Skeleton3D with ":" made "_", the body mesh,
