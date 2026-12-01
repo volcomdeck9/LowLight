@@ -481,8 +481,9 @@ func _run_hook() -> void:
 	_hook = ""
 	var npc: Node3D = c.on[id]["npc"]
 	var face := Vector3(sin(npc.rotation.y), 0.0, cos(npc.rotation.y))
-	var at: Vector3 = (c.on[id]["pos"] as Vector3) + face * 1.7
-	var d := -face
+	var side := face.cross(Vector3.UP).normalized()
+	var at: Vector3 = (c.on[id]["pos"] as Vector3) + face * 1.9 + side * 0.8   # off to one side: the camera sees past him
+	var d := -face   # facing the way they face back: they stand beside him in the frame, not behind him
 	world.teleport(at + Vector3(0, 0.05, 0), atan2(d.x, d.z) + PI)
 	if main != null and main.player != null:
 		main.player.velocity = Vector3.ZERO
@@ -499,7 +500,7 @@ func _draw() -> void:
 	var spec: Dictionary = Cast.PEOPLE[who]
 	var st := person(who)
 	if mode == "ring":
-		var c := Vector2(sz.x / 2.0, sz.y / 2.0 - 30.0)
+		var c := Vector2(sz.x * 0.66, sz.y * 0.42)   # right of centre, so the person stays in view
 		# the centre plate: name, role, how they see you
 		_plate(Rect2(c - Vector2(150, 54), Vector2(300, 108)), CYAN_BG.darkened(0.3), LINE2)
 		_text(HEAD, c + Vector2(-140, -16), str(spec["name"]) if bool(st["met"]) else "?", 24, FG, 280)
@@ -509,7 +510,7 @@ func _draw() -> void:
 		var story: bool = act1 != null and act1.node_for(who, st["lines"]) != ""
 		for i in slots.size():
 			var a := _slot_angle(i)
-			var p := c + Vector2(cos(a), sin(a)) * Vector2(RING_R * 1.45, RING_R)
+			var p := c + Vector2(cos(a), sin(a)) * Vector2(RING_R * 1.25, RING_R)
 			var r := Rect2(p - SLOT / 2.0, SLOT)
 			var on := i == sel
 			var ok := bool(slots[i]["ok"])

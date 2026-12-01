@@ -579,7 +579,9 @@ func _process(delta: float) -> void:
 	if not Game.paused and not driving:
 		var turn := Input.get_vector("look_left", "look_right", "look_up", "look_down")   # right stick
 		player.look(turn * turn.length() * LOOK_RATE * delta)
-	help.text = _help_line(driving, flying) + "      build " + build_id
+	if talk.is_open:
+		cross.visible = false
+	help.text = ("" if talk.is_open else _help_line(driving, flying) + "      ") + "build " + build_id   # the ring shows its own controls
 
 	toast_time = maxf(0.0, toast_time - delta)
 	toast.modulate.a = clampf(toast_time, 0.0, 1.0)
