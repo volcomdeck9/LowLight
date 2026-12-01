@@ -589,6 +589,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   with vents and a lit seam, binnacle, centre stack (switches and the centre screen flush on its face), tunnel, lever,
   knee panel, door cards, contoured bucket seats (`_sweep`), tube steering wheel (`_tube_ring`) on its own pivot that car.gd turns with the front wheels (`steering_wheel`,
   about 140 degrees of lock), mirror, pedals, mats.
+  Interior pass (1 Dec 2026, the user: "level up interiors"): the cluster sits under a curved cowl (an arched shell swept
+  toward the driver, COWL_STEPS, a lit edge under its lip); the console has a padded armrest with a lit seam, two
+  cupholders, a leather gear boot on a bezel and a handbrake on the driver's side; `_fittings` adds a column shroud with
+  indicator and wiper stalks and paddles behind the rim, sun visors under the header (only where they sit at least
+  VISOR_CLEAR steep above the eye, so not in the bus), a grab handle over the passenger door, seat belts hanging on the
+  pillars with buckles, headrest posts, and on each door a pull handle, a map pocket and a lit strip along the armrest.
   Everything double-sided (`_tri`), chamfered boxes (`_cbox`), 256 px textures painted by rule. No random numbers.
   Decals: thin plates (`_plate`) mapped onto `cabin_decals.gd`'s 1024 sheet (one SubViewport drawn once, shared): carbon
   strip, the car's name badge (`Decals.badge(title)`), switch labels, wheel emblem, window switches, headrest chevron,

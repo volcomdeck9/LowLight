@@ -79,12 +79,19 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 	# Lit seam along the passenger dash.
 	if not single:
 		_obox(G, _xf(Vector3(-0.45, dash_top - 0.045, back_z - 0.022)), Vector3(minf(0.6, 2.0 * (hw - 0.45) + 0.4), 0.006, 0.004))
-	# Binnacle: a low hood with chamfered cheeks over the cluster.
+	# Binnacle: a curved cowl over the cluster (1 Dec 2026: was a box hood), an arched shell swept from the glass
+	# toward the driver, its lip drawn in a little, a lit edge under the lip.
 	var hood_z := back_z - 0.06
-	_extrude(S, [Vector2(hood_z + 0.2, dash_top + 0.0), Vector2(hood_z + 0.02, dash_top + 0.05), Vector2(hood_z - 0.035, dash_top + 0.042),
-		Vector2(hood_z - 0.03, dash_top + 0.01)], dx - 0.23, dx + 0.23)
-	for sd in [-1.0, 1.0]:
-		_cbox(S, _xf(Vector3(dx + 0.235 * sd, dash_top - 0.005, hood_z + 0.04), Vector3(0.0, 0.0, 0.0)), Vector3(0.03, 0.1, 0.16), 0.01)
+	var cowl: Array = []
+	for i in COWL_STEPS + 1:
+		var t := PI * float(i) / float(COWL_STEPS)
+		cowl.append(Vector2(0.25 * cos(t), 0.08 * sin(t)))
+	for i in range(COWL_STEPS, -1, -1):
+		var t := PI * float(i) / float(COWL_STEPS)
+		cowl.append(Vector2(0.225 * cos(t), 0.06 * sin(t)))
+	_sweep(S, cowl, Transform3D(Basis(), Vector3(dx, dash_top - 0.012, hood_z + 0.19)),
+		Transform3D(Basis(), Vector3(dx, dash_top - 0.012, hood_z - 0.04)), 0.97)
+	_obox(G, _xf(Vector3(dx, dash_top + 0.045, hood_z - 0.038)), Vector3(0.2, 0.004, 0.004))
 	# Centre stack: from the floor up to the dash, raked back; the screen and switches sit flush on its face.
 	var stack_h := dash_top - 0.04 - floor_y
 	var sx0 := minf(0.0, dx - 0.4)                     # clear of the binnacle's cheek
@@ -100,8 +107,31 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 		# Tunnel, console, armrest, gear lever with a leather boot and a lit knob top.
 		var tun_top := sf + 0.22
 		_cbox(P, _xf(Vector3(0.0, (floor_y + tun_top) / 2.0, (back_z + rear) / 2.0 - 0.05)), Vector3(0.26, tun_top - floor_y, back_z - rear - 0.1), 0.025)
-		_cbox(S, _xf(Vector3(0.0, sf + 0.235, ez - 0.24)), Vector3(0.22, 0.04, 0.5), 0.015)
-		_cbox(L, _xf(Vector3(0.0, sf + 0.235, ez + 0.32)), Vector3(0.09, 0.03, 0.11), 0.012)
+		# Armrest: a padded lid, rounded across, over a stitched base.
+		var pad: Array = []
+		for i in 9:
+			var t := PI * float(i) / 8.0
+			pad.append(Vector2(0.11 * cos(t), 0.012 + 0.035 * sin(t)))
+		pad.append(Vector2(-0.11, 0.0))
+		pad.append(Vector2(0.11, 0.0))
+		pad = [pad[pad.size() - 1]] + pad.slice(0, 9) + [pad[pad.size() - 2]]
+		_sweep(S, pad, Transform3D(Basis(), Vector3(0.0, sf + 0.215, ez - 0.02)), Transform3D(Basis(), Vector3(0.0, sf + 0.215, ez - 0.48)), 1.0)
+		_obox(G, _xf(Vector3(0.0, sf + 0.218, ez - 0.25)), Vector3(0.225, 0.003, 0.46))
+		# Cupholders ahead of it: two rims over dark wells.
+		for cz in [ez + 0.06, ez + 0.16]:
+			_cbox(P, _xf(Vector3(0.0, sf + 0.2, cz)), Vector3(0.085, 0.05, 0.085), 0.02)
+			_cbox(M, _xf(Vector3(0.0, sf + 0.226, cz)), Vector3(0.09, 0.006, 0.09), 0.025)
+		# Gear lever boot: leather gathered from a square bezel up the lever.
+		var boot := [Vector2(-0.05, -0.05), Vector2(0.05, -0.05), Vector2(0.05, 0.05), Vector2(-0.05, 0.05)]
+		var down := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
+		_sweep(L, boot, Transform3D(down, Vector3(0.0, sf + 0.222, ez + 0.31)),
+			Transform3D(down.rotated(Vector3.RIGHT, -0.25), Vector3(0.0, sf + 0.29, ez + 0.315)), 0.28)
+		_cbox(M, _xf(Vector3(0.0, sf + 0.222, ez + 0.31)), Vector3(0.12, 0.008, 0.13), 0.01)
+		# Handbrake beside the armrest, on the driver's side: a lever with a leather grip and a button.
+		var hb := signf(dx) * 0.085 if dx != 0.0 else 0.085
+		_strut(M, Vector3(hb, sf + 0.23, ez - 0.12), Vector3(hb, sf + 0.31, ez + 0.08), 0.022)
+		_cbox(L, Transform3D(Basis.from_euler(Vector3(-0.38, 0, 0)), Vector3(hb, sf + 0.3, ez + 0.05)), Vector3(0.032, 0.03, 0.1), 0.012)
+		_obox(A, _xf(Vector3(hb, sf + 0.318, ez + 0.1)), Vector3(0.012, 0.004, 0.012))
 		var lever := _xf(Vector3(0.0, sf + 0.31, ez + 0.31), Vector3(-0.25, 0.0, 0.0))
 		_obox(M, lever, Vector3(0.016, 0.15, 0.016))
 		var knob: Vector3 = lever * Vector3(0.0, 0.085, 0.0)        # the knob sits on the lever's top
@@ -268,6 +298,8 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 	if not single:
 		_plate(D, Vector3(0.0, sf + 0.2235, ez + 0.14), Vector3.UP, Vector3(0, 0, 1), Vector2(0.2, 0.0375), "plate")
 
+	_fittings(c, canopy, hub, axis, u, v, head_y, head_z, parts)
+
 	for k in parts:
 		var st: SurfaceTool = parts[k][1]
 		var mi := MeshInstance3D.new()
@@ -280,6 +312,82 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 	_screen(car, w, shell, "cluster", Vector2i(512, 192), cl_at, Vector2(0.34, 0.1275), (eye - cl_at).normalized(), Vector3.UP)
 	if not single:   # flush on the stack's face, so no corner of it sinks into the stack
 		_screen(car, w, shell, "centre", Vector2i(256, 192), on_face.call(dash_top - 0.12), Vector2(0.19, 0.1425), face_out, face_up)
+
+
+const COWL_STEPS := 10
+const VISOR_CLEAR := 0.45     # visors only where they sit at least this steep (rise over run) above the eye
+
+
+## The cabin's smaller fittings (1 Dec 2026, the user: "level up interiors"): column stalks and paddles, sun visors,
+## the passenger's grab handle, seat belts on the pillars with buckles, headrest posts, and on each door a pull
+## handle, a map pocket and a lit strip along the armrest. All from the cabin's own numbers; no random numbers.
+static func _fittings(c: Dictionary, canopy: Array, hub: Vector3, axis: Vector3, u: Vector3, v: Vector3,
+		head_y: float, head_z: float, parts: Dictionary) -> void:
+	var L: SurfaceTool = parts["leather"][1]
+	var P: SurfaceTool = parts["panel"][1]
+	var S: SurfaceTool = parts["suede"][1]
+	var M: SurfaceTool = parts["metal"][1]
+	var G: SurfaceTool = parts["glow"][1]
+	var eye: Vector3 = c["eye"]
+	var ez: float = eye.z
+	var dx: float = c["dx"]
+	var single: bool = c["single"]
+	var hw: float = c["width"]
+	var floor_y: float = c["floor"]
+	var sf: float = c["seat"]
+	var sill: float = c["sill"]
+	var frame := Basis(u, v, axis)
+	# Column: a shroud round it behind the wheel, an indicator stalk left, a wiper stalk right, paddles behind the rim.
+	_cbox(P, Transform3D(frame, hub - axis * 0.1), Vector3(0.1, 0.09, 0.12), 0.025)
+	for sd in [-1.0, 1.0]:
+		var root: Vector3 = hub - axis * 0.08 + u * 0.045 * sd
+		var tip: Vector3 = root + u * 0.13 * sd - v * 0.015 + axis * 0.02
+		_strut(P, root, tip, 0.013)
+		_cbox(P, Transform3D(frame, tip + u * 0.015 * sd), Vector3(0.035, 0.02, 0.02), 0.007)
+		_cbox(M, Transform3D(frame, hub - axis * 0.05 + u * 0.13 * sd + v * 0.035), Vector3(0.045, 0.085, 0.006), 0.006)
+	# Sun visors folded up under the roof at the header, on a hinge rod.
+	# (Only where they sit clear over the driver's line of sight: not in a tall cab whose header is low in the view.)
+	var over := (head_y - 0.02 - eye.y) / maxf(absf(head_z - 0.1 - ez), 0.1)
+	for sx in ([dx] if single or over < VISOR_CLEAR else [dx, -dx]):
+		if over < VISOR_CLEAR:
+			break
+		var at := Vector3(sx, head_y - 0.014, head_z - 0.1)
+		_cbox(P, Transform3D(Basis.from_euler(Vector3(0.12, 0, 0)), at), Vector3(0.36, 0.014, 0.16), 0.006)
+		_strut(M, at + Vector3(-0.17, 0.006, 0.075), at + Vector3(0.17, 0.006, 0.075), 0.008)
+	# Grab handle over the passenger door (or the left door of a single-seater).
+	var gz := ez + 0.05
+	var gx := -(0.775 * _canopy_w(canopy, gz) - 0.05)
+	var gy := _canopy_top(canopy, gz) - 0.09
+	for e in [-0.11, 0.11]:
+		_strut(P, Vector3(gx, gy + 0.03, gz + e), Vector3(gx + 0.025, gy, gz + e), 0.014)
+	_strut(P, Vector3(gx + 0.025, gy, gz - 0.11), Vector3(gx + 0.025, gy, gz + 0.11), 0.016)
+	# Seat belts hanging on the pillar behind each seat, a buckle at the seat's inner side, headrest posts.
+	var up := Vector3(0, 0.96, -0.29).normalized()
+	for sx in ([dx] if single else [dx, -dx]):
+		var side := signf(sx) if sx != 0.0 else 1.0
+		var x := side * (hw - 0.035)
+		var top := Vector3(x, minf(eye.y - 0.02, sill + 0.42), ez - 0.5)
+		var low := Vector3(x, sf + 0.12, ez - 0.62)
+		var d := (low - top).normalized()
+		var across := Vector3(1, 0, 0).cross(d).normalized()
+		_obox(P, Transform3D(Basis(Vector3(1, 0, 0) * 0.004 / 0.004, across, d).orthonormalized(), (top + low) / 2.0),
+			Vector3(0.005, 0.045, (low - top).length()))
+		_cbox(M, _xf(top + Vector3(-0.01 * side, 0.0, 0.0)), Vector3(0.02, 0.05, 0.04), 0.008)
+		_cbox(M, _xf(Vector3(sx - 0.27 * side, sf + 0.13, ez - 0.28)), Vector3(0.03, 0.06, 0.04), 0.01)
+		_cbox(P, _xf(Vector3(sx - 0.27 * side, sf + 0.09, ez - 0.3)), Vector3(0.025, 0.08, 0.03), 0.008)
+		var base := Vector3(sx, sf + 0.1, ez - 0.4)
+		for px in [-0.055, 0.055]:
+			_strut(M, base + up * 0.56 + Vector3(px, 0, 0), base + up * 0.61 + Vector3(px, 0, 0), 0.01)
+	# Doors: a pull handle, a map pocket low down, a lit strip along the armrest's top.
+	for sd in [-1.0, 1.0]:
+		var x: float = hw * sd
+		var hy := sf + 0.36
+		for e in [ez + 0.16, ez + 0.32]:
+			_strut(M, Vector3(x - 0.012 * sd, hy, e), Vector3(x - 0.05 * sd, hy, e), 0.014)
+		_strut(M, Vector3(x - 0.05 * sd, hy, ez + 0.16), Vector3(x - 0.05 * sd, hy, ez + 0.32), 0.018)
+		_cbox(P, _xf(Vector3(x - 0.035 * sd, floor_y + 0.2, ez + 0.3)), Vector3(0.05, 0.1, 0.46), 0.012)
+		_cbox(S, _xf(Vector3(x - 0.06 * sd, floor_y + 0.255, ez + 0.3)), Vector3(0.012, 0.012, 0.46), 0.004)
+		_obox(G, _xf(Vector3(x - 0.08 * sd, sf + 0.265, ez)), Vector3(0.004, 0.004, 0.6))
 
 
 ## The decal sheet, made once: a SubViewport drawn a single time, kept under the first cabin's shell.
