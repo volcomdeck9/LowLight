@@ -167,6 +167,20 @@ func help_line() -> String:
 	return "WASD move   mouse look   E place   Q/R turn   T tint   X pick up   Z sell   Tab list   Esc back"
 
 
+## Where `p` is on the street: inside a garage room, its street portal; inside a home, its street door; else `p`.
+## The phone's SUMMON and MAP use this, since the rooms stand far off the island.
+func street_point(p: Vector3) -> Vector3:
+	if garages != null:
+		var q: Vector3 = garages.street_point(p)
+		if q != p:
+			return q
+	if inside_id != "" and places.has(inside_id):
+		var spot: Dictionary = places[inside_id].get("door_spot", {})
+		if spot.has("stand"):
+			return spot["stand"]
+	return p
+
+
 func covers(p: Vector3) -> bool:
 	if garages != null and garages.covers(p):
 		return true
