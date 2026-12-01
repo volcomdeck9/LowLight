@@ -385,7 +385,7 @@ func _build_bay(g: Dictionary) -> void:
 	var steel := _street_mat("steel", Color(0.7, 0.72, 0.76), 0.0, w.face_uv(1, 2))
 	var wall := _street_mat("concrete", Color(0.62, 0.62, 0.64), 0.0, Vector2(2, 2))
 	var floor_m := _street_mat("floor", Color(0.8, 0.8, 0.82), 0.0, Vector2(2, 2))
-	var dark := _street_mat("dark")
+	var dark := _street_mat("dark", Color(0.4, 0.4, 0.42))
 	var hazard := _street_mat("hazard", Color.WHITE, 0.0, Vector2(3, 2))
 	var rusty: bool = g["tier"] == "lockup"
 	var half := width / 2.0
@@ -1001,6 +1001,8 @@ func _door(g: Dictionary, car, delta: float) -> void:
 			want = 1.0 if inside.z > -6.0 else 0.0
 			if _cool <= 0.0:
 				_try_out(g, car, inside)
+	if g.get("hold_open", false):    # pictures
+		want = 1.0
 	g["open"] = move_toward(float(g["open"]), want, delta * 1.6)
 	var o: float = g["open"]
 	var high: float = g["high"]
@@ -1198,15 +1200,16 @@ func _shot(g: Dictionary, view: String) -> void:
 		p.global_position = (g["room"] as Vector3) + Vector3(0.8, 0.1, -float(g["size"].z) + 1.6)
 		p.rotation.y = PI * 0.92
 		return
-	if view == "enter":    # a car nosed into the open portal, a moment before it is taken in; seen from the street
-		car.global_transform = Transform3D(Basis(Vector3.UP, atan2(-n.x, -n.z)), foot + n * (BACK + car._length / 2.0 + 0.9) + Vector3(0, 0.3, 0))
+	if view == "enter":    # driving into the open portal, the hand-off held back: the chase camera sees it go in
+		car.global_transform = Transform3D(Basis(Vector3.UP, atan2(-n.x, -n.z)), foot + n * 7.0 + Vector3(0, 0.3, 0))
 		car.reset_physics_interpolation()
+		p.enter_vehicle(car)
 		g["open"] = 1.0
+		g["hold_open"] = true
+		_set_gate(g)
 		_cool = 1000.0
-		var t: Vector3 = g["t"]
-		p.global_position = foot + n * 9.5 + t * 3.5 + Vector3(0, 0.15, 0)
-		var look: Vector3 = foot + n * 1.5 - p.global_position
-		p.rotation.y = atan2(-look.x, -look.z)
+		Input.action_press("drive_gas")
+		get_tree().create_timer(0.6).timeout.connect(func() -> void: Input.action_release("drive_gas"))
 		return
 	if view == "open":
 		car.global_transform = Transform3D(Basis(Vector3.UP, atan2(-n.x, -n.z)), foot + n * 7.5 + Vector3(0, 0.3, 0))
