@@ -81,7 +81,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   (cells -6..11 on each axis): the land mask and coast, seawall, sea, three district types
   (`core` downtown towers, `mid` housing, `dock` waterfront), the Spire and the ziggurat
   landmarks, Harbour Tower, street lamps, kerb, coast and roof lights, rooftop clutter, dock storage tanks (`_tank`: drums with a coned lid, hoops, a top rail and a ladder; 1 Dec 2026, were boxes with a yellow neon cap), air
-  traffic (high lanes and street lanes), courier drop points and terminals outside the ward,
+  traffic (high lanes and street lanes: dark hover pods with white heads and a red tail bar, `traffic` bodies and
+  `traffic_lamps`; until detail round 2 a whole self-lit box, the "beige and red slabs" seen on roofs from above),
+  courier drop points and terminals outside the ward,
   the airspace limit. Scenery is merged per material
   per chunk (3 x 3 blocks) with one collision body per chunk. Add districts, landmarks and
   large scenery here.
@@ -144,7 +146,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   downtown's stepped towers: every lower tier's setback ring (from `island.towers`) gets a parapet with coping, a
   window-cleaning cradle track (two rails on sleepers), louvred plant at two corners, cooling fans at a third and an
   exhaust stack; sides with an upper.gd pad at that height keep a low kerb and nothing else. After roof_kit.gd; no random
-  numbers; nothing solid. `LOWLIGHT_ROOFPASS=off` / `LOWLIGHT_ROOFPASS_STATS=1`. The rest of the pass is in the builders,
+  numbers; nothing solid. `LOWLIGHT_ROOFPASS=off` / `LOWLIGHT_ROOFPASS_STATS=1`.
+  Round 2: the plant is `textures_hd.gd` `louvre` (512: galvanised louvre banks, a service door, a warning plate, rust)
+  with a self-lit caged lamp over its door; island.gd `_stepped` draws the tier band of every tier that has a tier above
+  2.8 m lower (its `_mark` stays, so upper.gd's pads do not move), so it no longer reads as a lit line under the coping;
+  `rf_coping` darker (0.37). The rest of the pass is in the builders,
   with no draws added or removed: island.gd `_roof` (coping over the parapet, `rf_coping`; the neon line round one roof
   in seven is gone, its numbers still drawn; the lit skylight slab is a curb and wired glazing, `rf_sky_warm` /
   `rf_sky_cool` = textures_hd.gd `skylight`; a piece that would stand in another on the same roof is skipped; AHU on a
@@ -462,7 +468,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   - `kiln_deck_build.gd` - the Midline's buildings: under the Skyline a podium up to its underside (carrying the deck's
     columns inside), elsewhere one slab, a pair, or a tower on a podium, 6-20 storeys, mid facades; `shopfront` lays
     bays of groundfloor.gd's fronts atlas ("gf_fronts") with piers, fascia, sign strips and awnings (also used for the
-    Skyline towers' lobbies); rooftop plant, tanks, masts, signs; neon blade signs.
+    Skyline towers' lobbies); rooftop plant, tanks, masts, signs; neon blade signs. Roof plant units sit on a plinth
+    under a lid, and a unit, tank or mast that would come within 0.6 m of one already on the roof is left out (its
+    numbers still drawn).
   - `kiln_sky.gd` - the Skyline: the boulevard loop on the perimeter lines (u = +-96, v = +-48: 2+2 lanes of 3 m either
     side of a 2 m planted median with small trees and double-armed lamps), the spine v = 0 and cross street u = 0
     (2+2 of 3.5 m), garden walks on u = +-48 (no cars: trees, benches, bollards, a small fountain), glass towers 60-160 m
@@ -529,6 +537,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   100 m, where the bridge's diverge still tapers, the last HIDE_END and an unseen GAP). world.gd runs
   four chains: the ring (about 90 vehicles), `Highways.THROUGH` (the east bridge and arterial, about 48) and one per
   `Highways.KILN_THROUGH` entry (the north bridge about 24, the kiln link about 34).
+  Bodies (detail round 2, 1 Dec 2026; were two boxes): `scripts/traffic_mesh.gd` builds a saloon (286 triangles: swept
+  section, raked glasshouse with a B-pillar, mirrors, grille, 8-sided wheels with hubs) and a box lorry (560: cab with
+  windscreen and mirrors, ribbed box, chassis, tank, six wheels); vertex colour white takes the instance paint. The
+  same script draws island.gd's air-traffic pods (`pod`, `pod_lamps`). Front faces wind clockwise (island._box's rule).
 - `scripts/stalls.gd` - street life outside the ward: a kit of small structures (bodega, noodle
   bar, market stall, kiosk, vending row, booth or info pillar, food cart, crate heap, sign tower,
   sign gate, nobori banner, lantern string), built in a local frame (`_face`, `_b`) into the
@@ -536,7 +548,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `lanes`); `market(cell)` fills one with lanes from `LAYOUTS` lined with pieces chosen by the
   weights in `PIECES` (add a piece there and in `_piece`); one noodle bar per market is a
   usable food counter (`counters`). `dress()` puts props on the pavement of some ordinary
-  blocks (`dressed`). Own RNG; materials are keyed `stall_...`.
+  blocks (`dressed`). Own RNG; materials are keyed `stall_...`. `_lathe` (turned shapes, single-sided, capped) draws the
+  paper lanterns (`_lantern`: six-sided barrels on strings, carts and gates; were cubes) and the bins (no new draws).
 - `scripts/groundfloor.gd` - ground floors: the street-facing bottom storey of every building (island.gd's mid towers and
   slabs, core tiers and slabs, dock sheds, the Spire, the ziggurat, Harbour Tower; avenues.gd's stepped strips; the ward's
   towers) dressed as bays of shopfront, noodle bar, boutique, lobby, clinic, capsule hotel, shutter, half-up shutter,
@@ -549,7 +562,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   detail.gd's batches. Every choice is a hash of the building's position, side and bay (`_h`): no random numbers, so
   nothing else moves. Nothing is solid; a bay goes flat where a prop, lamp post or column stands close (`_room`).
   Faces at least `STREET_FACE` from the block centre front a street (avenues strips: if open ground is ahead).
-  Lights: one island `_light` per `LIGHT_EVERY` faces with a lit bay; none in the ward. `LOWLIGHT_GF=off` leaves them
+  Door bays (glass, lobby, dock, dark, stair) get `_casing` (detail round 2): two-layer steel jambs, a head and a drip cap,
+  cut back to the bay's `room`. Lights: one island `_light` per `LIGHT_EVERY` faces with a lit bay; none in the ward. `LOWLIGHT_GF=off` leaves them
   out (before/after pictures), `LOWLIGHT_GF_STATS=1` prints counts and timings. The Crown deck's level (y = 12): deck_fronts.gd.
 - `scripts/facades.gd` - the 23 building face textures, each tagged with the districts it
   suits. The ward uses the `mid` ones. Add new faces here and list them in `all()`. These are the old 64 px
@@ -1221,7 +1235,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   the old painter's body alone: it still runs, because the random numbers it draws are shared with the city.
 - `scripts/doors.gd` - the doors: 256x512 leaf textures painted once per kind and trim colour (no RNG draws), brushed
   steel, and `frame()` (jambs, lintel, threshold, lit bar). Used by homes.gd `_place_door`, build.gd `_entry_use`
-  (material keys "door", "door_frame"), home.gd's lift, tube and street door (which still draw and drop their old
+  (material keys "door", "door_frame"; since detail round 2 `frame` adds a stepped-out architrave and a drip cap over the
+  head), home.gd's lift, tube and street door (which still draw and drop their old
   panel textures to keep the shared RNG in step).
 - `shaders/ps1.gdshader` - the surface shader: smooth filtered texture, vertex lighting, the driven vehicle's headlight beam and brake glow (`lamp_px`, see car.gd lamps) (vertex snap and affine UVs only with `retro`), smog (thinner with
   height; lit pixels carry further), optional texture scroll; since 30 Nov per-pixel lights, normals, grain, grime and wet
@@ -1611,7 +1626,8 @@ autoload is not ready there). Runs over 2 minutes go in the background writing t
 2 minutes, kill Godot and fix the cause. Renders one at a time (two at once can crash). One retry, then another method.
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames (`LOWLIGHT_FRAMES=n` to change that) and quits. `LOWLIGHT_RES="320,240"` sets the 3D
-view's size and `LOWLIGHT_TEX=64` brings back the old 64x64 textures (`LOWLIGHT_TEX=256` paints the repainted ones at 256) (and removes the street ironwork), for before/after pictures.
+view's size and `LOWLIGHT_BOX_NEAR="x,z,r[,x,z,r...]"` prints every island `_box` drawn within r of each point (what a picture
+shows); `LOWLIGHT_BOX_NEAR=1` prints the big flat self-lit ones. `LOWLIGHT_TEX=64` brings back the old 64x64 textures (`LOWLIGHT_TEX=256` paints the repainted ones at 256) (and removes the street ironwork), for before/after pictures.
 Steam Deck build: the committed export preset "Steam Deck" (export_presets.cfg: Linux x86_64, custom feature `deck`, pck
 embedded, writes `build/LOWLIGHT.x86_64`; `build/` is git-ignored but for its .gdignore). In the editor: Project > Export >
 Steam Deck > Export Project (needs the 4.5 export templates installed). Headless:
