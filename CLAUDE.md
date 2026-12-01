@@ -704,7 +704,41 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     Windows: a deep metal frame, sill and mullions ("frame"); outside, `_city_view` builds two rows of real boxes with
     tower faces 9 to 23 m off (per vista in its `plan` table, own RNG per window) in front of the painted skyline 34 m
     off, so the view has true depth; rain is thin streaks in columns that homes.gd slides 0.7 m; blinds are full slats.
-    Not redone yet: furniture shapes (still plain boxes), the screens, graffiti, posters, the penthouse (home.gd).
+    Not redone yet: the screens, graffiti, posters (furniture shapes and the penthouse: see shapes.gd and fitout.gd).
+  - `shapes.gd` - (1 Dec 2026, the `interiors` branch; the user: interiors were "a box with a ramp inside") one builder
+    that collects triangles per material key and hands back one mesh per key: `cbox` (chamfered box, 44 triangles;
+    `soft` tilts the normals out for cushions), `cyl` (tapered, capped), `clump` (lumpy leaf mass), `blades` (a spray of
+    leaves), `cards` (leaves on a panel), `frame` / `frame_flat`; `xf` places everything in a frame (a wall's, a tilted
+    stair's). UVs: each face gets the whole texture (the old BoxMesh mapping with `uv_scale` (3, 2)), or with
+    `uv_metres` they tile in metres. `item_meshes(item)` turns a catalogue piece's boxes into shapes by rules (`_part`:
+    leaves become blades or clumps, a pot under leaves a tapered pot, thin posts round legs, thin rods tubes, small
+    square things on surfaces cups and bottles, glowing lumps in lights shades, screens sunk in a bezel, fabric pillowed,
+    the rest chamfered) plus per-piece extras (`_extras`: books on bookcases and shelves, back cushions on sofas,
+    pulls on storage and kitchen pieces), cached per id. Every piece keeps its size, footprint, id and price, so saved
+    layouts load unchanged. build.gd `make_prop` uses it (one MeshInstance3D per material); the listing's bed and fridge
+    (`bed_geometry`, `_fridge_shape`), the door's consoles and mood lamp (`_stand`, the use boxes kept and hidden),
+    platform railings (`_rail_side`: posts, rails, glass in deco; the collision box as before) and ramps (`_ramp`: the
+    slope stays the walking surface, drawn as a stair of treads, risers, stringers and handrails) are drawn with it.
+    The wall-top lit line round every room is now a plain moulding.
+  - `fitout.gd` - each home's built-in fit-out, replacing the listings' `dress` boxes (no longer drawn; the vat house's
+    troughs and grow panels are read from them). `STYLE`: "neo" (ordinary homes, neo-Tokyo: laminate, steel, white
+    tile, enamel shades and paper lanterns, a genkan at the door), "deco" (corp, duplex, highrise, skyhold, villa,
+    mansion: lacquer, marble, brass and bronze, stepped cornices and hoods, fluted pilasters, panelling with a brass
+    dado, coffers in big rooms, sunbursts, drapes under pelmets), "works" (loft, dock: steel beams, cage lamps), "boat",
+    "grow", "ruin". `plans()` lists each home's pieces (kitchen, shelves, ac, pipes, tray, beams, ribs, laundry, hooks,
+    portal, column, wet, basin, lockers, rack, hearth, sunburst, pool_rim, planters, grow, rubble, deck; spans in the
+    listing's `along` convention), then every home gets `_platforms` (joists, edge beams, posts under open corners),
+    `_fittings` (a pendant or sconce at every listed light; no new lights), `_windows` (casings, curtains / blinds /
+    drapes), `_details` (genkan or inlaid mat, switch plate, intercom, sockets, vent, smoke alarm) and, in deco homes,
+    `_deco_room`. Whatever takes floor or wall room goes into `home["blocked"]` (entries carry `fit`), counters, units,
+    columns and racks are solid. One Shapes builder per home (one mesh per material). No random numbers (hashes).
+    A new piece: a branch in `build`'s match and a function; check `LOWLIGHT_HOUSING_TEST=1` (dressing that no longer
+    fits shows as `dress <home> miss=...`). The penthouse (home.gd `_dress`) uses the same kit: its old boxes keep their
+    collision and use but are hidden (`ghost`), and the shaped bed, wardrobe, desk, chair, uplink kiosk, sofa, table,
+    kitchen (fitout's `_kitchen`), bar and stools, fridge, cornice, pilasters, coffers, drapes and balcony furniture are
+    drawn in their place; no new ward lights, no RNG.
+    Pictures: /home/claude/inttools/multi.sh <worktree> <prefix> <ids> (two views per home, one Godot run),
+    /home/claude/inttools/pent.sh <worktree> <prefix> (the penthouse).
   - `catalogue.gd` (+ `smallprops.gd`, `moreprops.gd`, `extras.gd`) - the furniture, about 290 pieces in 13
     categories (`homes.CATS`). A piece is a dictionary: id, name, cat, price, size, `place` (floor, wall, surface)
     and `parts` (boxes with a material key). Add one by appending to the category's function. A new colour is a
