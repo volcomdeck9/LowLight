@@ -1067,8 +1067,8 @@ func _draw_garage() -> void:
 		var dist: float = car.global_position.distance_to(from)
 		_t(MONO, r.position + Vector2(0, 20), "%d m" % int(dist), 14, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
 		var kept: String = garages.where_label(car) if garages != null else ""
-		var where := "NEAR" if dist < 15.0 else ("STREET" if kept == "" else kept)
-		_t(MONO, r.position + Vector2(0, 35), where, 9, GREEN if dist < 15.0 else (CYAN if kept != "" else Color(MUTE, 0.7)),
+		var where := kept if kept != "" else ("NEAR" if dist < 15.0 else "STREET")
+		_t(MONO, r.position + Vector2(0, 35), where, 9, CYAN if kept != "" else (GREEN if dist < 15.0 else Color(MUTE, 0.7)),
 			HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
 
 	# Scroll track.
@@ -1089,7 +1089,7 @@ func _draw_garage() -> void:
 		_t(MONO, btn.position + Vector2(0, 29), chosen_title, 12, INK, HORIZONTAL_ALIGNMENT_RIGHT, btn.size.x - 16.0)
 	if note != "":
 		_t(MONO, Vector2(SCREEN.position.x, btn.position.y - 8.0), note, 11, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, w)
-	_hints("[D-PAD] SELECT  [A] SUMMON  [>] PARK HOME  [B] BACK" if Game.using_pad else "[W/S] SELECT  [E] SUMMON  [D] PARK HOME  [ESC] BACK")
+	_hints("[A] SUMMON  [D-PAD >] PARK HOME  [B] BACK" if Game.using_pad else "[E] SUMMON  [D] PARK HOME  [ESC] BACK")
 
 
 ## ARMS: the guns carried on foot. One row a gun (name, maker, what it is, magazine) with its

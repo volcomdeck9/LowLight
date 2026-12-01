@@ -263,7 +263,7 @@ func _textures() -> void:
 	_tex["floor"] = Tex.noise(_rng, Color(0.34, 0.35, 0.37), 0.06)
 	_tex["epoxy"] = Tex.noise(_rng, Color(0.3, 0.34, 0.4), 0.02)
 	_tex["rust"] = Tex.noise(_rng, Color(0.46, 0.3, 0.2), 0.08)
-	_tex["block"] = Tex.wall(_rng, Color(0.42, 0.42, 0.44), Color(0.5, 0.5, 0.52), 0.0)
+	_tex["block"] = Tex.plaster(_rng, Color(0.5, 0.5, 0.5))
 	_tex["panel"] = Tex.panel(_rng, Color(0.24, 0.26, 0.3), Color(0.42, 0.46, 0.52))
 	_tex["hazard"] = Tex.hazard(_rng)
 	_tex["glow"] = Tex.noise(_rng, Color(1, 1, 1), 0.0)
@@ -330,7 +330,7 @@ func _build_bay(g: Dictionary) -> void:
 		if g["tier"] == "level":
 			_box(pivot, Vector3(side * (width / 2.0 + 0.14), 0.55, 0.35), Vector3(0.3, 1.1, 0.04), _street_mat("hazard", Color.WHITE, 0.0, Vector2(3, 2)))
 	_box(pivot, Vector3(0, high + 0.25, 0.22), Vector3(width + 0.56, 0.5, 0.44), steel)
-	_box(pivot, Vector3(0, high / 2.0, 0.03), Vector3(width, high, 0.04), dark)
+	_box(pivot, Vector3(0, high / 2.0, 0.08), Vector3(width, high, 0.03), dark)
 	var glow := _street_mat("glow", (g["trim"] as Color).lightened(0.1), 1.0)
 	_box(pivot, Vector3(0, high + 0.25, 0.45), Vector3(width * 0.7, 0.07, 0.03), glow)
 	_box(pivot, Vector3(0, high - 0.12, 0.08), Vector3(width - 0.3, 0.06, 0.04), _street_mat("glow", Color(1.0, 0.86, 0.6), 1.0))
@@ -1107,5 +1107,13 @@ func _run_test(kind: String) -> void:
 	elif kind == "old":
 		if not Game.garages.is_empty():
 			fails.append("old save loaded with garages: %s" % str(Game.garages))
+		# PARK HOME (the phone): a valet sends a street car into the garage of a home you own.
+		if not owned(g):
+			homes.owned.append(str(g["id"]))
+		var other = w.cars[2]
+		var said := send_home(other)
+		print("GARAGE TEST send_home: %s -> %s" % [other.title, said])
+		if not said.begins_with("SENT") or str(garage_at(other.global_position).get("id", "")) != str(Game.garages.get(str(other.spec["name"]), {}).get("at", "?")):
+			fails.append("send_home: %s" % said)
 	print("GARAGE TEST: OK" if fails.is_empty() else "GARAGE TEST: FAIL %s" % str(fails))
 	get_tree().quit()
