@@ -141,18 +141,18 @@ const TIPS := [
 	{"id": "aircraft", "tag": "AIRCRAFT", "title": "Aircraft",
 		"body": "The flyers lift off anywhere and set down on any roof, pad or the sea.",
 		"rows": [[["interact"], "board"]], "done": ["interact"]},
-	{"id": "hover", "tag": "HOVER", "title": "Lifting off",
+	{"id": "hover2", "tag": "HOVER", "title": "Lifting off",
 		"body": "Hover flight: climb, thrust and turn like a car in the air. Land and stop to get out.",
 		"rows": [[["hover_up"], "up"], [["hover_down"], "down"], [["drive_gas", "drive_brake"], "thrust"],
 			[["move_left", "move_right"], "turn"], [["camera"], "cockpit"]],
 		"done": ["hover_up"], "delay": 0.5},
-	{"id": "hover_drift2", "tag": "HOVER", "title": "Hover drift",
+	{"id": "hover_drift3", "tag": "HOVER", "title": "Hover drift",
 		"body": "Hold at speed: the nose swings round while the car slides on. Long slides score.",
 		"rows": [[["hover_drift"], "hold: drift"], [["move_left", "move_right"], "swing the nose"]],
-		"done": ["hover_drift"], "after": "hover", "delay": 1.0},
+		"done": ["hover_drift"], "after": "hover2", "delay": 1.0},
 	{"id": "airborne", "tag": "HOVER", "title": "Jet mode",
 		"body": "In the air, switch to JET for fast flight: bank and pull like a fighter.",
-		"rows": [[["fly_mode"], "jet / hover"]], "done": ["fly_mode"], "after": "hover", "delay": 2.0},
+		"rows": [[["fly_mode"], "jet / hover"]], "done": ["fly_mode"], "after": "hover2", "delay": 2.0},
 	{"id": "jet3", "tag": "JET", "title": "Flying fast",
 		"body": "Speed comes from the throttle; climbs bleed it, dives build it. Too slow and it stalls.",
 		"rows": [[["fly_pitch_down", "fly_pitch_up", "fly_roll_left", "fly_roll_right"], "pitch and roll"],
@@ -273,11 +273,11 @@ func _wanted() -> Array:
 		return want
 	if car.flyer:
 		if car.jet.mode == "hover" and car.kmh() > 35:
-			want.append("hover_drift2")
+			want.append("hover_drift3")
 		if car.jet.mode == "hover":
 			want.append("drive_look")
 		if car.is_on_floor():
-			want.append("hover")
+			want.append("hover2")
 		else:
 			if main.world.combat != null and (main.world.combat.live or Game.sortie >= 0):
 				want.append("weapons3")

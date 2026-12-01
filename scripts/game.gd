@@ -122,9 +122,12 @@ const BINDINGS := {
 	"music_toggle": {"key": KEY_M, "pad": [], "pad_name": "Hold Back"},
 	# Aircraft only. JET mode flies on these (flight.gd); HOVER keeps the driving actions above.
 	"hover_down": {"key": KEY_SHIFT, "pad": [JOY_BUTTON_LEFT_SHOULDER]},   # HOVER mode
-	"hover_up": {"key": KEY_SPACE, "pad": [JOY_BUTTON_A]},   # HOVER mode: lift off and climb (RB is the drift there)
-	# HOVER mode, on the ground or in the air: RB (the user's call, 30 Nov), L3 kept for those who learned it.
-	"hover_drift": {"key": KEY_CTRL, "location": KEY_LOCATION_LEFT, "pad": [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_LEFT_STICK]},   # Left Ctrl only
+	# HOVER mode: lift off and climb. RB, paired with LB down, so the right thumb stays free for the gun (B),
+	# missile (X) and look (user, 30 Nov 2026 evening: the unified vehicle layout; it was A).
+	"hover_up": {"key": KEY_SPACE, "pad": [JOY_BUTTON_RIGHT_SHOULDER]},
+	# HOVER mode, on the ground or in the air: A, the same button as a road car's handbrake (unified layout,
+	# 30 Nov evening; it was RB). L3 kept for those who learned it.
+	"hover_drift": {"key": KEY_CTRL, "location": KEY_LOCATION_LEFT, "pad": [JOY_BUTTON_A, JOY_BUTTON_LEFT_STICK]},   # Left Ctrl only
 	# JET: the layout from before the twin-stick trial (the user asked for it back, 30 Nov): left stick pitch and
 	# roll, RT faster, LT slower and airbrake, LB/RB yaw, right stick looks round. Weapons on B / X as in HOVER.
 	"fly_pitch_down": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0]]},

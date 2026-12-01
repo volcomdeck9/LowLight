@@ -20,7 +20,7 @@ Back (O) JET assist.
 Aircraft (HALCYON, PETREL, ARCLIGHT, HALBERD, SCYTHE) fly in two modes; R-stick click or F switches between them in the air.
 | | pad | keys |
 |---|---|---|
-| HOVER | L-stick steer, R-stick look (springs back; car.gd `_look`, also in road cars, chase and seat view), RT/LT thrust, A up, LB down, hold RB (or L3) drift, on the ground or in the air | W/S thrust, A/D turn, Space up, Shift down, hold Left Ctrl drift |
+| HOVER | L-stick steer, R-stick look (springs back; car.gd `_look`, also in road cars, chase and seat view), RT/LT thrust, RB up, LB down, hold A (or L3) drift, on the ground or in the air (unified layout, 30 Nov evening: A is the slide button in cars and hover cars alike, the bumpers are the third axis in both flying modes) | W/S thrust, A/D turn, Space up, Shift down, hold Left Ctrl drift |
 | JET (the layout before the twin-stick trial; the user asked for it back on 30 Nov) | L-stick pitch (pull back = nose up) and roll, RT faster, LT slower and airbrake, LB/RB yaw, A or L3 boost, R-stick look | W/S pitch, A/D roll, Q/E yaw, Shift faster, Ctrl slower/airbrake, Space boost |
 | weapons (both modes, airborne) | B gun (hold), X missile, D-pad down flares, D-pad left/right next target | LMB or J gun, RMB or K missile, X flares, R next target |
 On foot with a gun (bought on the phone's ARMS app; outdoors only): D-pad left / Q draws and holsters, RT / LMB or J fires,
@@ -495,7 +495,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   held over HOVER_DRIFT_MIN, ground or air): `_hover_drift` swings the nose harder while the car moves along `travel`,
   which follows the nose at HOVER_DRIFT_GRIP (HOVER_GRIP_BACK once let go), at most HOVER_DRIFT_MAX off it; sliding
   costs speed; scored like the cars (`_hover_score`) but kept in its own best (`Game.best_hover_drift`; Left Ctrl only), rear-pod marks on the ground (`_hover_marks`). Not drifting,
-  the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`; HOVER up is `hover_up` (Space, A), not `jump`, so RB is free for the drift. Its textures
+  the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`; HOVER up is `hover_up` (Space, RB), not `jump`; the drift is A (30 Nov evening; it was RB, with A up). Its textures
   (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
 - car.gd arches and mirrors (30 Nov 2026): `_arch_surround` builds each wheel arch's lip and well tunnel along the
   body's own section (`_body_x(z, y)` reads the wedge ring), so they meet the skin with no gaps; `_mirror` builds a
