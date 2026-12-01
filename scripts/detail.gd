@@ -75,40 +75,44 @@ func _street_iron() -> void:
 
 # --- helpers -------------------------------------------------------------------
 
-func _noise(c: Color, amount := 0.03) -> ShaderMaterial:
-	return w.mat(Tex.noise(rng, c, amount))
+func _noise(c: Color, amount := 0.03, grit := "") -> ShaderMaterial:
+	var tex: Texture2D = Tex.noise(rng, c, amount)
+	return w.mat(Tex.Hd.gritted(tex, grit) if grit != "" else tex)
 
 
 func _glow(c: Color) -> ShaderMaterial:
 	return w.mat(Tex.noise(rng, c, 0.0), Vector2.ONE, Color.WHITE, 1.0)
 
 
+## The palette (30 Nov 2026): muted, worn materials (textures_hd.gd GRIT); the painters run in the same order with
+## the same random numbers as before, only their colours changed.
 func _materials() -> void:
-	m["concrete"] = _noise(Color(0.40, 0.39, 0.44), 0.04)
-	m["metal"] = _noise(Color(0.10, 0.10, 0.12))
-	m["rust"] = _noise(Color(0.30, 0.17, 0.11), 0.05)
+	var G := func(tex: Texture2D, profile: String) -> Texture2D: return Tex.Hd.gritted(tex, profile)
+	m["concrete"] = _noise(Color(0.38, 0.37, 0.36), 0.04, "wall")
+	m["metal"] = _noise(Color(0.10, 0.10, 0.11), 0.03, "metal")
+	m["rust"] = _noise(Color(0.30, 0.17, 0.11), 0.05, "metal")
 	m["marking"] = _noise(Color(0.44, 0.44, 0.40), 0.08)
 	m["lamp"] = _glow(WARM)
 	m["beacon"] = _glow(Color(1.0, 0.12, 0.1))
 	m["amber"] = _glow(Color(1.0, 0.65, 0.1))
 	m["cyan"] = _glow(Color(0.2, 0.95, 1.0))
-	m["bin"] = _noise(Color(0.12, 0.22, 0.16), 0.04)
+	m["bin"] = _noise(Color(0.15, 0.19, 0.16), 0.04, "plastic")
 	m["bag"] = _noise(Color(0.05, 0.05, 0.06), 0.02)
-	m["hydrant"] = _noise(Color(0.6, 0.1, 0.08), 0.04)
-	m["dumpster"] = _noise(Color(0.16, 0.26, 0.2), 0.06)
-	m["wood"] = w.mat(Tex.planks(rng, Color(0.34, 0.25, 0.16)))
-	m["unit"] = w.mat(Tex.panel(rng, Color(0.30, 0.31, 0.34), Color(0.2, 0.22, 0.26)))
-	m["door"] = w.mat(Tex.panel(rng, Color(0.20, 0.20, 0.24), Color(0.5, 0.42, 0.3)))
+	m["hydrant"] = _noise(Color(0.42, 0.14, 0.1), 0.04, "paint")
+	m["dumpster"] = _noise(Color(0.17, 0.21, 0.18), 0.06, "metal")
+	m["wood"] = w.mat(G.call(Tex.planks(rng, Color(0.34, 0.26, 0.18)), "wood"))
+	m["unit"] = w.mat(G.call(Tex.panel(rng, Color(0.30, 0.30, 0.31), Color(0.2, 0.22, 0.26)), "metal"))
+	m["door"] = w.mat(G.call(Tex.panel(rng, Color(0.20, 0.20, 0.21), Color(0.5, 0.42, 0.3)), "paint"))
 	m["bridge"] = w.mat(w.wall_tex[1])
 	m["lanterns"] = [_glow(Color(1.0, 0.3, 0.25)), _glow(Color(1.0, 0.75, 0.3)), _glow(Color(0.3, 0.9, 1.0))]
 	m["shops"] = []
-	for pair in [[Color(1.0, 0.85, 0.55), w.NEON[0]], [Color(0.55, 0.95, 1.0), w.NEON[2]],
-			[Color(1.0, 0.6, 0.8), w.NEON[1]], [Color(0.7, 1.0, 0.7), w.NEON[0]], [Color(0.95, 0.95, 1.0), w.NEON[4]]]:
-		m["shops"].append(w.mat(Tex.shopfront(rng, pair[0], pair[1])))
+	for pair in [[Color(1.0, 0.84, 0.58), w.NEON[0]], [Color(0.8, 0.9, 1.0), w.NEON[2]],
+			[Color(1.0, 0.78, 0.62), w.NEON[1]], [Color(0.86, 0.95, 0.86), w.NEON[0]], [Color(0.95, 0.95, 1.0), w.NEON[4]]]:
+		m["shops"].append(w.mat(G.call(Tex.shopfront(rng, pair[0], pair[1]), "lamp")))
 	m["awnings"] = []
-	for pair in [[Color(0.6, 0.12, 0.14), Color(0.8, 0.78, 0.7)], [Color(0.1, 0.3, 0.4), Color(0.75, 0.8, 0.8)],
-			[Color(0.5, 0.4, 0.1), Color(0.2, 0.18, 0.16)], [Color(0.3, 0.14, 0.4), Color(0.7, 0.65, 0.75)]]:
-		m["awnings"].append(w.mat(Tex.awning(rng, pair[0], pair[1])))
+	for pair in [[Color(0.4, 0.14, 0.12), Color(0.62, 0.6, 0.55)], [Color(0.14, 0.22, 0.27), Color(0.6, 0.62, 0.6)],
+			[Color(0.45, 0.38, 0.18), Color(0.2, 0.18, 0.16)], [Color(0.24, 0.18, 0.22), Color(0.55, 0.52, 0.55)]]:
+		m["awnings"].append(w.mat(G.call(Tex.awning(rng, pair[0], pair[1]), "cloth")))
 	m["vending"] = [w.mat(Tex.vending(rng, w.NEON[1]), w.face_uv(1, 1)), w.mat(Tex.vending(rng, w.NEON[0]), w.face_uv(1, 1))]
 	m["blades"] = []    # vertical neon signs and rooftop billboards
 	for i in w.NEON.size():

@@ -637,8 +637,9 @@ func _seawall() -> void:
 				Props.post(self, "fl_bollard", bp, 0.32, 0.7, 8, NEAR)
 				Props.post(self, "fl_bollard", bp + Vector3(0.0, 0.7, 0.0), 0.42, 0.12, 8, NEAR)
 		elif k % 3 == 0:
-			# A lamp-dot on the parapet every 9 m: the coast reads from the air, as the island's does.
-			Props.box(self, "neon1", Vector3(mid.x, top + 0.04, mid.z) - o3 * WALL_T / 2.0, Vector3(0.25, 0.08, 0.25), 0.0, MID, false, 0.0)
+			# A fitting on the parapet every 9 m; one in three is a small sodium lamp, the rest are dark (30 Nov: no
+			# rows of coloured dots). Same boxes, so nothing moves.
+			Props.box(self, "lamp" if k % 9 == 0 else "metal", Vector3(mid.x, top + 0.04, mid.z) - o3 * WALL_T / 2.0, Vector3(0.25, 0.08, 0.25), 0.0, MID, false, 0.0)
 
 
 func _quad(st: SurfaceTool, q: Array, uv: Array, facing: Vector3) -> void:

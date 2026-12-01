@@ -22,6 +22,8 @@ extends Node3D
 const Tex := preload("res://scripts/textures.gd")
 const Steam := preload("res://scripts/vfx_steam.gd")
 const Jet := preload("res://scripts/vfx_jet.gd")
+const Plan := preload("res://scripts/expansion/plan.gd")
+const Lighting := preload("res://scripts/lighting.gd")
 const GLOW_SHADER := preload("res://shaders/vfx_glow.gdshader")
 const HOLO_SHADER := preload("res://shaders/vfx_holo.gdshader")
 const BEAM_SHADER := preload("res://shaders/vfx_beam.gdshader")
@@ -31,6 +33,8 @@ const SEED := 31337
 
 # --- tuning ---------------------------------------------------------------------------
 const WET := 1.0                  # ground sheen strength
+const DRY_CELL := 2.0             # metres per texel of the dry mask
+const KILN_DRY_HALF := 250.0      # the square round Kiln Stack's centre searched for its decks' shelter
 const FLICKER_ONE_IN := 8         # one sign material in this many is a failing tube...
 const FLICKER := 0.6              # ...dimming this far in its bad moments
 const CYCLE_ONE_IN := 12          # one in this many drifts toward another neon colour
@@ -53,6 +57,7 @@ var rng := RandomNumberGenerator.new()
 var enabled := {}
 var clock := 0.0
 var busy_usec := 0                # time spent in _process, for profiling
+var dry_usec := 0                 # time spent building the dry mask
 var post: ShaderMaterial          # main.gd's post-pass material (attach_post)
 
 var ground_mats: Array[ShaderMaterial] = []
@@ -157,11 +162,11 @@ func set_enabled(effect: String, on: bool) -> void:
 # --- finding the world's materials ------------------------------------------------------
 
 ## Sorts the built world's materials by their texture: the ground (road, paving, the deck's
-## tiles), neon signs and tower beacons. Materials are shared per chunk, so this is a few
+## tiles, the districts' yards: lighting.gd `ground_textures`), neon signs and tower beacons. Materials are shared per chunk, so this is a few
 ## hundred lookups, once.
 func _sort_materials() -> void:
 	var island = w.island
-	var ground := [w.tex_road, w.tex_paving, island.defs["deck_tiles"]["tex"]]
+	var ground: Array = Lighting.ground_textures(w)
 	var signs: Array = w.sign_tex
 	var beacon: Texture2D = island.defs["beacon"]["tex"]
 	var seen := {}
@@ -196,25 +201,51 @@ func _roll_sign(m: ShaderMaterial) -> void:
 # --- wet ground ---------------------------------------------------------------------------
 
 func _build_wet() -> void:
-	# A texel per 14 m tile of the Crown's network: red where the deck roofs the street.
+	# A dry mask over everything roofed: red where a deck keeps the rain off the ground (the Crown's deck, Kiln's
+	# Midline), green where it keeps it off the level above (Kiln's Midline under the Skyline). DRY_CELL m a texel.
+	var t0 := Time.get_ticks_usec()
 	var upper = w.island.upper
-	var lo := Vector2i(1 << 20, 1 << 20)
-	var hi := -lo
+	var crown := Rect2()
 	for t in upper.tiles:
-		lo = Vector2i(mini(lo.x, t.x), mini(lo.y, t.y))
-		hi = Vector2i(maxi(hi.x, t.x), maxi(hi.y, t.y))
-	var size := hi - lo + Vector2i.ONE
-	var img := Image.create(size.x, size.y, false, Image.FORMAT_L8)
+		var r: Rect2 = upper._tile_rect(t)
+		crown = r if crown.size == Vector2.ZERO else crown.merge(r)
+	var kiln := Rect2(Plan.KILN_CENTRE - Vector2(KILN_DRY_HALF, KILN_DRY_HALF), Vector2(KILN_DRY_HALF, KILN_DRY_HALF) * 2.0)
+	var shelters: Array = []
+	if w.outlands != null:
+		for d in w.outlands.districts:
+			if d.has_method("sheltered"):
+				shelters.append(d)
+	var area := crown.merge(kiln) if not shelters.is_empty() else crown
+	var size := Vector2i(ceili(area.size.x / DRY_CELL), ceili(area.size.y / DRY_CELL))
+	var img := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	for t in upper.tiles:
-		img.set_pixel(t.x - lo.x, t.y - lo.y, Color.WHITE)
-	var corner: Vector2 = upper._tile_rect(lo).position
-	var rect := Vector4(corner.x, corner.y, size.x * upper.TILE, size.y * upper.TILE)
+		var r: Rect2 = upper._tile_rect(t)
+		var a := Vector2i(((r.position - area.position) / DRY_CELL).round())
+		var b := Vector2i(((r.end - area.position) / DRY_CELL).round())
+		img.fill_rect(Rect2i(a, b - a), Color(1, 0, 0, 1))
+	if not shelters.is_empty():
+		var k0 := Vector2i(((kiln.position - area.position) / DRY_CELL).floor())
+		var k1 := Vector2i(((kiln.end - area.position) / DRY_CELL).ceil())
+		for y in range(maxi(k0.y, 0), mini(k1.y, size.y)):
+			for x in range(maxi(k0.x, 0), mini(k1.x, size.x)):
+				var c := area.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * DRY_CELL
+				var low := false
+				var high := false
+				for d in shelters:
+					low = low or d.sheltered(Vector3(c.x, 1.0, c.y))
+					high = high or d.sheltered(Vector3(c.x, Plan.MIDLINE + 1.0, c.y))
+				if low or high:
+					var old := img.get_pixel(x, y)
+					img.set_pixel(x, y, Color(1.0 if low else old.r, 1.0 if high else 0.0, 0, 1))
+	var rect := Vector4(area.position.x, area.position.y, size.x * DRY_CELL, size.y * DRY_CELL)
 	var mask := ImageTexture.create_from_image(img)
 	for m in ground_mats:
 		m.set_shader_parameter("dry_mask", mask)
 		m.set_shader_parameter("dry_rect", rect)
-		m.set_shader_parameter("dry_below", upper.DECK - 1.0)
+		m.set_shader_parameter("dry_below", upper.DECK - 1.0)      # the ground under the Crown (12) and the Sump (14)
+		m.set_shader_parameter("dry_below2", Plan.SKYLINE - 1.0)   # the Midline under the Skyline
 		m.set_shader_parameter("wet", WET)
+	dry_usec = Time.get_ticks_usec() - t0
 
 
 func _build_neon() -> void:

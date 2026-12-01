@@ -68,7 +68,7 @@ const CHEATS := [
 	["jobs", "UNLOCK ALL JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"], ["guns", "ALL GUNS", "do"],
 	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
-	["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"]]
+	["perf", "PERF READOUT", "switch"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"]]
 const SKIES := ["OLD PLANET", "AURORA", "NEBULA", "ORBITAL RING"]   # sky.gdshader `style`, in order
 const TARGETS := ["", "drones", "interceptors", "gunship"]
 const CHEAT_H := 32.0                       # cheat row height

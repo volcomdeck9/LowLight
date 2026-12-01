@@ -49,8 +49,9 @@ func build(district) -> void:
 	rng = d.rng
 	if w.roads != null and w.roads.has_method("pylon_spots"):
 		pylons = w.roads.pylon_spots()
-	d.island._def("fl_paint_red", d.island.defs["box0"]["tex"], 0.0, Color(1.2, 0.7, 0.65))
-	d.island._def("fl_paint_white", d.island.defs["concrete"]["tex"], 0.0, Color(1.6, 1.6, 1.55))
+	# Painted concrete and steel (chimney bands, posts): a dull oxide red and a dirty white (30 Nov palette).
+	d.island._def("fl_paint_red", d.island.defs["concrete"]["tex"], 0.0, Color(0.95, 0.45, 0.36))
+	d.island._def("fl_paint_white", d.island.defs["concrete"]["tex"], 0.0, Color(1.35, 1.33, 1.27))
 	for z in ZONES:
 		var zone := Rect2(z[0], z[1], z[2] - z[0], z[3] - z[1]).grow(-4.0)
 		match z[4]:

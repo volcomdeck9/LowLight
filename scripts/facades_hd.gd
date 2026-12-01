@@ -23,6 +23,16 @@ static var _mem := {}   # facades.all() runs twice (island and ward): the second
 ## A face from the cache (memory, then disk), painting and storing it on a miss. The key holds the painter, its
 ## arguments, the size and a hash of this script and textures_hd.gd (whose kit it uses); stale files are removed
 ## once a run.
+## The palette (textures_hd.gd GRADE): [saturation cap, value scale, warmth] for each face's opaque pixels.
+## The screen wall is left out: it is a billboard.
+const FGRADE := {
+	"curtain": [0.22, 1.0, 0.0], "fins": [0.2, 0.92, 0.02], "corporate": [0.18, 0.9, 0.02], "braced": [0.2, 1.0, 0.0],
+	"deco": [0.2, 0.9, 0.03], "megablock": [0.2, 0.9, 0.03], "hotel": [0.18, 0.9, 0.03], "brutalist": [0.1, 0.92, 0.03],
+	"patchwork": [0.28, 0.88, 0.03], "industrial": [0.24, 0.9, 0.03], "datacentre": [0.18, 0.9, 0.0],
+	"warehouse": [0.24, 0.9, 0.03],
+}
+
+
 static func cached(painter: String, args := []) -> ImageTexture:
 	if _stamp == "":
 		var src := FileAccess.get_file_as_string("res://scripts/facades_hd.gd") + FileAccess.get_file_as_string("res://scripts/textures_hd.gd")
@@ -40,6 +50,8 @@ static func cached(painter: String, args := []) -> ImageTexture:
 	if tex == null:
 		var script: GDScript = load("res://scripts/facades_hd.gd")
 		tex = script.callv(painter, args)
+		if FGRADE.has(painter):
+			tex = Hd.graded(tex, FGRADE[painter])
 		DirAccess.make_dir_recursive_absolute(CACHE)
 		ResourceSaver.save(tex, path)
 	_mem[key] = tex
@@ -447,7 +459,14 @@ static func corporate(panel: Color, neon: Color) -> ImageTexture:
 				Hd._dim(img, x, band + 7 * k + e + 1 + s, -0.25)
 		_runs(img, rng, 0, band + 7 * k + 2 * e, t, 8, k, -0.12)
 	# Neon strips at 30 u and 62 u: a channel, a bright core in its sleeve, clips, light on the cladding.
+	# The palette (30 Nov): only the one at 62 u is lit, and dimmer; the one at 30 u is an empty channel.
 	for sx in [30 * k, 62 * k]:
+		if sx == 30 * k:
+			for y in t:
+				Hd._rect(img, sx, y, 2 * k, 1, panel.darkened(0.55))
+				img.set_pixel(sx, y, panel.lightened(0.12))
+			continue
+		neon = neon.darkened(0.3)
 		for y in t:
 			for s in 5 * k:
 				var d := float(s) / float(5 * k)

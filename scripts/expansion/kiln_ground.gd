@@ -77,6 +77,32 @@ func build(district) -> void:
 	_outer()
 
 
+## The Kiln Sump's accent (30 Nov): amber and red, a little white. `_accent` picks one by a hash of a local point
+## (no random numbers); `_accent_key` makes the island material for a sign, tube or blade in that colour, keeping
+## the drawn index's texture so the signs still differ.
+const ACCENTS := {"amber": Color(1.0, 0.6, 0.18), "red": Color(1.0, 0.2, 0.12), "white": Color(0.9, 0.88, 0.82)}
+
+
+func _accent(q: Vector2) -> String:
+	var h := absi((int(floor(q.x * 4.0)) * 73856093) ^ (int(floor(q.y * 4.0)) * 19349663)) >> 4
+	var k := h % 10
+	return "amber" if k < 5 else ("red" if k < 9 else "white")
+
+
+func _accent_key(base: String, i: int, acc: String) -> String:
+	if acc == "":
+		return ("neon%d" if base == "tube" else base + "%d") % i
+	var key := "kn_%s%d_%s" % [base, i, acc]
+	var isl = d.island
+	if not isl.defs.has(key):
+		var src: Dictionary = isl.defs["lamp" if base == "tube" else base + "%d" % i]
+		var tint: Color = ACCENTS[acc]
+		if base == "tube":
+			tint = tint.darkened(0.15)
+		isl._def(key, src["tex"], src["emission"], tint)
+	return key
+
+
 func _note(what: String) -> void:
 	built[what] = built.get(what, 0) + 1
 
@@ -262,9 +288,12 @@ func _tenement(rect: Rect2, h: float, front: Vector2, key: String, r: RandomNumb
 	# Fascia sign over the bays (and a neon tube under it), more often on the outer streets.
 	var neon: int = r.randi() % w.NEON.size()
 	if r.randf() < (0.35 if sump else 0.75):
-		_fbox("sign%d" % neon, fc + front * 0.08, 2.75, fw * r.randf_range(0.5, 0.85), 0.55, 0.12, front, MID)
-		_fbox("neon%d" % neon, fc + front * 0.12, 2.68, fw * 0.5, 0.05, 0.05, front, MID)
-		_light(d.Wq(fc + front * 1.6, 3.0), w.NEON[neon], 0.35 if sump else 0.6)
+		# In the Sump the colour drawn is mapped onto the district's accent (amber, red, a little white) by a hash
+		# of the face: the same numbers are drawn, only the colour changes.
+		var acc := _accent(fc) if sump else ""
+		_fbox(_accent_key("sign", neon, acc), fc + front * 0.08, 2.75, fw * r.randf_range(0.5, 0.85), 0.55, 0.12, front, MID)
+		_fbox(_accent_key("tube", neon, acc), fc + front * 0.12, 2.68, fw * 0.5, 0.05, 0.05, front, MID)
+		_light(d.Wq(fc + front * 1.6, 3.0), ACCENTS[acc] if sump else w.NEON[neon], 0.35 if sump else 0.6)
 	if lit:
 		_light(d.Wq(fc + front * 1.8, 2.2), Color(1.0, 0.74, 0.45), 0.3 if sump else 0.5)
 	# A blade sign at one end of the face.
@@ -272,7 +301,8 @@ func _tenement(rect: Rect2, h: float, front: Vector2, key: String, r: RandomNumb
 		var end := s * (fw / 2.0 - 0.6) * (1.0 if r.randf() < 0.5 else -1.0)
 		var y0 := 3.6
 		var tall := minf(3.2, h - y0 - 0.4)
-		_fbox("stall_vsign%d" % (r.randi() % w.NEON.size()), fc + end + front * 0.55, y0, 0.14, tall, 0.9, front, MID)
+		var vi: int = r.randi() % w.NEON.size()
+		_fbox(_accent_key("stall_vsign", vi, _accent(fc + end)) if sump else "stall_vsign%d" % vi, fc + end + front * 0.55, y0, 0.14, tall, 0.9, front, MID)
 	# AC units and pipes on the face, a balcony now and then.
 	var storeys := int(h / 2.8)
 	for k in r.randi_range(1, 3):
@@ -671,7 +701,7 @@ func _market(cell: Vector2i) -> void:
 		if _ok(Rect2(spot - Vector2(0.4, 0.4), Vector2(0.8, 0.8)), 1.0, true):
 			_brazier(spot)
 	_light(d.Wq(Vector2(R.get_center().x - 8.0, vc), 4.0), Color(1.0, 0.68, 0.4), 0.8)
-	_light(d.Wq(Vector2(R.get_center().x + 8.0, vc), 4.0), Color(1.0, 0.45, 0.6), 0.7)
+	_light(d.Wq(Vector2(R.get_center().x + 8.0, vc), 4.0), Color(1.0, 0.3, 0.22), 0.7)
 	_note("night market")
 
 
@@ -711,7 +741,7 @@ func _well(cell: Vector2i) -> void:
 		var u1 := u0 + (2.2 if k % 2 == 0 else -2.2)
 		_lanterns(Vector2(u0, R.position.y + 6.6), Vector2(u1, R.end.y - 6.6), 5.6)
 	_light(d.Wq(R.get_center() - Vector2(8.0, 0.0), 5.0), Color(1.0, 0.7, 0.42), 0.9)
-	_light(d.Wq(R.get_center() + Vector2(8.0, 0.0), 5.0), Color(0.9, 0.5, 1.0), 0.7)
+	_light(d.Wq(R.get_center() + Vector2(8.0, 0.0), 5.0), Color(1.0, 0.36, 0.24), 0.7)
 	for cx in [R.position.x + 1.3, R.end.x - 1.3]:
 		var spot := Vector2(cx, R.position.y + 7.4 if rng.randf() < 0.5 else R.end.y - 7.4)
 		if _ok(Rect2(spot - Vector2(0.4, 0.4), Vector2(0.8, 0.8)), 1.0, true):

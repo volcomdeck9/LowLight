@@ -800,7 +800,8 @@ func _coast() -> void:
 					Props.post(self, "kn_dark", bp, 0.32, 0.7, 8, NEAR)
 					Props.post(self, "kn_dark", bp + Vector3(0.0, 0.7, 0.0), 0.42, 0.12, 8, NEAR)
 			elif k % 3 == 0:
-				Props.box(self, "neon1", (A + B) / 2.0 + Vector3(0.0, top + 0.04, 0.0) - o3 * WALL_T / 2.0, Vector3(0.25, 0.08, 0.25), 0.0, MID, false, 0.0)
+				# A fitting every 9 m; one in three a small sodium lamp, the rest dark (30 Nov).
+				Props.box(self, "lamp" if k % 9 == 0 else "metal", (A + B) / 2.0 + Vector3(0.0, top + 0.04, 0.0) - o3 * WALL_T / 2.0, Vector3(0.25, 0.08, 0.25), 0.0, MID, false, 0.0)
 		if gap:
 			continue
 		var axes2 := Basis(dir3(t), Vector3.UP, dir3(t).cross(Vector3.UP))

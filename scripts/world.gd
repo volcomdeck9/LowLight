@@ -2,6 +2,7 @@ extends Node3D
 ## Builds Tallow Ward: a 4x4-block neon district, generated from a fixed seed.
 
 const SHADER := preload("res://shaders/ps1.gdshader")
+const SHADER_CUT := preload("res://shaders/ps1_cut.gdshader")   # the same with cut-outs (mat(..., alpha_cut))
 const Tex := preload("res://scripts/textures.gd")
 const Car := preload("res://scripts/car.gd")
 const Vehicles := preload("res://scripts/vehicles.gd")
@@ -19,6 +20,7 @@ const CigMachines := preload("res://scripts/cig_machines.gd")
 const Combat := preload("res://scripts/combat.gd")
 const Foot := preload("res://scripts/foot.gd")
 const Strays := preload("res://scripts/strays.gd")
+const Lighting := preload("res://scripts/lighting.gd")
 
 const MAX_LIGHTS := 96       # must match MAX_LIGHTS in ps1.gdshader
 const SIGN_LIGHTS := 64      # props and neon signs use the first 64; street lamps the rest
@@ -38,10 +40,19 @@ const NEON := [
 	Color(0.55, 0.3, 1.0), Color(0.2, 1.0, 0.45),
 ]
 
+# The ward's palette (30 Nov): walls pulled toward a worn warm grey (a tint on the mid facades), and its signs
+# mapped onto the ward's accent, magenta and teal with warm white, by the same pick (NEON's order).
+const WARD_WALL := Color(0.96, 0.92, 0.86)
+const WARD_NEON := [
+	Color(0.95, 0.2, 0.55), Color(0.15, 0.75, 0.7), Color(1.0, 0.85, 0.65),
+	Color(0.85, 0.2, 0.5), Color(0.2, 0.65, 0.6),
+]
+
 var rng := RandomNumberGenerator.new()
 var materials: Array[ShaderMaterial] = []
 var light_pos: Array[Vector3] = []
 var light_col: Array[Vector3] = []
+var lighting: Node                 # lighting.gd
 
 var wall_tex: Array[ImageTexture] = []
 var sign_tex: Array[ImageTexture] = []
@@ -138,6 +149,11 @@ func _ready() -> void:
 		_spawn_npcs()
 	cig_machines.place.call_deferred(self)   # once the city's collision is in the physics space
 	_push_lights()
+	# The grit pass's lighting: per-pixel lights, derived normal maps, grain, grime (reads the built world).
+	lighting = Lighting.new()
+	lighting.name = "Lighting"
+	add_child(lighting)
+	lighting.setup(self)
 	if OS.get_environment("LOWLIGHT_VFX") != "off":   # last: it reads the finished world
 		vfx = Vfx.new()
 		add_child(vfx)
@@ -165,13 +181,16 @@ func intersection(k: int, l: int) -> Vector3:
 
 # --- materials and meshes -------------------------------------------------
 
-func mat(tex: Texture2D, uv := Vector2.ONE, tint := Color.WHITE, emission := 0.0) -> ShaderMaterial:
+## `alpha_cut` > 0 makes a cut-out (texels with alpha under it are not drawn; alpha then no longer means self-lit).
+func mat(tex: Texture2D, uv := Vector2.ONE, tint := Color.WHITE, emission := 0.0, alpha_cut := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = SHADER
+	m.shader = SHADER_CUT if alpha_cut > 0.0 else SHADER
 	m.set_shader_parameter("albedo_tex", tex)
 	m.set_shader_parameter("uv_scale", uv)
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("emission", emission)
+	if alpha_cut > 0.0:
+		m.set_shader_parameter("alpha_cut", alpha_cut)
 	m.set_shader_parameter("fog_color", FOG)
 	materials.append(m)
 	return m
@@ -231,10 +250,10 @@ func _push_lights() -> void:
 
 func _make_textures() -> void:
 	wall_tex = [
-		Tex.wall(rng, Color(0.30, 0.28, 0.36), Color(1.0, 0.85, 0.5)),
-		Tex.wall(rng, Color(0.24, 0.30, 0.34), Color(0.5, 0.95, 1.0)),
-		Tex.wall(rng, Color(0.36, 0.26, 0.28), Color(1.0, 0.5, 0.7), 0.25),
-		Tex.wall(rng, Color(0.22, 0.22, 0.26), Color(0.9, 0.9, 1.0), 0.15),
+		Tex.wall(rng, Color(0.30, 0.29, 0.28), Color(1.0, 0.85, 0.5)),
+		Tex.wall(rng, Color(0.26, 0.27, 0.27), Color(0.85, 0.9, 0.92)),
+		Tex.wall(rng, Color(0.33, 0.28, 0.25), Color(1.0, 0.78, 0.55), 0.25),
+		Tex.wall(rng, Color(0.22, 0.22, 0.23), Color(0.9, 0.9, 0.92), 0.15),
 	]
 	# The ward's towers wear the residential faces from facades.gd. They are drawn
 	# with their own RNG so the district's layout stays the same.
@@ -298,13 +317,13 @@ func _build_tower(cx: float, cz: float, a: float, b: float, lot: float) -> void:
 	var z := cz + b * (lot - d / 2.0)
 	var tiles_x := maxf(1.0, roundf(maxf(w, d) / 5.0))
 	var tiles_y := maxf(1.0, roundf(h / 5.0))
-	var m := mat(wall_tex[rng.randi() % wall_tex.size()], face_uv(tiles_x, tiles_y))
+	var m := mat(wall_tex[rng.randi() % wall_tex.size()], face_uv(tiles_x, tiles_y), WARD_WALL)
 	box(Vector3(x, h / 2.0, z), Vector3(w, h, d), m, true)
 	var info := {"x": x, "z": z, "w": w, "d": d, "h": h, "a": a, "b": b, "sign_face": ""}
 	towers.append(info)
 
 	if rng.randf() < 0.8:
-		var col: Color = NEON[rng.randi() % NEON.size()]
+		var col: Color = WARD_NEON[rng.randi() % NEON.size()]
 		var sw := rng.randf_range(3.0, 5.5)
 		var sh := rng.randf_range(1.0, 1.9)
 		var sy := rng.randf_range(3.2, 7.0)

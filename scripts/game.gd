@@ -59,11 +59,15 @@ var flight_assist := true    # JET mode rolls back to wings-level when the stick
 # others wait for sound effects. No screen sets them yet.
 const AUDIO_DEFAULTS := {"master": 0.8, "music": 0.5, "sfx": 1.0, "ambience": 1.0, "ui": 1.0}
 var audio := AUDIO_DEFAULTS.duplicate()
+## LIGHTING HIGH (per-pixel lights, normal maps, detail grain: lighting.gd) or LOW (the per-vertex picture, the
+## Steam Deck's fallback). Saved; saves from before the setting load as HIGH.
+var lighting_high := true
 var music_on := true   # the music on/off switch (M, holding Back, or SETTINGS); the volume is kept
 ## Test cheats, switched on the phone's CHEATS app and saved: `ammo` (the player's aircraft
 ## never run out or jam), `boost` (the JET boost tank stays full), `armour` (the player's
 ## aircraft take no damage), `needs` (hunger and energy stand still).
-const CHEAT_DEFAULTS := {"ammo": false, "boost": false, "armour": false, "needs": false}
+## `perf` shows the performance readout (main.gd: frame rate, 1% low, frame time, draw calls, triangles, place).
+const CHEAT_DEFAULTS := {"ammo": false, "boost": false, "armour": false, "needs": false, "perf": false}
 var cheats := CHEAT_DEFAULTS.duplicate()
 # Guns carried on foot (foot.gd): the ids owned (keys of foot.gd's GUNS) and the one in hand
 # ("" for none). They only ever hit machines (strays.gd), never the city, traffic or people.
@@ -543,7 +547,7 @@ func save_game() -> void:
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
 		"best_drift": best_drift, "best_hover_drift": best_hover_drift, "poker_wins": poker_wins, "drops": drops,
-		"housing": housing, "audio": audio, "music_on": music_on, "cheats": cheats, "cigs": cigs,
+		"housing": housing, "audio": audio, "music_on": music_on, "lighting_high": lighting_high, "cheats": cheats, "cigs": cigs,
 		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pest_down": pest_down, "hulls": hulls, "pests_won": pests_won, "strays_down": strays_down,
 		"tips": tips, "tips_on": tips_on,
 	}
@@ -586,6 +590,7 @@ func load_game() -> void:
 		for k in AUDIO_DEFAULTS:
 			audio[k] = clampf(float(levels.get(k, AUDIO_DEFAULTS[k])), 0.0, 1.0)
 	music_on = bool(data.get("music_on", true))
+	lighting_high = bool(data.get("lighting_high", true))
 	var switches = data.get("cheats", {})
 	if typeof(switches) == TYPE_DICTIONARY:
 		for k in CHEAT_DEFAULTS:

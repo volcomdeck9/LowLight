@@ -12,6 +12,8 @@ const Music := preload("res://scripts/music.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Tips := preload("res://scripts/tips.gd")
 const Title := preload("res://scripts/title.gd")
+const PERF_EVERY := 0.25    # s between performance readout updates
+const PERF_WINDOW := 5.0     # s of frame times the 1% low is taken over
 const BACK_HOLD := 0.6       # s holding a pad's Back that turns the music off or on (a shorter press is the phone)
 const POST := preload("res://shaders/post.gdshader")
 const SKY := preload("res://shaders/sky.gdshader")
@@ -64,6 +66,10 @@ var cross: Label   # the crosshair
 var music: Node    # music.gd: the user's tracks by mood
 var sfx: Node      # sfx.gd: sound effects (menus, feet, guns, engines)
 var title: Control  # title.gd: the start screen
+var view3d: SubViewport   # the 3D view, for the performance readout's counts
+var perf: Label          # the performance readout (CHEATS: PERF READOUT), top right
+var perf_clock := 0.0
+var perf_times := PackedFloat32Array()   # recent frame times, s (the last PERF_WINDOW seconds)
 var back_down := -1.0   # s a pad's Back has been held (-1 up; -2 held and already used)
 
 
@@ -90,6 +96,8 @@ func _ready() -> void:
 	container.material = post
 	if deck():
 		post.set_shader_parameter("grid", Vector2(320.0, 200.0))
+	if OS.get_environment("LOWLIGHT_GRADE") == "off":   # before/after pictures of the colour grade
+		post.set_shader_parameter("grade", 0.0)
 	post_material = post
 	add_child(container)
 
@@ -98,6 +106,7 @@ func _ready() -> void:
 	view.size = view_size
 	view.msaa_3d = Viewport.MSAA_4X    # smooth edges (the hard pixels went on 29 Nov)
 	container.add_child(view)
+	view3d = view
 
 	var sky_material := ShaderMaterial.new()
 	sky_material.shader = SKY
@@ -208,11 +217,76 @@ func _build_hud() -> void:
 	cross.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cross.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
+	perf = _label(16, Color(0.75, 1.0, 0.8))
+	perf.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	perf.offset_left = -330
+	perf.offset_right = -18
+	perf.offset_top = 14
+	perf.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	perf.visible = false
+
 	help = _label(18, Color(0.7, 0.7, 0.8))
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	help.offset_left = 24
 	help.offset_top = -48
 	help.offset_bottom = -18
+
+
+## The performance readout (CHEATS: PERF READOUT): frame rate and its 1% low over the last few seconds, frame time,
+## draw calls and triangles in the 3D view, the lighting setting and the place. Updated PERF_EVERY, so it costs
+## next to nothing; the frame times are kept only while it is on.
+func _perf_tick(delta: float) -> void:
+	var on := bool(Game.cheats.get("perf", false)) and not title.visible
+	perf.visible = on
+	if not on:
+		perf_times.clear()
+		return
+	perf_times.append(delta)
+	var keep := int(PERF_WINDOW / maxf(delta, 0.002))
+	if perf_times.size() > keep + 60:
+		perf_times = perf_times.slice(perf_times.size() - keep)
+	perf_clock -= delta
+	if perf_clock > 0.0:
+		return
+	perf_clock = PERF_EVERY
+	var sorted := perf_times.duplicate()
+	sorted.sort()
+	var worst: float = sorted[int(sorted.size() * 0.99)] if sorted.size() > 0 else delta
+	var draws := view3d.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	var tris := view3d.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
+	perf.text = "\n".join([
+		"%d FPS   1%% LOW %d" % [Engine.get_frames_per_second(), roundi(1.0 / maxf(worst, 0.0001))],
+		"FRAME %.1f MS   CPU %.1f MS" % [delta * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0],
+		"DRAWS %d   TRIS %s" % [draws, _thousands(tris)],
+		"LIGHTING %s   %s" % ["HIGH" if Game.lighting_high else "LOW", _place_name(player.global_position)],
+	])
+
+
+static func _thousands(n: int) -> String:
+	return "%.2fM" % (n / 1e6) if n >= 1000000 else "%dK" % (n / 1000) if n >= 1000 else str(n)
+
+
+## The district the player is in, for the readout.
+func _place_name(p: Vector3) -> String:
+	if world.indoors(p):
+		return "INDOORS"
+	if world.outlands != null:
+		for d in world.outlands.districts:
+			if d.covers(p):
+				var file: String = (d.get_script() as Script).resource_path.get_file().get_basename()
+				if file == "kiln":
+					return "KILN GROUND"
+				if file == "kiln_decks":
+					return "KILN MIDLINE" if p.y < 29.0 else "KILN SKYLINE"
+				return file.replace("_", " ").to_upper()
+	if world.heights != null and world.heights.covers(p):
+		return "HEIGHTS"
+	var cell := Vector2i(floori((p.x + 56.0) / 28.0), floori((p.z + 56.0) / 28.0))
+	var zone: String = world.island.zone.get(cell, "")
+	var names := {"ward": "TALLOW WARD", "core": "DOWNTOWN", "mid": "MIDTOWN", "dock": "DOCKS"}
+	if zone != "":
+		return names.get(zone, zone.to_upper()) + (" DECK" if zone == "core" and p.y > 11.0 and p.y < 14.0 else "")
+	return "SEA"
 
 
 ## Short git commit id of the copy that is running, so it is easy to tell
@@ -352,7 +426,7 @@ func _weapon_hands(event: InputEvent) -> bool:
 
 func _process(delta: float) -> void:
 	# The title screen hides the HUD under it.
-	for label in [stats, prompt, toast, help, cross]:
+	for label in [stats, prompt, toast, help, cross]:   # (perf follows its own switch in _perf_tick)
 		label.visible = not title.visible
 	if back_down >= 0.0:
 		back_down += delta
@@ -361,6 +435,7 @@ func _process(delta: float) -> void:
 			Game.toggle_music()
 	if player.vehicle == null:
 		player.hold_pose("phone" if phone.is_open else "typing" if computer.visible else "")
+	_perf_tick(delta)
 	# It rains everywhere outdoors; the penthouse room and the street under the Crown's deck are dry.
 	var p := player.global_position
 	var dry: bool = world.indoors(p) or (world.vfx != null and world.vfx.sheltered(p))

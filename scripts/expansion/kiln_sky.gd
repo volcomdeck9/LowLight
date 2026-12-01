@@ -90,7 +90,7 @@ static func _median(d, r: Rect2, along_v: bool, line: float) -> void:
 		if absf(s - 0.5) < 0.1:
 			continue
 		var p := Vector2(line, lerpf(bed.position.y, bed.end.y, s)) if along_v else Vector2(lerpf(bed.position.x, bed.end.x, s), line)
-		tree(d, Vector3(p.x, y + 0.3, p.y), 0.6)   # small: the crown stays over the median
+		tree(d, Vector3(p.x, y + 0.3, p.y), 0.6, 4.4)   # small, pruned high: the crown clears the lanes' headroom
 	var mc := r.get_center()
 	var foot := Vector3(line, y + 0.3, mc.y) if along_v else Vector3(mc.x, y + 0.3, line)
 	var f: Vector3 = d.wp(foot)
@@ -132,12 +132,69 @@ static func _walk(d, t: Vector2i, r: Rect2, along_v: bool, line: float) -> void:
 	fountain(d, Vector3(c.x, y, c.y), 2.6)
 
 
-## A tree: a trunk and two stacked faceted crowns, `s` the scale.
-static func tree(d, foot: Vector3, s: float) -> void:
+## A tree (30 Nov 2026, in place of two stacked cones): a tapering trunk that forks into two limbs, under a crown of
+## four irregular clumps of leaves (low-poly lumps wearing textures_hd.gd's 512 px `foliage`). Its shape comes from a
+## hash of where it stands: no random numbers are drawn. About 200 triangles. `s` is the scale.
+## The crown is opaque: crossed cards need an alpha cut-out in ps1.gdshader, which it does not have yet (alpha there
+## means "self-lit").
+## `lift` raises the crown on a longer, pruned trunk (the median trees: their leaves overhang the lanes, so the crown
+## stays above the carriageway headroom).
+static func tree(d, foot: Vector3, s: float, lift := 0.0) -> void:
 	var f: Vector3 = d.wp(foot)
-	Props.cyl(d, "kd_bark", f, 0.18 * s, 2.4 * s, 6, d.MIDT, 0.0, 3.0)
-	Props.cyl(d, "kd_leaf", f + Vector3(0, 2.0 * s, 0), 1.7 * s, 1.1 * s, 8, d.MIDT, 0.0, 2.0, "kd_leaf", 1.3 * s, 1.2 * s)
-	Props.cyl(d, "kd_leaf", f + Vector3(0, 3.6 * s, 0), 1.15 * s, 0.6 * s, 7, d.NEAR, 0.0, 2.0, "kd_leaf", 1.1 * s, 0.7 * s)
+	var h := absi(hash(Vector3i(roundi(f.x * 10.0), roundi(f.y * 10.0), roundi(f.z * 10.0))))
+	var turn := float(h % 360) * PI / 180.0
+	Props.cyl(d, "kd_bark", f, 0.17 * s, 2.5 * s + lift, 6, d.MIDT, 0.0, 3.0, "", 0.0, 0.1 * s)
+	for k in 2:
+		var a := turn + PI * float(k) + 0.5
+		var from := f + Vector3(0.0, 2.1 * s + lift, 0.0)
+		Props.beam(d, "kd_bark", from, from + Vector3(cos(a) * 0.75 * s, 0.85 * s, sin(a) * 0.75 * s), 0.08 * s, d.NEAR)
+	var clumps := [[Vector3(0.0, 3.45, 0.0), 1.3], [Vector3(0.85, 3.0, 0.15), 0.95], [Vector3(-0.75, 3.1, 0.4), 0.95],
+		[Vector3(0.0, 3.05, -0.85), 0.9]]
+	for i in clumps.size():
+		var o: Vector3 = clumps[i][0]
+		var jx := float((h >> (i * 3)) % 7) / 7.0 - 0.5
+		var jz := float((h >> (i * 3 + 9)) % 7) / 7.0 - 0.5
+		o = Vector3(o.x + jx * 0.4, o.y + jz * 0.25, o.z + jz * 0.4).rotated(Vector3.UP, turn)
+		_clump(d, f + o * s + Vector3(0.0, lift, 0.0), float(clumps[i][1]) * s * (0.9 + 0.2 * float((h >> (i + 4)) % 5) / 4.0), h + i * 7919)
+
+
+## One clump of leaves: a lumpy, slightly flattened ball of 7 sides and 3 rings (42 triangles), each vertex pushed in or
+## out by a hash, flat-shaded so the facets catch the light like leaf masses.
+static func _clump(d, c: Vector3, r: float, seed_v: int) -> void:
+	const SIDES := 7
+	const RINGS := 3
+	var st: SurfaceTool = d.batch("kd_leaf", c, d.MIDT)
+	var pts: Array = []   # [ring][side]; ring 0 is the bottom pole, RINGS + 1 the top
+	for j in RINGS + 2:
+		var lat := -PI / 2.0 + PI * float(j) / float(RINGS + 1)
+		var row: Array = []
+		for k in SIDES:
+			var lon := TAU * (float(k) + 0.5 * float(j % 2)) / float(SIDES)
+			var bump := 0.78 + 0.44 * float(absi(hash(Vector3i(seed_v, j, k))) % 100) / 100.0
+			var squash := 0.62 if lat < 0.0 else 0.85
+			var p := Vector3(cos(lat) * cos(lon), sin(lat) * squash, cos(lat) * sin(lon)) * r * bump
+			row.append(c + p)
+			if j == 0 or j == RINGS + 1:
+				break
+		pts.append(row)
+	for j in RINGS + 1:
+		var lo: Array = pts[j]
+		var hi: Array = pts[j + 1]
+		var v0 := float(j) / float(RINGS + 1)
+		var v1 := float(j + 1) / float(RINGS + 1)
+		for k in SIDES:
+			var u0 := 2.0 * float(k) / float(SIDES)
+			var u1 := 2.0 * float(k + 1) / float(SIDES)
+			var a: Vector3 = lo[k % lo.size()]
+			var b: Vector3 = lo[(k + 1) % lo.size()]
+			var e: Vector3 = hi[k % hi.size()]
+			var g: Vector3 = hi[(k + 1) % hi.size()]
+			if lo.size() > 1:
+				d.tri(st, a, b, g, Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), (a + b + g) / 3.0 - c)
+				d._count(d.MIDT, 1)
+			if hi.size() > 1:
+				d.tri(st, a, g, e, Vector2(u0, v0), Vector2(u1, v1), Vector2(u0, v1), (a + g + e) / 3.0 - c)
+				d._count(d.MIDT, 1)
 
 
 ## A round fountain: basin of radius `r`, water, pedestal, a lit jet and a top bowl.
