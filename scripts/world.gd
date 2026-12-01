@@ -534,6 +534,16 @@ func _place_figure(mesh: Mesh, pos: Vector3, yaw: float, height: float) -> MeshI
 ## The street people (people.gd: the character pack's bodies, heads, faces and outfits), placed by crowd.gd:
 ## a few walking the pavements, the rest sitting, eating, hanging about by doors. Their own RNG (PEOPLE_SEED),
 ## so nothing else in the city moves.
+## The street people (ward, old city, Kiln Sump; not the cast) standing within `radius` of `p`: the crowd that sees
+## what you do (GAMEPLAY.md "How word spreads": street crowds move a side's reputation and heat, never remember faces).
+func people_near(p: Vector3, radius: float) -> Array:
+	var out: Array = []
+	for n in get_tree().get_nodes_in_group("street_people"):
+		if is_instance_valid(n) and (n as Node3D).global_position.distance_to(p) <= radius:
+			out.append(n)
+	return out
+
+
 func _spawn_npcs() -> void:
 	crowd = load("res://scripts/crowd.gd").new()
 	add_child(crowd)

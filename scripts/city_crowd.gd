@@ -25,6 +25,7 @@ const STAY := Vector2i(0, 2)   # people who stay put on a block (range; a pair c
 const WALK_CHANCE := 0.5    # chance a block has a walker
 const SPACING := 2.5        # metres between two groups that stay put
 const CLEAR_USE := 1.6      # from anything the player can use
+const CLEAR_CAST := 2.5     # from where a named person (cast.gd) stands on their round
 const PAVE_Y := 0.06
 const PARK_WALL := 8.85     # a pocket park's low wall stands 8.7 from the block centre (plus its half width)
 const SEED := 52817
@@ -47,6 +48,7 @@ var _marks := {}                  # cell -> {"seats": [], "stands": []}
 var _obstacles := {}              # bucket -> [Vector3 (y = radius)], solid things on the pavements
 var _people_obs := {}             # bucket -> [Vector3], people who stay put
 var _uses: Array[Vector3] = []
+var _cast_spots: Array[Vector3] = []   # every cast place's spot the story sites give (world.story)
 var _queue: Array = []            # [cell, spec]
 var _clock := 0.0
 var _awake := false
@@ -87,6 +89,12 @@ func _wake() -> void:
 	for b in w.find_children("*", "StaticBody3D", true, false):
 		if b.has_meta("action"):
 			_uses.append(b.global_position)
+	if w.get("story") != null and w.story.has_method("spot"):
+		var Cast = load("res://scripts/cast.gd")
+		for place in Cast.PLACES:
+			var sp = w.story.spot(place)
+			if sp is Vector4:
+				_cast_spots.append(Vector3(sp.x, sp.y, sp.z))
 	_awake = true
 
 
@@ -132,7 +140,7 @@ func _activate(cell: Vector2i) -> void:
 	var lists := _spot_lists(cell, r)
 	var first: Array = lists[0]
 	var rest: Array = lists[1]
-	var want := r.randi_range(stay.x, stay.y)
+	var want := _want(cell, r)
 	var taken: Array[Vector3] = []
 	for spot: Dictionary in first + rest:
 		if taken.size() >= want:
@@ -166,6 +174,11 @@ func _spot_lists(cell: Vector2i, r: RandomNumberGenerator) -> Array:
 
 
 # --- the hooks a district's crowd overrides (kiln_crowd.gd) -------------------------------------------------------
+
+## How many groups stay put on this block now.
+func _want(_cell: Vector2i, r: RandomNumberGenerator) -> int:
+	return r.randi_range(stay.x, stay.y)
+
 
 ## False where no one should be out round the camera (kiln_crowd.gd: up on the decks, over the Sump).
 func _wanted_here(_p: Vector3) -> bool:
@@ -208,6 +221,8 @@ func _make(cell: Vector2i, one: Dictionary) -> void:
 			npc.light_up(w.crowd._cig_materials())
 		_add(_people_obs, pos, 0.4)
 		npc.set_meta("blocks", pos)
+	npc.set_meta("person_seed", one["seed"])   # the same person every visit: a generic recruit later (GAMEPLAY.md)
+	npc.add_to_group("street_people")
 	live[cell].append(npc)
 	if _list:
 		print("CITY CROWD %s %s %s" % [cell, one.get("clip", "walk"), npc.position])
@@ -237,6 +252,9 @@ func _room_for(spot: Dictionary, taken: Array[Vector3]) -> bool:
 		var p: Vector3 = one["pos"]
 		for u in _uses:
 			if _flat(u, p) < CLEAR_USE:
+				return false
+		for cs in _cast_spots:
+			if _flat(cs, p) < CLEAR_CAST:
 				return false
 		var y := (float(one["seat"]) + 0.45) if one.has("seat") else p.y + 1.05
 		q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, y, p.z))
@@ -353,7 +371,7 @@ func next_node(at: int, from: int, r: RandomNumberGenerator) -> int:
 		return over[r.randi() % over.size()]
 	if ring.is_empty():
 		return from
-	if from < 0:
+	if from < 0 or not _corner.has(at):
 		return ring[r.randi() % ring.size()]
 	# Once going round, keep going the same way: the ring corner that is not where it came from (after a crossing,
 	# either way).

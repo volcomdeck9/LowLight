@@ -51,8 +51,9 @@ var built := {}
 var vents: Array = []         # world points that steam
 var top_seen := 0.0           # the highest thing built under the deck's footprint (a check)
 ## Where people can be, for kiln_crowd.gd (records only: nothing here reads them). fronts: [pavement point in front
-## of a ground-floor bay, the way the face looks (world), "shutter" | "shop" | "dark" | "glow", sump]; braziers: feet.
-var people := {"fronts": [], "braziers": []}
+## of a ground-floor bay, the way the face looks (world), "shutter" | "shop" | "dark" | "glow", sump]; braziers: feet;
+## stalls: [ground point in front of a stall-kit piece in a row, the way it faces (world), kind].
+var people := {"fronts": [], "braziers": [], "stalls": []}
 
 
 func build(district) -> void:
@@ -636,6 +637,7 @@ func _row(a: Vector2, along: Vector2, length: float, front: Vector2, depth: floa
 					"bodega": s._bodega(wd, dp, false)
 					"vending": s._vending(wd, dp)
 			_kit(q, front, piece)
+			people["stalls"].append([d.Wq(q + front * 0.75, d.Y_YARD), d.dir3(front), kind])
 			placed += 1
 			_note("market " + kind)
 		x += wd + rng.randf_range(0.3, 1.2)

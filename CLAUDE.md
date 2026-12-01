@@ -809,8 +809,16 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   blocks less the helix blocks and wells; the market block too): same streaming, rings and crossings on Kiln's turned
   grid (ring WALK_LINE outside block_rect, on the 2 m pavements), stay 1-3 per block. Spots from kiln_ground.gd's
   `people` record: two or three round each corner-yard brazier, people hanging about, smoking or on the phone in front
-  of shutters and dark doorways (sometimes a pair), looking in at lit shops and menus. Nobody is out while the camera
-  is above KILN_UP (10 m: on the decks).
+  of shutters and dark doorways (sometimes a pair), looking in at lit shops and menus, and at the night market (block
+  MARKET) customers at the stalls and eating at noodle bars and carts (`people["stalls"]`); the market fills up in its
+  hours (BUSY 18:00-04:00 on the game clock: 4-7 groups, else 1-2) and its lane joins the walkers' ring at both gates.
+  Nobody is out while the camera is above KILN_UP (10 m: on the decks).
+  Story sites (story/sites.gd): a site script may hold `var crowd := [{pos, face, clip, seat?}]` (world points, a POSES
+  clip; `seat` = seat top for sit_idle): kiln_crowd.gd puts generic people there first when its block wakes. Every
+  crowd keeps CLEAR_CAST (2.5 m) from each cast.gd PLACES spot that `world.story.spot(place)` gives, so the street
+  people never stand where a named person stands.
+- Every street person is in the group "street_people" with meta `person_seed` (the same person each visit: GAMEPLAY.md's
+  generic recruits can be made from it). `world.people_near(p, radius)` lists them: the crowd that witnesses deeds.
 - `scripts/people.gd` - the street people (30 Nov 2026): Ink Ribbon's "PSX Rigged Character Bases" (bought by the
   user; ~950 triangles a body), rigged in Mixamo by the user, baked by tools/bake_people.gd into `models/people/`
   (catalogue.tres lists bodies, heads, faces, outfits). `person(rng, sex)` picks a body (m_pants, m_shorts, f_pants,

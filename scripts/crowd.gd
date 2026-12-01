@@ -78,6 +78,7 @@ func setup(world) -> void:
 		w.add_child(npc)
 		npc.setup_person(w, rng, p, choices[rng.randi() % choices.size()], _height(p["sex"]))
 		npc.follow(self, rng.randi() % nodes.size(), rng)
+		npc.add_to_group("street_people")
 		walkers.append(npc)
 	_tidy.call_deferred()
 	if OS.get_environment("LOWLIGHT_CROWD_LIST") != "":
@@ -223,6 +224,7 @@ func _place(one: Dictionary) -> void:
 	if one["clip"] == "smoke":
 		npc.light_up(_cig_materials())
 	still.append([npc, one])
+	npc.add_to_group("street_people")
 	_block(pos, 0.4)
 
 
