@@ -278,7 +278,13 @@ func _face(t: Dictionary, on_x: bool, plane: float, centre: float, width: float,
 		var sw := minf(width - 1.2, rng.randf_range(3.0, 5.0))
 		var along := rng.randf_range(-1.0, 1.0) * (width - sw - 0.6) / 2.0
 		_box(m["shops"][rng.randi() % m["shops"].size()], at.call(along, 1.25, 0.05), sized.call(sw, 2.5, 0.1), 0.0)
-		_box(m["awnings"][rng.randi() % m["awnings"].size()], at.call(along, 2.72, 0.5), sized.call(sw + 0.3, 0.08, 1.0), 1.0)
+		var awn: ShaderMaterial = m["awnings"][rng.randi() % m["awnings"].size()]
+		for k in 4:   # a canopy falling away from the wall in four strips, a valance, and steel arms at the ends
+			_box(awn, at.call(along, 2.84 - 0.065 * float(k), 0.16 + 0.25 * float(k)), sized.call(sw + 0.3, 0.05, 0.27), 1.0)
+		_box(awn, at.call(along, 2.5, 1.04), sized.call(sw + 0.3, 0.26, 0.03), 1.0)
+		for e in [-1.0, 1.0]:
+			_box(m["unit"], at.call(along + e * (sw / 2.0 + 0.12), 2.7, 0.55), sized.call(0.04, 0.04, 1.0), 0.0)
+			_box(awn, at.call(along + e * (sw / 2.0 + 0.15), 2.7, 0.55), sized.call(0.02, 0.22, 1.0), 1.0)
 		t["gf_" + ("x" if on_x else "z")] = [along, sw]
 	else:
 		var along := rng.randf_range(-1.0, 1.0) * (width / 2.0 - 1.0)
