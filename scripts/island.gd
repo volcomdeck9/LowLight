@@ -23,6 +23,7 @@ const FacadeKit := preload("res://scripts/facade_kit.gd")
 const StreetKit := preload("res://scripts/street_kit.gd")
 const DecoKit := preload("res://scripts/deco_kit.gd")
 const RoofKit := preload("res://scripts/roof_kit.gd")
+const RoofPass := preload("res://scripts/roof_pass.gd")
 const DeckFronts := preload("res://scripts/deck_fronts.gd")
 const Props := preload("res://scripts/expansion/flats_props.gd")
 
@@ -114,6 +115,7 @@ func build(world) -> void:
 	StreetKit.new().build(self)   # utility poles and wires, vending machines in the gaps, traffic mirrors
 	DecoKit.new().build(self)     # art-deco crowns on downtown's towers
 	RoofKit.new().build(self)     # stair huts, guard rails, water tanks and condensers on the ordinary blocks' roofs
+	RoofPass.new().build(self)    # downtown's setback roofs: parapets, cradle track, plant, fans
 	_commit()
 	_air_traffic()
 
@@ -261,7 +263,8 @@ func _materials() -> void:
 	# The palette (30 Nov 2026): muted colours, every plain material worn at 512 (textures_hd.gd GRIT). The
 	# painters still draw from `rng` in the same order; only colours changed.
 	var G := func(tex: Texture2D, profile: String) -> Texture2D: return Tex.Hd.gritted(tex, profile)
-	_def("roof", G.call(Tex.roof(rng), "ground"))
+	var roof_old: Texture2D = Tex.roof(rng)   # painted for its draws; the roof pass (1 Dec) uses the 512 membrane
+	_def("roof", Tex.Hd.cached("roof") if Tex.Hd.size() > 0 else G.call(roof_old, "ground"))
 	_def("concrete", G.call(Tex.noise(rng, Color(0.36, 0.355, 0.345), 0.05), "wall"))
 	_def("metal", G.call(Tex.noise(rng, Color(0.10, 0.10, 0.11)), "metal"))
 	_def("rust", G.call(Tex.noise(rng, Color(0.32, 0.18, 0.11), 0.06), "metal"))
@@ -294,6 +297,13 @@ func _materials() -> void:
 	_def("tube_white", Tex.noise(trng, Color(0.46, 0.48, 0.5), 0.0), 1.0)
 	for i in w.NEON.size():
 		_def("neon_dim%d" % i, Tex.noise(trng, (w.NEON[i] as Color).darkened(0.65), 0.0), 1.0)
+	# The roof pass (1 Dec 2026): skylight glazing and the parapets' coping. Own RNG: nothing from `rng`.
+	var rrng := RandomNumberGenerator.new()
+	rrng.seed = 1122026
+	for warm in [true, false]:
+		var fallback := Tex.noise(rrng, Color(0.6, 0.46, 0.3) if warm else Color(0.42, 0.5, 0.54), 0.0)
+		_def("rf_sky_warm" if warm else "rf_sky_cool", Tex.Hd.cached("skylight", [warm]) if Tex.Hd.size() > 0 else fallback)
+	_def("rf_coping", G.call(Tex.noise(rrng, Color(0.46, 0.45, 0.42), 0.04), "wall"))
 
 
 func _chunk(p: Vector3) -> Dictionary:
@@ -685,38 +695,63 @@ func _mid_block(cell: Vector2i) -> void:
 
 ## Rooftop clutter: a parapet, plant, the odd tank, skylight or billboard. It is
 ## what gives the city a texture when seen from above.
+## The roof pass (1 Dec 2026): the parapet has a coping that overhangs it; the neon line that ran round one roof in
+## seven is gone (its numbers are still drawn); the lit skylight is a framed, glazed light on a curb, not a slab of
+## lamp; and a piece that would stand in one already on this roof is left out (its numbers drawn all the same).
 func _roof(top: Vector3, wd: float, dp: float) -> void:
 	for s in [-1.0, 1.0]:
 		_box("concrete", top + Vector3(s * (wd / 2.0 - 0.12), 0.25, 0), Vector3(0.24, 0.5, dp), 2.0)
 		_box("concrete", top + Vector3(0, 0.25, s * (dp / 2.0 - 0.12)), Vector3(wd - 0.48, 0.5, 0.24), 2.0)
-	if rng.randf() < 0.14:                                 # a neon line round the roof edge
-		var tube := "neon_dim%d" % (rng.randi() % w.NEON.size())   # dimmed since 30 Nov
-		for s in [-1.0, 1.0]:
-			_box(tube, top + Vector3(s * (wd / 2.0 - 0.12), 0.56, 0), Vector3(0.3, 0.12, dp), 0.0)
-			_box(tube, top + Vector3(0, 0.56, s * (dp / 2.0 - 0.12)), Vector3(wd - 0.6, 0.12, 0.3), 0.0)
+		_box("rf_coping", top + Vector3(s * (wd / 2.0 - 0.1), 0.54, 0), Vector3(0.36, 0.08, dp + 0.08), 2.0)
+		_box("rf_coping", top + Vector3(0, 0.54, s * (dp / 2.0 - 0.1)), Vector3(wd - 0.64, 0.08, 0.36), 2.0)
+	if rng.randf() < 0.14:                                 # was a neon line round the roof edge: drawn, not built
+		rng.randi()
 	var rx := wd / 2.0 - 1.4
 	var rz := dp / 2.0 - 1.4
+	var taken: Array[AABB] = []
 	for n in rng.randi_range(1, 3):
 		var at := top + Vector3(rng.randf_range(-rx, rx), 0, rng.randf_range(-rz, rz))
 		var roll := rng.randf()
+		var foot := AABB(at + Vector3(-0.9, 0, -0.9), Vector3(1.8, 3.4, 1.8))
+		var clash := false
+		for o in taken:
+			if o.intersects(foot):
+				clash = true
+		var cool := roll >= 0.65 and roll < 0.85 and rng.randf() >= 0.6   # the skylight's draw, made here as before
+		if clash:
+			continue
+		taken.append(foot)
 		_note_roof(at + Vector3(0, 1.6, 0), Vector3(1.8, 3.4, 1.8))   # what stands here, for roof_kit.gd (no draws)
-		if roll < 0.45:                                    # air handling unit
-			_box("metal", at + Vector3(0, 0.55, 0), Vector3(1.6, 1.1, 1.2), 2.0)
-			_box("roof", at + Vector3(0, 1.13, 0), Vector3(1.1, 0.06, 0.8), 2.0)
+		if roll < 0.45:                                    # air handling unit on a plinth, a duct into the roof
+			_box("metal", at + Vector3(0, 0.6, 0), Vector3(1.6, 1.1, 1.2), 2.0)
+			_box("roof", at + Vector3(0, 1.18, 0), Vector3(1.1, 0.06, 0.8), 2.0)
+			_box("concrete", at + Vector3(0, 0.03, 0), Vector3(1.8, 0.06, 1.4), 2.0)
+			_box("metal", at + Vector3(0.95, 0.35, 0), Vector3(0.3, 0.4, 0.4), 1.0)
 		elif roll < 0.65:                                  # water tank on legs
 			_box("rust", at + Vector3(0, 1.5, 0), Vector3(1.4, 1.6, 1.4), 2.0)
-			_box("metal", at + Vector3(0, 0.35, 0), Vector3(1.0, 0.7, 1.0), 2.0)
-		elif roll < 0.85:                                  # lit skylight
-			_box("lamp" if rng.randf() < 0.6 else "lamp_cool", at + Vector3(0, 0.12, 0), Vector3(1.3, 0.24, 1.3), 0.0)
+			_box("rust", at + Vector3(0, 2.33, 0), Vector3(1.5, 0.06, 1.5), 2.0)
+			for a in [-1.0, 1.0]:
+				for b in [-1.0, 1.0]:
+					_box("metal", at + Vector3(a * 0.6, 0.35, b * 0.6), Vector3(0.1, 0.7, 0.1), 1.0)
+		elif roll < 0.85:                                  # skylight: a curb, a hipped frame of wired glass
+			_box("concrete", at + Vector3(0, 0.15, 0), Vector3(1.5, 0.3, 1.5), 2.0)
+			_box("rf_sky_cool" if cool else "rf_sky_warm", at + Vector3(0, 0.38, 0), Vector3(1.3, 0.16, 1.3), 0.0)
+			_box("metal", at + Vector3(0, 0.5, 0), Vector3(1.32, 0.06, 0.08), 1.0)
 		else:                                              # aerial with a marker light
 			_box("metal", at + Vector3(0, 1.6, 0), Vector3(0.1, 3.2, 0.1), 2.0)
+			_box("metal", at + Vector3(0, 0.05, 0), Vector3(0.5, 0.1, 0.5), 1.0)
 			_box("beacon", at + Vector3(0, 3.3, 0), Vector3(0.24, 0.24, 0.24), 0.0)
-	if rng.randf() < 0.14 and wd > 6.0:                    # rooftop billboard, lit from within
+	if rng.randf() < 0.14 and wd > 6.0:                    # rooftop billboard, lit from within, on a steel frame
 		var i: int = rng.randi() % w.NEON.size()
 		var face_x := rng.randf() < 0.5
-		_box("sign%d" % i, top + Vector3(0, 3.0, 0), Vector3(0.2, 2.4, minf(dp, 6.0)) if face_x else Vector3(minf(wd, 6.0), 2.4, 0.2), 0.0)
-		_note_roof(top + Vector3(0, 2.1, 0), Vector3(0.6, 4.2, minf(dp, 6.0)) if face_x else Vector3(minf(wd, 6.0), 4.2, 0.6))
-		_box("metal", top + Vector3(0, 0.9, 0), Vector3(0.2, 1.8, 0.2), 2.0)
+		var span := minf(dp, 6.0) if face_x else minf(wd, 6.0)
+		_box("sign%d" % i, top + Vector3(0, 3.0, 0), Vector3(0.2, 2.4, span) if face_x else Vector3(span, 2.4, 0.2), 0.0)
+		_note_roof(top + Vector3(0, 2.1, 0), Vector3(0.6, 4.2, span) if face_x else Vector3(span, 4.2, 0.6))
+		for e in [-0.38, 0.38]:
+			var leg := Vector3(0, 0.9, e * span) if face_x else Vector3(e * span, 0.9, 0)
+			_box("metal", top + leg - (Vector3(0.25, 0, 0) if face_x else Vector3(0, 0, 0.25)), Vector3(0.14, 1.8, 0.14), 2.0)
+			_box("metal", top + leg + (Vector3(0.0, 0.0, 0.0)), Vector3(0.14, 1.8, 0.14), 2.0)
+		_box("metal", top + Vector3(0, 1.78, 0), Vector3(0.3, 0.08, span) if face_x else Vector3(span, 0.08, 0.3), 1.0)
 
 
 ## Notes something standing on a roof (after the boulevards' squeeze), so roof_kit.gd keeps clear of it.
@@ -867,9 +902,35 @@ func _dock_block(cell: Vector2i) -> void:
 		var off := Vector3(0, 0, -3.0) if along_x else Vector3(-3.0, 0, 0)
 		_box(_pick("dock"), c + off + Vector3(0, h / 2.0, 0), size, 5.0, true, "roof")
 		gf.note(c + off + Vector3(0, h / 2.0, 0), size, "dock")
-		for k in 3:   # a row of roof lights
+		# The shed's roof (the roof pass, 1 Dec 2026; it was three slabs of lamp): a low parapet with coping, a row of
+		# framed skylights on curbs, and roof ventilators between them. No random numbers.
+		var len_v := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+		var wid_v := Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0)
+		var sl: float = size.x if along_x else size.z
+		var sw: float = size.z if along_x else size.x
+		var roof_c := c + off + Vector3(0, h, 0)
+		for e in [-1.0, 1.0]:
+			_box("concrete", roof_c + wid_v * e * (sw / 2.0 - 0.1) + Vector3(0, 0.2, 0), len_v * sl + wid_v * 0.2 + Vector3(0, 0.4, 0), 2.0)
+			_box("concrete", roof_c + len_v * e * (sl / 2.0 - 0.1) + Vector3(0, 0.2, 0), wid_v * (sw - 0.4) + len_v * 0.2 + Vector3(0, 0.4, 0), 2.0)
+			_box("rf_coping", roof_c + wid_v * e * (sw / 2.0 - 0.08) + Vector3(0, 0.43, 0), len_v * (sl + 0.06) + wid_v * 0.3 + Vector3(0, 0.06, 0), 2.0)
+			_box("rf_coping", roof_c + len_v * e * (sl / 2.0 - 0.08) + Vector3(0, 0.43, 0), wid_v * (sw - 0.5) + len_v * 0.3 + Vector3(0, 0.06, 0), 2.0)
+		for k in 3:
 			var along := (float(k) - 1.0) * 5.0
-			_box("lamp", c + off + Vector3(along if along_x else 0.0, h + 0.08, 0.0 if along_x else along), Vector3(2.4, 0.16, 1.0) if along_x else Vector3(1.0, 0.16, 2.4), 0.0)
+			var sk := roof_c + len_v * along
+			_box("concrete", sk + Vector3(0, 0.12, 0), len_v * 2.6 + wid_v * 1.2 + Vector3(0, 0.24, 0), 2.0)
+			_box("rf_sky_warm", sk + Vector3(0, 0.3, 0), len_v * 2.4 + wid_v * 1.0 + Vector3(0, 0.12, 0), 0.0)
+			if k < 2:
+				var v := roof_c + len_v * (along + 2.5)
+				if blvd.on:   # squeezed with the shed (Props draws straight into the batch)
+					var fitted := blvd.fit(v + Vector3(0, 0.36, 0), Vector3(0.84, 0.72, 0.84))
+					if fitted.is_empty():
+						continue
+					v = fitted[0] - Vector3(0, 0.36, 0)
+				Props.cyl(blvd, "metal", v, 0.32, 0.5, 10, 0, 0.0, 1.0)
+				Props.cyl(blvd, "metal", v + Vector3(0, 0.5, 0), 0.42, 0.22, 10, 0, 0.0, 1.0)
+		var vent := roof_c + wid_v * (sw / 2.0 - 1.4) + len_v * (sl / 2.0 - 1.6)
+		_box("metal", vent + Vector3(0, 0.55, 0), Vector3(1.4, 1.1, 1.4), 2.0)
+		_box("metal", vent + Vector3(0, 1.16, 0), Vector3(1.6, 0.08, 1.6), 1.0)
 		_box("lamp", c + off + Vector3(0, h - 1.0, 0) - off.normalized() * 5.6, Vector3(1.0, 0.2, 0.2) if along_x else Vector3(0.2, 0.2, 1.0), 0.0)
 		_light(c - off * 1.2 + Vector3(0, 4.0, 0), Color(1.0, 0.78, 0.5), 0.9)
 		_containers(c - off * 2.0, along_x, rng.randi_range(2, 5))
@@ -985,7 +1046,12 @@ func _ziggurat(cell: Vector2i) -> void:
 		_box("facade11" if t % 2 == 0 else "facade12", c + Vector3(0, y + h / 2.0, 0), Vector3(size, h, size), 5.0, true, "roof")
 		if t == 0:
 			gf.note(c + Vector3(0, h / 2.0, 0), Vector3(size, h, size), "mid")
-		_box("neon2", c + Vector3(0, y + h + 0.15, 0), Vector3(size + 0.2, 0.3, size + 0.2), 0.0)
+		# The terrace's parapet and coping (the roof pass, 1 Dec 2026: it was a neon line round every step).
+		for e in [-1.0, 1.0]:
+			_box("concrete", c + Vector3(e * (size / 2.0 - 0.12), y + h + 0.45, 0), Vector3(0.24, 0.9, size), 2.0)
+			_box("concrete", c + Vector3(0, y + h + 0.45, e * (size / 2.0 - 0.12)), Vector3(size - 0.48, 0.9, 0.24), 2.0)
+			_box("rf_coping", c + Vector3(e * (size / 2.0 - 0.08), y + h + 0.94, 0), Vector3(0.4, 0.08, size + 0.1), 2.0)
+			_box("rf_coping", c + Vector3(0, y + h + 0.94, e * (size / 2.0 - 0.08)), Vector3(size - 0.6, 0.08, 0.4), 2.0)
 		y += h
 		size -= 3.0
 	_box("lamp", c + Vector3(0, y + 1.5, 0), Vector3(2.0, 3.0, 2.0), 0.0)

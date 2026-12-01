@@ -319,19 +319,51 @@ func _roof(t: Dictionary) -> void:
 	var x: float = t["x"]
 	var z: float = t["z"]
 	var h: float = t["h"]
+	_roof_edge(t)
 	if rng.randf() < 0.4:   # antenna mast with a warning beacon
 		var mast := rng.randf_range(4.0, 8.0)
 		var p := Vector3(x + rng.randf_range(-2.0, 2.0), h, z + rng.randf_range(-2.0, 2.0))
 		_box(m["metal"], p + Vector3(0, mast / 2.0, 0), Vector3(0.1, mast, 0.1))
 		_box(m["beacon"], p + Vector3(0, mast + 0.1, 0), Vector3(0.24, 0.24, 0.24))
-	if rng.randf() < 0.35:  # plant room or water tank
-		_box(m["metal"], Vector3(x - float(t["a"]) * 1.5, h + 0.9, z - float(t["b"]) * 1.5), Vector3(2.2, 1.8, 2.2))
+	if rng.randf() < 0.35:  # the stair hut (roof pass, 1 Dec 2026: it was a black cube): slab, door, caged lamp
+		var hc := Vector3(x - float(t["a"]) * 1.5, h + 0.2, z - float(t["b"]) * 1.5)
+		_box(m["concrete"], hc + Vector3(0, 1.1, 0), Vector3(2.2, 2.2, 2.2))
+		_box(m["concrete"], hc + Vector3(0, 2.27, 0), Vector3(2.6, 0.14, 2.6))
+		_box(m["door"], hc + Vector3(float(t["a"]) * 1.12, 1.0, 0), Vector3(0.06, 2.0, 0.9), 0.0)
+		_box(m["lamp"], hc + Vector3(float(t["a"]) * 1.16, 2.1, 0), Vector3(0.1, 0.1, 0.24))
 	if h < 30.0 and rng.randf() < 0.18:  # rooftop billboard facing the street
 		var board: ShaderMaterial = m["blades"][rng.randi() % m["blades"].size()]
 		var bx: float = x + float(t["a"]) * (float(t["w"]) / 2.0 - 0.2)
 		_box(board, Vector3(bx, h + 2.3, z), Vector3(0.2, 2.4, 5.6), 0.0)
 		for s in [-2.0, 2.0]:
 			_box(m["metal"], Vector3(bx - float(t["a"]) * 0.2, h + 0.6, z + s), Vector3(0.12, 1.2, 0.12))
+
+
+## The roof pass (1 Dec 2026): a parapet with coping round the ward's roof slab (it ended in a bare edge), and a row
+## of condensers on a rail along the back. A hash of the tower picks the row's side; no random numbers.
+func _roof_edge(t: Dictionary) -> void:
+	var x: float = t["x"]
+	var z: float = t["z"]
+	var h: float = t["h"] + 0.2
+	var tw: float = t["w"]
+	var td: float = t["d"]
+	for s in [-1.0, 1.0]:
+		_box(m["concrete"], Vector3(x + s * (tw / 2.0 - 0.1), h + 0.35, z), Vector3(0.24, 0.7, td))
+		_box(m["concrete"], Vector3(x, h + 0.35, z + s * (td / 2.0 - 0.1)), Vector3(tw - 0.44, 0.7, 0.24))
+		_box(m["concrete"], Vector3(x + s * (tw / 2.0 - 0.08), h + 0.74, z), Vector3(0.38, 0.08, td + 0.1))
+		_box(m["concrete"], Vector3(x, h + 0.74, z + s * (td / 2.0 - 0.08)), Vector3(tw - 0.6, 0.08, 0.38))
+	var hv := absi(hash(Vector2i(roundi(x * 4.0), roundi(z * 4.0))))
+	# Along the edge away from the stair hut (which stands toward -a, -b), from the middle toward -a: clear of the
+	# billboard on the +a edge.
+	var a: float = -float(t["a"])
+	var b: float = float(t["b"])
+	var n := 2 + hv % 3
+	for i in n:
+		var p := Vector3(x + a * (0.2 + float(i) * 1.05), h, z + b * (td / 2.0 - 0.6))
+		if absf(p.x - x) > tw / 2.0 - 0.8:
+			continue
+		_box(m["unit"], p + Vector3(0, 0.4, 0), Vector3(0.85, 0.66, 0.4), 0.0)
+		_box(m["metal"], p + Vector3(0, 0.03, 0), Vector3(0.95, 0.06, 0.5))
 
 
 # --- pavement ------------------------------------------------------------------

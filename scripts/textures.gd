@@ -387,6 +387,8 @@ static func screen(rng: RandomNumberGenerator, text_colour: Color) -> ImageTextu
 	img.fill_rect(Rect2i(0, 0, 3, S), bezel)
 	img.fill_rect(Rect2i(S - 3, 0, 3, S), bezel)
 	img.set_pixel(S - 6, S - 2, Color(0.3, 1.0, 0.4, 0.0))  # power light
+	if Hd.size() > 0:   # repainted (1 Dec 2026) with invented script; the painting above keeps the numbers in order
+		return Hd.cached("screen", [text_colour])
 	return _finish(img)
 
 
@@ -791,7 +793,9 @@ static func shutter(rng: RandomNumberGenerator, base: Color, tagged: bool) -> Im
 		var x := rng.randi() % S
 		for i in rng.randi_range(4, 14):
 			_dim(img, x, 3 + i, -0.25)
-	return Hd.gritted(_finish(img), "metal")   # repainted at 512 with wear (30 Nov); the numbers above are unchanged
+	if Hd.size() > 0:   # repainted at 512 (1 Dec 2026: corrugations and sprayed tags), then worn; the numbers above are unchanged
+		return Hd.gritted(Hd.cached("shutter", [base, tagged, hash(img.get_data()) % 9973]), "metal")
+	return _finish(img)
 
 
 ## Noren: split cloth curtain panels with a round emblem across them.
@@ -1078,6 +1082,8 @@ static func ad_screen(rng: RandomNumberGenerator, a: Color, b: Color) -> ImageTe
 	img.fill_rect(Rect2i(0, 62, S, 2), bezel)
 	img.fill_rect(Rect2i(0, 0, 2, S), bezel)
 	img.fill_rect(Rect2i(62, 0, 2, S), bezel)
+	if Hd.size() > 0:   # repainted (1 Dec 2026) with invented script; the painting above keeps the numbers in order
+		return Hd.cached("ad_screen", [a, b, hash(img.get_data()) % 9973])
 	return _finish(img)
 
 

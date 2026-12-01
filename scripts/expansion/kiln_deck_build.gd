@@ -87,6 +87,13 @@ static func _block(d, key: String, r: Rect2, y0: float, y1: float, roof: bool) -
 
 ## Rooftop plant: units, a water tank on legs, a mast, and now and then a lit sign along an edge.
 static func _roof(d, r: Rect2, y: float, rng: RandomNumberGenerator) -> void:
+	# A parapet with an overhanging coping all round (the roof pass, 1 Dec 2026: the roofs ended in a bare edge).
+	var c := r.get_center()
+	for e in [-1.0, 1.0]:
+		d.lbox("concrete", Vector3(c.x + e * (r.size.x / 2.0 - 0.12), y + 0.4, c.y), Vector3(0.24, 0.8, r.size.y), d.MIDT, false, 2.0)
+		d.lbox("concrete", Vector3(c.x, y + 0.4, c.y + e * (r.size.y / 2.0 - 0.12)), Vector3(r.size.x - 0.48, 0.8, 0.24), d.MIDT, false, 2.0)
+		d.lbox("rf_coping", Vector3(c.x + e * (r.size.x / 2.0 - 0.1), y + 0.84, c.y), Vector3(0.4, 0.08, r.size.y + 0.08), d.MIDT, false, 2.0)
+		d.lbox("rf_coping", Vector3(c.x, y + 0.84, c.y + e * (r.size.y / 2.0 - 0.1)), Vector3(r.size.x - 0.6, 0.08, 0.4), d.MIDT, false, 2.0)
 	for k in rng.randi_range(1, 3):
 		var s := Vector3(rng.randf_range(1.5, 4.0), rng.randf_range(1.0, 2.2), rng.randf_range(1.5, 3.5))
 		var p := Vector2(rng.randf_range(r.position.x + s.x, r.end.x - s.x), rng.randf_range(r.position.y + s.z, r.end.y - s.z))
