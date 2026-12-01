@@ -1008,6 +1008,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   the instance basis carries size, rise and spread),
   `vfx_glow` (camera-facing lights, blinking per instance, never under 1.6 pixels), `vfx_holo` (additive mask
   with scanlines, sweep and glitch tear), `vfx_beam` (additive cone), `vfx_flame` (engine plumes, see vfx_jet.gd).
+- `scripts/story/` - the story's places (sites.gd: KEEP, build, light, spots, map_marks), one script each:
+  - `miren.gd` (+ `miren_kit.gd`: batched boxes/chamfered boxes/cylinders/panels in the site frame, two low-poly cars,
+    a 512 atlas of posters and boards) - MIREN's garage LOOPSIDE AUTO, Kiln block (2, 2) (local u 112..134, v 106..122,
+    forecourt to the Loop): racer on a lift, the junk car for sale (`buy_junk_car()` hook, flavour for now), dyno, tool
+    wall, parts cage, coffee corner, race board; her room upstairs (bed nap, record player, helmet). Spots miren_garage,
+    miren_room, junk_car, forecourt + miren_bed/sofa/bench/desk/records/counter/smoke.
 
 
 ## The grit pass (30 Nov 2026)
