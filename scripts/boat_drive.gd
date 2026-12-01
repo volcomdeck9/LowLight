@@ -26,6 +26,20 @@ const HANDLING := {
 	"warden": {"top": 25.0, "accel": 7.5, "turn": 1.0, "grip": 2.8, "rise": 0.8, "plane": 0.02, "voice": [1.05, 0.5], "label": "PATROL HYDROFOIL"},
 	"zephran": {"top": 36.0, "accel": 10.0, "turn": 1.3, "grip": 3.2, "rise": 0.12, "plane": 0.07, "voice": [1.3, 1.5], "label": "OFFSHORE SPORT"},
 }
+## The helm view (the view button): the eye in the hull's frame (bow +Z, y from the waterline) and whether a roof keeps
+## the rain off. The BARGEHAND has no crew: its view is from the sensor mast.
+const HELM := {
+	"skimmer": {"eye": Vector3(0.0, 1.95, -0.5), "roofed": true},
+	"bargehand": {"eye": Vector3(0.0, 10.4, 15.6), "roofed": false},
+	"netwinch": {"eye": Vector3(0.0, 3.8, 2.4), "roofed": true},
+	"warden": {"eye": Vector3(0.0, 2.0, -0.7), "roofed": true},
+	"zephran": {"eye": Vector3(0.55, 1.9, -1.75), "roofed": false},
+}
+const SEAT_YAW := 1.9         # how far the R-stick turns the helm view (rad)
+const SEAT_PITCH := 0.5
+const AGROUND_TIME := 1.5     # seconds on land (a warp, a glitch) before the boat is put back on open water
+const MOOR_SWING := 0.05      # rad a moored boat swings on its lines
+const MOOR_SURGE := 0.25      # m it surges along its berth
 const SLIDE_GRIP := 0.5       # share of the grip left while the power-slide button is held
 const SLIDE_YAW := 1.35       # the stern swings this much harder in a power slide
 const DRAG := 0.12            # 1/s of speed lost to the water at any pace (plus the throttle's own fade)
@@ -77,6 +91,11 @@ var _pitch := 0.0
 var _roll := 0.0
 var _heave := 0.0
 var _bumped := 0.0
+var roofed := false           # the helm view is under a roof: main.gd draws no rain over it
+var _aground := 0.0
+var _berth := Transform3D()   # where the boat was moored (taken on the first tick); it rides there on its lines
+var _berth_set := false
+var _moor_phase := 0.0
 
 
 func setup(w, boats_node, k: String, index: int) -> void:
@@ -124,6 +143,16 @@ func setup(w, boats_node, k: String, index: int) -> void:
 	cam.far = 1400.0
 	add_child(cam)
 	cam_offset = Vector3(0.0, 1.9 + deck + beam * 0.25, -(length * 0.62 + 4.5))
+	var helm: Dictionary = HELM[k]
+	roofed = helm["roofed"]
+	cockpit_cam = Camera3D.new()
+	cockpit_cam.fov = 72.0
+	cockpit_cam.near = 0.05
+	cockpit_cam.far = 1400.0
+	cockpit_cam.position = helm["eye"]
+	cockpit_cam.rotation.y = PI   # Camera3D looks down -Z; the bow is +Z
+	shell.add_child(cockpit_cam)
+	_moor_phase = float(index) * 1.7
 	set_meta("tip", "boat_board")
 	set_meta("prompt", func() -> String: return "E: Take the helm of the %s" % title)
 	set_meta("action", func() -> void: world.player.enter_vehicle(self))
@@ -141,7 +170,7 @@ func enter(who: Node3D) -> void:
 	view_yaw = rotation.y
 	cam.global_position = global_transform * cam_offset
 	_aim_camera()
-	cam.current = true
+	_use_camera()
 	Game.message.emit("%s  //  %s" % [title, str(spec["label"])])
 
 
@@ -151,7 +180,25 @@ func leave() -> void:
 
 
 func toggle_camera() -> void:
-	pass   # chase view only, for now
+	in_cockpit = not in_cockpit
+	if not in_cockpit:
+		cam.global_position = global_transform * cam_offset
+		_aim_camera()
+	_use_camera()
+
+
+func _use_camera() -> void:
+	if in_cockpit:
+		cockpit_cam.current = true
+	else:
+		cam.current = true
+
+
+## Why the use control does not step off here (player.gd shows it instead of the cars' message).
+func exit_hint() -> String:
+	if vel.length() >= 4.0:
+		return "Slow down and pull alongside a pontoon or quay to step off."
+	return "Pull alongside a pontoon or quay to step off."
 
 
 ## Out onto a pontoon or a quay beside the hull, nearly stopped.
@@ -266,15 +313,111 @@ func _physics_process(delta: float) -> void:
 					main.sfx.play_at("fish_run", global_position)
 	_bumped = maxf(0.0, _bumped - delta)
 	velocity = vel
+	_moored(delta, pace)
+	_check_aground(delta)
 	_ride(delta, yaw)
 	if driver != null:
 		_look(delta)
-		_follow_camera(delta)
+		if in_cockpit:
+			cockpit_cam.rotation = Vector3(look.y * SEAT_PITCH / LOOK_PITCH, PI + look.x * SEAT_YAW / LOOK_YAW, 0.0)
+		else:
+			_follow_camera(delta)
 	_relight_clock -= delta
 	if _relight_clock <= 0.0:
 		_relight_clock = 0.25
 		boats._relight(_dict)
 	_effects(delta, pace)
+
+
+## Tied up at its berth (never driven off, or brought back and left there): it surges and swings a little on its
+## lines instead of sitting dead still. Taken from the berth on the first tick.
+func _moored(delta: float, pace: float) -> void:
+	if not _berth_set:
+		_berth = global_transform
+		_berth_set = true
+	if driver != null or pace > 0.5:
+		return
+	var off := global_position - _berth.origin
+	off.y = 0.0
+	if off.length() > 2.5:
+		return
+	var t := Time.get_ticks_msec() / 1000.0 + _moor_phase
+	var bow := _berth.basis.z
+	var side := _berth.basis.x
+	var want := _berth.origin + bow * (MOOR_SURGE * sin(t * 0.37)) + side * (MOOR_SURGE * 0.4 * sin(t * 0.23 + 1.1))
+	var k := clampf(delta * 0.8, 0.0, 1.0)
+	global_position.x = lerpf(global_position.x, want.x, k)
+	global_position.z = lerpf(global_position.z, want.z, k)
+	var yaw := _berth.basis.get_euler().y + MOOR_SWING * sin(t * 0.29) * (8.0 / maxf(length, 8.0))
+	rotation.y = lerp_angle(rotation.y, yaw, k)
+	vel = Vector3.ZERO
+
+
+## Somewhere a boat cannot float (a warp onto a quay, a glitch through a wall): after a moment it is put on the nearest
+## open water.
+func _check_aground(delta: float) -> void:
+	var p := global_position
+	if is_nan(world.terrain_at(Vector3(p.x, 0.5, p.z))):
+		_aground = 0.0
+		return
+	_aground += delta
+	if _aground < AGROUND_TIME:
+		return
+	_aground = 0.0
+	var at := open_water(p)
+	if at == Vector3.INF:
+		return
+	place(at)
+	if driver != null:
+		driver.global_position = global_position
+	Game.message.emit("The %s was towed back onto open water." % title)
+
+
+## Stops the boat at `at` (on the sea, keeping its heading).
+func place(at: Vector3) -> void:
+	global_position = Vector3(at.x, world.island.SEA_Y, at.z)
+	_heave = 0.0
+	vel = Vector3.ZERO
+	velocity = Vector3.ZERO
+	speed = 0.0
+	sliding = false
+	slip = 0.0
+	drift_points = 0.0
+	reset_physics_interpolation()
+
+
+## The nearest point to `near` where this hull floats clear: water (terrain_at NAN), the sea's shore map at least
+## beam + 3 m from land or anything low and solid, and nothing solid at the waterline round it. Rings out to 900 m;
+## Vector3.INF if none.
+func open_water(near: Vector3) -> Vector3:
+	var sea = world.island.get("sea")
+	var space := get_world_3d().direct_space_state
+	var clear := beam * 0.5 + 3.0
+	var r := 0.0
+	while r <= 900.0:
+		var n := 1 if r == 0.0 else int(ceil(TAU * r / 10.0))
+		for i in n:
+			var p := near + Vector3(r, 0, 0).rotated(Vector3.UP, TAU * float(i) / float(n))
+			if _floats(p, sea, space, clear):
+				return Vector3(p.x, world.island.SEA_Y, p.z)
+		r += 8.0
+	return Vector3.INF
+
+
+func _floats(p: Vector3, sea, space: PhysicsDirectSpaceState3D, clear: float) -> bool:
+	for o in [Vector3.ZERO, Vector3(clear, 0, 0), Vector3(-clear, 0, 0), Vector3(0, 0, clear), Vector3(0, 0, -clear)]:
+		if not is_nan(world.terrain_at(Vector3(p.x + o.x, 0.5, p.z + o.z))):
+			return false
+	if sea != null and sea.has_method("shore_dist") and sea.baked and sea.shore_dist(Vector2(p.x, p.z)) < clear:
+		return false
+	# Nothing solid from just over the waterline to mast height (pontoons, piers, a low deck, another boat).
+	var q := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(clear * 2.0, 4.0, maxf(length, clear * 2.0))
+	q.shape = box
+	q.transform = Transform3D(Basis(), Vector3(p.x, world.island.SEA_Y + BOX_LIFT + 2.0, p.z))
+	q.exclude = [get_rid()]
+	return space.intersect_shape(q, 1).is_empty()
 
 
 ## Long power slides score like drifts (style pay while carrying a parcel).
@@ -329,6 +472,7 @@ func _effects(delta: float, pace: float) -> void:
 	var tr := global_transform
 	if sea != null and sea.has_method("hull"):
 		sea.hull(self, global_position, tr.basis.z, length * 0.5, beam * 0.5, pace)
+		sea.lamps(self, boats.world_lamps(_dict))
 	_wake_clock -= delta
 	if pace < 1.5 or _wake_clock > 0.0:
 		return
@@ -342,10 +486,11 @@ func _effects(delta: float, pace: float) -> void:
 	if steam != null:
 		var back := -tr.basis.z * pace * 0.25
 		for s in [-1.0, 1.0]:
-			steam.puff(Vector3(stern.x, sea_y + 0.15, stern.z) + side * float(s), 1.4 + fast, Vector2(back.x, back.z),
-				Color(0.5, 0.54, 0.56), 0.1 + 0.25 * fast, 0.6 + beam * 0.1 + fast * 0.6, 0.15, 1.2 + fast)
+			# Low thin spray off the transom (1 Dec: big dense puffs read as cotton clouds on the wake).
+			steam.puff(Vector3(stern.x, sea_y + 0.1, stern.z) + side * float(s), 0.8 + 0.4 * fast, Vector2(back.x, back.z),
+				Color(0.5, 0.54, 0.56), 0.05 + 0.08 * fast, 0.45 + beam * 0.05 + fast * 0.35, 0.1, 1.0 + 0.5 * fast)
 		# Bow spray: thrown out to both sides, more in a slide (on the side the hull is skidding into).
-		var out := 0.06 + 0.2 * fast + (0.15 if sliding else 0.0)
+		var out := 0.04 + 0.1 * fast + (0.12 if sliding else 0.0)
 		for s in [-1.0, 1.0]:
 			var fling: Vector3 = tr.basis.x * float(s) * (1.5 + pace * 0.15)
 			steam.puff(Vector3(bow.x, sea_y + 0.25, bow.z) + side * float(s) * 0.6, 0.5 + fast * 0.6, Vector2(fling.x, fling.z),

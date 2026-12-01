@@ -34,6 +34,8 @@ const WAVES := [
 const WAVE_FADE := [Vector2(110.0, 190.0), Vector2(110.0, 190.0), Vector2(70.0, 100.0), Vector2(28.0, 40.0)]
 const MAX_AMP := 0.43           # the sum of height x (1 + sharp): the surface never leaves LEVEL +- this * sea_state
 const HULLS := 8                 # hulls the shader foams round at once (`hull`), nearest the camera
+const LAMPS := 6                 # boat lamps the shader lights the water with (`lamps`), nearest the camera
+const LAMP_RANGE := 260.0
 const SHORE_RANGE := 32.0       # metres the shore map measures out to
 const SHORE_CALM := 0.25        # share of the swell left right against the land
 const MAP_ORIGIN := Vector2(-820.0, -1100.0)
@@ -61,6 +63,7 @@ var _wait := 3
 var _ripples := PackedVector4Array()
 var _next_ripple := 0
 var _stats := false
+var _lamps := {}                    # key (a boat) -> [time, [[world position, Vector3 colour], ...]]
 var _hulls := {}                    # key (the boat node) -> [Vector4(x, z, bow x, bow z), Vector4(half length, half beam, speed, time)]
 
 
@@ -162,6 +165,42 @@ func hull(key: Object, pos: Vector3, bow: Vector3, half_len: float, half_beam: f
 	_hulls[key] = [Vector4(pos.x, pos.z, f.x, f.y), Vector4(half_len, half_beam, speed, time)]
 
 
+## A boat's own lamps this frame (boats.gd, boat_drive.gd): world points and colours (x strength). The LAMPS nearest
+## the camera light the water (a pool round the hull and a streak toward the eye). Dropped after a third of a second.
+func lamps(key: Object, list: Array) -> void:
+	_lamps[key] = [time, list]
+
+
+func _push_lamps(eye: Vector3) -> void:
+	var all: Array = []
+	for key in _lamps.keys():
+		var e: Array = _lamps[key]
+		if not is_instance_valid(key) or time - float(e[0]) > 0.35:
+			_lamps.erase(key)
+			continue
+		for l in e[1]:
+			all.append([(l[0] as Vector3).distance_squared_to(eye), l])
+	all.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var lp := PackedVector4Array()
+	var lc := PackedVector4Array()
+	for i in LAMPS:
+		if i < all.size() and all[i][0] < LAMP_RANGE * LAMP_RANGE:
+			var pos: Vector3 = all[i][1][0]
+			var c: Vector3 = all[i][1][1]
+			var s := maxf(c.x, maxf(c.y, c.z))
+			lp.append(Vector4(pos.x, pos.y, pos.z, s))
+			lc.append(Vector4(c.x / s, c.y / s, c.z / s, 1.0) if s > 0.0 else Vector4.ZERO)
+		else:
+			lp.append(Vector4.ZERO)
+			lc.append(Vector4.ZERO)
+	var n := 0
+	while n < LAMPS and lp[n].w > 0.0:
+		n += 1
+	material.set_shader_parameter("boat_lamps", n)
+	material.set_shader_parameter("boat_lp", lp)
+	material.set_shader_parameter("boat_lc", lc)
+
+
 func _push_hulls(eye: Vector3) -> void:
 	var live: Array = []
 	for key in _hulls.keys():
@@ -205,6 +244,7 @@ func _process(delta: float) -> void:
 		grid_centre = Vector2(p.x, p.z)
 		mesh_node.global_position = Vector3(snappedf(p.x, SNAP), LEVEL, snappedf(p.z, SNAP))
 		_push_hulls(p)
+		_push_lamps(p)
 	material.set_shader_parameter("sea_time", time)
 	material.set_shader_parameter("grid_centre", grid_centre)
 	for m in sheets:

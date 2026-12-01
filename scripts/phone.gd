@@ -631,6 +631,20 @@ func _warp() -> void:
 		var ground: float = world.ground_at(at)
 		at.y = 0.0 if is_nan(ground) else ground
 	var car = player.vehicle
+	if car != null and car.get("boat") == true:
+		# A boat goes to the open water nearest the waypoint (boat_drive.gd `open_water`), never onto the land.
+		var water: Vector3 = car.open_water(Vector3(waypoint.x, 0.0, waypoint.z))
+		if water == Vector3.INF:
+			Game.message.emit("No open water near the waypoint.")
+		else:
+			car.place(water)
+			player.global_position = car.global_position
+			player.velocity = Vector3.ZERO
+			has_waypoint = false
+			if Vector2(water.x - waypoint.x, water.z - waypoint.z).length() > 12.0:
+				Game.message.emit("The %s is on the water nearest the waypoint." % car.title)
+		close()
+		return
 	if car != null:
 		# At the controls the vehicle goes too, stopped, keeping its heading (the player rides along in it).
 		car.global_position = at + Vector3(0, 0.6 if car.flyer and not car.is_on_floor() else 0.3, 0)
