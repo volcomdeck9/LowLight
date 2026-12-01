@@ -577,6 +577,20 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   five wheel nuts, tyre with shoulders and a sidewall bulge; "spoke" and "turbine" rims are open, 3D spokes or pitched
   blades over a brake disc deep in the barrel, with a caliper on the steering pivot from car.gd). `facet` craft keep their own body section but get this greenhouse. All pods are
   ducted fans (`_nacelle`). No random numbers. Road cars come to about 2,500-2,800 triangles, facet craft ~6,500.
+- `scripts/car_contour.gd` - contoured bodies (1 Dec 2026; the user wanted "full car contours" on the VESPER's level,
+  then on every car). A recipe's `contour` dictionary (every road car and the two wedge hover cars have one; the facet
+  craft keep their own) makes car.gd build the body skin here instead of car_shape.gd's wedge: stations joined by a
+  Catmull-Rom curve (`loft`, STEP 0.2 m, held inside each pair of stations), a section (`ring`) on the wedge's eight
+  key points (so vehicle_tex.gd's bands land as before; v blended between keys) with the runs between them bowed out
+  (`sill`, `flank`, `shoulder`, `crown`), creases kept by doubling the floor edge and character line (`crease`,
+  `deck_crease`), fenders that swell out (`haunch`) and rise over each wheel (`lift`, over `reach` wheel radii; each
+  fender rises at least enough for its shoulder to clear the arch lip by CLEAR: `params` works that out per wheel;
+  open-wheeled and flying vehicles get no swell), a bonnet set down between the wings (`valley`, ahead of the glass;
+  `rear_valley` behind it), and smooth shading (`skin`: vertex normals from the faces round each point, one outward
+  sign for the whole grid by vote). The wheel openings cut every panel they pass through but near-flat tops and
+  bottoms, and `half_x` (the width at a height, stopping at the deck edge) is what car.gd's `_body_x` fits the arch
+  pieces to; a contoured fender has no paint lip (a crisp cut edge and the well's tunnel), flares keep theirs.
+  Nothing here draws random numbers (layout dump: only the parked vehicles' meshes change).
 - `scripts/vehicle_tex.gd` - vehicle textures: body skin 512 (bands in v that the wedge ring lands on: carbon sill,
   glow pinstripe, flank, character line, shoulder, deck; door and bonnet lines, intake, vents, louvres, stripe,
   band, two-tone `lower`, side markers), glass, tail panel and wheels (styles turbine/dial/mesh/spoke/dish, road

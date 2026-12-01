@@ -39,6 +39,13 @@ static func params(spec: Dictionary) -> Dictionary:
 	# least TOP_SWELL of its peak).
 	var lip := 0.09 if spec.get("flares", false) else 0.06
 	var lifts: Array = []
+	var skin: Dictionary = spec.get("skin", {})
+	if not skin.get("arches", true) or spec.get("fly", false):
+		# Open wheels (or pods): nothing to swell over, no arch to clear.
+		p["haunch"] = 0.0
+		p["lifts"] = []
+		p["lift"] = 0.0
+		return p
 	for wh in spec.get("wheels", []):
 		var r := float(wh[2])
 		var need := 2.0 * r + 0.05 + lip + CLEAR - _at(spec["body"], float(wh[0]), 3)

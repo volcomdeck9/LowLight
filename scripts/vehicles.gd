@@ -40,6 +40,7 @@ static func all() -> Array:
 	return [
 		{
 			"name": "VESPER GT", "kind": "supercar",
+			"contour": {"haunch": 0.045, "flank": 0.02, "shoulder": 0.015, "crown": 0.02, "valley": 0.02, "deck_crease": true},
 			"rim": ["turbine", Color(0.78, 0.80, 0.86)], "rear_louvres": true,
 			"paint": Color(0.86, 0.05, 0.07), "glow": Color(0.2, 0.95, 1.0),
 			"slide": 12.5, "grip": 32.0, "max_speed": 46.0, "accel": 14.0, "turn": 1.9, "top_ratio": 0.80,
@@ -61,6 +62,7 @@ static func all() -> Array:
 		},
 		{
 			"name": "MERIDIAN", "kind": "saloon",
+			"contour": {"haunch": 0.03, "flank": 0.03, "shoulder": 0.03, "crown": 0.03},
 			"rim": ["dish", Color(0.74, 0.76, 0.80)], "lower": Color(0.10, 0.11, 0.13),
 			"paint": Color(0.05, 0.33, 0.40), "glow": Color(1.0, 0.7, 0.2),
 			"slide": 15.0, "grip": 30.0, "max_speed": 34.0, "accel": 8.5, "turn": 1.7, "top_ratio": 0.82,
@@ -80,6 +82,7 @@ static func all() -> Array:
 		},
 		{
 			"name": "PIP", "kind": "city pod",
+			"contour": {"haunch": 0.04, "flank": 0.05, "shoulder": 0.05, "crown": 0.05, "sill": 0.02},
 			"rim": ["dial", Color(0.92, 0.92, 0.95)],
 			"paint": Color(0.95, 0.74, 0.08), "glow": Color(1.0, 0.25, 0.6),
 			"slide": 15.0, "grip": 34.0, "max_speed": 25.0, "accel": 9.0, "turn": 2.4, "top_ratio": 0.82,
@@ -99,6 +102,7 @@ static func all() -> Array:
 		},
 		{
 			"name": "BRUNT", "kind": "pickup",
+			"contour": {"haunch": 0.03, "flank": 0.02, "shoulder": 0.015, "crown": 0.02, "deck_crease": true},
 			"rim": ["spoke", Color(0.25, 0.26, 0.29)], "tread": "knobbly", "flares": true,
 			"paint": Color(0.85, 0.33, 0.05), "glow": Color(0.2, 0.95, 1.0),
 			"slide": 15.0, "grip": 27.0, "max_speed": 29.0, "accel": 7.5, "turn": 1.5, "top_ratio": 0.90,
@@ -128,6 +132,7 @@ static func all() -> Array:
 		},
 		{
 			"name": "CARRIER", "kind": "courier van",
+			"contour": {"haunch": 0.02, "flank": 0.03, "shoulder": 0.04, "crown": 0.04},
 			"rim": ["dish", Color(0.90, 0.90, 0.93)],
 			"paint": Color(0.84, 0.85, 0.90), "glow": Color(1.0, 0.25, 0.6),
 			"slide": 17.0, "grip": 26.0, "max_speed": 26.0, "accel": 6.5, "turn": 1.5, "top_ratio": 0.90,
@@ -153,6 +158,7 @@ static func all() -> Array:
 		},
 		{
 			"name": "RIDGE", "kind": "off-roader",
+			"contour": {"haunch": 0.035, "flank": 0.02, "shoulder": 0.02, "crown": 0.025, "deck_crease": true},
 			"rim": ["spoke", Color(0.12, 0.12, 0.14)], "tread": "knobbly", "flares": true, "lower": Color(0.08, 0.09, 0.08),
 			"paint": Color(0.27, 0.35, 0.15), "glow": Color(1.0, 0.7, 0.2),
 			"slide": 16.0, "grip": 28.0, "max_speed": 30.0, "accel": 7.5, "turn": 1.5, "top_ratio": 0.88,
@@ -178,6 +184,7 @@ static func all() -> Array:
 		},
 		{
 			"name": "BASTION", "kind": "muscle coupe",
+			"contour": {"haunch": 0.07, "flank": 0.035, "shoulder": 0.03, "crown": 0.03, "reach": 2.2},
 			"rim": ["mesh", Color(0.85, 0.68, 0.30)], "roof": "trim", "rear_louvres": true,
 			"paint": Color(0.38, 0.09, 0.58), "glow": Color(0.3, 1.0, 0.5),
 			"slide": 10.5, "grip": 26.0, "max_speed": 40.0, "accel": 13.5, "turn": 1.75, "top_ratio": 0.82,
@@ -202,6 +209,7 @@ static func all() -> Array:
 		},
 		{
 			"name": "LOOP 9", "kind": "shuttle bus",
+			"contour": {"haunch": 0.0, "lift": 0.0, "flank": 0.03, "shoulder": 0.05, "crown": 0.05},
 			"rim": ["dish", Color(0.74, 0.76, 0.80)],
 			"paint": Color(0.10, 0.30, 0.80), "glow": Color(0.2, 0.95, 1.0),
 			"slide": 18.0, "grip": 26.0, "max_speed": 21.0, "accel": 5.0, "turn": 1.2, "top_ratio": 0.90,
@@ -226,6 +234,7 @@ static func all() -> Array:
 		},
 		{
 			"no_cabin": true, "name": "DUNE RAT", "kind": "buggy",
+			"contour": {"haunch": 0.03, "flank": 0.03, "shoulder": 0.03, "crown": 0.03},
 			"rim": ["spoke", Color(0.90, 0.90, 0.92)], "tread": "knobbly",
 			"paint": Color(0.50, 0.85, 0.10), "glow": Color(1.0, 0.25, 0.6),
 			"slide": 12.0, "grip": 26.0, "max_speed": 33.0, "accel": 12.0, "turn": 2.2, "top_ratio": 0.78,
@@ -260,6 +269,7 @@ static func all() -> Array:
 		},
 		{
 			"no_cabin": true, "name": "KESTREL", "kind": "motorcycle",
+			"contour": {"haunch": 0.0, "lift": 0.0, "flank": 0.03, "shoulder": 0.04, "crown": 0.04},
 			"rim": ["turbine", Color(0.85, 0.68, 0.30)], "greenhouse": "bubble",
 			"paint": Color(0.10, 0.45, 1.0), "glow": Color(0.2, 0.95, 1.0),
 			"drift": false, "grip": 33.0, "max_speed": 44.0, "accel": 15.0, "turn": 2.3, "top_ratio": 0.70, "lean": 0.5,
@@ -291,6 +301,7 @@ static func all() -> Array:
 		{
 			# A hover car: 5.4 m long, 2.1 m wide (3.3 m across the pods), 1.1 m tall.
 			"name": "HALCYON", "kind": "hover car",
+			"contour": {"flank": 0.04, "shoulder": 0.04, "crown": 0.04},
 			"paint": Color(0.72, 0.76, 0.84), "glow": Color(1.0, 0.25, 0.6),
 			"fly": true, "max_speed": 44.0, "ground_speed": 26.0, "accel": 13.0, "turn": 1.6, "climb": 10.0,
 			"top_ratio": 0.78,
@@ -333,6 +344,7 @@ static func all() -> Array:
 			# A tilt-wing flyer: a teardrop cabin under a high wing with a lift rotor at each
 			# tip and a ducted fan behind. The rotors stand upright when parked.
 			"name": "PETREL", "kind": "tilt-wing flyer",
+			"contour": {"flank": 0.04, "shoulder": 0.04, "crown": 0.04},
 			"rim": ["dial", Color(0.78, 0.80, 0.86)],
 			"paint": Color(0.80, 0.86, 0.95), "glow": Color(1.0, 0.8, 0.15),
 			"fly": true, "max_speed": 50.0, "ground_speed": 18.0, "accel": 13.0, "turn": 1.5, "climb": 12.0,
@@ -383,6 +395,7 @@ static func all() -> Array:
 			# An open-wheel track car: a narrow dart of a body, a bubble canopy, four big
 			# exposed wheels on arms and twin engines behind.
 			"name": "LANCE", "kind": "track special",
+			"contour": {"haunch": 0.08, "flank": 0.04, "shoulder": 0.035, "crown": 0.03, "valley": 0.05, "rear_valley": 0.04},
 			"rim": ["mesh", Color(0.15, 0.15, 0.17)],
 			"paint": Color(0.93, 0.93, 0.95), "glow": Color(1.0, 0.2, 0.15),
 			"slide": 11.0, "grip": 34.0, "max_speed": 50.0, "accel": 16.0, "turn": 2.0, "top_ratio": 0.78,
