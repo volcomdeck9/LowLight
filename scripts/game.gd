@@ -5,6 +5,7 @@ signal message(text: String)
 signal slept(passed_out: bool)
 
 const SAVE_PATH := "user://save.json"
+const Cast := preload("res://scripts/cast.gd")
 const RENT := 40
 const FOOD_COST := 12
 const HOME_FOOD_COST := 6      # eating from your own fridge is cheaper than the stall
@@ -86,6 +87,9 @@ var strays_down := 0
 ## enough), and whether new tips pop up at all. Saved; kept through an eviction restart.
 var tips := {}
 var tips_on := true
+## The named people and everything the game remembers about them (GAMEPLAY.md "People and interactions"): bond,
+## trust, reputation per side, deeds, texts, meets, story flags. Built and repaired by cast.gd; saved under "social".
+var social: Dictionary = Cast.fresh()
 
 
 func _ready() -> void:
@@ -461,6 +465,7 @@ func reset_game() -> void:
 	strays_down = 0
 	housing = {"owned": [], "home": "", "layouts": {}}
 	hulls = {}
+	social = Cast.fresh()
 
 
 # --- air combat -----------------------------------------------------------------------
@@ -554,7 +559,7 @@ func save_game() -> void:
 		"best_drift": best_drift, "best_hover_drift": best_hover_drift, "poker_wins": poker_wins, "drops": drops,
 		"housing": housing, "audio": audio, "music_on": music_on, "lighting_high": lighting_high, "fullscreen": fullscreen, "cheats": cheats, "cigs": cigs,
 		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pest_down": pest_down, "hulls": hulls, "pests_won": pests_won, "strays_down": strays_down,
-		"tips": tips, "tips_on": tips_on,
+		"tips": tips, "tips_on": tips_on, "social": social,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -619,6 +624,7 @@ func load_game() -> void:
 	var learned = data.get("tips", {})
 	tips = learned if typeof(learned) == TYPE_DICTIONARY else {}
 	tips_on = bool(data.get("tips_on", true))
+	social = Cast.repair(data.get("social"))   # a save from before the cast gets a fresh one
 	var saved = data.get("housing", {})
 	if typeof(saved) == TYPE_DICTIONARY:
 		housing = saved
