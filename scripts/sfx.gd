@@ -60,6 +60,17 @@ const SOUNDS := {
 	"holster": ["weapons", ["impact_plate_light_000", "impact_plate_light_001", "impact_plate_light_002"], -12.0, 0.05, "SFX"],
 	"reload_out": ["weapons", ["impact_plate_light_000", "impact_plate_light_001", "impact_plate_light_002"], -9.0, 0.04, "SFX"],
 	"reload_in": ["weapons", ["impact_metal_medium_000", "impact_metal_medium_001", "impact_metal_medium_002"], -8.0, 0.04, "SFX"],
+	# Fishing (fishing.gd calls these; stand-ins from the packs already here).
+	"fish_ready": ["weapons", ["impact_plate_light_000", "impact_plate_light_001"], -14.0, 0.05, "SFX"],
+	"fish_cast": ["foot", ["impact_soft_medium_000", "impact_soft_medium_001"], -8.0, 0.1, "SFX"],
+	"fish_splash": ["foot", ["impact_soft_heavy_000", "impact_soft_heavy_001", "impact_soft_heavy_002"], -5.0, 0.12, "SFX"],
+	"fish_nibble": ["ui", ["tick_002"], -12.0, 0.1, "SFX"],
+	"fish_bite": ["ui", ["glass_002"], -2.0, 0.03, "SFX"],
+	"fish_hook": ["weapons", ["impact_metal_light_000", "impact_metal_light_001"], -8.0, 0.05, "SFX"],
+	"fish_run": ["foot", ["impact_soft_heavy_000", "impact_soft_heavy_002"], -9.0, 0.15, "SFX"],
+	"fish_reel": ["ui", ["tick_002"], -11.0, 0.03, "SFX"],
+	"fish_snap": ["weapons", ["impact_plate_light_000", "impact_plate_light_002"], -2.0, 0.05, "SFX"],
+	"fish_land": ["ui", ["confirmation_002"], -4.0, 0.0, "UI"],
 	# Vehicles.
 	"door_open": ["vehicles", ["door_open_000"], -10.0, 0.03, "SFX"],
 	"door_close": ["vehicles", ["door_close_000"], -10.0, 0.03, "SFX"],
