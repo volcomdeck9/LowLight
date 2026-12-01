@@ -99,55 +99,7 @@ func _spots() -> Dictionary:
 		for off in ([-0.42, 0.42] if two else [rng.randf_range(-0.35, 0.35)]):
 			group.append({"pos": seat + along * off, "face": -inward, "clip": "sit_idle", "seat": 0.49, "sit_back": 0.06})
 		out["bench"].append({"at": p, "people": group, "skip": [p]})
-	for bay: Dictionary in w.get_meta("gf_ward_bays", []):
-		var o: Vector3 = bay["o"]
-		var n: Vector3 = bay["n"]
-		var t: Vector3 = bay["t"]
-		var b0: float = bay["b0"]
-		var b1: float = bay["b1"]
-		var d0: float = bay["d0"]
-		var d1: float = bay["d1"]
-		var room: float = (bay["room"] as Vector2).x
-		var kind: String = bay["name"]
-		if room < 0.6:   # the ward's faces offer 0.7 at most (its pavement is 1.5 m)
-			continue
-		var at := func(a: float, depth: float) -> Vector3:
-			return Vector3(o.x, PAVE_Y, o.z) + t * a + n * depth
-		# The solid stretches of the bay (either side of its door).
-		var parts: Array = [Vector2(b0 + 0.3, d0), Vector2(d1, b1 - 0.3)] if d1 > d0 else [Vector2(b0 + 0.3, b1 - 0.3)]
-		if kind == "noodle":
-			for part: Vector2 in parts:
-				if part.y - part.x < 1.0:
-					continue
-				var a := rng.randf_range(part.x + 0.4, part.y - 0.4)
-				out["counter"].append({"at": at.call(a, 0.6), "people": [
-					{"pos": at.call(a, 0.52), "face": -n, "clip": "eat" if rng.randf() < 0.6 else "rail_lean"}]})
-		if kind in ["shop", "boutique", "clinic", "capsule"]:
-			for part: Vector2 in parts:
-				if part.y - part.x < 1.2:
-					continue
-				var a := rng.randf_range(part.x + 0.45, part.y - 0.45)
-				out["sill"].append({"at": at.call(a, 0.5), "people": [
-					{"pos": at.call(a, 0.2), "face": n, "clip": "sit_idle", "seat": 0.42, "sit_back": 0.0}]})
-				var a2 := rng.randf_range(part.x + 0.3, part.y - 0.3)
-				out["window"].append({"at": at.call(a2, 0.75), "people": [
-					{"pos": at.call(a2, 0.72), "face": _turn(-n, rng.randf_range(-0.3, 0.3)), "clip": "idle_look"}]})
-		if d1 > d0:
-			var side := 1.0 if rng.randf() < 0.5 else -1.0
-			var a := (d1 + 0.45) if side > 0.0 else (d0 - 0.45)
-			if a > b0 + 0.2 and a < b1 - 0.2:
-				out["door"].append({"at": at.call(a, 0.55), "people": [
-					{"pos": at.call(a, 0.5), "face": _turn(n, side * rng.randf_range(0.3, 0.9)), "clip": _loiter_clip()}]})
-		# Two people talking, along any stretch with room.
-		for part: Vector2 in parts:
-			if part.y - part.x < 1.8:
-				continue
-			var a := rng.randf_range(part.x + 0.5, part.y - 1.3)
-			var p1: Vector3 = at.call(a, 0.6)
-			var p2: Vector3 = at.call(a + 0.85, 0.6)
-			out["pair"].append({"at": (p1 + p2) / 2.0, "people": [
-				{"pos": p1, "face": _turn(t, -0.5), "clip": "idle_chill"},
-				{"pos": p2, "face": _turn(-t, 0.5), "clip": "phone" if rng.randf() < 0.3 else "idle_look"}]})
+	bay_spots(out, w.get_meta("gf_ward_bays", []), rng, 0.6)
 	# detail.gd's own shop or door on each street face of a tower.
 	for twr: Dictionary in w.towers:
 		var pos := Vector3(twr["x"], 0.0, twr["z"])
@@ -165,16 +117,70 @@ func _spots() -> Dictionary:
 				var side := 1.0 if rng.randf() < 0.5 else -1.0
 				var p: Vector3 = mid + axis * side * 0.95 + n * 0.5
 				out["door"].append({"at": p, "people": [
-					{"pos": p, "face": _turn(n, -side * rng.randf_range(0.3, 0.9)), "clip": _loiter_clip()}]})
+					{"pos": p, "face": turn(n, -side * rng.randf_range(0.3, 0.9)), "clip": loiter_clip(rng)}]})
 			else:               # a shopfront under its awning
 				var p: Vector3 = mid + axis * rng.randf_range(-width / 2.0 + 0.5, width / 2.0 - 0.5) + n * 0.72
 				out["window"].append({"at": p, "people": [
-					{"pos": p, "face": _turn(-n, rng.randf_range(-0.3, 0.3)), "clip": "idle_look"}]})
+					{"pos": p, "face": turn(-n, rng.randf_range(-0.3, 0.3)), "clip": "idle_look"}]})
 	return out
 
 
-func _loiter_clip() -> String:
-	return ["phone", "smoke", "idle_look", "idle_chill", "smoke"][rng.randi() % 5]
+static func loiter_clip(r: RandomNumberGenerator) -> String:
+	return ["phone", "smoke", "idle_look", "idle_chill", "smoke"][r.randi() % 5]
+
+## Spots in front of ground-floor bays (groundfloor.gd's record): noodle counters, shop-window sills and windows,
+## beside doors, a pair talking along a solid stretch. Adds to `out` by kind; shared with city_crowd.gd.
+static func bay_spots(out: Dictionary, bays: Array, r: RandomNumberGenerator, room_min: float) -> void:
+	for bay: Dictionary in bays:
+		var o: Vector3 = bay["o"]
+		var n: Vector3 = bay["n"]
+		var t: Vector3 = bay["t"]
+		var b0: float = bay["b0"]
+		var b1: float = bay["b1"]
+		var d0: float = bay["d0"]
+		var d1: float = bay["d1"]
+		var room: float = (bay["room"] as Vector2).x
+		var kind: String = bay["name"]
+		if room < room_min:
+			continue
+		var at := func(a: float, depth: float) -> Vector3:
+			return Vector3(o.x, PAVE_Y, o.z) + t * a + n * depth
+		# The solid stretches of the bay (either side of its door).
+		var parts: Array = [Vector2(b0 + 0.3, d0), Vector2(d1, b1 - 0.3)] if d1 > d0 else [Vector2(b0 + 0.3, b1 - 0.3)]
+		if kind == "noodle":
+			for part: Vector2 in parts:
+				if part.y - part.x < 1.0:
+					continue
+				var a := r.randf_range(part.x + 0.4, part.y - 0.4)
+				out["counter"].append({"at": at.call(a, 0.6), "people": [
+					{"pos": at.call(a, 0.52), "face": -n, "clip": "eat" if r.randf() < 0.6 else "rail_lean"}]})
+		if kind in ["shop", "boutique", "clinic", "capsule"]:
+			for part: Vector2 in parts:
+				if part.y - part.x < 1.2:
+					continue
+				var a := r.randf_range(part.x + 0.45, part.y - 0.45)
+				out["sill"].append({"at": at.call(a, 0.5), "people": [
+					{"pos": at.call(a, 0.2), "face": n, "clip": "sit_idle", "seat": 0.42, "sit_back": 0.0}]})
+				var a2 := r.randf_range(part.x + 0.3, part.y - 0.3)
+				out["window"].append({"at": at.call(a2, 0.75), "people": [
+					{"pos": at.call(a2, 0.72), "face": turn(-n, r.randf_range(-0.3, 0.3)), "clip": "idle_look"}]})
+		if d1 > d0:
+			var side := 1.0 if r.randf() < 0.5 else -1.0
+			var a := (d1 + 0.45) if side > 0.0 else (d0 - 0.45)
+			if a > b0 + 0.2 and a < b1 - 0.2:
+				out["door"].append({"at": at.call(a, 0.55), "people": [
+					{"pos": at.call(a, 0.5), "face": turn(n, side * r.randf_range(0.3, 0.9)), "clip": loiter_clip(r)}]})
+		# Two people talking, along any stretch with room.
+		for part: Vector2 in parts:
+			if part.y - part.x < 1.8:
+				continue
+			var a := r.randf_range(part.x + 0.5, part.y - 1.3)
+			var p1: Vector3 = at.call(a, 0.6)
+			var p2: Vector3 = at.call(a + 0.85, 0.6)
+			out["pair"].append({"at": (p1 + p2) / 2.0, "people": [
+				{"pos": p1, "face": turn(t, -0.5), "clip": "idle_chill"},
+				{"pos": p2, "face": turn(-t, 0.5), "clip": "phone" if r.randf() < 0.3 else "idle_look"}]})
+
 
 
 ## Inside the ward, clear of props, lamp posts, the ward's fixed usable things and other groups.
@@ -224,7 +230,7 @@ func _height(sex: String) -> float:
 	return rng.randf_range(1.66, 1.84) if sex == "m" else rng.randf_range(1.55, 1.72)
 
 
-func _turn(v: Vector3, angle: float) -> Vector3:
+static func turn(v: Vector3, angle: float) -> Vector3:
 	return v.rotated(Vector3.UP, angle)
 
 
@@ -315,6 +321,15 @@ func steer(base: Vector3, dir: Vector3, current: float, limit_left: float, limit
 				if best != INF:
 					want = best
 	return clampf(want, -limit_right, limit_left)
+
+
+## How far a walker on the way from node a to b, at `base` with `left` to its left, may step aside: (left, right).
+## On the pavement 0.4 toward the wall and 0.55 toward the kerb (the line is 0.6 m off the wall); crossing 0.6 each way.
+func side_room(a: int, b: int, base: Vector3, left: Vector3) -> Vector2:
+	if not on_pavement(a, b):
+		return Vector2(0.6, 0.6)
+	var c := Vector3(w.block_centre(w.cell_at(base).x), 0.0, w.block_centre(w.cell_at(base).y))
+	return Vector2(0.4, 0.55) if left.dot(c - base) > 0.0 else Vector2(0.55, 0.4)
 
 
 ## Pavement height on a block, road height (0) between them.

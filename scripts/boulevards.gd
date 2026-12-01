@@ -59,6 +59,9 @@ var rng := RandomNumberGenerator.new()
 ## Street lamps' lights (y 4.2) as the island first placed them, where a boulevard moved or dropped them: stalls.gd
 ## steers its pavement props round these instead (`lamps_moved` are where they went), so its random numbers come out
 ## exactly as before and no other block's props move.
+## Where people can be, for city_crowd.gd (records only: nothing here reads them). seats: [seat point (y = seat top),
+## facing]; stands: [point, facing]; trees: trunk feet on the sidewalks.
+var people := {"seats": [], "stands": [], "trees": []}
 var lamps_dropped: Array[Vector3] = []
 var lamps_moved := {}
 
@@ -387,6 +390,7 @@ func _zebra(seg: Array, along: float) -> void:
 ## A tree in a square pit, crown lifted clear of heads and car roofs (kiln_sky.gd's lumpy crown).
 func _tree(seg: Array, along: float, u: float) -> void:
 	var foot := _p(seg, along, u, 0.06)
+	people["trees"].append(foot)
 	_bx(seg, "bv_soil", along, u, 0.0, 1.3, 1.3, 0.075, 1.0)
 	_bx(seg, "bv_pole", along, u - 0.68, 0.0, 1.42, 0.06, 0.1, 1.0)
 	_bx(seg, "bv_pole", along, u + 0.68, 0.0, 1.42, 0.06, 0.1, 1.0)
@@ -510,6 +514,7 @@ func _park(cell: Vector2i) -> void:
 		var at := c + d * 3.2 + Vector3(d.z, 0, d.x) * 1.1
 		var sz := Vector3(0.45, 0.06, 1.8) if d.x != 0.0 else Vector3(1.8, 0.06, 0.45)
 		isl._box("bv_bench", at + Vector3(0, 0.45, 0), sz, 1.0)
+		people["seats"].append([at + Vector3(0, 0.48, 0), -d])
 		isl._box("bv_pole", at + Vector3(0, 0.21, 0), Vector3(sz.x * 0.7, 0.42, sz.z * 0.7), 1.0)
 	for qx in [-1.0, 1.0]:
 		for qz in [-1.0, 1.0]:
@@ -618,6 +623,8 @@ func _coin_parking(cell: Vector2i) -> void:
 	isl._box(sign_key, corner + Vector3(0, 4.9, 0), Vector3(1.16, 0.8, 1.0), 0.0)
 	isl._solid(corner + Vector3(0, 2.3, 0), Vector3(0.2, 4.6, 0.2))
 	var pay: Vector3 = corner + A.call(1.6, 0.0)
+	var toward: float = 1.0 if (h >> 8) % 2 == 0 else -1.0   # the machine's side of the aisle
+	people["stands"].append([pay + A.call(0.0, -toward * 0.75), A.call(0.0, toward)])
 	isl._box("bv_yellow", pay + Vector3(0, 0.7, 0), Vector3(0.55, 1.4, 0.45), 1.0, true)
 	isl._box("lamp_cool", pay + Vector3(0, 1.05, 0), Vector3(0.58, 0.25, 0.3), 0.0)
 	isl._light(corner + Vector3(0, 4.4, 0), Color(1.0, 0.92, 0.7), 0.5)
@@ -745,6 +752,9 @@ func _bus_stop(seg: Array, along: float, s: float) -> void:
 	for e in [-1.0, 1.0]:
 		_bx(seg, "bv_glass", along + e * 2.1, u_mid + s * 0.2, 0.4, 0.05, 1.1, 2.0, 1.0)
 	_bx(seg, "bv_bench", along - 0.6, u_back - s * 0.45, 0.48, 2.2, 0.5, 0.06, 1.0)
+	var out := (_p(seg, along, -s) - _p(seg, along, 0.0)).normalized()   # toward the road
+	people["seats"].append([_p(seg, along - 0.6, u_back - s * 0.45, 0.54), out])
+	people["stands"].append([_p(seg, along + 1.0, u_front - s * 0.6, 0.06), out])
 	_bx(seg, "bv_pole", along - 0.6, u_back - s * 0.45, 0.06, 2.0, 0.3, 0.42, 1.0)
 	var sign_key := "sign%d" % (absi(hash(Vector2i(roundi(along), roundi(seg[1])))) % w.NEON.size())
 	_bx(seg, sign_key, along + 1.3, u_back - s * 0.05, 0.6, 1.3, 0.06, 1.7, 0.0)

@@ -82,7 +82,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   guard rails (Tokyo style) and bollards, one bus stop per segment, and parked cars (`_parked`: ~200 triangles, four
   builds: sedan, hatch, kei box, van; two bays in three taken, by hash; solid). Add a boulevard: an entry in
   SEGMENTS; `plan` leaves out a segment whose cells are not all plain mid/dock blocks or that a ramp comes down.
-  `LOWLIGHT_BLVD_STATS=1` prints counts, `LOWLIGHT_BLVD_DEBUG=1` what it drops past the lot.
+  `LOWLIGHT_BLVD_STATS=1` prints counts, `LOWLIGHT_BLVD_DEBUG=1` what it drops past the lot. `people` records seats
+  (park and bus-stop benches), stands (bus stop, car-park pay machine) and sidewalk trees for city_crowd.gd.
   Since batch 2 (1 Dec) it governs every ordinary block (`_plain`: mid or dock, not avenue, market, landmark, core or
   ward): `lots[cell]` is the lot's new span per axis, stepped back SIDE_GAIN (1.5 m) from each side street (pavements
   1.5 -> 3 m) and to FACE on a boulevard; `fit` maps the old lot onto it linearly per axis. About one block in
@@ -744,8 +745,19 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   detail.gd's own shop/door spans (`gf_x` / `gf_z`); each must be clear of wall props ("ward_props"), lamp posts
   ("gf_ward_posts"), the ward's terminal, door, stall and drops, and SPACING from other groups. Once the world is complete
   `_tidy` removes anyone within reach of a usable thing (homes' street doors, cigarette machines). Own RNG
-  (world.PEOPLE_SEED): nothing else moves. `LOWLIGHT_CROWD_LIST=1` prints who stands where. Only the ward so far; the
-  old city's new pavements, parks and bus stops are next (they need their builders to record seats and stops).
+  (world.PEOPLE_SEED): nothing else moves. `LOWLIGHT_CROWD_LIST=1` prints who stands where. `bay_spots` (static) turns
+  groundfloor.gd bays into spots for city_crowd.gd too; `side_room` tells npc.gd how far a walker may step aside.
+- `scripts/city_crowd.gd` - (1 Dec 2026) the old city's street people, `world.city_crowd`: every boulevards.gd `lots`
+  block (3 m pavements, boulevard sidewalks, pocket parks, coin car parks). They come out round the camera: a block
+  whose centre is within ACTIVE (60 m) gets its people, PER_FRAME a frame, and loses them past RELEASE (85 m); what a
+  block gets is fixed by hash(cell) ^ SEED, so it is the same each visit. Per block: 0-2 groups that stay put (STAY;
+  seats and stands first: boulevards.gd `people` records park benches, bus-stop bench and waiting spot, car-park pay
+  machine; then crowd.gd `bay_spots` over island.gf.bays in that block), each tested against the physics world (a
+  ball where the body would be) and kept CLEAR_USE from anything usable; a walker in half the blocks (WALK_CHANCE)
+  going round the block's own pavement ring (`_ring`: the middle between kerb and building line per side; a park's
+  wall at PARK_WALL), dodging what `_sample` found solid along the ring, boulevard trees and the people standing there.
+  No crossings between blocks yet. `LOWLIGHT_CROWD_LIST=1` prints each one made. The old city outside `lots` (downtown,
+  markets, avenues, the Crown deck), Kiln and the Saltflats have no people yet.
 - `scripts/people.gd` - the street people (30 Nov 2026): Ink Ribbon's "PSX Rigged Character Bases" (bought by the
   user; ~950 triangles a body), rigged in Mixamo by the user, baked by tools/bake_people.gd into `models/people/`
   (catalogue.tres lists bodies, heads, faces, outfits). `person(rng, sex)` picks a body (m_pants, m_shorts, f_pants,

@@ -87,6 +87,7 @@ signal computer_used
 var terminal_pos := Vector3.ZERO
 var drop_points: Array[Node3D] = []
 var crowd: Node = null                 # crowd.gd: the ward's street people
+var city_crowd: Node = null            # city_crowd.gd: the old city's, round the camera
 var target_drop: Node3D = null
 var marker: Node3D
 
@@ -517,6 +518,9 @@ func _spawn_npcs() -> void:
 	crowd = load("res://scripts/crowd.gd").new()
 	add_child(crowd)
 	crowd.setup(self)
+	city_crowd = load("res://scripts/city_crowd.gd").new()   # the old city's blocks, round the camera
+	add_child(city_crowd)
+	city_crowd.setup(self)
 
 
 # --- courier job ----------------------------------------------------------

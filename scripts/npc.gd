@@ -231,14 +231,9 @@ func _walk_graph(delta: float) -> void:
 	var dir := flat.normalized()
 	base += dir * step
 	var left := Vector3(dir.z, 0.0, -dir.x)
-	var lim_left := 0.6
-	var lim_right := 0.6
-	if graph.on_pavement(at, to):
-		# Toward the wall 0.4 m at most, toward the kerb 0.55 (the line is 0.6 m off the wall).
-		var c := Vector3(world.block_centre(world.cell_at(base).x), 0.0, world.block_centre(world.cell_at(base).y))
-		var wall_left := left.dot(c - base) > 0.0
-		lim_left = 0.4 if wall_left else 0.55
-		lim_right = 0.55 if wall_left else 0.4
+	var room: Vector2 = graph.side_room(at, to, base, left)   # how far it may step aside: (left, right)
+	var lim_left := room.x
+	var lim_right := room.y
 	var want: float = graph.steer(base, dir, lat, lim_left, lim_right)
 	lat = move_toward(lat, want, STEP_ASIDE * delta)
 	position = base + left * lat
