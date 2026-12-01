@@ -111,7 +111,8 @@ func _materials() -> void:
 	m["shops"] = []
 	for pair in [[Color(1.0, 0.84, 0.58), w.NEON[0]], [Color(0.8, 0.9, 1.0), w.NEON[2]],
 			[Color(1.0, 0.78, 0.62), w.NEON[1]], [Color(0.86, 0.95, 0.86), w.NEON[0]], [Color(0.95, 0.95, 1.0), w.NEON[4]]]:
-		m["shops"].append(w.mat(G.call(Tex.shopfront(rng, pair[0], pair[1]), "lamp")))
+		var shop := Tex.shopfront(rng, pair[0], pair[1])
+		m["shops"].append(w.mat(shop if shop.get_width() >= 512 else G.call(shop, "lamp")))
 	m["awnings"] = []
 	for pair in [[Color(0.4, 0.14, 0.12), Color(0.62, 0.6, 0.55)], [Color(0.14, 0.22, 0.27), Color(0.6, 0.62, 0.6)],
 			[Color(0.45, 0.38, 0.18), Color(0.2, 0.18, 0.16)], [Color(0.24, 0.18, 0.22), Color(0.55, 0.52, 0.55)]]:

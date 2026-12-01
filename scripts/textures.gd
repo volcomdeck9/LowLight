@@ -592,6 +592,8 @@ static func shopfront(rng: RandomNumberGenerator, glass: Color, sign_colour: Col
 				c.a = 0.0
 			img.set_pixel(x, y, c)
 	img.fill_rect(Rect2i(47, 46, 2, 5), Color(0.6, 0.6, 0.65))  # handle
+	if Hd.size() > 0:   # repainted (1 Dec 2026); the painting above keeps the numbers in order
+		return Hd.cached("ward_shop", [glass, sign_colour, hash(img.get_data()) % 9973])
 	return _finish(img)
 
 

@@ -1289,3 +1289,99 @@ static func neon_frames(wall: Color, neon: Color, lit: Color) -> ImageTexture:
 		for w in range(1, k):
 			_p(img, 31 * k + w, y, wall.darkened(0.45))
 	return _finish(img)
+
+
+# --- the ward's shopfronts (1 Dec 2026) -------------------------------------------------------------------------
+## Tallow Ward's shopfront (detail.gd, 2.5 m tall on the wall), in the old 64 px layout scaled up: a signboard across
+## the top (a lightbox face with invented script in the shop's colour), the shop window over the left two thirds
+## (lit interior: shelves of goods, a mullion, reflections, grime and condensation along the sill), a steel door with
+## a glass upper panel on the right, and a kick plate under it all.
+static func ward_shop(glass: Color, sign_colour: Color, variant: int) -> ImageTexture:
+	var t := size()
+	var k := t / 64
+	var rng := _rng("ward_shop%d" % variant)
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var fine := _noise(rng, 30, t)
+	var frame := Color(0.085, 0.083, 0.08)
+	for y in t:
+		for x in t:
+			img.set_pixel(x, y, _shade(frame, (fine[y * t + x] - 0.5) * 0.1))
+	# The signboard: a recessed lightbox in a dark steel surround.
+	var lit_face := variant % 3 == 0
+	var sb := Rect2i(2 * k, k, t - 4 * k, 11 * k)
+	_slab(img, sb.position.x - k / 2, sb.position.y - k / 2, sb.size.x + k, sb.size.y + k, frame.lightened(0.06), maxi(1, k / 3))
+	var board := sign_colour
+	board.s = minf(board.s, 0.55)
+	board.v = minf(board.v, 0.92)
+	for y in range(sb.position.y, sb.end.y):
+		for x in range(sb.position.x, sb.end.x):
+			var v := float(y - sb.position.y) / float(sb.size.y)
+			var c := board.darkened(0.15 + 0.25 * absf(v - 0.5)) if lit_face else Color(0.05, 0.05, 0.055)
+			c = _shade(c, (fine[y * t + x] - 0.5) * 0.08)
+			c.a = 0.0 if lit_face else 1.0
+			img.set_pixel(x, y, c)
+	var alpha := _alphabet(rng, 12)
+	var ink := Color(0.04, 0.04, 0.04, 0.0) if lit_face else Color(board.r, board.g, board.b, 0.0)
+	_script_line(img, rng, alpha, sb.position.x + 3 * k, sb.end.x - rng.randi_range(4, 14) * k, sb.position.y + 2 * k, 7.0 * k, k * 0.9, ink, 0.5)
+	# The shop window: lit interior behind glass.
+	var win := Rect2i(3 * k, 13 * k, 38 * k, 46 * k)
+	var warm := glass
+	for y in range(win.position.y, win.end.y):
+		for x in range(win.position.x, win.end.x):
+			var v := float(y - win.position.y) / float(win.size.y)
+			var c := warm.darkened(0.15 + 0.4 * v)
+			var row := (y - win.position.y) % (11 * k)
+			if row >= 10 * k:
+				c = warm.darkened(0.75)                     # a shelf
+			elif row > 4 * k:
+				var cell := Vector2i((x - win.position.x) / (3 * k), (y - win.position.y) / (11 * k))
+				var hh := absi(hash(cell + Vector2i(variant * 31, 7)))
+				if hh % 10 < 7:                             # goods on the shelf, packed in rows
+					var g := Color.from_hsv(float(hh % 360) / 360.0, 0.35, 0.6)
+					var top := 10 * k - 1 - (hh >> 4) % (5 * k)
+					if row > top - 6 * k + k:
+						c = g.darkened(0.2 + 0.4 * float((x - win.position.x) % (3 * k)) / float(3 * k))
+			c = _shade(c, (fine[y * t + x] - 0.5) * 0.06)
+			c.a = 0.0
+			img.set_pixel(x, y, c)
+	# Reflections: a pale diagonal streak and the street's lights in the glass; condensation and grime at the sill.
+	var sx := rng.randi_range(win.position.x, win.end.x - 10 * k)
+	for y in range(win.position.y, win.end.y):
+		for d in 4 * k:
+			var x := sx + d + (y - win.position.y) / 3
+			if x < win.end.x:
+				var c := img.get_pixel(x, y)
+				img.set_pixel(x, y, Color(minf(1.0, c.r + 0.06), minf(1.0, c.g + 0.06), minf(1.0, c.b + 0.07), 0.0))
+	for y in range(win.end.y - 6 * k, win.end.y):
+		var f := 0.55 + 0.45 * float(win.end.y - y) / float(6 * k)
+		for x in range(win.position.x, win.end.x):
+			var c := img.get_pixel(x, y)
+			var fog := 0.08 * (1.0 - f)
+			img.set_pixel(x, y, Color(c.r * f + fog, c.g * f + fog, c.b * f + fog, 0.0))
+	_slab(img, 21 * k - k / 2, win.position.y, 2 * k, win.size.y, frame.lightened(0.08), maxi(1, k / 3))   # mullion
+	_slab(img, win.position.x - k, win.position.y - k, win.size.x + 2 * k, k, frame.lightened(0.1), 1)
+	_slab(img, win.position.x - k, win.end.y, win.size.x + 2 * k, k, frame.lightened(0.14), 1)              # sill
+	# The door: steel, a glass upper panel lit from inside, a push plate and a handle.
+	var door := Rect2i(45 * k, 14 * k, 15 * k, 48 * k)
+	_slab(img, door.position.x, door.position.y, door.size.x, door.size.y, Color(0.16, 0.16, 0.165), maxi(1, k / 2))
+	var dg := Rect2i(47 * k, 16 * k, 11 * k, 28 * k)
+	for y in range(dg.position.y, dg.end.y):
+		for x in range(dg.position.x, dg.end.x):
+			var c := glass.darkened(0.45 + 0.2 * float(y - dg.position.y) / float(dg.size.y))
+			c.a = 0.0
+			img.set_pixel(x, y, c)
+	_rect(img, 47 * k, 46 * k, k, 5 * k, Color(0.55, 0.55, 0.58))
+	_rect(img, 47 * k, 52 * k, 11 * k, 2 * k, Color(0.3, 0.3, 0.31))
+	# The kick plate along the bottom, scuffed, and grime rising from the pavement.
+	_slab(img, 0, 59 * k, 44 * k, 5 * k, Color(0.2, 0.19, 0.18), maxi(1, k / 2))
+	for n in 30:
+		_rect(img, rng.randi_range(0, 43 * k), rng.randi_range(59 * k, 63 * k), rng.randi_range(k, 4 * k), 1, Color(0.32, 0.31, 0.3))
+	for y in range(52 * k, t):
+		var f := 0.08 + 0.25 * float(y - 52 * k) / float(12 * k)
+		for x in t:
+			var c := img.get_pixel(x, y)
+			if c.a > 0.5:
+				_dim(img, x, y, f)
+	for n in 14:
+		_run(img, rng, rng.randi_range(0, t - 2), rng.randi_range(12 * k, 14 * k), rng.randi_range(6 * k, 30 * k), rng.randi_range(1, 2), 0.18)
+	return _finish(img)

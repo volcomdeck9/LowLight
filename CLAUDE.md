@@ -1086,7 +1086,9 @@ holds and this adds to it.
     are dead grey sleeves; tenement lit windows tungsten and tube white (no pink or mint).
 - facades_hd.gd: `FGRADE` on every face but the screen wall; corporate keeps one strip of its two, dimmer.
 - facades.gd: base colours muted (no violet or blue-green walls).
-- textures.gd: `sign` -> `Hd.lightbox`, `vsign` -> `Hd.blade`, `shutter` and `wall` -> `Hd.gritted` (metal, wall);
+- textures.gd: `shopfront` (the ward's shops, detail.gd) -> `Hd.ward_shop` (1 Dec 2026: lightbox signboard with invented
+  script, lit shelves of goods, reflections, steel door, kick plate; detail.gd skips the old grit pass for it),
+  `sign` -> `Hd.lightbox`, `vsign` -> `Hd.blade`, `shutter` and `wall` -> `Hd.gritted` (metal, wall);
   `lantern` no longer draws the face-like ink mark (into scratch, so the numbers are drawn as before).
 - stalls.gd: every kit material muted and gritted (walls wall, tarps/noren/banners/cloth cloth, crates wood/plastic,
   kiosks/counter/paints paint, ac metal, floor/mats ground, lanterns/shelves lamp, leaf leaf). `stall_paint0` (the
