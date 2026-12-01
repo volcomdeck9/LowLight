@@ -15,6 +15,7 @@ extends Node3D
 const People := preload("res://scripts/people.gd")
 const Npc := preload("res://scripts/npc.gd")
 const Enemy := preload("res://scripts/enemy.gd")
+const EnemyPose := preload("res://scripts/enemy_pose.gd")
 
 const PEOPLE_RANGE := 70.0        # m: street people this near the player are targets
 const PEOPLE_EVERY := 0.3         # s between refreshes of that list
@@ -35,7 +36,13 @@ const FLEE_TIME := 10.0           # s before a fleeing person may vanish (out of
 const BODY_TIME := 150.0          # s a body stays
 const MAX_BODIES := 16
 const DECALS := 64
-const FALL_TIME := 0.55
+const FALL_TIME := 0.85          # s from the hit to lying on the ground (the knees go first, then he topples)
+const NAV_N := 96                 # walk grid cells a side (NAV_CELL m each), centred on the player
+const NAV_CELL := 1.0
+const NAV_ROWS := 8               # grid rows probed a physics tick while it is rebuilt
+const NAV_MOVE := 20.0            # m he moves from the grid's centre before it is rebuilt
+const NAV_AGE := 6.0              # s before it is rebuilt anyway (things move: cars)
+const PUFF_NEAR := 0.09           # a blood puff is at most this share of its distance from the camera
 const MAX_ENEMIES := 10
 const SEEN_FOR := 12.0            # s after an enemy last saw him that the pursuit is "on him" (heat does not cool)
 const GIVE_UP := 140.0            # m: enemies this far from him are dropped (out of sight)
@@ -53,6 +60,15 @@ var decals: Array = []             # MeshInstance3D, oldest first
 var kills := {"law": 0, "street": 0, "people": 0}   # for tests
 var player_hits := 0               # rounds that hit the player, for tests
 var passive := false               # LOWLIGHT_ENEMY_PASSIVE: enemies do not shoot (pictures)
+var force_crouch := false          # LOWLIGHT_ENEMY_CROUCH: every enemy crouches (pictures)
+var nav: AStarGrid2D = null        # the walk grid round the player (`nav_path`), null until built
+var nav_origin := Vector2.ZERO     # world xz of cell (0, 0)'s corner
+var nav_heights := PackedFloat32Array()
+var spot_stats := {"reached": 0, "cover": 0, "cover_sees": 0}   # enemy.gd `_pick_spot`, for tests
+var nav_builds := 0                # for tests
+var nav_ms := 0.0                  # time the last build took (all its ticks), for tests
+var _nav_next: Dictionary = {}     # the grid being built: {"grid", "origin", "heights", "row", "y", "ms"}
+var _nav_age := 0.0
 var hurt_from := Vector3.INF       # where the last round that hit the player came from (foot_hud.gd)
 var hurt_clock := 0.0              # s since then
 var sfx: Node = null
@@ -82,6 +98,7 @@ func setup(world) -> void:
 		w.combat.weapons.fired.connect(_on_fired)
 	Game.reprinted.connect(_on_reprinted)
 	passive = OS.get_environment("LOWLIGHT_ENEMY_PASSIVE") != ""
+	force_crouch = OS.get_environment("LOWLIGHT_ENEMY_CROUCH") != ""
 	if people != null:
 		_load_gun_clips()   # now, while the world is built: instancing hero.scn mid-play next to the player's hero crashed
 
@@ -130,7 +147,7 @@ func targets() -> Array:
 			out.append({"node": p.vehicle, "team": 0, "radius": 1.1, "tall": 1.5, "street": true, "hit": _car_hit})
 	for e in list:
 		if is_instance_valid(e) and e.alive:
-			out.append({"node": e, "team": 1, "radius": BODY_R, "tall": BODY_TALL, "street": true, "flesh": true, "hit": e.take_hit})
+			out.append({"node": e, "team": 1, "radius": BODY_R, "tall": e.tall_now(BODY_TALL), "street": true, "flesh": true, "hit": e.take_hit})
 	for n in _near:
 		if is_instance_valid(n) and not (victims.has(n) and victims[n]["state"] == "dead"):
 			out.append({"node": n, "team": 3, "radius": BODY_R, "tall": 1.7, "street": true, "flesh": true, "hit": _person_hit.bind(n)})
@@ -142,7 +159,7 @@ func marks() -> Array:
 	var out: Array = []
 	for e in list:
 		if is_instance_valid(e) and e.alive:
-			out.append({"node": e, "at": e.global_position + Vector3(0, 1.25, 0), "radius": 0.45, "vel": e.velocity, "kind": "enemy"})
+			out.append({"node": e, "at": e.global_position + Vector3(0, 1.25 * e.tall_now(1.0), 0), "radius": 0.45, "vel": e.velocity, "kind": "enemy"})
 	for n in _near:
 		if is_instance_valid(n) and not (victims.has(n) and victims[n]["state"] == "dead"):
 			out.append({"node": n, "at": (n as Node3D).global_position + Vector3(0, 1.2, 0), "radius": 0.42, "vel": Vector3.ZERO, "kind": "person"})
@@ -288,9 +305,14 @@ func enemy_down(e, dir: Vector3, by_player: bool) -> void:
 func blood(at: Vector3, dir: Vector3, amount: float, splat := true) -> void:
 	var weapons = w.combat.weapons
 	var d2 := Vector2(dir.x, dir.z) * 1.4
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	for i in int(2 + amount * 2):
 		var j := Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(-0.08, 0.08), rng.randf_range(-0.08, 0.08))
-		weapons.puff(at + j + dir * 0.1 * i, rng.randf_range(0.35, 0.6), d2, Color(0.3, 0.015, 0.02), 0.95, rng.randf_range(0.16, 0.28) * (0.6 + amount * 0.4))
+		var pos := at + j + dir * 0.1 * i
+		var size := rng.randf_range(0.16, 0.28) * (0.6 + amount * 0.4)
+		size = puff_size(size, pos, cam)
+		if size > 0.0:
+			weapons.puff(pos, rng.randf_range(0.35, 0.6), d2, Color(0.3, 0.015, 0.02), 0.95, size)
 	if not splat:
 		return
 	var space := get_world_3d().direct_space_state
@@ -311,6 +333,17 @@ func blood(at: Vector3, dir: Vector3, amount: float, splat := true) -> void:
 	hit = space.intersect_ray(q)
 	if not hit.is_empty():
 		decal(hit.position, hit.normal, rng.randf_range(0.25, 0.5) * (0.6 + amount * 0.4))
+
+
+## A puff's size kept small next to the camera (first person, a hit on him): at most PUFF_NEAR of its distance,
+## none closer than 0.35 m.
+static func puff_size(size: float, pos: Vector3, cam: Camera3D) -> float:
+	if cam == null:
+		return size
+	var d := cam.global_position.distance_to(pos)
+	if d < 0.35:
+		return 0.0
+	return minf(size, d * PUFF_NEAR)
 
 
 ## A flat splat on a surface (oldest goes past DECALS).
@@ -344,8 +377,15 @@ func _fall(node: Node3D, dir: Vector3) -> void:
 	var axis := Vector3.UP.cross(flat).normalized()
 	var anim: AnimationPlayer = node.get("anim") if node.get("anim") != null else null
 	if anim != null:
-		anim.speed_scale = 0.0   # the pose stops where it was
-	bodies.append({"node": node, "t": 0.0, "axis": axis, "base": node.global_transform, "pooled": false})
+		anim.speed_scale = 0.0   # the clip stops where it was; enemy_pose.gd goes limp from there
+	var pose = node.get("pose") if node.get("pose") != null else null
+	if pose == null:   # a street person: a pose modifier of their own
+		var skel: Skeleton3D = node.get("skeleton") if node.get("skeleton") != null else null
+		if skel != null:
+			pose = EnemyPose.new()
+			pose.bind(skel, node)
+			pose.limp_side = 1.0 if rng.randf() < 0.5 else -1.0
+	bodies.append({"node": node, "t": 0.0, "axis": axis, "base": node.global_transform, "pooled": false, "pose": pose})
 	while bodies.size() > MAX_BODIES:
 		_drop_body(0)
 
@@ -501,6 +541,300 @@ func _load_gun_clips() -> void:
 	h.free()
 
 
+# --- the walk grid ------------------------------------------------------------------------------
+
+## A walk grid (AStarGrid2D) NAV_N x NAV_N cells of NAV_CELL round the player, from physics probes: a cell is open
+## where a ray finds a floor near his level and a box from 0.5 to 1.4 m over it touches nothing (kerbs and steps
+## pass, walls, cars, railings and posts do not). Built over a few physics ticks (NAV_ROWS rows each) while enemies
+## are up, rebuilt when he moves NAV_MOVE from its centre or after NAV_AGE s; the old grid serves meanwhile.
+func _nav_tick(delta: float) -> void:
+	if alive_count() == 0 or w.player == null:
+		return
+	_nav_age += delta
+	var pp: Vector3 = w.player.global_position
+	if _nav_next.is_empty():
+		var centre := nav_origin + Vector2.ONE * NAV_N * NAV_CELL * 0.5
+		if nav == null or Vector2(pp.x, pp.z).distance_to(centre) > NAV_MOVE or _nav_age > NAV_AGE:
+			var g := AStarGrid2D.new()
+			g.region = Rect2i(0, 0, NAV_N, NAV_N)
+			g.cell_size = Vector2.ONE * NAV_CELL
+			g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+			g.update()
+			var h := PackedFloat32Array()
+			h.resize(NAV_N * NAV_N)
+			var o := Vector2(snappedf(pp.x, 4.0), snappedf(pp.z, 4.0)) - Vector2.ONE * NAV_N * NAV_CELL * 0.5
+			_nav_next = {"grid": g, "origin": o, "heights": h, "row": 0, "y": pp.y, "ms": 0.0}
+		return
+	var t0 := Time.get_ticks_usec()
+	var g: AStarGrid2D = _nav_next["grid"]
+	var o: Vector2 = _nav_next["origin"]
+	var h: PackedFloat32Array = _nav_next["heights"]
+	var ref: float = _nav_next["y"]
+	var space := get_world_3d().direct_space_state
+	var ex: Array[RID] = [w.player.get_rid()]
+	if w.player.vehicle != null:
+		ex.append(w.player.vehicle.get_rid())
+	for e in list:
+		if is_instance_valid(e):
+			ex.append(e.get_rid())
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.6, 0.9, 0.6)
+	var sq := PhysicsShapeQueryParameters3D.new()
+	sq.shape = box
+	sq.collision_mask = 1
+	sq.exclude = ex
+	var row: int = _nav_next["row"]
+	for y in range(row, mini(row + NAV_ROWS, NAV_N)):
+		for x in NAV_N:
+			var c := o + (Vector2(x, y) + Vector2.ONE * 0.5) * NAV_CELL
+			var q := PhysicsRayQueryParameters3D.create(Vector3(c.x, ref + 1.9, c.y), Vector3(c.x, ref - 4.0, c.y), 1)
+			q.exclude = ex
+			var hit := space.intersect_ray(q)
+			var open := false
+			if not hit.is_empty() and (hit.normal as Vector3).y > 0.7 and absf(float(hit.position.y) - ref) < 1.6:
+				var fy: float = hit.position.y
+				h[y * NAV_N + x] = fy
+				sq.transform = Transform3D(Basis(), Vector3(c.x, fy + 0.95, c.y))
+				open = space.intersect_shape(sq, 1).is_empty()
+			if not open:
+				g.set_point_solid(Vector2i(x, y), true)
+	_nav_next["row"] = row + NAV_ROWS
+	_nav_next["ms"] = float(_nav_next["ms"]) + (Time.get_ticks_usec() - t0) / 1000.0
+	if row + NAV_ROWS >= NAV_N:
+		nav = g
+		nav_origin = o
+		nav_heights = h
+		nav_ms = _nav_next["ms"]
+		nav_builds += 1
+		_nav_next = {}
+		_nav_age = 0.0
+
+
+func _nav_cell(p: Vector3) -> Vector2i:
+	var f := (Vector2(p.x, p.z) - nav_origin) / NAV_CELL
+	return Vector2i(floori(f.x), floori(f.y))
+
+
+## True if the walk grid is built and `p` is on it.
+func nav_covers(p: Vector3) -> bool:
+	if nav == null:
+		return false
+	var c := _nav_cell(p)
+	return c.x >= 0 and c.y >= 0 and c.x < NAV_N and c.y < NAV_N
+
+
+## The nearest open cell within two of `c` (a body at a wall stands in a cell the probes call shut).
+func _nav_open_near(c: Vector2i) -> Vector2i:
+	if not nav.is_point_solid(c):
+		return c
+	for r in [1, 2]:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var n := c + Vector2i(dx, dy)
+				if nav.is_in_boundsv(n) and not nav.is_point_solid(n):
+					return n
+	return Vector2i(-1, -1)
+
+
+## Corners of a walk from `from` to `to` over the grid (the last point is `to`), straightened where a straight line is
+## open at knee and chest height. Empty if the grid does not cover both ends or has no way.
+func nav_path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if not nav_covers(from) or not nav_covers(to):
+		return out
+	var a := _nav_open_near(_nav_cell(from))
+	var b := _nav_open_near(_nav_cell(to))
+	if a.x < 0 or b.x < 0:
+		return out
+	var ids: Array[Vector2i] = nav.get_id_path(a, b)
+	if ids.is_empty():
+		return out
+	var pts: Array = []
+	for c in ids:
+		var xz := nav_origin + (Vector2(c) + Vector2.ONE * 0.5) * NAV_CELL
+		pts.append(Vector3(xz.x, nav_heights[c.y * NAV_N + c.x], xz.y))
+	pts.append(to)
+	# String-pull: from each kept point, skip ahead to the farthest one in a clear straight line.
+	var cur: Vector3 = from
+	var i := 0
+	while i < pts.size():
+		var j := pts.size() - 1
+		while j > i and not _walk_clear(cur, pts[j]):
+			j -= 1
+		out.append(pts[j])
+		cur = pts[j]
+		i = j + 1
+	return out
+
+
+func _walk_clear(a: Vector3, b: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	for hgt in [0.6, 1.4]:
+		var q := PhysicsRayQueryParameters3D.create(a + Vector3(0, hgt, 0), b + Vector3(0, hgt, 0), 1)
+		var ex: Array[RID] = []
+		if w.player != null:
+			ex.append(w.player.get_rid())
+		q.exclude = ex
+		if not space.intersect_ray(q).is_empty():
+			return false
+	return true
+
+
+static func path_length(from: Vector3, path: PackedVector3Array) -> float:
+	var d := 0.0
+	var p := from
+	for q in path:
+		d += p.distance_to(q)
+		p = q
+	return d
+
+
+func _physics_process(delta: float) -> void:
+	if Game.paused or w == null:
+		return
+	_nav_tick(delta)
+
+
+# --- the uniform ----------------------------------------------------------------------------------
+
+## A vest skinned to the body: the torso's own triangles (those weighted to the spine bones), pushed out a little
+## along their normals, in a dark cloth with a band of the side's colour across the chest (self-lit, so sides read at
+## night). Law: dark slate with a teal band; Clinkers: dark oiled brown with an amber band.
+func vest(body: Node3D, band: Color, side: String) -> void:
+	var skel: Skeleton3D = body.skeleton
+	var src: MeshInstance3D = null
+	for c in skel.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).skin != null:
+			src = c
+			break
+	if src == null or src.mesh == null:
+		return
+	var key := "%s:%s" % [src.mesh.get_instance_id(), side]
+	if not _vests.has(key):
+		_vests[key] = _vest_mesh(src, side)
+	var mesh: ArrayMesh = _vests[key]
+	if mesh == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.skin = src.skin
+	skel.add_child(mi)
+	mi.transform = src.transform
+	mi.skeleton = mi.get_path_to(skel)
+	if not _vest_mats.has(side):
+		_vest_mats[side] = people._character(w.mat(_vest_tex(band, side), Vector2.ONE, Color.WHITE, 0.0))
+	mi.material_override = _vest_mats[side]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+var _vests := {}
+var _vest_mats := {}
+
+
+func _vest_mesh(src: MeshInstance3D, _side: String) -> ArrayMesh:
+	var arr: Array = src.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var bones = arr[Mesh.ARRAY_BONES]
+	var weights = arr[Mesh.ARRAY_WEIGHTS]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	if verts.is_empty() or bones == null or weights == null or norms.is_empty():
+		return null
+	var per := int(bones.size() / verts.size())
+	var skin: Skin = src.skin
+	var torso := {}
+	for i in skin.get_bind_count():
+		var n := String(skin.get_bind_name(i))
+		if n == "":
+			var bi := skin.get_bind_bone(i)
+			var sk: Skeleton3D = src.get_parent()
+			if bi >= 0 and sk != null:
+				n = sk.get_bone_name(bi)
+		if n.ends_with("Spine") or n.ends_with("Spine1") or n.ends_with("Spine2"):
+			torso[i] = true
+	if torso.is_empty():
+		return null
+	var keep := PackedByteArray()
+	keep.resize(verts.size())
+	var lo := INF
+	var hi := -INF
+	for v in verts.size():
+		var share := 0.0
+		for k in per:
+			if torso.has(int(bones[v * per + k])):
+				share += float(weights[v * per + k])
+		keep[v] = 1 if share > 0.55 else 0
+		if keep[v] == 1:
+			lo = minf(lo, verts[v].y)
+			hi = maxf(hi, verts[v].y)
+	if idx.is_empty():
+		idx.resize(verts.size())
+		for i in verts.size():
+			idx[i] = i
+	var push := (hi - lo) * 0.035   # in the mesh's own units: the torso is about 0.45 m tall, so about 1.6 cm
+	var out_v := PackedVector3Array()
+	var out_n := PackedVector3Array()
+	var out_uv := PackedVector2Array()
+	var out_b := PackedInt32Array()
+	var out_w := PackedFloat32Array()
+	var remap := {}
+	var out_i := PackedInt32Array()
+	for t in range(0, idx.size(), 3):
+		if keep[idx[t]] == 0 or keep[idx[t + 1]] == 0 or keep[idx[t + 2]] == 0:
+			continue
+		for k in 3:
+			var v := idx[t + k]
+			if not remap.has(v):
+				remap[v] = out_v.size()
+				out_v.append(verts[v] + norms[v] * push)
+				out_n.append(norms[v])
+				out_uv.append(Vector2(0.5 + atan2(verts[v].x, verts[v].z) / TAU, 1.0 - (verts[v].y - lo) / maxf(hi - lo, 0.001)))
+				for j in per:
+					out_b.append(int(bones[v * per + j]))
+					out_w.append(weights[v * per + j])
+			out_i.append(remap[v])
+	if out_i.is_empty():
+		return null
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = out_v
+	a[Mesh.ARRAY_NORMAL] = out_n
+	a[Mesh.ARRAY_TEX_UV] = out_uv
+	a[Mesh.ARRAY_BONES] = out_b
+	a[Mesh.ARRAY_WEIGHTS] = out_w
+	a[Mesh.ARRAY_INDEX] = out_i
+	var m := ArrayMesh.new()
+	var flags := Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per == 8 else 0
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
+	return m
+
+
+## The vest's cloth: dark, grained, seams down the sides, a band of the side's colour across the chest (alpha 0: lit)
+## and a darker hem. 64 x 64; u runs round the body, v down it (0 at the shoulders).
+func _vest_tex(band: Color, side: String) -> ImageTexture:
+	var r := RandomNumberGenerator.new()
+	r.seed = 7700 + (1 if side == "law" else 2)
+	var base := Color(0.11, 0.13, 0.15) if side == "law" else Color(0.17, 0.12, 0.08)
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var c := base.lightened(r.randf_range(-0.04, 0.06))
+			var v := y / 63.0
+			if v > 0.9:
+				c = c.darkened(0.35)
+			if (x % 32) < 2:
+				c = c.darkened(0.3)
+			var a := 1.0
+			var lo := 0.3 if side == "law" else 0.42
+			var hi := 0.4 if side == "law" else 0.47
+			if v > lo and v < hi:
+				c = Color(band.r, band.g, band.b).darkened(0.25 + r.randf() * 0.1)
+				a = 0.0
+			img.set_pixel(x, y, Color(c.r, c.g, c.b, a))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 # --- every frame --------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
@@ -598,11 +932,20 @@ func _bodies(delta: float, pp: Vector3) -> void:
 			continue
 		b["t"] = float(b["t"]) + delta
 		var t: float = b["t"]
-		var k := clampf(t / FALL_TIME, 0.0, 1.0)
-		k = k * k   # it drops, quicker at the end
 		var base: Transform3D = b["base"]
-		var turn := Basis((b["axis"] as Vector3), k * PI * 0.5)
-		(n as Node3D).global_transform = Transform3D(turn * base.basis, base.origin + Vector3(0, 0.14 * k, 0))
+		# The knees go (the limp pose comes in over the first 70%), then he topples, quicker at the end, with a
+		# small settle as he lands.
+		var limp := clampf(t / (FALL_TIME * 0.7), 0.0, 1.0)
+		if b["pose"] != null and is_instance_valid(b["pose"]):
+			b["pose"].dead = maxf(0.001, smoothstep(0.0, 1.0, limp))
+		var k := clampf((t - FALL_TIME * 0.15) / (FALL_TIME * 0.85), 0.0, 1.0)
+		k = k * k
+		var settle := 0.0
+		if t > FALL_TIME:
+			settle = sin(clampf((t - FALL_TIME) / 0.25, 0.0, 1.0) * PI) * 0.06
+		var turn := Basis((b["axis"] as Vector3), k * PI * 0.5 - settle)
+		var sink := -0.12 * sin(limp * PI * 0.5) * (1.0 - k)   # the buckle drops him a little before he goes over
+		(n as Node3D).global_transform = Transform3D(turn * base.basis, base.origin + Vector3(0, 0.14 * k + sink, 0))
 		if t > FALL_TIME and not b["pooled"]:
 			b["pooled"] = true
 			var lie: Vector3 = (turn * Vector3.UP) * 0.8
@@ -636,7 +979,8 @@ func _sound(name: String, at: Vector3) -> void:
 
 ## LOWLIGHT_ENEMIES=n puts n enemies 12-22 m in front of the player (LOWLIGHT_ENEMY_SIDE=law|street, default
 ## street); LOWLIGHT_ENEMY_PASSIVE=1 keeps them standing where they came, not shooting (pictures); LOWLIGHT_ENEMY_AHEAD=m lines them up
-## straight ahead from that distance (the first dead ahead, the rest stepped aside).
+## straight ahead from that distance (the first dead ahead, the rest stepped aside); LOWLIGHT_ENEMY_CROUCH=1 has them
+## crouch; LOWLIGHT_ENEMY_DEAD=1 drops them all a moment after they come (bodies for pictures).
 func _test_hook() -> void:
 	var n := OS.get_environment("LOWLIGHT_ENEMIES")
 	if n == "" or w.player == null:
@@ -649,3 +993,8 @@ func _test_hook() -> void:
 		var c: Vector3 = w.player.cam.global_position
 		centre = Vector3(c.x, centre.y, c.z)
 	spawn_squad(side if side in ["law", "street"] else "street", int(n), centre, true)
+	if OS.get_environment("LOWLIGHT_ENEMY_DEAD") != "":   # pictures: they fall at once (shot from the player's side)
+		await get_tree().create_timer(0.3).timeout
+		for e in list.duplicate():
+			if is_instance_valid(e) and e.alive:
+				e.hurt(999.0, e.global_position + Vector3(0, 1.2, 0), (e.global_position - w.player.global_position).normalized(), false)

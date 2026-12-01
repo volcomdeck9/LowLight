@@ -826,10 +826,24 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   over (FALL_TIME) and stay BODY_TIME (MAX_BODIES). Bodies: people.gd persons with the hero's rifle_/pistol_ clips
   scaled to them, on a fresh AnimationPlayer of their own (`swap_player`: adding clips to the body scene's shared library,
   or to a copy on a playing AnimationPlayer, crashed Godot 4.5).
-  `scripts/enemy.gd`: one enemy (CharacterBody3D): `SIDES` law (teal chest band, LANTERN/WREN/MAUL) and street (CLINKER,
-  amber band, MOTH/WREN/BELLOWS/MAUL/CINDER); `_pick_spot` scores spots round the player (in sight, cover within 1.6 m,
-  flankers off his facing, apart from the others, straight-line reachable: no navmesh), "move" / "fight" with bursts,
-  reaction time, aim error by range and his speed, reloads, a flinch and knock-back when hit, the gun dropped on death.
+  `scripts/enemy.gd`: one enemy (CharacterBody3D): `SIDES` law (slate vest, teal band, LANTERN/WREN/MAUL) and street
+  (CLINKER, brown vest, amber band, MOTH/WREN/BELLOWS/MAUL/CINDER); `_pick_spot` scores spots round the player (in sight,
+  cover within 1.6 m, flankers off his facing, apart from the others, reachable on the walk grid, scored by path length),
+  "move" (follows `_path` corners, re-paths every REPATH s and when stuck) / "fight" with bursts, reaction time, aim error
+  by range and his speed, reloads, a flinch and knock-back when hit, the gun dropped on death. At a cover spot he crouches
+  and stands to shoot a burst (`_peek`; crouched he is a shorter target, `tall_now`).
+  Fixes (fix-combat, 1 Dec 2026): enemies.gd's walk grid (`nav_path`, `nav_covers`): an AStarGrid2D NAV_N x NAV_N of
+  NAV_CELL round the player from physics probes (floor near his level, nothing from 0.5 to 1.4 m over it), built over
+  NAV_N / NAV_ROWS physics ticks while enemies are up, rebuilt past NAV_MOVE or NAV_AGE; paths string-pulled by rays.
+  `scripts/enemy_pose.gd` (SkeletonModifier3D after the clip, on every enemy and on any body that falls): `crouch`
+  (hips down, legs folded), `arms` (enemy.gd `_pose_arms`: the gun hung on the line of fire or at LOW_READY from the
+  shoulder and the hands IK'd to grip and fore-end, as foot.gd does for the player), `dead` (limp: arms down by the
+  sides, one knee out, head lolled) blended in while enemies.gd `_bodies` buckles and topples the node over FALL_TIME.
+  `vest`: the torso's triangles (skin weights on the spine bones) pushed out 1.6 cm, skinned to the same skeleton, in a
+  64 px cloth with a self-lit band. Blood puffs are clamped to PUFF_NEAR of their camera distance (`puff_size`).
+  Hooks: `LOWLIGHT_ENEMY_CROUCH=1`, `LOWLIGHT_ENEMY_DEAD=1`. Test: /home/claude/ctests_fc/rough.gd (headless
+  `--fixed-fps 60 -s`: cheat row, grid and paths, cover, vest, bodies lying with arms down, ground pursuit on foot and
+  in a car arriving and leaving; ROUGH TEST: OK).
   heat.gd `_ground`: Law or Street 2+ on foot or in a ground vehicle (below PURSUIT_ALT, outdoors) brings up to
   GROUND_SQUAD[level] of that side, topped up every GROUND_GAP s, 26-44 m off behind him; under 1 they leave
   (`clear(side, true)`: only squads heat.gd sent). `enemies.hunting()` keeps the heat from cooling; shooting while
@@ -841,8 +855,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   Tips gun2, shoot2, firefight, melee. Hooks: `LOWLIGHT_ENEMIES=n` (ahead), `LOWLIGHT_ENEMY_SIDE=law|street`,
   `LOWLIGHT_ENEMY_PASSIVE=1` (stand, do not shoot), `LOWLIGHT_ENEMY_AHEAD=m` (in a row dead ahead). Pictures with time
   in them need `--fixed-fps 60`. Test: /home/claude/ctests_fc/fight.gd (headless `--fixed-fps 60 -s`: an autopilot kills
-  three, three cops kill him, a street person shot, a punch; FIGHT TEST: OK). Not done: crouch/cover animations, a
-  navmesh, enemy vehicles, death clips (the pose freezes and tips over), witnesses remembering faces.
+  three, three cops kill him, a street person shot, a punch; FIGHT TEST: OK). Not done: enemy vehicles, real
+  death clips or ragdolls (the limp pose is posed), multi-level paths (the grid is one floor near his level), witnesses
+  remembering faces.
 - `scripts/bogey.gd` - one hostile machine: `BOGEYS` (stats, guns, difficulty numbers) and `PARTS` (its
   low-poly mesh, built once per kind by `make_mesh`), JET-like kinematics, the state machine (patrol, pursue,
   evade, extend, regroup) and `_avoid_all` (ground and sea with `min_alt`, towers, a ray along the nose, the
