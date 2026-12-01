@@ -17,11 +17,13 @@ the Harbour Tower penthouse, this file is the direction for new work.
 - Death: REPRINT. Your consciousness chip is printed into a new body at a clinic. You lose carried cash and cargo, the
   job fails, and you pay for the body. Body quality is a tier. A difficulty setting scales the losses.
 - Day: about 24 real minutes (from 9.5). No hard 02:00 cutoff; fatigue pushes you to bed.
-- Racing and drifting: a side activity that pays, not a career. Driving skill runs through everything else.
+- Racing and drifting: a side activity, not a career, but with its own reputation (racing rep, separate from the three
+  factions) that unlocks special vehicles and access (user, 30 Nov 2026). Driving skill runs through everything else.
+- Always night: the city never sees day (user, 30 Nov 2026). The clock still runs (shops, rounds, rent, overnight).
 - Losing property: raids damage or shut a business for some days and impound vehicles (pay to recover). Outright
   seizure only at extreme debt or heat.
 - Interactions: the user accepted the starting direction at the end of this file; it is designed in its own session.
-- Open: the city's or world's name (LOWLIGHT is a working title the user does not like), more factions later, first or third person, day/night lighting.
+- Open: the city's or world's name (LOWLIGHT is a working title the user does not like), more factions later, first or third person.
 
 ## 1. Fantasy and feelings
 Fantasy: you carve your own path from the slums to the upper echelons, on whichever side of the law you choose.
@@ -80,7 +82,7 @@ Contract = verb x flavour x tier: the same mechanic with different fiction and a
 | Resource | Sources | Sinks | Opens |
 |---|---|---|---|
 | Credits | jobs, businesses, crew cuts, gambling, trade, fishing | upkeep, food, repairs, reprints, bribes, wages, gifts, gear | vehicles, homes, licences, upgrades |
-| Reputation (per faction) | jobs for that side, story choices | failures, betrayals, working for rivals | contracts, introductions, tier gates |
+| Reputation (per faction, plus racing) | jobs for that side, story choices | failures, betrayals, working for rivals | contracts, introductions, tier gates |
 | Heat (Law, Street) | crimes; hitting gangs | time, hiding, bribes, lawyers | bad: raids, hunters, closed doors |
 | Bond (per person) | time, favours, gifts, jobs for them | neglect, broken promises, siding with rivals | crew, partners, contacts, story chapters |
 | Driver and pilot skill | the player's real skill, scored per run | crashes | style bonuses, elite races, VIP jobs |
@@ -126,8 +128,8 @@ Alongside: the texture repaint, the interior rework, sound effects.
 ## 6. Stress test (what to watch)
 - A min-maxer grinds the best-paying job: vary offers, cool down repeats, scale pay by tier; crime grinding raises heat.
 - An AFK sleeper farms overnight income: businesses need restocking and visits; heat brings raids.
-- A pure racer never takes faction work: lives well but cannot pass tier gates without reputation. Intended; decide
-  whether racing wins count as Street reputation.
+- A pure racer never takes faction work: racing rep buys special vehicles and racing access, but not the tier gates.
+  Intended.
 - A double agent works for every side: rival penalties make everyone trust him less. Intended: the tangled web.
 - A rich player ignores death: reprint cost scales with body tier; upkeep keeps money meaningful.
 - A story rusher: chapters gate on the rise, so the story paces itself.
