@@ -179,8 +179,9 @@ void fragment() {
 		slope += WAVE_DIR[i] * (WAVE_AMP[i] * k * (cos(phase) + 2.0 * WAVE_SHARP[i] * sin(2.0 * phase)) * keep);
 		float shaped = sin(phase) - WAVE_SHARP[i] * cos(2.0 * phase);
 		lift += WAVE_AMP[i] * shaped * keep;
-		crest += smoothstep(0.75, 1.0 + WAVE_SHARP[i], shaped) * keep * (0.18 + float(i) * 0.12);
 	}
+	// Whitecaps only where the crests of several waves stack up (the summed surface near its top), so they come and go.
+	crest = smoothstep(0.17, 0.34, lift * sea_state);
 	slope *= calm;
 	lift *= calm;
 
@@ -317,8 +318,8 @@ void fragment() {
 
 	// Whitecaps: thin, streaky foam on the sharp tops of the crests, gusted, out to about 150 m.
 	float streak_n = texture(noise_tex, vec2(p.x * 0.31 + p.z * 0.12, p.z * 0.31 - p.x * 0.12) / 2.3 + t * vec2(0.05, 0.03)).r;
-	float caps = crest * calm * smoothstep(0.35, 0.8, gust * 0.6 + streak_n * 0.6) * (1.0 - smoothstep(60.0, 150.0, dist));
-	foam = max(foam, clamp(caps * 1.6, 0.0, 0.55) * crest_foam);
+	float caps = crest * calm * smoothstep(0.5, 0.85, gust * 0.5 + streak_n * 0.7) * (1.0 - smoothstep(60.0, 150.0, dist));
+	foam = max(foam, clamp(caps, 0.0, 0.4) * crest_foam);
 
 	// Hulls: a ring of churned water at the waterline, the wash straight behind, and the two arms of the V.
 	for (int i = 0; i < 8; i++) {

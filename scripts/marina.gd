@@ -7,8 +7,8 @@ extends Node3D
 ## Frame: `F`, from the coast point at local v = MOOR_V (kiln.gd `coast_r`): x along the quay, z out to sea, y up.
 ## Layout (frame metres, deck top DECK): a 3 m spine from the quay out to SPINE_END, fingers either side at FINGERS,
 ## a T-head across the end with the barge alongside; guide piles, cleats, low sodium lamps (island light pool), a
-## lightbox sign at the head. Pontoons are solid (one StaticBody3D), so boats bump them and sea.gd's shore map counts
-## them (foam and calm water round them).
+## lightbox sign at the head. Pontoons are solid (one StaticBody3D in group "sea_float": boats bump them, sea.gd's
+## shore map leaves them out).
 ## Queries: `map_marks()` (MARINA on the phone's MAP), `warp(player)` (CHEATS: WARP TO MARINA), `crafts`.
 ## Test hooks: LOWLIGHT_MARINA=1 starts standing on the spine; LOWLIGHT_MARINA=<kind> at the helm of that boat;
 ## LOWLIGHT_MARINA_STATS=1 prints the frame and a water check of every berth.
@@ -64,6 +64,7 @@ func setup(world) -> void:
 	add_child(frame_node)
 	body = StaticBody3D.new()
 	body.name = "Pontoons"
+	body.add_to_group("sea_float")   # sea.gd's shore map leaves it out (no foam sheet across the marina)
 	frame_node.add_child(body)
 	_build()
 	_moor()

@@ -26,8 +26,8 @@ const HANDLING := {
 	"warden": {"top": 25.0, "accel": 7.5, "turn": 1.0, "grip": 2.8, "rise": 0.8, "plane": 0.02, "voice": [1.05, 0.5], "label": "PATROL HYDROFOIL"},
 	"zephran": {"top": 36.0, "accel": 10.0, "turn": 1.3, "grip": 3.2, "rise": 0.12, "plane": 0.07, "voice": [1.3, 1.5], "label": "OFFSHORE SPORT"},
 }
-const SLIDE_GRIP := 0.35      # share of the grip left while the power-slide button is held
-const SLIDE_YAW := 1.6        # the stern swings this much harder in a power slide
+const SLIDE_GRIP := 0.5       # share of the grip left while the power-slide button is held
+const SLIDE_YAW := 1.35       # the stern swings this much harder in a power slide
 const DRAG := 0.12            # 1/s of speed lost to the water at any pace (plus the throttle's own fade)
 const IDLE_DRAG := 0.35       # 1/s more off the throttle
 const BRAKE := 0.9            # LT while moving ahead: this share of the thrust, backwards
@@ -241,7 +241,7 @@ func _physics_process(delta: float) -> void:
 	var g := grip * (SLIDE_GRIP if slide else 1.0)
 	side = move_toward(side, 0.0, absf(side) * g * delta + 0.5 * delta)
 	if slide and pace > 5.0:
-		along -= along * 0.18 * delta
+		along -= along * 0.1 * delta
 	vel = fwd * along + right * side
 	speed = along
 	pace = vel.length()

@@ -316,7 +316,8 @@ func _solid(space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D, x:
 	q.from = Vector3(x, 2.6, z)
 	q.to = Vector3(x, LEVEL + 0.05, z)
 	var hit := space.intersect_ray(q)
-	return not hit.is_empty() and hit["collider"] is StaticBody3D
+	# Floating things (the marina's pontoons, group "sea_float") ride the water: no shore foam or calm round them.
+	return not hit.is_empty() and hit["collider"] is StaticBody3D and not (hit["collider"] as Node).is_in_group("sea_float")
 
 
 func _bake_shore() -> void:

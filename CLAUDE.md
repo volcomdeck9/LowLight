@@ -166,6 +166,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   carries the horizon's glow and the sea meets the sky at a visible line). The sea may be brighter than the old flat one. A district added outside the map's square
   needs `MAP_ORIGIN` / `MAP_SIZE` widened; new land anywhere needs its script in `STAMP_FILES` or the cached shore
   map goes stale. `LOWLIGHT_SEA_STATS=1` prints the bake times.
+  1 Dec 2026 (boats-drive): each wave is Stokes-shaped, sin - sharp * cos(2x) (WAVES[4] = WAVE_SHARP: narrow crests,
+  flat troughs, mean level unchanged), heights up a little (MAX_AMP 0.43); whitecaps on the sharp crests (`crest_foam`,
+  gusted streaks, out to 150 m); `hull(key, pos, bow, half_len, half_beam, speed)` marks a hull for this frame and the
+  shader (`hull_a` / `hull_b`, the 8 nearest the camera) foams its waterline and draws its wake (centre wash and the
+  Kelvin V arms, longer with speed); `glitter` breaks the light columns into sharp glints near the eye.
 - `scripts/roads.gd` - raised and sloped roads from a route table (`all()`, then `Highways.routes()`
   appended): the expressway ring offshore at 14 m (since 30 Nov 2026 a 3+3 highway, 25 m: plan.gd
   HW_WIDTH / HW_LANES, `lane_w` 3.5, `median` 1.0; a rounded polygon, `RING_POINTS`, corner radii
@@ -609,7 +614,34 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   carry their own lamps in their material light lists (`_relight`, 4x a second, plus the nearest city lights), and are
   AnimatableBody3D boxes (cars hit them; the barge can be landed on). Made after fishing in world.gd; own numbers only.
   Hooks: `LOWLIGHT_BOAT_T=0..1`, `LOWLIGHT_BOAT_HOLD=1`, `LOWLIGHT_BOAT_STATS=1`. Tests: /home/claude/boattests (probe.gd
-  water map, run.gd 60 s run, shot.sh pictures). Not done: boat lamps do not light the water, no boarding or driving.
+  water map, run.gd 60 s run, shot.sh pictures). Not done: boat lamps do not light the water.
+  KINDS also has ZEPHRAN GT (`_zephran`, 1 Dec 2026): an invented 80s offshore wedge in the VESPER's colours (oxblood,
+  cyan flank glow lines, red tail bars, raked faceted screen, louvred engine deck, fins and wing); marina only, no route.
+  Every boat in range also marks `sea.hull` each tick (foam ring and wake in sea.gdshader).
+- Boats you drive (1 Dec 2026, branch boats-drive; the user: "put them in a dock i can warp to ... i want to be able to
+  drive boats"):
+  - `scripts/marina.gd` - `world.marina`, made after boats.gd: floating pontoons off Kiln's east quay at local v MOOR_V
+    (-108, north of Roan's boat), in a coast frame `F` (x along the quay, z out to sea): spine, four pairs of fingers,
+    T-head, guide piles, cleats, low sodium lamps (island pool), a lightbox sign; one StaticBody3D in group "sea_float"
+    (sea.gd's shore map leaves floating things out: no foam sheet across the marina; marina.gd is in STAMP_FILES). Kiln's invisible 6 m wall is cut 3.2 m wide at
+    the gangway (`_open_wall`). Moors one boat_drive.gd craft per BERTHS row (ZEPHRAN x2, SKIMMER, WARDEN, NETWINCH,
+    BARGEHAND on the T-head). `map_marks` (MARINA), `warp(player)` (CHEATS: WARP TO MARINA; at the helm of a boat the
+    boat comes too, to open water off the head; in a car it says GET OUT FIRST). Hooks: `LOWLIGHT_MARINA=1` (on the
+    spine), `=<kind>` (at that boat's helm), `LOWLIGHT_MARINA_STATS=1` (frame, water check, berths). No RNG draws.
+  - `scripts/boat_drive.gd` - one drivable boat: a CharacterBody3D that takes boats.gd's meshes (`_make`) into `shell`
+    and speaks car.gd's duck-typed vehicle interface (enter, leave, can_exit, exit_point, kmh, speed, vel, slip,
+    drift_points, flyer false) plus `boat = true` (island.gd skips the salvage drone, sfx.gd plays the "boat" engine:
+    car_engine_0 low, `engine_voice` per hull; tips.gd wants "boat" / "boat_slide"). Same actions as the cars: left
+    stick steer, RT throttle, LT water brake / astern, A (`jump`) power slide (grip x SLIDE_GRIP, yaw x SLIDE_YAW;
+    long slides score like drifts), use to take the helm or step off (only alongside something to stand on, nearly
+    stopped: `_step_off`; otherwise the usual "Land and stop" message). `HANDLING` per kind (top, accel, turn, grip,
+    foil `rise`, planing `plane` trim, voice). Rides `sea.height_at` at four points (heavy hulls follow slowly), lifts
+    and trims with speed, leans into turns; only `shell` tilts. The collision box starts BOX_LIFT above the
+    waterline (never the sea bed; the island's sea-bed body is a collision exception too). Chase camera with R-stick
+    look, no seat view yet. Spray (vfx steam) at bow and stern, ripples, `sea.hull` foam. Relit by boats.gd `_relight`.
+    Test: /home/claude/bdtests/drive.gd (headless `--fixed-fps 60 -s`, LOWLIGHT_MARINA=zephran: throttle, slide,
+    reverse, step off onto the spine).
+  - Tips: boat_board (the moored boats), boat, boat_slide.
 - `scripts/vending.gd` - the vending machines: the user's three models (`models/vending/vm<n>.res`; 1 drinks 1.09 m wide,
   2 drinks with a lit top sign 1.14 m, 3 hot food 0.74 m; all about 1.9 m tall, 142-202 triangles) in nine repainted skins (`vm<n>_<skin>.res`, island material keys of the same name, defined by
   stalls.gd). They stand wherever a box machine used to: the bodega recess (`stalls._machine`), vending rows (`_vending`
