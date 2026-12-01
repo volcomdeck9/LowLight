@@ -349,12 +349,12 @@ void fragment() {
 		if (back > 0.0) {
 			float reach_w = 6.0 + spd * 3.0;
 			float fade = 1.0 - smoothstep(0.0, reach_w, back);
-			float wide = hb.y * 0.8 + back * 0.06;
-			wash = exp(-(ac * ac) / (wide * wide)) * fade * go;
+			float wide = hb.y * 0.6 + back * 0.04;
+			wash = exp(-(ac * ac) / (wide * wide)) * fade * fade * go * 0.5;
 			float arm_at = hb.y * 0.9 + back * 0.36;   // the Kelvin wedge, about 19.5 degrees each side
 			float arm_w = 0.5 + back * 0.04;
 			float off = abs(ac) - arm_at;
-			arms = exp(-(off * off) / (arm_w * arm_w)) * (1.0 - smoothstep(0.0, reach_w * 1.6, back)) * go * 0.8;
+			arms = exp(-(off * off) / (arm_w * arm_w)) * (1.0 - smoothstep(0.0, reach_w * 1.6, back)) * go * 0.55;
 		}
 		float hull_foam = max(ring, max(wash, arms)) * smoothstep(0.2, 0.7, churn * 0.7 + 0.45 - back * 0.004);
 		foam = max(foam, clamp(hull_foam, 0.0, 0.9));
