@@ -8,9 +8,14 @@ extends CharacterBody3D
 ##   with something solid close by on his side for cover, clear of the others; flankers want spots off his facing);
 ## - "fight": stand at the spot facing him, shoot in bursts while he is in sight; after HOLD_MIN..HOLD_MAX s, when
 ##   hurt, or when he has been out of sight for LOST_MOVE s, pick a new spot (closer if he is hidden).
-## Steering is straight at the spot with a look ahead (a ray at knee and chest height): blocked, it slides along;
-## stuck, it gives the spot up. Rounds are aimed at his chest with an error that grows with distance and his speed
-## and shrinks while they keep him in sight (`_aim_error`). No navmesh: across a building they get lost.
+## Paths: enemies.gd keeps a walk grid round the player (`nav_path`, AStarGrid2D over physics probes); a spot is only
+## taken if the grid reaches it, and he follows the path's corners (`_path`), with a look-ahead ray at knee and chest
+## height for what moves (blocked, it slides along; stuck, it re-paths, then gives the spot up). Outside the grid he
+## goes straight, as before. Rounds are aimed at his chest with an error that grows with distance and his speed and
+## shrinks while they keep him in sight (`_aim_error`).
+## Cover: at a spot with something solid toward him (`_spot_cover`) he crouches (enemy_pose.gd `crouch`) and stands to
+## shoot a burst (`_peek`). The body is posed by enemy_pose.gd after the clip: the gun hangs on the line of fire (or at
+## low ready) from the shoulder and the hands are brought to it, as foot.gd does for the player.
 
 const SIDES := {
 	"law": {"hp": 55.0, "guns": ["lantern", "wren", "lantern", "maul"], "band": Color(0.25, 0.95, 1.0), "skill": 1.0, "range": [9.0, 22.0]},
@@ -30,6 +35,11 @@ const MAX_RATE := 6.0        # rounds a second at most, whatever the gun
 const EYE := 1.55
 const CHEST := 1.25
 const SIGHT := 60.0          # m
+const HAND := 0.08           # m from the wrist bone to the palm (foot.gd HAND)
+const LOW_READY := 0.6       # rad the barrel hangs below level when not aiming
+const CROUCH_RATE := 4.0     # crouch share a second
+const REPATH := 1.5          # s between path refreshes on the move
+const EnemyPose := preload("res://scripts/enemy_pose.gd")
 
 var hub                      # enemies.gd
 var side := "street"
@@ -66,6 +76,13 @@ var _clip := ""
 var _aim_dir := Vector3.FORWARD
 var _err := Vector3.ZERO
 var _two := true
+var pose                     # enemy_pose.gd
+var crouch := 0.0
+var _spot_cover := false
+var _path: PackedVector3Array = PackedVector3Array()
+var _repath := 0.0
+var _along := Vector3.ZERO   # where the barrel points (eased)
+var _raise := 0.0
 
 
 func setup(enemies, which: String, seed_: int, flank: bool) -> void:
@@ -98,18 +115,12 @@ func setup(enemies, which: String, seed_: int, flank: bool) -> void:
 	_gun_mi.mesh = hub.w.foot._meshes[gun]
 	add_child(_gun_mi)
 	_muzzle = hub.w.foot._spots[gun]["muzzle"]
-	# A band round the chest in the side's colour.
-	var chest := skel.find_bone("mixamorig_Spine2")
-	if chest >= 0:
-		var att := BoneAttachment3D.new()
-		att.bone_name = skel.get_bone_name(chest)
-		skel.add_child(att)
-		var band := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.37, 0.055, 0.29) / maxf(body.get_child(0).scale.x, 0.001)
-		band.mesh = box
-		band.material_override = hub.w.mat(_flat_tex(s["band"]), Vector2.ONE, Color.WHITE, 0.9)
-		att.add_child(band)
+	# A vest in the side's colours over the torso, skinned to the body (enemies.gd `vest`).
+	hub.vest(body, s["band"], side)
+	pose = EnemyPose.new()
+	pose.bind(skel, self)
+	pose.arms = _pose_arms
+	pose.limp_side = 1.0 if rng.randf() < 0.5 else -1.0
 	mount = hub.w.combat.weapons.make_mount(self, Vector3(0, 1.3, 0.5), {gun: -1}, 1)
 	mount.street = true
 	mount.spread_mult = float(s["skill"]) * 1.6
@@ -158,6 +169,10 @@ func _die(dir: Vector3, by_player: bool) -> void:
 	velocity = Vector3.ZERO
 	hub.w.combat.weapons.drop_mount(mount)
 	set_physics_process(false)
+	crouch = 0.0
+	pose.crouch = 0.0
+	body.transform.basis = Basis()
+	pose.arms = Callable()
 	# The gun drops beside him.
 	var drop := _gun_mi.global_transform
 	_gun_mi.top_level = true
@@ -197,9 +212,28 @@ func _physics_process(delta: float) -> void:
 		d.y = 0.0
 		if d.length() < 0.5:
 			state = "fight"
+			_path = PackedVector3Array()
 			_hold = rng.randf_range(HOLD_MIN, HOLD_MAX)
 		else:
-			want = _steer(d.normalized()) * (RUN if d.length() > 2.0 else WALK)
+			_repath -= delta
+			if _repath <= 0.0:
+				_repath = REPATH
+				_find_path()
+			var next := _spot
+			while _path.size() > 1:
+				var to_c := _path[0] - global_position
+				to_c.y = 0.0
+				if to_c.length() < 0.7:
+					_path.remove_at(0)
+				else:
+					break
+			if _path.size() > 0:
+				next = _path[0]
+			var dn := next - global_position
+			dn.y = 0.0
+			if dn.length() < 0.05:
+				dn = d
+			want = _steer(dn.normalized()) * (RUN if d.length() > 2.0 else WALK)
 			if since_seen > 1.0 or want.length() < 0.1:
 				facing = want.normalized() if want.length() > 0.1 else facing
 	if _flinch > 0.0:
@@ -224,6 +258,10 @@ func _physics_process(delta: float) -> void:
 			_stuck = 0.0
 			_spot = _pick_spot()
 	_last_pos = global_position
+	# Crouched in cover between bursts; up to shoot.
+	var down: bool = (state == "fight" and _spot_cover and not _peek()) or hub.force_crouch
+	crouch = move_toward(crouch, 1.0 if down else 0.0, CROUCH_RATE * delta)
+	pose.crouch = smoothstep(0.0, 1.0, crouch)
 	_shoot(delta, chest, p)
 	_animate(flat.length())
 
@@ -259,6 +297,8 @@ func _pick_spot() -> Vector3:
 	var heading: Vector3 = -p.global_transform.basis.z
 	var best := Vector3.INF
 	var best_score := -INF
+	var best_cover := false
+	var best_path := PackedVector3Array()
 	var from_him := global_position - him
 	var base_ang := atan2(from_him.x, from_him.z)
 	for i in 14:
@@ -276,10 +316,19 @@ func _pick_spot() -> Vector3:
 		if hit.is_empty() or absf(float(hit.position.y) - global_position.y) > 1.2:
 			continue
 		c = hit.position
-		# The way there must be open (straight: there is no navmesh).
-		if not _open(global_position + Vector3(0, 0.6, 0), c + Vector3(0, 0.6, 0)) or not _open(global_position + Vector3(0, 1.4, 0), c + Vector3(0, 1.4, 0)):
+		# The way there: along the walk grid where it covers both ends, else it must be open in a straight line.
+		var way := -1.0
+		var path: PackedVector3Array = hub.nav_path(global_position, c)
+		if path.size() > 0:
+			way = hub.path_length(global_position, path)
+		elif hub.nav_covers(global_position) and hub.nav_covers(c):
+			continue   # the grid says there is no way
+		elif not _open(global_position + Vector3(0, 0.6, 0), c + Vector3(0, 0.6, 0)) or not _open(global_position + Vector3(0, 1.4, 0), c + Vector3(0, 1.4, 0)):
 			continue
+		else:
+			way = global_position.distance_to(c)
 		var score := 0.0
+		var cover := false
 		var sees := _open(c + Vector3(0, EYE, 0), him + Vector3(0, CHEST, 0))
 		score += 4.0 if sees else -3.0
 		# Cover: something solid within 1.6 m toward him at waist height.
@@ -287,17 +336,37 @@ func _pick_spot() -> Vector3:
 		toward.y = 0.0
 		if _open(c + Vector3(0, 0.9, 0), c + Vector3(0, 0.9, 0) + toward.normalized() * 1.6) == false:
 			score += 2.0
+			cover = true
 		if flanker:
 			var off := Vector3(c.x - him.x, 0, c.z - him.z).normalized()
 			score += 2.0 * (1.0 - absf(off.dot(Vector3(heading.x, 0, heading.z).normalized())))
 		for e in hub.list:
 			if e != self and is_instance_valid(e) and e.alive and e._spot != Vector3.INF and e._spot.distance_to(c) < 3.0:
 				score -= 3.0
-		score -= global_position.distance_to(c) * 0.05
+		score -= way * 0.05
 		if score > best_score:
 			best_score = score
 			best = c
+			best_cover = cover and sees
+			best_path = path
+	_spot_cover = best_cover
+	_path = best_path
+	_repath = REPATH
 	return best if best != Vector3.INF else global_position
+
+
+## A fresh path to the spot (empty: go straight).
+func _find_path() -> void:
+	if _spot == Vector3.INF:
+		return
+	_path = hub.nav_path(global_position, _spot)
+
+
+## Standing up to shoot: in a burst, or about to start one, while he is in sight.
+func _peek() -> bool:
+	if _reload > 0.0 or since_seen > 0.6:
+		return false
+	return _burst > 0 or _burst_gap < 0.35
 
 
 func _open(a: Vector3, b: Vector3) -> bool:
@@ -337,6 +406,10 @@ func _shoot(delta: float, chest: Vector3, p) -> void:
 			_ammo = int(hub.w.foot.GUNS[gun]["mag"])
 		return
 	if hub.passive or since_seen > 0.3 or _seen_for < REACT or _flinch > 0.0 or Game.health <= 0.0:
+		return
+	if crouch > 0.3:
+		if _burst <= 0:
+			_burst_gap -= delta   # the gap runs on while he is down; he stands as it ends (`_peek`)
 		return
 	if state == "move" and global_position.distance_to(_spot) > 2.0 and rng.randf() < 0.7:
 		return   # mostly no shooting on the run
@@ -397,20 +470,54 @@ func _animate(speed: float) -> void:
 			anim.speed_scale = clampf(speed / (RUN if c.ends_with("run") else WALK * 1.5), 0.6, 1.4)
 
 
-func _process(_delta: float) -> void:
-	if not alive or _hand < 0:
+## How tall he stands as a target (crouched lower).
+func tall_now(full: float) -> float:
+	return full * (1.0 - 0.38 * pose.crouch) if pose != null else full
+
+
+func _process(delta: float) -> void:
+	if not alive:
 		return
-	var skel: Skeleton3D = body.skeleton
-	var hand: Vector3 = skel.global_transform * skel.get_bone_global_pose(_hand).origin
-	var elbow: Vector3 = skel.global_transform * skel.get_bone_global_pose(_elbow).origin
-	var along := (hand - elbow).normalized()
-	if since_seen < 1.0 and _reload <= 0.0 and hub.w.player != null:
-		var aim_at: Vector3 = hub.w.player.global_position + Vector3(0, CHEST, 0)
-		along = (aim_at - hand).normalized()
-	var up := Vector3.UP if absf(along.y) < 0.95 else global_transform.basis.z
-	_gun_mi.global_transform = Transform3D(Basis.looking_at(along, up), hand + along * 0.08)
 	# A hit jolts the body back for a moment.
 	if _flinch > 0.0:
 		body.transform.basis = Basis(global_transform.basis.inverse() * _flinch_axis, -sin(_flinch / 0.28 * PI) * 0.25)
 	else:
 		body.transform.basis = Basis()
+	var aiming := since_seen < 1.0 and _reload <= 0.0 and hub.w.player != null and crouch < 0.5
+	_raise = move_toward(_raise, 1.0 if aiming else 0.0, delta * 5.0)
+
+
+## enemy_pose.gd, after the clip: the gun on the line of fire (or at low ready), the right hand on its grip, the left
+## on the fore-end of a two-handed gun (not while reloading: the clip's arm does that).
+func _pose_arms(p) -> void:
+	if not p.has("RightArm"):
+		return
+	var frame := global_transform.basis.orthonormalized()
+	var up := frame.y
+	var fwd := frame.z
+	var right := -frame.x
+	var from: Vector3 = p.at("RightArm")
+	var low := (fwd * cos(LOW_READY) - up * sin(LOW_READY)).normalized()
+	var want := low
+	if hub.w.player != null and _raise > 0.0:
+		var aim_at: Vector3 = hub.w.player.global_position + Vector3(0, CHEST, 0)
+		if hub.w.player.vehicle != null:
+			aim_at = hub.w.player.vehicle.global_position + Vector3(0, 0.8, 0)
+		want = low.slerp((aim_at - from).normalized(), _raise)
+	_along = want if _along == Vector3.ZERO else _along.slerp(want, 0.35).normalized()
+	var along := _along
+	var side := (along.cross(up)).normalized()   # to his right of the barrel
+	if side.dot(right) < 0.0:
+		side = -side
+	var lift := (side.cross(along)).normalized()
+	var grip: Vector3
+	if _two:
+		grip = from + along * 0.22 + side * (0.14 * (1.0 - _raise) - 0.03) - lift * 0.1 * (1.0 - _raise) + lift * 0.03
+	else:
+		grip = from + along * 0.41 + side * (0.06 + 0.08 * (1.0 - _raise)) + lift * 0.03
+	var wrist: Vector3 = p.reach("Right", grip - along * HAND, -up * 0.8 + right * 0.6)
+	var b := Basis.looking_at(along, lift)
+	_gun_mi.global_transform = Transform3D(b, wrist + along * HAND)
+	if _two and _reload <= 0.0 and p.has("LeftArm"):
+		var fore: Vector3 = _gun_mi.global_transform * (hub.w.foot._spots[gun]["fore"] as Vector3)
+		p.reach("Left", fore, -up * 0.8 - right * 0.6)
