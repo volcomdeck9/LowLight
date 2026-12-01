@@ -468,7 +468,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   first-person one, interaction raycast, getting in and out of vehicles. Free look (`free_look` held): `look()` turns
   `free_yaw` instead of the body (full circle in third person, FREE_NECK in first), `_free_tick` eases it back.
 - `scripts/hero.gd` - the player's stand-in body (`models/hero.scn`): idle, walk, run, sprint and
-  jump clips (running plays "sprint", player.gd SPRINT 6.2 m/s; "run" is kept for the jump's height and as the
+  jump clips (running plays "sprint": the user's Mixamo Sprint, 1 Dec 2026, natural pace about 6 m/s, player.gd SPRINT 6.2; "run" is kept for the jump's height and as the
   fallback; with a gun out he runs at ARMED_RUN 4.4 with the gun run clips), turned to face the way he moves, plus the gesture clips below (`has`, `once`). Feet on the floor
   (`_plant`, a SkeletonModifier3D run before the arm posing): each clip's height (`ground`) eases over the pose
   blend instead of snapping (since the 29 Nov swap every clip is stored standing on the floor), while on
@@ -840,11 +840,6 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   an idle pose, walk and run loops and a jump (run and jump are converted from separate
   Mixamo FBX files). The rig is Z-up, so root motion is removed in scene space; each
   clip records its natural ground speed, which `hero.move` uses to keep the feet from sliding.
-- `tools/make_sprint.gd` - (1 Dec 2026; the user: the run was "so slow" and "derpy") builds hero.scn's "sprint" from "run"
-  (a light jog with the chin up): leg and arm swings pushed further from their mean (LEG, ARM), a forward lean over the
-  spine (LEAN), head down a little (HEAD), more hip bounce (BOB), and the `speed` meta re-measured from the planted foot.
-  `godot --headless --path . -s res://tools/make_sprint.gd` (DRY=1 measures only). Replace it with a real Mixamo run
-  (import_anims.gd, file "sprint.fbx" with `-- --replace`) when one is downloaded on the hero.
 - `tools/import_anims.gd` - adds Mixamo FBX clips to `models/hero.scn` without the source GLB: drop the
   files in `anim_src/` (git-ignored), `godot --headless --path . --import`, then run it with `-s`. File name
   becomes clip name; bones matched by name (any Mixamo prefix), rotations only (the hero keeps his own

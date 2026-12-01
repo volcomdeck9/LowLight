@@ -6,7 +6,7 @@ extends CharacterBody3D
 ## and narrows it. With the gun put away nothing here behaves differently.
 
 const SPEED := 2.2          # a brisk walk; matches the walk clip without hurrying it much
-const SPRINT := 6.2         # 1 Dec 2026, was 4.4 (the user: "so slow"); played with the sprint clip (tools/make_sprint.gd)
+const SPRINT := 6.2         # 1 Dec 2026, was 4.4 (the user: "so slow"); played with the sprint clip (the user's Mixamo Sprint, about 1.03x)
 const ARMED_RUN := 4.4      # running with a gun out: the gun run clips are jogs, faster would slide the feet
 const GRAVITY := 18.0
 const JUMP := 5.5
