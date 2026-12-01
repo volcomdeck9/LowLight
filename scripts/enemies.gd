@@ -64,6 +64,7 @@ var force_crouch := false          # LOWLIGHT_ENEMY_CROUCH: every enemy crouches
 var nav: AStarGrid2D = null        # the walk grid round the player (`nav_path`), null until built
 var nav_origin := Vector2.ZERO     # world xz of cell (0, 0)'s corner
 var nav_heights := PackedFloat32Array()
+var spot_stats := {"reached": 0, "cover": 0, "cover_sees": 0}   # enemy.gd `_pick_spot`, for tests
 var nav_builds := 0                # for tests
 var nav_ms := 0.0                  # time the last build took (all its ticks), for tests
 var _nav_next: Dictionary = {}     # the grid being built: {"grid", "origin", "heights", "row", "y", "ms"}
@@ -770,8 +771,7 @@ func _vest_mesh(src: MeshInstance3D, _side: String) -> ArrayMesh:
 		idx.resize(verts.size())
 		for i in verts.size():
 			idx[i] = i
-	var scale := src.global_transform.basis.get_scale().x if src.is_inside_tree() else 1.0
-	var push := 0.016 / maxf(scale, 0.001)
+	var push := (hi - lo) * 0.035   # in the mesh's own units: the torso is about 0.45 m tall, so about 1.6 cm
 	var out_v := PackedVector3Array()
 	var out_n := PackedVector3Array()
 	var out_uv := PackedVector2Array()
@@ -979,7 +979,8 @@ func _sound(name: String, at: Vector3) -> void:
 
 ## LOWLIGHT_ENEMIES=n puts n enemies 12-22 m in front of the player (LOWLIGHT_ENEMY_SIDE=law|street, default
 ## street); LOWLIGHT_ENEMY_PASSIVE=1 keeps them standing where they came, not shooting (pictures); LOWLIGHT_ENEMY_AHEAD=m lines them up
-## straight ahead from that distance (the first dead ahead, the rest stepped aside).
+## straight ahead from that distance (the first dead ahead, the rest stepped aside); LOWLIGHT_ENEMY_CROUCH=1 has them
+## crouch; LOWLIGHT_ENEMY_DEAD=1 drops them all a moment after they come (bodies for pictures).
 func _test_hook() -> void:
 	var n := OS.get_environment("LOWLIGHT_ENEMIES")
 	if n == "" or w.player == null:
@@ -992,3 +993,8 @@ func _test_hook() -> void:
 		var c: Vector3 = w.player.cam.global_position
 		centre = Vector3(c.x, centre.y, c.z)
 	spawn_squad(side if side in ["law", "street"] else "street", int(n), centre, true)
+	if OS.get_environment("LOWLIGHT_ENEMY_DEAD") != "":   # pictures: they fall at once (shot from the player's side)
+		await get_tree().create_timer(0.3).timeout
+		for e in list.duplicate():
+			if is_instance_valid(e) and e.alive:
+				e.hurt(999.0, e.global_position + Vector3(0, 1.2, 0), (e.global_position - w.player.global_position).normalized(), false)

@@ -327,6 +327,7 @@ func _pick_spot() -> Vector3:
 			continue
 		else:
 			way = global_position.distance_to(c)
+		hub.spot_stats["reached"] += 1
 		var score := 0.0
 		var cover := false
 		var sees := _open(c + Vector3(0, EYE, 0), him + Vector3(0, CHEST, 0))
@@ -334,9 +335,14 @@ func _pick_spot() -> Vector3:
 		# Cover: something solid within 1.6 m toward him at waist height.
 		var toward := (him - c)
 		toward.y = 0.0
-		if _open(c + Vector3(0, 0.9, 0), c + Vector3(0, 0.9, 0) + toward.normalized() * 1.6) == false:
+		var low := c + Vector3(0, 0.9, 0)
+		var tn := toward.normalized()
+		if not _open(low, low + tn * 1.6) or not _open(low, low + tn.rotated(Vector3.UP, 0.4) * 1.4) or not _open(low, low + tn.rotated(Vector3.UP, -0.4) * 1.4):
 			score += 2.0
 			cover = true
+			hub.spot_stats["cover"] += 1
+			if sees:
+				hub.spot_stats["cover_sees"] += 1
 		if flanker:
 			var off := Vector3(c.x - him.x, 0, c.z - him.z).normalized()
 			score += 2.0 * (1.0 - absf(off.dot(Vector3(heading.x, 0, heading.z).normalized())))

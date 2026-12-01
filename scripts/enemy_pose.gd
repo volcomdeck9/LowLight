@@ -13,6 +13,7 @@ var crouch := 0.0
 var dead := 0.0
 var limp_side := 1.0          # which way the head lolls and which knee bends
 var arms: Callable
+var arm_drop := 0.0           # after the limp pose: how far the right hand is below the shoulder along the body (tests)
 
 var sk: Skeleton3D
 var b := {}                   # short name -> bone index
@@ -149,3 +150,5 @@ func _limp(k: float) -> void:
 		else:
 			point(side + "UpLeg", side + "Leg", (-up + out * 0.14).normalized(), k)
 			point(side + "Leg", side + "Foot", (-up + out * 0.05).normalized(), k)
+	if b.has("RightArm") and b.has("RightHand"):
+		arm_drop = (at("RightArm") - at("RightHand")).dot(up)
