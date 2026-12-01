@@ -20,6 +20,7 @@ const CigMachines := preload("res://scripts/cig_machines.gd")
 const Combat := preload("res://scripts/combat.gd")
 const Foot := preload("res://scripts/foot.gd")
 const Fishing := preload("res://scripts/fishing.gd")
+const Boats := preload("res://scripts/boats.gd")
 const Strays := preload("res://scripts/strays.gd")
 const Lighting := preload("res://scripts/lighting.gd")
 
@@ -82,6 +83,7 @@ var cig_machines := CigMachines.new()   # where cigarettes are bought (cig_machi
 var vfx: Node3D             # visual effects (vfx.gd); null with LOWLIGHT_VFX=off
 var combat: Node3D          # air combat: weapons, hostile machines, the combat contract (combat.gd)
 var foot: Node3D            # guns carried on foot (foot.gd)
+var boats: Node3D           # the boats on the sea (boats.gd)
 var fishing: Node3D         # fishing: the mode, the tackle kiosks, hotspots (fishing.gd)
 var strays: Node3D          # street-level machines to shoot and the pest-control contract (strays.gd)
 var stall_pos := Vector3.ZERO
@@ -153,6 +155,10 @@ func _ready() -> void:
 	fishing = Fishing.new()                  # after the world is built; draws nothing from its random numbers
 	add_child(fishing)
 	fishing.setup(self)
+	boats = Boats.new()                      # boats on the sea (boats.gd); own numbers only
+	boats.name = "Boats"
+	add_child(boats)
+	boats.setup(self)
 	_push_lights()
 	# The grit pass's lighting: per-pixel lights, derived normal maps, grain, grime (reads the built world).
 	lighting = Lighting.new()
