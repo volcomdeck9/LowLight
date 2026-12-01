@@ -784,7 +784,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   which weapons.gd also uses for smoke. Street steam rises only from ironwork that is drawn: island.gd's and
   detail.gd's `_street_iron` record each grate and manhole (`island.iron`, world meta "ward_iron"), and a hash of
   its position picks one manhole in MANHOLE_ONE_IN and one grate in GRATE_ONE_IN (none under a low ramp or an
-  avenue's pavement); never from bare road (30 Nov 2026, the user). `puff(..., rise, grow)` scales one puff's climb
+  avenue's pavement); never from bare road (30 Nov 2026, the user). A vent with nothing drawn under it (rooftop stacks, Kiln's tenement roofs: `_emitter`'s `stack` height) gets a
+  vent pipe and cowl from vfx_steam.gd `build_stacks` (two MultiMeshes). `puff(..., rise, grow)` scales one puff's climb
   and spread; the wisps are `smoke_tex()` (512 atlas of four, FastNoiseLite, cached in user://texcache/smoke/;
   `Tex.puff` still runs for its RNG draws). Engine exhaust (part of "vehicle") is
   `scripts/vfx_jet.gd`: a plume per nozzle in a recipe's `engines` (outer flame in the craft's glow colour, white-hot

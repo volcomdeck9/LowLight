@@ -22,7 +22,7 @@ uniform float rise = 1.4;         // m/s straight up at birth, easing off
 uniform float size_start = 0.6;   // quad size at birth and death, metres
 uniform float size_end = 3.0;
 uniform float erode = 0.5;        // how much of the thin smoke is eaten away by the end of a life
-uniform float soft = 0.7;         // metres over which a puff fades into what is behind it
+uniform float soft = 0.25;        // metres over which a puff fades into what is behind it
 
 varying vec3 v_tint;
 varying float v_density;

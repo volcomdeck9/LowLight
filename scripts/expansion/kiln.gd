@@ -945,7 +945,9 @@ func _vents() -> void:
 	for p: Vector3 in ground.vents:
 		if p.y < 0.5:
 			continue   # a bare spot of yard: steam only from braziers, kitchens and roofs
-		w.vfx.steam._emitter(p, 1.4, 3.0, 0.6, 1.0)
+		# Tenement roofs (well above the yard) have nothing drawn under the vent: give them a pipe.
+		w.vfx.steam._emitter(p, 1.4, 3.0, 0.6, 1.0, 1.0, 1.0, 0.8 if p.y > 4.0 else 0.0)
+	w.vfx.steam.build_stacks()
 
 
 # --- commit ----------------------------------------------------------------------------------

@@ -72,9 +72,10 @@ static func pool(parent: Node, title: String, mesh: Mesh, count: int, material: 
 	return mm
 
 
-func _emitter(pos: Vector3, rate: float, life: float, density: float, size: float, rise := 1.0, grow := 1.0) -> void:
+## `stack` > 0: nothing is drawn under this vent, so a vent pipe that tall is put up beneath it (`_build_stacks`).
+func _emitter(pos: Vector3, rate: float, life: float, density: float, size: float, rise := 1.0, grow := 1.0, stack := 0.0) -> void:
 	emitters.append({"pos": pos, "rate": rate, "life": life, "density": density, "size": size,
-		"rise": rise, "grow": grow, "tint": null, "due": 0.0})
+		"rise": rise, "grow": grow, "stack": stack, "tint": null, "due": 0.0})
 
 
 ## Vents: every noodle counter, some of the street ironwork (a hash of where it is: one manhole in
@@ -122,10 +123,62 @@ func _plan_emitters() -> void:
 		if rng.randi() % STACK_ONE_IN == 0:
 			var p := Vector3(box.position.x + box.size.x * rng.randf_range(0.2, 0.8), box.end.y + 1.5,
 				box.position.z + box.size.z * rng.randf_range(0.2, 0.8))
-			_emitter(p, STEAM_RATE * 0.8, STEAM_LIFE * 1.4, 0.8, 1.8)
+			_emitter(p, STEAM_RATE * 0.8, STEAM_LIFE * 1.4, 0.8, 1.8, 1.0, 1.0, 1.5)
 	for t in w.towers:
 		if rng.randi() % STACK_ONE_IN == 0:
-			_emitter(Vector3(t["x"], float(t["h"]) + 1.0, t["z"]), STEAM_RATE * 0.8, STEAM_LIFE * 1.2, 0.75, 1.3)
+			_emitter(Vector3(t["x"], float(t["h"]) + 1.0, t["z"]), STEAM_RATE * 0.8, STEAM_LIFE * 1.2, 0.75, 1.3, 1.0, 1.0, 1.0)
+	build_stacks.call_deferred()   # after the districts have added theirs (kiln.gd `_vents` is deferred too)
+
+
+## A vent pipe with a cowl under every rooftop vent that has nothing drawn beneath it: two MultiMeshes,
+## one draw each. Built once; no shared RNG (the texture is a flat colour).
+var stacks_built := false
+func build_stacks() -> void:
+	if stacks_built:
+		return
+	stacks_built = true
+	var spots: Array = []
+	for e in emitters:
+		if float(e.get("stack", 0.0)) > 0.0:
+			spots.append(e)
+	if spots.is_empty():
+		return
+	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.2, 0.2, 0.22))
+	var tex := ImageTexture.create_from_image(img)
+	var metal: ShaderMaterial = w.mat(tex)
+	var pipe := CylinderMesh.new()
+	pipe.top_radius = 0.28
+	pipe.bottom_radius = 0.32
+	pipe.height = 1.0
+	pipe.radial_segments = 10
+	pipe.rings = 1
+	var cowl := CylinderMesh.new()
+	cowl.top_radius = 0.12
+	cowl.bottom_radius = 0.5
+	cowl.height = 0.22
+	cowl.radial_segments = 10
+	cowl.rings = 1
+	for part in [[pipe, "VentPipes"], [cowl, "VentCowls"]]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = part[0]
+		mm.instance_count = spots.size()
+		for i in spots.size():
+			var p: Vector3 = spots[i]["pos"]
+			var h: float = spots[i]["stack"]
+			if part[1] == "VentPipes":
+				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, h, 1)), p - Vector3(0, h * 0.5, 0)))
+			else:   # the cowl: a hood 6 cm over the pipe's mouth, so the steam comes out from under it
+				mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, p + Vector3(0, 0.28, 0)))
+		var node := MultiMeshInstance3D.new()
+		node.name = part[1]
+		node.multimesh = mm
+		node.material_override = metal
+		node.custom_aabb = EVERYWHERE
+		add_child(node)
+	for e in spots:   # the puffs leave from under the cowl
+		e["pos"] = (e["pos"] as Vector3) + Vector3(0, 0.12, 0)
 
 
 ## The colour of the light round a vent: a smoggy grey plus the nearest lamps and signs.
