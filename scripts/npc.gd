@@ -31,6 +31,19 @@ var l := 0
 var prev_k := -1
 var prev_l := -1
 var target := Vector3.ZERO
+# Walking crowd.gd's pavement graph (`follow`) instead of the street grid.
+var graph: Node = null
+var at := -1
+var to := -1
+var base := Vector3.ZERO
+var lat := 0.0
+var walk_rng := RandomNumberGenerator.new()
+# A cigarette for smokers (`light_up`), moved to the right hand each frame.
+var cig: Node3D = null
+var hand := -1
+const CIG_GRIP := Vector3(0.0, 0.085, 0.025)   # as hero.gd, in the hand bone's frame
+const SEAT_OVER := 0.1   # hips this far over a seat
+const STEP_ASIDE := 1.0  # metres a second a walker moves across to pass something
 
 
 ## walk_index picks an entry of WALKS; -1 means dance on the spot, STANDING means stand still.
@@ -50,7 +63,14 @@ func setup_person(w, rng: RandomNumberGenerator, person: Dictionary, walk_index:
 	_setup(w, rng, person["model"], person["walks"], person["stand"], walk_index, height)
 
 
-func _setup(w, rng: RandomNumberGenerator, model: Node3D, walks: Array, stand: Animation, walk_index: int, height: float) -> void:
+## Someone who stays put, playing one of the person's poses (people.gd POSES) on the spot. `seat` >= 0 is the
+## height of a seat over the feet: the body is moved (a few centimetres at most) to put the hips on it.
+func setup_pose(w, rng: RandomNumberGenerator, person: Dictionary, clip: String, height: float, seat := -1.0) -> void:
+	_setup(w, rng, person["model"], person["walks"], person["stand"], STANDING, height, person["poses"].get(clip), seat, clip)
+
+
+func _setup(w, rng: RandomNumberGenerator, model: Node3D, walks: Array, stand: Animation, walk_index: int, height: float,
+		pose: Animation = null, seat := -1.0, pose_name := "") -> void:
 	world = w
 
 	# Scale the model to the requested height using its rest pose.
@@ -75,7 +95,13 @@ func _setup(w, rng: RandomNumberGenerator, model: Node3D, walks: Array, stand: A
 		return
 	anim = players[0]
 	var clip := ""
-	if walk_index == STANDING:
+	if pose != null:
+		# One library per body scene, shared by everyone wearing it (the clips are per body too, so one name each).
+		clip = "pose_" + pose_name
+		var library := anim.get_animation_library("")
+		if not library.has_animation(clip):
+			library.add_animation(clip, pose)
+	elif walk_index == STANDING:
 		clip = "stand"
 		var library := anim.get_animation_library("")
 		if not library.has_animation(clip):
@@ -104,6 +130,10 @@ func _setup(w, rng: RandomNumberGenerator, model: Node3D, walks: Array, stand: A
 		ground[key] = _measure_ground(feet)
 	model.position.y = -float(ground[key]) * s
 
+	if seat >= 0.0 and skeleton != null:
+		var hips := skeleton.find_bone("mixamorig_Hips")
+		var y := (model.transform * skeleton.transform * skeleton.get_bone_global_pose(maxi(hips, 0)).origin).y
+		model.position.y += clampf(seat + SEAT_OVER - y, -0.06, 0.06)
 	anim.seek(rng.randf() * anim.current_animation_length, true)
 	anim.speed_scale = rng.randf_range(0.9, 1.1)
 
@@ -158,7 +188,72 @@ func _pick_next() -> void:
 	target = _node_pos(k, l)
 
 
+## Walk crowd.gd's pavement graph from node `start` (called after setup_person with a walk).
+func follow(crowd: Node, start: int, rng: RandomNumberGenerator) -> void:
+	graph = crowd
+	walk_rng.seed = rng.randi()
+	at = start
+	to = graph.next_node(at, -1, walk_rng)
+	base = graph.nodes[at]
+	base += (graph.nodes[to] - base) * walk_rng.randf()   # somewhere along the first stretch
+	position = base
+
+
+## Gives a smoker a cigarette in the right hand (materials from crowd.gd, shared).
+func light_up(mats: Dictionary) -> void:
+	if skeleton == null:
+		return
+	hand = skeleton.find_bone("mixamorig_RightHand")
+	if hand < 0:
+		return
+	cig = Node3D.new()
+	add_child(cig)
+	for part in [["paper", 0.07, 0.0], ["filter", 0.028, -0.049], ["ember", 0.014, 0.041]]:
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.018, 0.018, part[1]) if part[0] != "ember" else Vector3(0.02, 0.02, part[1])
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mats[part[0]]
+		mi.position.z = part[2]
+		cig.add_child(mi)
+
+
+func _walk_graph(delta: float) -> void:
+	var step := speed * delta
+	var tgt: Vector3 = graph.nodes[to]
+	var flat := Vector3(tgt.x - base.x, 0.0, tgt.z - base.z)
+	if flat.length() <= step:
+		base = tgt
+		var from := at
+		at = to
+		to = graph.next_node(at, from, walk_rng)
+		return
+	var dir := flat.normalized()
+	base += dir * step
+	var left := Vector3(dir.z, 0.0, -dir.x)
+	var lim_left := 0.6
+	var lim_right := 0.6
+	if graph.on_pavement(at, to):
+		# Toward the wall 0.4 m at most, toward the kerb 0.55 (the line is 0.6 m off the wall).
+		var c := Vector3(world.block_centre(world.cell_at(base).x), 0.0, world.block_centre(world.cell_at(base).y))
+		var wall_left := left.dot(c - base) > 0.0
+		lim_left = 0.4 if wall_left else 0.55
+		lim_right = 0.55 if wall_left else 0.4
+	var want: float = graph.steer(base, dir, lat, lim_left, lim_right)
+	lat = move_toward(lat, want, STEP_ASIDE * delta)
+	position = base + left * lat
+	position.y = graph.ground_y(position)
+	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(1.0, TURN_SPEED * delta))
+
+
 func _process(delta: float) -> void:
+	if cig != null:
+		var bone := skeleton.global_transform * skeleton.get_bone_global_pose(hand)
+		var b := bone.basis.orthonormalized()
+		cig.global_transform = Transform3D(b * Basis(Vector3.RIGHT, PI / 2.0), bone.origin + b * CIG_GRIP)
+	if graph != null:
+		_walk_graph(delta)
+		return
 	if not walking:
 		return
 	var to := target - position

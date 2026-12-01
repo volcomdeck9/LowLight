@@ -31,7 +31,6 @@ const PITCH := BLOCK + STREET
 const HALF := (GRID * BLOCK + (GRID + 1) * STREET) / 2.0  # 60
 const INSET := 1.5         # pavement strip between kerb and building face
 const NPCS_ENABLED := true   # street people (people.gd); LOWLIGHT_NPCS=off leaves them out
-const WALKER_COUNT := 24
 const PEOPLE_SEED := 61207   # the street people's own RNG
 const FOG := Color(0.11, 0.06, 0.15)   # smog colour; sky.gdshader's horizon must match
 
@@ -87,6 +86,7 @@ var stall_pos := Vector3.ZERO
 signal computer_used
 var terminal_pos := Vector3.ZERO
 var drop_points: Array[Node3D] = []
+var crowd: Node = null                 # crowd.gd: the ward's street people
 var target_drop: Node3D = null
 var marker: Node3D
 
@@ -510,42 +510,13 @@ func _place_figure(mesh: Mesh, pos: Vector3, yaw: float, height: float) -> MeshI
 	return mi
 
 
-## The street people (people.gd: the character pack's bodies, heads, faces and outfits), walking the ward's
-## street grid, and a few standing about. Their own RNG (PEOPLE_SEED), so nothing else in the city moves.
+## The street people (people.gd: the character pack's bodies, heads, faces and outfits), placed by crowd.gd:
+## a few walking the pavements, the rest sitting, eating, hanging about by doors. Their own RNG (PEOPLE_SEED),
+## so nothing else in the city moves.
 func _spawn_npcs() -> void:
-	var People = load("res://scripts/people.gd")
-	if not People.available() or OS.get_environment("LOWLIGHT_NPCS") == "off":
-		return
-	var Npc = load("res://scripts/npc.gd")
-	var people = People.new(self)
-	var prng := RandomNumberGenerator.new()
-	prng.seed = PEOPLE_SEED
-	for n in WALKER_COUNT:
-		var p: Dictionary = people.person(prng)
-		var choices: Array = People.walk_choices(p["sex"])
-		var npc: Node3D = Npc.new()
-		add_child(npc)
-		npc.setup_person(self, prng, p, choices[prng.randi() % choices.size()], _person_height(prng, p["sex"]))
-	var corner := STREET / 2.0 + INSET / 2.0
-	var spots: Array[Vector3] = [
-		Vector3(-2.0, 0.0, -7.0),
-		intersection(2, 2) + Vector3(corner, 0.0, corner),
-		intersection(1, 1) + Vector3(-corner, 0.0, corner),
-		intersection(3, 1) + Vector3(corner, 0.0, -corner),
-		intersection(1, 3) + Vector3(-corner, 0.0, -corner),
-	]
-	for spot in spots:
-		var p: Dictionary = people.person(prng)
-		var npc: Node3D = Npc.new()
-		npc.position = spot
-		npc.rotation.y = prng.randf() * TAU
-		add_child(npc)
-		npc.setup_person(self, prng, p, Npc.STANDING, _person_height(prng, p["sex"]))
-
-
-## Height for npc.gd's scale (hips-to-head-top bone span over the feet, a little under true height).
-func _person_height(r: RandomNumberGenerator, sex: String) -> float:
-	return r.randf_range(1.66, 1.84) if sex == "m" else r.randf_range(1.55, 1.72)
+	crowd = load("res://scripts/crowd.gd").new()
+	add_child(crowd)
+	crowd.setup(self)
 
 
 # --- courier job ----------------------------------------------------------

@@ -20,6 +20,10 @@ const TINT_RANGE := 0.3     # how far a face may be tinted toward the outfit's s
 ## Hips height (above the lowest bone) of the Mixamo character the walk clips were made on
 ## (models/character.fbx); clips are scaled by each body's own over this.
 const CLIP_HIPS := "res://models/character.fbx"
+## Poses for people who stay put (crowd.gd): clips borrowed from the hero (models/hero.scn, a pack body
+## with every clip retargeted onto it), scaled to each body by hips height like the walks.
+const HERO := "res://models/hero.scn"
+const POSES := ["idle_look", "idle_chill", "phone", "smoke", "eat", "rail_lean", "sit_idle"]
 
 var world
 var cat := {}
@@ -29,6 +33,8 @@ var _meshes := {}     # path -> Mesh
 var _body_mats := {}  # outfit id -> ShaderMaterial (shared)
 var _clips := {}      # body id -> {walks: [Animation], stand: Animation, scale: float}
 static var _clip_hips := -1.0
+static var _hero_poses := {}   # name -> Animation, as on the hero
+static var _hero_hips := -1.0
 
 
 static func available() -> bool:
@@ -79,7 +85,7 @@ func person(rng: RandomNumberGenerator, sex := "") -> Dictionary:
 	head.material_override = _face_mat(face, tone)
 	attach.add_child(head)
 	var clips := _clips_for(body_id, skel)
-	return {"model": model, "walks": clips["walks"], "stand": clips["stand"], "sex": b["sex"], "body": body_id,
+	return {"model": model, "walks": clips["walks"], "stand": clips["stand"], "poses": clips["poses"], "sex": b["sex"], "body": body_id,
 		"outfit": outfit, "head": head_path.get_file().get_basename(), "face": (face["path"] as String).get_file().get_basename()}
 
 
@@ -144,7 +150,12 @@ func _clips_for(body_id: String, skel: Skeleton3D) -> Dictionary:
 	var walks: Array = []
 	for a in WALKS:
 		walks.append(_scaled(a, k))
-	var out := {"walks": walks, "stand": _scaled(STAND, k), "scale": k}
+	var poses := {}
+	_load_hero_poses()
+	var kp := _hips(skel) / _hero_hips
+	for n in _hero_poses:
+		poses[n] = _scaled(_hero_poses[n], kp)
+	var out := {"walks": walks, "stand": _scaled(STAND, k), "poses": poses, "scale": k}
 	_clips[body_id] = out
 	return out
 
@@ -177,3 +188,18 @@ static func _old_hips() -> float:
 		_clip_hips = _hips(sk)
 		m.free()
 	return _clip_hips
+
+
+static func _load_hero_poses() -> void:
+	if _hero_hips > 0.0:
+		return
+	var h: Node = (load(HERO) as PackedScene).instantiate()
+	var sk: Skeleton3D = h.find_children("*", "Skeleton3D", true, false)[0]
+	_hero_hips = _hips(sk)
+	var ap: AnimationPlayer = h.find_children("*", "AnimationPlayer", true, false)[0]
+	for n in POSES:
+		if ap.has_animation(n):
+			var a: Animation = ap.get_animation(n).duplicate(true)
+			a.loop_mode = Animation.LOOP_LINEAR
+			_hero_poses[n] = a
+	h.free()

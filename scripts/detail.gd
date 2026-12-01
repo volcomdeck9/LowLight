@@ -24,6 +24,7 @@ var reserved: Array[Vector3] = []
 var m := {}            # named materials
 var lamp_count := 0
 var gf_props: Array[Vector3] = []   # props stood against the walls, for groundfloor.gd
+var benches: Array = []   # [seat centre on the pavement, toward the wall], for crowd.gd
 
 
 func build(world) -> void:
@@ -41,6 +42,8 @@ func build(world) -> void:
 	_overhead()
 	_alleys()
 	GroundFloor.new().ward(self)
+	w.set_meta("ward_benches", benches)   # for crowd.gd (records only; nothing drawn from them)
+	w.set_meta("ward_props", gf_props)
 	for material in batches:
 		var mi := MeshInstance3D.new()
 		mi.mesh = batches[material].commit()
@@ -362,6 +365,7 @@ func _item(p: Vector3, side: Array) -> void:
 			rng.randi()                     # (the old box's skin: drawn so nothing reshuffles)
 			Vend.node(w, w, p, -inward, 1.6)
 		3:  # bench against the wall
+			benches.append([p, inward])
 			_side_box(m["wood"], p + Vector3(0, 0.45, 0), 1.6, 0.08, 0.45, across, 0.8)
 			_side_box(m["wood"], p + inward * 0.2 + Vector3(0, 0.75, 0), 1.6, 0.5, 0.06, across, 0.8)
 			for e in [-0.7, 0.7]:

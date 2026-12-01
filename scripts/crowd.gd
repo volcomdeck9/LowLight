@@ -1,0 +1,367 @@
+extends Node
+## The ward's street people, placed where people would be: a few walking the pavements (crossing at the
+## zebras), the rest staying put — sitting on benches and shop-window sills, eating at noodle counters,
+## hanging about beside doors, looking in shop windows, a pair talking. Bodies come from people.gd.
+##
+## Spots are read from what the ward's builders recorded, never from their RNG:
+## - groundfloor.gd's bay record (world meta "gf_ward_bays": doors, noodle counters, sills, room in front),
+## - detail.gd's own shop and door spans on each tower face (`gf_x` / `gf_z`), its benches ("ward_benches")
+##   and wall props ("ward_props"), and groundfloor.gd's lamp posts ("gf_ward_posts").
+## Everything here draws from its own RNG (world.PEOPLE_SEED), so nothing else in the city moves.
+## Once the world is complete (housing doors, cigarette machines), anyone standing on something usable
+## is taken away (`_tidy`), so nobody blocks a door the player needs.
+##
+## Walkers follow a graph round each block's pavement (`R` from the block centre) with crossings between
+## neighbouring blocks' corners; they step aside for whatever stands on the pavement (`steer`).
+
+const Npc := preload("res://scripts/npc.gd")
+const People := preload("res://scripts/people.gd")
+
+## How many of each. Spare on purpose: the ward is 16 blocks.
+const WALKERS := 5
+const QUOTA := {"bench": 3, "sill": 2, "counter": 2, "door": 4, "window": 2, "pair": 1}
+const R := 9.1            # walkers' line, block centre to the middle of the pavement (wall 8.5, kerb 10)
+const PAVE_Y := 0.06      # top of the pavement (the block slab)
+const SPACING := 3.0      # metres between two groups that stay put
+const CLEAR_PROP := 0.95  # from a wall prop (bin, crates, vending machine, bench)
+const CLEAR_POST := 0.6   # from a lamp post
+const CLEAR_USE := 1.6    # from anything the player can use
+const CROSSING := 0.35    # chance a walker at a corner crosses the street rather than turning
+const BUCKET := 4.0
+
+var w
+var people
+var rng := RandomNumberGenerator.new()
+var nodes: Array[Vector3] = []     # walkers' graph: corners of every block's pavement ring
+var links: Array = []              # node -> [[other node, is_crossing]]
+var still: Array = []              # people who stay put: [npc, spot]
+var walkers: Array = []
+var _obstacles := {}               # Vector2i bucket -> [Vector3 (y = radius)]
+var _props: Array = []
+var _posts: Array = []
+var _taken: Array[Vector3] = []    # group centres already used
+var _cig_mats := {}
+
+
+func setup(world) -> void:
+	w = world
+	name = "Crowd"
+	if not People.available() or OS.get_environment("LOWLIGHT_NPCS") == "off":
+		return
+	people = People.new(w)
+	rng.seed = w.PEOPLE_SEED
+	_props = w.get_meta("ward_props", [])
+	_posts = w.get_meta("gf_ward_posts", [])
+	for p: Vector3 in _props:
+		_block(p, 0.55)
+	for p: Vector3 in _posts:
+		_block(p, 0.2)
+	var spots := _spots()
+	for kind in ["bench", "counter", "sill", "door", "window", "pair"]:
+		var list: Array = spots[kind]
+		_shuffle(list)
+		var made := 0
+		for spot: Dictionary in list:
+			if made >= int(QUOTA[kind]):
+				break
+			if not _room_for(spot):
+				continue
+			_taken.append(spot["at"])
+			for one: Dictionary in spot["people"]:
+				_place(one)
+			made += 1
+	_graph()
+	for n in WALKERS:
+		var p: Dictionary = people.person(rng)
+		var choices: Array = People.walk_choices(p["sex"])
+		var npc: Node3D = Npc.new()
+		w.add_child(npc)
+		npc.setup_person(w, rng, p, choices[rng.randi() % choices.size()], _height(p["sex"]))
+		npc.follow(self, rng.randi() % nodes.size(), rng)
+		walkers.append(npc)
+	_tidy.call_deferred()
+	if OS.get_environment("LOWLIGHT_CROWD_LIST") != "":
+		for e: Array in still:
+			print("CROWD still %s %s" % [e[1]["clip"], (e[0] as Node3D).position])
+		print("CROWD %d still, %d walking" % [still.size(), walkers.size()])
+
+
+## Every candidate spot, by kind. A spot is {"at": centre, "people": [{pos, face, clip, seat}]}.
+func _spots() -> Dictionary:
+	var out := {"bench": [], "sill": [], "counter": [], "door": [], "window": [], "pair": []}
+	for b: Array in w.get_meta("ward_benches", []):
+		var p: Vector3 = b[0]
+		var inward: Vector3 = b[1]
+		var along := Vector3.UP.cross(inward)
+		var seat := Vector3(p.x, PAVE_Y, p.z) + inward * 0.06
+		var group := []
+		var two := rng.randf() < 0.4
+		for off in ([-0.42, 0.42] if two else [rng.randf_range(-0.35, 0.35)]):
+			group.append({"pos": seat + along * off, "face": -inward, "clip": "sit_idle", "seat": 0.49, "sit_back": 0.06})
+		out["bench"].append({"at": p, "people": group, "skip": [p]})
+	for bay: Dictionary in w.get_meta("gf_ward_bays", []):
+		var o: Vector3 = bay["o"]
+		var n: Vector3 = bay["n"]
+		var t: Vector3 = bay["t"]
+		var b0: float = bay["b0"]
+		var b1: float = bay["b1"]
+		var d0: float = bay["d0"]
+		var d1: float = bay["d1"]
+		var room: float = (bay["room"] as Vector2).x
+		var kind: String = bay["name"]
+		if room < 0.6:   # the ward's faces offer 0.7 at most (its pavement is 1.5 m)
+			continue
+		var at := func(a: float, depth: float) -> Vector3:
+			return Vector3(o.x, PAVE_Y, o.z) + t * a + n * depth
+		# The solid stretches of the bay (either side of its door).
+		var parts: Array = [Vector2(b0 + 0.3, d0), Vector2(d1, b1 - 0.3)] if d1 > d0 else [Vector2(b0 + 0.3, b1 - 0.3)]
+		if kind == "noodle":
+			for part: Vector2 in parts:
+				if part.y - part.x < 1.0:
+					continue
+				var a := rng.randf_range(part.x + 0.4, part.y - 0.4)
+				out["counter"].append({"at": at.call(a, 0.6), "people": [
+					{"pos": at.call(a, 0.52), "face": -n, "clip": "eat" if rng.randf() < 0.6 else "rail_lean"}]})
+		if kind in ["shop", "boutique", "clinic", "capsule"]:
+			for part: Vector2 in parts:
+				if part.y - part.x < 1.2:
+					continue
+				var a := rng.randf_range(part.x + 0.45, part.y - 0.45)
+				out["sill"].append({"at": at.call(a, 0.5), "people": [
+					{"pos": at.call(a, 0.2), "face": n, "clip": "sit_idle", "seat": 0.42, "sit_back": 0.0}]})
+				var a2 := rng.randf_range(part.x + 0.3, part.y - 0.3)
+				out["window"].append({"at": at.call(a2, 0.75), "people": [
+					{"pos": at.call(a2, 0.72), "face": _turn(-n, rng.randf_range(-0.3, 0.3)), "clip": "idle_look"}]})
+		if d1 > d0:
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			var a := (d1 + 0.45) if side > 0.0 else (d0 - 0.45)
+			if a > b0 + 0.2 and a < b1 - 0.2:
+				out["door"].append({"at": at.call(a, 0.55), "people": [
+					{"pos": at.call(a, 0.5), "face": _turn(n, side * rng.randf_range(0.3, 0.9)), "clip": _loiter_clip()}]})
+		# Two people talking, along any stretch with room.
+		for part: Vector2 in parts:
+			if part.y - part.x < 1.8:
+				continue
+			var a := rng.randf_range(part.x + 0.5, part.y - 1.3)
+			var p1: Vector3 = at.call(a, 0.6)
+			var p2: Vector3 = at.call(a + 0.85, 0.6)
+			out["pair"].append({"at": (p1 + p2) / 2.0, "people": [
+				{"pos": p1, "face": _turn(t, -0.5), "clip": "idle_chill"},
+				{"pos": p2, "face": _turn(-t, 0.5), "clip": "phone" if rng.randf() < 0.3 else "idle_look"}]})
+	# detail.gd's own shop or door on each street face of a tower.
+	for twr: Dictionary in w.towers:
+		var pos := Vector3(twr["x"], 0.0, twr["z"])
+		var size := Vector3(twr["w"], twr["h"], twr["d"])
+		for face in ["x", "z"]:
+			var span: Array = twr.get("gf_" + face, [])
+			if span.size() != 2:
+				continue
+			var n := Vector3(float(twr["a"]), 0, 0) if face == "x" else Vector3(0, 0, float(twr["b"]))
+			var axis := Vector3(0, 0, 1) if face == "x" else Vector3(1, 0, 0)
+			var wall := pos + n * absf(size.dot(n)) / 2.0 + Vector3(0, PAVE_Y, 0)
+			var mid: Vector3 = wall + axis * float(span[0])
+			var width: float = span[1]
+			if width <= 1.01:   # a plain door
+				var side := 1.0 if rng.randf() < 0.5 else -1.0
+				var p: Vector3 = mid + axis * side * 0.95 + n * 0.5
+				out["door"].append({"at": p, "people": [
+					{"pos": p, "face": _turn(n, -side * rng.randf_range(0.3, 0.9)), "clip": _loiter_clip()}]})
+			else:               # a shopfront under its awning
+				var p: Vector3 = mid + axis * rng.randf_range(-width / 2.0 + 0.5, width / 2.0 - 0.5) + n * 0.72
+				out["window"].append({"at": p, "people": [
+					{"pos": p, "face": _turn(-n, rng.randf_range(-0.3, 0.3)), "clip": "idle_look"}]})
+	return out
+
+
+func _loiter_clip() -> String:
+	return ["phone", "smoke", "idle_look", "idle_chill", "smoke"][rng.randi() % 5]
+
+
+## Inside the ward, clear of props, lamp posts, the ward's fixed usable things and other groups.
+func _room_for(spot: Dictionary) -> bool:
+	var c: Vector3 = spot["at"]
+	if absf(c.x) > w.HALF - 1.0 or absf(c.z) > w.HALF - 1.0:
+		return false
+	for t: Vector3 in _taken:
+		if _flat(t, c) < SPACING:
+			return false
+	var uses: Array = [w.street_door_pos, w.terminal_pos, w.stall_pos]
+	for d in w.drop_points:
+		uses.append(d.position)
+	var skip: Array = spot.get("skip", [])
+	for one: Dictionary in spot["people"]:
+		var p: Vector3 = one["pos"]
+		for u: Vector3 in uses:
+			if _flat(u, p) < CLEAR_USE:
+				return false
+		for q: Vector3 in _props:
+			if not skip.has(q) and _flat(q, p) < CLEAR_PROP:
+				return false
+		for q: Vector3 in _posts:
+			if _flat(q, p) < CLEAR_POST:
+				return false
+	return true
+
+
+func _place(one: Dictionary) -> void:
+	var p: Dictionary = people.person(rng)
+	var npc: Node3D = Npc.new()
+	var face: Vector3 = one["face"]
+	var pos: Vector3 = one["pos"]
+	if one.has("seat"):   # sitting: the hips go over the seat, the feet out in front
+		pos += face * (0.06 + float(one["sit_back"]))
+	npc.position = pos
+	npc.rotation.y = atan2(face.x, face.z)
+	w.add_child(npc)
+	npc.setup_pose(w, rng, p, one["clip"], _height(p["sex"]), float(one.get("seat", -1.0)) - PAVE_Y)
+	if one["clip"] == "smoke":
+		npc.light_up(_cig_materials())
+	still.append([npc, one])
+	_block(pos, 0.4)
+
+
+func _height(sex: String) -> float:
+	return rng.randf_range(1.66, 1.84) if sex == "m" else rng.randf_range(1.55, 1.72)
+
+
+func _turn(v: Vector3, angle: float) -> Vector3:
+	return v.rotated(Vector3.UP, angle)
+
+
+func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+func _shuffle(a: Array) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var x = a[i]
+		a[i] = a[j]
+		a[j] = x
+
+
+# --- walkers ---------------------------------------------------------------------------------
+
+## Corners of each block's pavement ring; ring sides link neighbouring corners, crossings link a corner to
+## the facing corner of the next block over (over the zebra).
+func _graph() -> void:
+	var index := {}
+	for i in w.GRID:
+		for j in w.GRID:
+			for sx in [-1, 1]:
+				for sz in [-1, 1]:
+					index[Vector4i(i, j, sx, sz)] = nodes.size()
+					nodes.append(Vector3(w.block_centre(i) + sx * R, PAVE_Y, w.block_centre(j) + sz * R))
+					links.append([])
+	for key: Vector4i in index:
+		var a: int = index[key]
+		var flip_x := Vector4i(key.x, key.y, -key.z, key.w)
+		var flip_z := Vector4i(key.x, key.y, key.z, -key.w)
+		links[a].append([index[flip_x], false])
+		links[a].append([index[flip_z], false])
+		var over_x := Vector4i(key.x + key.z, key.y, -key.z, key.w)
+		var over_z := Vector4i(key.x, key.y + key.w, key.z, -key.w)
+		if index.has(over_x):
+			links[a].append([index[over_x], true])
+		if index.has(over_z):
+			links[a].append([index[over_z], true])
+
+
+## The next node for a walker at `at` that came from `from`: turn along the ring, or now and then cross.
+func next_node(at: int, from: int, r: RandomNumberGenerator) -> int:
+	var ring: Array = []
+	var over: Array = []
+	for l: Array in links[at]:
+		if l[0] == from:
+			continue
+		(over if l[1] else ring).append(l[0])
+	if not over.is_empty() and (ring.is_empty() or r.randf() < CROSSING):
+		return over[r.randi() % over.size()]
+	if ring.is_empty():
+		return from
+	return ring[r.randi() % ring.size()]
+
+
+## Whether a walker on the way from node a to b is on the pavement (true) or crossing the road.
+func on_pavement(a: int, b: int) -> bool:
+	for l: Array in links[a]:
+		if l[0] == b:
+			return not l[1]
+	return true
+
+
+## How far a walker going `dir` along its line through `base` should stand off it (positive = to its
+## left), given what stands ahead, and the furthest it may go each way on that stretch.
+func steer(base: Vector3, dir: Vector3, current: float, limit_left: float, limit_right: float) -> float:
+	var left := Vector3(dir.z, 0.0, -dir.x)
+	var want := 0.0
+	var cell := Vector2i(floori(base.x / BUCKET), floori(base.z / BUCKET))
+	for dx in [-1, 0, 1]:
+		for dz in [-1, 0, 1]:
+			for o: Vector3 in _obstacles.get(cell + Vector2i(dx, dz), []):
+				var rel := Vector3(o.x - base.x, 0.0, o.z - base.z)
+				var ahead := rel.dot(dir)
+				if ahead < -0.4 or ahead > 2.2:
+					continue
+				var side := rel.dot(left)
+				var gap := o.y + 0.3   # its radius plus a walker's half width
+				if absf(side - want) >= gap:
+					continue
+				# Pass on whichever side is allowed and nearer where the walker already is.
+				var best := INF
+				for c in [side + gap, side - gap]:
+					if c <= limit_left and c >= -limit_right and absf(c - current) < absf(best - current):
+						best = c
+				if best != INF:
+					want = best
+	return clampf(want, -limit_right, limit_left)
+
+
+## Pavement height on a block, road height (0) between them.
+func ground_y(p: Vector3) -> float:
+	var c: Vector2i = w.cell_at(p)
+	if absf(p.x - w.block_centre(c.x)) <= w.BLOCK / 2.0 and absf(p.z - w.block_centre(c.y)) <= w.BLOCK / 2.0:
+		return PAVE_Y
+	return 0.0
+
+
+func _block(p: Vector3, radius: float) -> void:
+	var cell := Vector2i(floori(p.x / BUCKET), floori(p.z / BUCKET))
+	if not _obstacles.has(cell):
+		_obstacles[cell] = []
+	_obstacles[cell].append(Vector3(p.x, radius, p.z))
+
+
+# --- after the world is complete -------------------------------------------------------------
+
+## Takes away anyone standing on something usable (homes' street doors, cigarette machines and the like
+## are only placed after the world is built).
+func _tidy() -> void:
+	await w.get_tree().process_frame
+	await w.get_tree().process_frame
+	var uses: Array[Vector3] = []
+	for b in w.find_children("*", "StaticBody3D", true, false):
+		if b.has_meta("action") and absf(b.global_position.x) < w.HALF + 2.0 and absf(b.global_position.z) < w.HALF + 2.0:
+			uses.append(b.global_position)
+	for entry: Array in still.duplicate():
+		var npc: Node3D = entry[0]
+		for u in uses:
+			if _flat(u, npc.position) < CLEAR_USE * 0.8:
+				still.erase(entry)
+				npc.queue_free()
+				break
+
+
+func _cig_materials() -> Dictionary:
+	if _cig_mats.is_empty():
+		var Tex = load("res://scripts/textures.gd")
+		var paper: ShaderMaterial = w.mat(Tex.noise(RandomNumberGenerator.new(), Color(0.92, 0.9, 0.86), 0.02))
+		var filter: ShaderMaterial = w.mat(Tex.noise(RandomNumberGenerator.new(), Color(0.78, 0.52, 0.28), 0.05))
+		for m in [paper, filter]:
+			m.set_shader_parameter("ambient", Vector3(0.95, 0.92, 1.0))
+			m.set_shader_parameter("snap_res", Vector2(4000.0, 3000.0))
+			m.set_meta("light_cap", w.SIGN_LIGHTS)
+		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+		img.fill(Color(1.0, 0.42, 0.12, 0.0))   # alpha 0: self-lit, so the ember glows
+		_cig_mats = {"paper": paper, "filter": filter, "ember": w.mat(ImageTexture.create_from_image(img))}
+	return _cig_mats

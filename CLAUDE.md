@@ -715,19 +715,34 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     computer's palette; it only paints what homes.gd holds.
   Known gaps: its help lines name controls in their own text (they follow `Game.using_pad` but do not go through
   `Game.prompt_key`), and the test suite lives in the game script rather than beside it.
-- `scripts/npc.gd` - street characters. `setup_person` takes a people.gd person (the street people);
-  `setup` still builds the old character (`models/character.fbx`, Mixamo rig plus the dance, with
-  `models/character_painted.res`), now only the girl in the penthouse (`world._spawn_roommate`). Walkers follow
-  the ward's street grid using a walk loop from `models/anims/`; others stand. Ground height is measured once per
-  clip instance (each body has its own scaled clips).
+- `scripts/npc.gd` - street characters. `setup_person` takes a people.gd person with a walk; `setup_pose` with one of
+  its POSES (sitting puts the hips on the seat, moving the body a few centimetres at most); `follow(crowd, node)` walks
+  crowd.gd's pavement graph, stepping aside (`lat`, STEP_ASIDE) for what crowd.gd `steer` says stands ahead;
+  `light_up` gives a smoker a cigarette moved to the right hand each frame. `setup` still builds the old character
+  (`models/character.fbx`, Mixamo rig plus the dance, with `models/character_painted.res`), now only the girl in the
+  penthouse (`world._spawn_roommate`). A body scene's AnimationPlayer library is shared by everyone wearing that body,
+  so clips go in under one name per clip ("walk_<i>", "pose_<clip>"), never a generic name. Ground height is measured
+  once per clip instance.
+- `scripts/crowd.gd` - (1 Dec 2026; the user: people were "walking all over the street") the ward's street people,
+  `world.crowd`, made by world.gd `_spawn_npcs`. A few (WALKERS) walk the pavements: a graph of each block's pavement
+  corners (R 9.1 from the block centre) with crossings over the zebras to the next block (CROSSING chance at a corner).
+  The rest stay put, by `QUOTA`: sitting on detail.gd's benches (world meta "ward_benches") and on shop-window sills,
+  eating or leaning at noodle counters, smoking / on the phone / looking about beside doors, looking in shop windows,
+  a pair talking. Spots come from groundfloor.gd's bay record ("gf_ward_bays": doors, counters, sills, `room`) and
+  detail.gd's own shop/door spans (`gf_x` / `gf_z`); each must be clear of wall props ("ward_props"), lamp posts
+  ("gf_ward_posts"), the ward's terminal, door, stall and drops, and SPACING from other groups. Once the world is complete
+  `_tidy` removes anyone within reach of a usable thing (homes' street doors, cigarette machines). Own RNG
+  (world.PEOPLE_SEED): nothing else moves. `LOWLIGHT_CROWD_LIST=1` prints who stands where. Only the ward so far; the
+  old city's new pavements, parks and bus stops are next (they need their builders to record seats and stops).
 - `scripts/people.gd` - the street people (30 Nov 2026): Ink Ribbon's "PSX Rigged Character Bases" (bought by the
   user; ~950 triangles a body), rigged in Mixamo by the user, baked by tools/bake_people.gd into `models/people/`
   (catalogue.tres lists bodies, heads, faces, outfits). `person(rng, sex)` picks a body (m_pants, m_shorts, f_pants,
   f_skirt), one of its outfits (35, 256 px, painted with their own skin), one of 10 head meshes of that sex on a
   BoneAttachment3D at the head bone, and a face (24 male, 26 female, 256 px) among the nearest to the outfit's skin
   tone (read off the hands' UVs), tinted the rest of the way (TINT_RANGE). Walk and stand clips are copies with
-  the hips' travel and `speed` scaled to the body (`_clips_for`). world.gd `_spawn_npcs`: WALKER_COUNT walkers and
-  five standing, from their own RNG (PEOPLE_SEED), so nothing else moves. `LOWLIGHT_NPCS=off` leaves them out.
+  the hips' travel and `speed` scaled to the body (`_clips_for`), and `POSES` (idle_look, idle_chill, phone, smoke, eat,
+  rail_lean, sit_idle) are the hero's own clips from models/hero.scn (a pack body), scaled to each body by hips height.
+  crowd.gd places them. `LOWLIGHT_NPCS=off` leaves them out.
   Left out of the pack on purpose: the zombie, vampire and white-eyed faces, a face that looked like a well-known
   actor, the textures named after a game character (lara_*, kai_*), underwear and nude skins.
 - `tools/bake_people.gd` - `godot --headless --path . -s res://tools/bake_people.gd`. Sources in
