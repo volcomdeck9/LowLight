@@ -201,6 +201,8 @@ const BINDINGS := {
 	"gun_fire": {"key": KEY_J, "mouse": MOUSE_BUTTON_LEFT, "pad": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
 	"gun_aim": {"key": KEY_K, "mouse": MOUSE_BUTTON_RIGHT, "pad": [[JOY_AXIS_TRIGGER_LEFT, 1.0]]},
 	"gun_reload": {"key": KEY_R, "pad": [JOY_BUTTON_B]},
+	# On foot with no gun out (foot.gd `_melee`): a jab. B reloads while a gun is out, so the two never meet.
+	"melee": {"key": KEY_V, "pad": [JOY_BUTTON_B]},
 	"walk_forward": {"key": KEY_W, "pad": [[JOY_AXIS_LEFT_Y, -1.0]]},
 	"walk_back": {"key": KEY_S, "pad": [[JOY_AXIS_LEFT_Y, 1.0]]},
 	# Fishing (fishing.gd), only while the rod is out: one control casts (hold and let go), strikes and reels;

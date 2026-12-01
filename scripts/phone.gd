@@ -70,7 +70,7 @@ const CHEATS := [
 	["jobs", "UNLOCK ALL JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"], ["guns", "ALL GUNS", "do"], ["cast", "MEET THE CAST", "do"],
 	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
-	["perf", "PERF READOUT", "switch"], ["body", "UNKILLABLE ON FOOT", "switch"], ["die", "DIE (TEST REPRINT)", "do"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"],
+	["perf", "PERF READOUT", "switch"], ["body", "UNKILLABLE ON FOOT", "switch"], ["die", "DIE (TEST REPRINT)", "do"], ["enemies", "SPAWN ENEMIES", "do"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"],
 	["fishkit", "GIVE ROD + BAIT", "do"], ["bite", "INSTANT BITE", "switch"], ["fishlog", "FILL FISH JOURNAL", "do"]]
 ## The BANK app's rows: [id, label]. Amounts are wallet <-> bank, fee on the phone (Game.BANK_FEE).
 const BANK_ROWS := [["dep_all", "DEPOSIT ALL"], ["dep100", "DEPOSIT 100"], ["wd100", "WITHDRAW 100"],
@@ -103,6 +103,7 @@ var cheat := 0             # selected row in CHEATS
 var bank_row := 0          # selected row in BANK
 var job_row := 0           # selected row in JOBS: three courier offers, then the combat and pest contracts
 var cheat_top := 0         # first CHEATS row shown
+var spawn_turn := 0        # CHEATS SPAWN ENEMIES: Clinkers, then cops, by turns
 var fish_tab := 0          # FISH app: 0 the journal, 1 the cooler
 var fish_pick := 0         # ...its selected row
 var fish_top := 0          # ...and the first row shown
@@ -552,6 +553,14 @@ func _cheat(id: String, kind: String) -> void:
 			"die":
 				close()
 				Game.reprint("test")
+			"enemies":   # three armed people ahead, Clinkers and cops by turns (enemies.gd)
+				if world != null and world.get("enemies") != null and player != null and player.vehicle == null:
+					var side := "street" if spawn_turn % 2 == 0 else "law"
+					spawn_turn += 1
+					var n: int = world.enemies.spawn_squad(side, 3, player.global_position, true)
+					note = "%d %s AHEAD" % [n, "CLINKERS" if side == "street" else "COPS"]
+				else:
+					note = "ON FOOT ONLY"
 			"cast":   # every named person met, their number known and at least Friend: they show on the MAP
 				for who in Game.social["people"]:
 					var st: Dictionary = Game.social["people"][who]

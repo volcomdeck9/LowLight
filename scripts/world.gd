@@ -87,6 +87,7 @@ var cig_machines := CigMachines.new()   # where cigarettes are bought (cig_machi
 var vfx: Node3D             # visual effects (vfx.gd); null with LOWLIGHT_VFX=off
 var combat: Node3D          # air combat: weapons, hostile machines, the combat contract (combat.gd)
 var foot: Node3D            # guns carried on foot (foot.gd)
+var enemies: Node3D = null  # people in a fight: armed enemies, hurt street people, bodies, blood (enemies.gd)
 var boats: Node3D           # the boats on the sea (boats.gd)
 var fishing: Node3D         # fishing: the mode, the tackle kiosks, hotspots (fishing.gd)
 var strays: Node3D          # street-level machines to shoot and the pest-control contract (strays.gd)
@@ -167,6 +168,10 @@ func _ready() -> void:
 	foot = Foot.new()
 	add_child(foot)
 	foot.setup(self)
+	enemies = load("res://scripts/enemies.gd").new()   # own RNG; draws nothing from the world's
+	enemies.name = "Enemies"
+	add_child(enemies)
+	enemies.setup(self)
 	if NPCS_ENABLED:
 		_spawn_npcs()
 	cig_machines.place.call_deferred(self)   # once the city's collision is in the physics space

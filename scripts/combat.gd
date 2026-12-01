@@ -213,6 +213,8 @@ func _refresh_targets(car) -> void:
 	if w.strays != null:   # street-level machines, for the guns carried on foot
 		for s in w.strays.list:
 			list.append({"node": s, "team": 1, "radius": s.radius, "hit": s.take_hit, "street": true})
+	if w.get("enemies") != null:   # people: armed enemies, street people near the player, the player on foot
+		list.append_array(w.enemies.targets())
 	weapons.targets = list
 
 

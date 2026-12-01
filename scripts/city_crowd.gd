@@ -218,6 +218,8 @@ func _pitch() -> float:
 
 
 func _make(cell: Vector2i, one: Dictionary) -> void:
+	if w.get("enemies") != null and w.enemies.dead.has(one["seed"]):
+		return   # killed earlier this session (enemies.gd): the block comes back without them
 	var r := RandomNumberGenerator.new()
 	r.seed = one["seed"]
 	var p: Dictionary = people.person(r)
@@ -249,7 +251,7 @@ func _make(cell: Vector2i, one: Dictionary) -> void:
 
 
 func _release(cell: Vector2i) -> void:
-	for npc: Node3D in live[cell]:
+	for npc in live[cell]:   # untyped: enemies.gd may have freed one (fled out of sight, a body cleared)
 		if is_instance_valid(npc):
 			if npc.has_meta("blocks"):
 				_remove(_people_obs, npc.get_meta("blocks"))

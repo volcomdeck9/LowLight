@@ -94,7 +94,8 @@ var tips: Control   # tutorial tip cards (tips.gd), over everything but the comp
 var help: Label
 var post_material: ShaderMaterial
 var flicks := {}   # left-stick axis -> direction (-1 or 1) already sent as a press
-var cross: Label   # the crosshair
+var cross: Label   # the crosshair (foot_hud.gd draws the gun's reticle instead while one is out)
+var foot_hud: Control   # foot_hud.gd
 var music: Node    # music.gd: the user's tracks by mood
 var sfx: Node      # sfx.gd: sound effects (menus, feet, guns, engines)
 var title: Control  # title.gd: the start screen
@@ -195,6 +196,10 @@ func _ready() -> void:
 	flight_hud = FlightHud.new()
 	add_child(flight_hud)
 	move_child(flight_hud, 1)   # just above the 3D view, under the HUD text
+	foot_hud = load("res://scripts/foot_hud.gd").new()   # on-foot combat: reticle, hit marker, ammo, health, enemy marks
+	foot_hud.main = self
+	add_child(foot_hud)
+	move_child(foot_hud, 2)
 	computer = Computer.new()
 	add_child(computer)
 	world.computer_used.connect(computer.open)
@@ -536,7 +541,7 @@ func _process(delta: float) -> void:
 		lines.append(gun)
 	# The crosshair takes the colour of the gun's rounds while it is out.
 	cross.label_settings.font_color = Color(1.0, 0.85, 0.45, 0.95) if world.foot.drawn else Color(1, 1, 1, 0.7)
-	if world.fishing.active():
+	if world.fishing.active() or (world.foot.drawn and player.vehicle == null):
 		cross.visible = false
 	var way: String = phone.waypoint_hint(player)
 	if way != "":

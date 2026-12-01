@@ -104,14 +104,21 @@ const TIPS := [
 	{"id": "cigs", "tag": "NEEDS", "title": "Cigarettes",
 		"body": "Machines in the ward, the tower lobby and the markets sell packs. Smoke one on foot.",
 		"rows": [[["interact"], "buy a pack"], [["smoke"], "light up / put out"]], "done": ["interact", "smoke"]},
-	{"id": "gun", "tag": "ARMS", "title": "Carrying a gun",
-		"body": "Guns come from the phone's ARMS app. Draw one outdoors; it only hurts machines.",
+	{"id": "gun2", "tag": "ARMS", "title": "Carrying a gun",
+		"body": "Guns come from the phone's ARMS app. Draw one outdoors. They hurt people as well as machines.",
 		"rows": [[["gun_draw"], "draw / holster"], [["gun_next"], "next gun"]],
 		"done": ["gun_draw", "gun_next"], "delay": 2.0},
-	{"id": "shoot", "tag": "ARMS", "title": "Shooting",
-		"body": "Aim to steady the shot and zoom in. Rounds spark off anything that is not a machine.",
-		"rows": [[["gun_aim"], "aim"], [["gun_fire"], "fire"], [["gun_reload"], "reload"]],
-		"done": ["gun_fire", "gun_aim", "gun_reload"], "after": "gun"},
+	{"id": "shoot2", "tag": "ARMS", "title": "Shooting",
+		"body": "Aim over the shoulder: tighter spread, and on a pad it locks onto the nearest target. Hip fire sprays.",
+		"rows": [[["gun_aim"], "aim / lock on"], [["gun_fire"], "fire"], [["gun_reload"], "reload"]],
+		"done": ["gun_fire", "gun_aim", "gun_reload"], "after": "gun2"},
+	{"id": "firefight", "tag": "COMBAT", "title": "Under fire",
+		"body": "Red marks are armed. Break line of sight to heal; head shots drop them fastest. Killing raises heat.",
+		"rows": [[["gun_draw"], "draw a gun"], [["gun_aim"], "aim"], [["gun_fire"], "fire"]],
+		"done": ["gun_aim", "gun_fire"], "delay": 0.5},
+	{"id": "melee", "tag": "ON FOOT", "title": "Fists",
+		"body": "No gun out, you can still throw a punch. Hitting people is a crime: the Law notices.",
+		"rows": [[["melee"], "punch"]], "done": ["melee"], "after": "move", "delay": 4.0},
 	{"id": "pest", "tag": "JOBS", "title": "Pest control",
 		"body": "Feral drones nest at the site on your phone's MAP. Clear them all on foot before the night is out.",
 		"rows": [[["phone"], "phone: MAP"], [["gun_draw"], "draw a gun"], [["gun_fire"], "fire"]],
@@ -294,12 +301,17 @@ func _wanted() -> Array:
 		if foot != null and not bool(player.get_meta("seated", false)):
 			if Game.pest >= 0:
 				want.append("pest")
+			var en = main.world.get("enemies")
+			if en != null and en.live():
+				want.append("firefight")
 			if foot.drawn:
-				want.append("shoot")
+				want.append("shoot2")
 			elif not (Game.guns["owned"] as Array).is_empty() and not main.world.indoors(player.global_position):
-				want.append("gun")
+				want.append("gun2")
 		if not bool(player.get_meta("seated", false)):
 			want.append_array(["move", "run_jump", "free_look", "phone"])
+			if foot != null and not foot.drawn:
+				want.append("melee")
 		return want
 	if car.flyer:
 		if car.jet.mode == "hover" and car.kmh() > 35:

@@ -9,7 +9,10 @@ extends Node
 ##   drone may scan it (SCAN_CHANCE): Law +1;
 ## - bagging evidence for the Law (contracts.gd "evidence"): Street +1 on delivery (Game.deliver_parcel).
 ## Pursuit: Law heat 2+ while flying above PURSUIT_ALT brings the Law's machines (combat.gd `spawn`, `pursuit` flag;
-## downing one is Law +0.5). On foot or on the ground nothing chases you yet: heat only stops you cooling off.
+## downing one is Law +0.5). On foot or in a ground vehicle (below PURSUIT_ALT), Law 2+ brings cops on foot and
+## Street 2+ brings CLINKER gangers (enemies.gd `spawn_squad`, out of sight 26-44 m off): up to GROUND_SQUAD[level]
+## alive per side, topped up every GROUND_GAP s; under heat 1 that side's people leave. Hurting street people, killing
+## cops (Law) and killing Clinkers (Street) are enemies.gd's crimes.
 ## Cooling: Game._process cools it unless `seen`; indoors (world.indoors, a bought home, a story interior) it cools
 ## HIDE_MULT times faster. Sleeping halves it; going to bed at Law 3+ brings a raid (Game.sleep). Paying it off: the
 ## phone's BANK app (FINES / TRIBUTE).
@@ -32,6 +35,9 @@ var w: Node3D
 var rng := RandomNumberGenerator.new()
 var _scan_clock := 0.0
 var _wave_clock := 0.0
+var _ground_clock := {"law": 4.0, "street": 4.0}
+const GROUND_GAP := 22.0         # s between ground squads per side
+const GROUND_SQUAD := {2: 2, 3: 3, 4: 4, 5: 6}   # heat level -> how many of that side at most
 
 
 func setup(world: Node3D) -> void:
@@ -46,6 +52,8 @@ func _on_fired(_name: String, at: Vector3, team: int) -> void:
 		return
 	if Game.pest >= 0 or (w.strays != null and bool(w.strays.get("live"))):
 		return   # a sanctioned fight
+	if w.get("enemies") != null and w.enemies.live():
+		return   # shooting back (enemies.gd counts what he hits)
 	if w.indoors(at):
 		return
 	if float(Game.heat["law"]) < SHOT_CAP:
@@ -58,7 +66,7 @@ func _process(delta: float) -> void:
 	var p: Vector3 = w.player.global_position
 	var inside: bool = w.indoors(p) or p.x > 3000.0   # bought homes and story interiors stand far off the island
 	Game.heat_hiding = inside
-	Game.heat_seen = w.combat != null and w.combat.live and bool(w.combat.get("pursuit"))
+	Game.heat_seen = (w.combat != null and w.combat.live and bool(w.combat.get("pursuit"))) or (w.get("enemies") != null and w.enemies.hunting())
 	# Hot cargo in the open.
 	if Game.has_parcel and not inside and Contracts.side_of(Game.parcel_flavour) == "street":
 		_scan_clock += delta * Game.MINUTES_PER_SECOND
@@ -70,6 +78,32 @@ func _process(delta: float) -> void:
 	else:
 		_scan_clock = 0.0
 	_pursue(delta)
+	_ground(delta, inside)
+
+
+## Ground pursuit: people on foot come for him while he is on the ground (on foot or driving) and outdoors.
+func _ground(delta: float, inside: bool) -> void:
+	var en = w.get("enemies")
+	if en == null or w.player == null:
+		return
+	var car = w.player.vehicle
+	var low: bool = car == null or not car.flyer or car.global_position.y < PURSUIT_ALT
+	for side in ["law", "street"]:
+		var level := Game.heat_level(side)
+		if level < 1 and en.alive_count(side, true) > 0 and not en.hunting():
+			en.clear(side, true)
+			Game.message.emit("The Law loses interest." if side == "law" else "The Clinkers lose interest.")
+		_ground_clock[side] = maxf(0.0, float(_ground_clock[side]) - delta)
+		if level < 2 or inside or not low or float(_ground_clock[side]) > 0.0 or Game.health <= 0.0:
+			continue
+		var want: int = GROUND_SQUAD[mini(level, 5)]
+		var have: int = en.alive_count(side)
+		if have >= want:
+			continue
+		_ground_clock[side] = GROUND_GAP
+		var came: int = en.spawn_squad(side, mini(want - have, 3), w.player.global_position, false, true)
+		if came > 0:
+			Game.message.emit(("Law on foot closing in. Heat %d." if side == "law" else "Clinker crew coming for you. Heat %d.") % level)
 
 
 func _pursue(delta: float) -> void:
