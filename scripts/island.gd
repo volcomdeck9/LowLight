@@ -17,6 +17,7 @@ const Stalls := preload("res://scripts/stalls.gd")
 const Upper := preload("res://scripts/upper.gd")
 const Avenues := preload("res://scripts/avenues.gd")
 const GroundFloor := preload("res://scripts/groundfloor.gd")
+const Boulevards := preload("res://scripts/boulevards.gd")
 
 const LO := -6               # first and last lattice cell on each axis
 const HI := 11
@@ -53,6 +54,7 @@ var avenues := Avenues.new() # the boulevard, roundabout, crescent and plaza cut
 var towers: Array = []       # downtown tower parts as they are built: {"kind", "box": AABB} (see _mark)
 var sink := Callable()       # while set, _batch takes its surfaces from here (upper.gd's own light patches)
 var gf := GroundFloor.new()  # ground floors: buildings are noted as they go up, dressed at the end (groundfloor.gd)
+var blvd := Boulevards.new() # the widened streets: blocks beside them are squeezed as they are built (boulevards.gd)
 
 
 func build(world) -> void:
@@ -65,7 +67,9 @@ func build(world) -> void:
 	stalls.plan(self)
 	upper.plan(self)
 	avenues.plan(self)
+	blvd.plan(self)
 	_sea()
+	blvd.on = true
 	for i in range(LO, HI + 1):
 		for j in range(LO, HI + 1):
 			var cell := Vector2i(i, j)
@@ -89,6 +93,7 @@ func build(world) -> void:
 			else:
 				_block(cell)
 	stalls.dress()
+	blvd.build()          # also ends the squeeze (blvd.on = false)
 	_courier_points()
 	avenues.finish()
 	upper.build()
@@ -318,7 +323,13 @@ func _cuts(from: float, to: float, vertical: bool) -> PackedFloat32Array:
 ## An axis-aligned box in the batch for `key`. The texture repeats every `tile`
 ## metres (0 stretches it over each face) and storeys line up with the ground.
 ## `top` gives the roof its own material. The underside is never drawn.
-func _box(key: String, pos: Vector3, size: Vector3, tile := 5.0, collide := false, top := "") -> void:
+func _box(key: String, pos: Vector3, size: Vector3, tile := 5.0, collide := false, top := "") -> bool:
+	if blvd.on:
+		var fitted := blvd.fit(pos, size)
+		if fitted.is_empty():
+			return false
+		pos = fitted[0]
+		size = fitted[1]
 	var half := size / 2.0
 	for axis in 3:
 		for sgn in [-1.0, 1.0]:
@@ -353,10 +364,20 @@ func _box(key: String, pos: Vector3, size: Vector3, tile := 5.0, collide := fals
 							st.set_uv(uvs[i])
 							st.add_vertex(quad[i])
 	if collide:
+		var was: bool = blvd.on
+		blvd.on = false        # already fitted
 		_solid(pos, size)
+		blvd.on = was
+	return true
 
 
 func _solid(pos: Vector3, size: Vector3) -> void:
+	if blvd.on:
+		var fitted := blvd.fit(pos, size, true)
+		if fitted.is_empty():
+			return
+		pos = fitted[0]
+		size = fitted[1]
 	var shape := BoxShape3D.new()
 	shape.size = size
 	var cs := CollisionShape3D.new()
@@ -366,6 +387,10 @@ func _solid(pos: Vector3, size: Vector3) -> void:
 
 
 func _light(pos: Vector3, col: Color, strength := 1.0) -> void:
+	if blvd.on:
+		pos = blvd.fit_light(pos)
+		if is_nan(pos.x):
+			return
 	lights_pos.append(pos)
 	lights_col.append(Vector3(col.r, col.g, col.b) * strength)
 
@@ -543,7 +568,8 @@ func _street_iron(cell: Vector2i) -> void:
 		for spot in spots:
 			var at: Vector2 = spot[0]
 			var p := Vector3(at.x, 0.008, at.y) if street == 0 else Vector3(at.y, 0.008, at.x)
-			_box(spot[1], c + p, Vector3(spot[2], 0.016, spot[2]), 0.0)
+			if not _box(spot[1], c + p, Vector3(spot[2], 0.016, spot[2]), 0.0):
+				continue      # a boulevard took that stretch of street
 			iron.append([c + p, "grate" if spot[1] == "road_grate" else "manhole", cell])
 
 
@@ -1032,9 +1058,9 @@ func _courier_points() -> void:
 			if cells.is_empty():
 				break
 			var cell: Vector2i = cells.pop_at(rng.randi() % cells.size())
-			places.append(["%s %d" % [titles[z], n + 1], _centre_of(cell) + Vector3(9.4, 0.6, 2.0)])
+			places.append(["%s %d" % [titles[z], n + 1], blvd.relocate(_centre_of(cell) + Vector3(9.4, 0.6, 2.0))])
 		if z != "mid" and not cells.is_empty():
-			terminals.append(_centre_of(cells.pop_at(rng.randi() % cells.size())) + Vector3(-9.4, 0.8, 2.0))
+			terminals.append(blvd.relocate(_centre_of(cells.pop_at(rng.randi() % cells.size())) + Vector3(-9.4, 0.8, 2.0)))
 	for place in places:
 		var pos: Vector3 = place[1]
 		var drop: Node3D = w.box(pos, Vector3(0.8, 1.2, 0.8), drop_mat, true)

@@ -1005,8 +1005,9 @@ func _flush_lights(most: int) -> void:
 func dress() -> void:
 	for i in isl.lights_pos.size():
 		var p: Vector3 = isl.lights_pos[i]
-		if is_equal_approx(p.y, 4.2):
+		if is_equal_approx(p.y, 4.2) and not isl.blvd.lamps_moved.has(p):
 			reserved.append(p)          # street lamps put their light 1.6 m out from the post
+	reserved.append_array(isl.blvd.lamps_dropped)   # the boulevards' (boulevards.gd): same spots kept clear as before
 	for i in range(isl.LO, isl.HI + 1):
 		for j in range(isl.LO, isl.HI + 1):
 			var cell := Vector2i(i, j)
@@ -1014,7 +1015,7 @@ func dress() -> void:
 				continue
 			var z: String = isl.zone[cell]
 			if (z == "mid" or z == "core") and rng.randf() < DRESS_SHARE:
-				if isl.avenues.owns(cell):
+				if isl.avenues.owns(cell) or isl.blvd.touches(cell):
 					# The pavement here is the avenues' (avenues.gd): draw the props' random
 					# numbers all the same, so the other blocks are dressed as before.
 					isl._discard(_dress_block.bind(isl._centre_of(cell), z == "core"))

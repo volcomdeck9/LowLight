@@ -66,6 +66,22 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   Spire, and fixtures such as fins and screens); upper.gd fits its decks and pads round them. Keep the
   random numbers `_core_tower` draws unchanged, or the whole city reshuffles (`_discard` builds a plaza
   block's tower into scratch and throws it away for that reason).
+- `scripts/boulevards.gd` - (1 Dec 2026; the user: the old city felt like "a go-kart track") six of the lattice's
+  street lines widened into boulevards (`SEGMENTS`): 2+2 lanes of 3.2 m, a parking lane each side (kerb at 8.6 m from
+  the centre line), 4 m sidewalks (building line at 12.6 m; an ordinary street is 11 m wall to wall). The lattice does
+  not move: while island.gd builds a block beside a boulevard (`blvd.on`), `_box`, `_solid`, `_light`, `gf.note` and
+  `gf.avoid` pass through `fit` / `fit_light`, which squeeze everything in the old lot toward the block's far side
+  (the far face stays, the near face moves from 5.5 to 12.6 m), cut flat ground back to the new kerb, and drop small
+  things on the old pavement or in the street. No random numbers are drawn or skipped; stalls.gd steers its props
+  round the street lamps as first placed (`lamps_dropped`, `lamps_moved`) and dresses those blocks into scratch
+  (`touches`), so the layout dump changes only in the boulevard blocks. groundfloor.gd dresses squeezed faces that
+  front a boulevard (`fronts`). Courier drops/terminals on a taken pavement move onto the new sidewalk (`relocate`).
+  `build` (after stalls.dress) draws the kerbs, markings (double centre line, lane dashes, parking bays, zebra crossings
+  at every crossing), trees in pits (kiln_sky.gd's lumpy crown), tall sodium lamps over the parking lane, bins, corner
+  guard rails (Tokyo style) and bollards, one bus stop per segment, and parked cars (`_parked`: ~200 triangles, four
+  builds: sedan, hatch, kei box, van; two bays in three taken, by hash; solid). Add a boulevard: an entry in
+  SEGMENTS; `plan` leaves out a segment whose cells are not all plain mid/dock blocks or that a ramp comes down.
+  `LOWLIGHT_BLVD_STATS=1` prints counts, `LOWLIGHT_BLVD_DEBUG=1` what it drops past the lot.
 - `scripts/roads.gd` - raised and sloped roads from a route table (`all()`, then `Highways.routes()`
   appended): the expressway ring offshore at 14 m (since 30 Nov 2026 a 3+3 highway, 25 m: plan.gd
   HW_WIDTH / HW_LANES, `lane_w` 3.5, `median` 1.0; a rounded polygon, `RING_POINTS`, corner radii

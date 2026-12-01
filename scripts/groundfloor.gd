@@ -96,11 +96,23 @@ static func enabled() -> bool:
 ## A building that may front a street. `kind`: "" (ordinary), "spire", "home" (Harbour Tower: its lobby door is
 ## home.gd's), "stepped" (an avenues.gd strip: it may face a curve rather than the grid).
 func note(pos: Vector3, size: Vector3, zone: String, kind := "") -> void:
+	if isl.blvd.on:
+		var fitted: Array = isl.blvd.fit(pos, size)
+		if fitted.is_empty():
+			return
+		pos = fitted[0]
+		size = fitted[1]
 	notes.append({"pos": pos, "size": size, "zone": zone, "kind": kind})
 
 
 ## Something hung on a wall (a sign) that the band must stay under or keep clear of.
 func avoid(pos: Vector3, size: Vector3) -> void:
+	if isl.blvd.on:
+		var fitted: Array = isl.blvd.fit(pos, size)
+		if fitted.is_empty():
+			return
+		pos = fitted[0]
+		size = fitted[1]
 	avoids.append(AABB(pos - size / 2.0, size))
 
 
@@ -156,7 +168,8 @@ func dress() -> void:
 			var plane := pos + n * half_n
 			var dist := (plane - c).dot(n)
 			var curve := false
-			if dist < STREET_FACE:
+			var boulevard: bool = isl.blvd.fronts(plane, n)
+			if dist < STREET_FACE and not boulevard:
 				if b["kind"] != "stepped":
 					continue
 				# An avenues strip end facing the curve: it fronts open ground if the point in front is open.
@@ -169,7 +182,7 @@ func dress() -> void:
 			var origin := Vector3(plane.x, 0.0, plane.z)
 			var room := 1.1 if not curve else 0.8
 			if not curve:
-				room = clampf(9.85 - dist, 0.0, 1.1)
+				room = 1.1 if boulevard else clampf(9.85 - dist, 0.0, 1.1)
 			var holes: Array = []
 			if b["kind"] == "home" and side == 2:
 				holes.append(Vector2(-1.6, 1.6))      # home.gd's lobby door, on the south face's middle
