@@ -140,6 +140,25 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   a panel water tank on a stand (on the hut's roof or in another corner) with a ladder, a row of condensers, now and then
   a dish. Keeps clear of island.gd `roof_items` (what `_roof` stood there, recorded after the squeeze; `_discard` drops
   thrown-away blocks' entries) and gf.avoids. No random numbers; nothing solid. `LOWLIGHT_ROOF=off` / `LOWLIGHT_ROOF_STATS=1`.
+- `scripts/roof_pass.gd` - (1 Dec 2026, the roof pass; the user: "address the tops of buildings like the 1st floor")
+  downtown's stepped towers: every lower tier's setback ring (from `island.towers`) gets a parapet with coping, a
+  window-cleaning cradle track (two rails on sleepers), louvred plant at two corners, cooling fans at a third and an
+  exhaust stack; sides with an upper.gd pad at that height keep a low kerb and nothing else. After roof_kit.gd; no random
+  numbers; nothing solid. `LOWLIGHT_ROOFPASS=off` / `LOWLIGHT_ROOFPASS_STATS=1`. The rest of the pass is in the builders,
+  with no draws added or removed: island.gd `_roof` (coping over the parapet, `rf_coping`; the neon line round one roof
+  in seven is gone, its numbers still drawn; the lit skylight slab is a curb and wired glazing, `rf_sky_warm` /
+  `rf_sky_cool` = textures_hd.gd `skylight`; a piece that would stand in another on the same roof is skipped; AHU on a
+  plinth with a duct, tank on legs with a lid, billboard on a frame), the dock sheds (parapet and coping, framed
+  skylights on curbs, ventilators, a plant box; were three lamp slabs), the ziggurat (parapet and coping per terrace,
+  was a neon line), the ward (detail.gd `_roof_edge`: parapet and coping, condensers; the black plant cube is a stair
+  hut with a door and lamp), Kiln's Midline buildings (kiln_deck_build.gd `_roof`: parapet and coping). Every flat roof
+  material "roof" is textures_hd.gd `roof` (512 bitumen membrane: lapped strips, gravel, ponding, patches, a paver
+  walkway, drains; no self-lit dots; the old 64 px painter still runs for its draws).
+- Screens and shutters at 512 (1 Dec 2026, the detail queue; the old 64 px painters still run for their draws):
+  textures.gd `ad_screen` -> textures_hd.gd `ad_screen` (stalls' "stall_ad": a product shape in the ad's colours, a line
+  of invented script, small print, a price tag, a dead pixel column, worn lightbox frame), `screen` -> `screen` (home and
+  housing terminals, 256 px rows of invented script), `shutter` -> `shutter` (corrugations, lock rail, and when tagged
+  sprayed tags in invented letterforms with outline, highlight and drips), then `gritted(..., "metal")` as before.
 - `scripts/deco_kit.gd` - (1 Dec 2026; the user: "art-deco futurism for high society") crowns on downtown's towers, read
   back from `island.towers` after everything else: on each stepped tower's top tier a bronze cornice, three pale-stone
   setbacks with pilaster ribs, warm-lit slots between the ribs, stepped corner blocks and a stepped bronze needle with a

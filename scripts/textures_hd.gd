@@ -241,7 +241,7 @@ static func _window(img: Image, rng: RandomNumberGenerator, x: int, y: int, w: i
 
 const GRADE := {
 	"road": [0.08, 0.95, 0.04], "paving": [0.10, 0.92, 0.04], "grate": [0.12, 1.0, 0.0], "manhole": [0.12, 1.0, 0.0],
-	"brick": [0.30, 0.9, 0.0], "tenement": [0.22, 0.9, 0.03], "neon_frames": [0.18, 0.88, 0.03],
+	"roof": [0.14, 1.0, 0.02], "brick": [0.30, 0.9, 0.0], "tenement": [0.22, 0.9, 0.03], "neon_frames": [0.18, 0.88, 0.03],
 }
 
 ## sat / val / warm: the grade. grain: fine variation. grime: dirt gathered at the bottom of the tile. streaks: rain
@@ -700,6 +700,296 @@ static func blade(variant: int) -> ImageTexture:
 
 # --- planting (30 Nov 2026) -------------------------------------------------------
 ## Muted, dark greens for the Skyline's beds and trees: city planting at night, tired and a little dusty.
+
+## An ad screen (stalls' "stall_ad", 1 Dec 2026; was 64 px): a dim gradient in the ad's two colours, a product shown
+## as a soft-lit shape (a can, a bottle, a capsule or a ring), a big line of invented script, small print and a price
+## tag, pixel rows of the panel, a dead column and a bright smear, dark bezel. Self-lit throughout.
+static func ad_screen(a: Color, b: Color, variant: int) -> ImageTexture:
+	var t := size()
+	var rng := _rng("ad%d" % variant)
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var big := _noise(rng, 3, T)
+	var kind := rng.randi() % 4
+	var cx := t * rng.randf_range(0.28, 0.72)
+	var cy := t * 0.38
+	var rad := t * rng.randf_range(0.17, 0.22)
+	for y in t:
+		for x in t:
+			var v := float(y) / float(t)
+			var c := a.lerp(b, v).darkened(0.55 - big[(y * T / t) * T + x * T / t] * 0.15)
+			var dx := (float(x) - cx) / rad
+			var dy := (float(y) - cy) / rad
+			var inside := false
+			var shade := 0.0
+			match kind:
+				0:   # a can: a rounded rectangle, lit down one side
+					inside = absf(dx) < 0.55 and absf(dy) < 1.0
+					shade = 1.0 - absf(dx + 0.25) * 1.2
+				1:   # a bottle: a body and a neck
+					inside = (absf(dx) < 0.45 and dy > -0.3 and dy < 1.1) or (absf(dx) < 0.16 and dy > -1.1 and dy <= -0.3)
+					shade = 1.0 - absf(dx + 0.15) * 1.6
+				2:   # a capsule lying across
+					inside = Vector2(maxf(absf(dx) - 0.6, 0.0), dy * 1.6).length() < 0.6
+					shade = 1.0 - absf(dy + 0.2) * 1.3
+				_:   # a ring
+					var r := Vector2(dx, dy).length()
+					inside = r < 0.95 and r > 0.55
+					shade = 1.0 - absf(r - 0.7) * 2.0 + dx * -0.2
+			if inside:
+				c = b.lerp(Color(0.95, 0.93, 0.9), 0.35).darkened(clampf(0.5 - shade * 0.45, 0.0, 0.7))
+			elif Vector2(dx, dy).length() < 1.6:
+				c = c.lerp(b, 0.25 * (1.6 - Vector2(dx, dy).length()))   # the glow round it
+			if (y / 3) % 2 == 1:
+				c = c.darkened(0.12)                                    # the panel's pixel rows
+			img.set_pixel(x, y, Color(c.r, c.g, c.b, 0.0))
+	var alpha := _alphabet(rng, 16)
+	var ink := Color(0.96, 0.95, 0.92, 0.0)
+	_script_line(img, rng, alpha, t * 0.08, t * 0.92, t * 0.68, t * 0.13, t / 40.0, ink, 0.6)
+	_script_line(img, rng, alpha, t * 0.08, t * 0.6, t * 0.85, t * 0.045, t / 150.0, Color(0.8, 0.8, 0.78, 0.0), 0.6)
+	# A price tag in a box.
+	var px := int(t * 0.68)
+	var py := int(t * 0.82)
+	for y in range(py, py + int(t * 0.1)):
+		for x in range(px, px + int(t * 0.24)):
+			img.set_pixel(x, y, Color(a.r, a.g, a.b, 0.0).lightened(0.25))
+	_script_line(img, rng, alpha, px + t * 0.02, px + t * 0.22, py + t * 0.02, t * 0.06, t / 90.0, Color(0.05, 0.05, 0.05, 0.0), 0.6)
+	# A dead column of pixels and a bright smear where the panel is failing.
+	var dead := rng.randi_range(t / 8, t - t / 8)
+	for y in t:
+		img.set_pixel(dead, y, Color(0.02, 0.02, 0.02, 0.0))
+	_box_wear(img, rng, maxi(4, t / 64))
+	return _finish(img)
+
+
+## A terminal screen (home and housing computers, 1 Dec 2026; was 64 px): dark glass with faint rows, a title bar,
+## lines of invented script in `ink`, a cursor block, a power light in the bezel. 256 px.
+static func screen(ink: Color) -> ImageTexture:
+	var t := 256
+	var rng := _rng("screen" + str(ink))
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	for y in t:
+		for x in t:
+			var c := Color(0.02, 0.05, 0.045) if (y / 2) % 2 == 0 else Color(0.025, 0.065, 0.055)
+			img.set_pixel(x, y, Color(c.r, c.g, c.b, 0.0))
+	var lit := Color(ink.r, ink.g, ink.b, 0.0)
+	for y in range(18, 36):
+		for x in range(16, t - 16):
+			img.set_pixel(x, y, lit.darkened(0.6))
+	var alpha := _alphabet(rng, 14)
+	_script_line(img, rng, alpha, 22, 110, 21, 12, 1.6, lit, 0.62)
+	var y := 48.0
+	while y < t - 40:
+		var dim := lit if rng.randf() < 0.8 else lit.darkened(0.45)
+		_script_line(img, rng, alpha, 22 + (12 if rng.randf() < 0.3 else 0), rng.randf_range(90, t - 22), y, 9, 1.2, dim, 0.62)
+		y += 16.0
+	for yy in range(int(y) - 16, int(y) - 4):
+		for xx in range(22, 30):
+			img.set_pixel(xx, yy, lit.lightened(0.4))
+	var bezel := Color(0.09, 0.09, 0.11, 1.0)
+	for yy in t:
+		for xx in t:
+			if xx < 10 or yy < 10 or xx >= t - 10 or yy >= t - 10:
+				img.set_pixel(xx, yy, bezel.lightened(0.08) if (xx < 2 or yy < 2) else bezel)
+	for yy in range(t - 7, t - 4):
+		for xx in range(t - 24, t - 20):
+			img.set_pixel(xx, yy, Color(0.3, 1.0, 0.4, 0.0))
+	return _finish(img)
+
+
+## A roller shutter (stalls, Kiln, garages; 1 Dec 2026, was 64 px and grit-scaled): corrugations every 4 u lit along
+## their tops, the housing lip, the bottom rail with its lock and handle; `tagged` adds two or three tags sprayed in
+## invented letterforms (fat strokes, a dark outline, a highlight, drips) and a throw-up bubble, in faded paint.
+## Worn afterwards by `gritted(..., "metal")` like the old one.
+static func shutter(base: Color, tagged: bool, variant: int) -> ImageTexture:
+	var t := size()
+	var k := t / 64
+	var rng := _rng("shutter%d" % variant + str(base))
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var blot := _noise(rng, 5, t)
+	for y in t:
+		var ph := y % (4 * k)
+		for x in t:
+			var c := _shade(base, (blot[y * t + x] - 0.5) * 0.25 + rng.randf_range(-0.02, 0.02))
+			if ph < k / 2:
+				c = c.lightened(0.18)
+			elif ph < k:
+				c = c.lightened(0.07)
+			elif ph >= 3 * k + k / 2:
+				c = c.darkened(0.42)
+			elif ph >= 3 * k:
+				c = c.darkened(0.18)
+			img.set_pixel(x, y, c)
+	_rect(img, 0, 0, t, 3 * k, base.darkened(0.55))
+	_rect(img, 0, 3 * k - 2, t, 2, base.darkened(0.75))
+	_slab(img, 0, 58 * k, t, 6 * k, base.darkened(0.3), maxi(1, k / 2))
+	_slab(img, 28 * k, 59 * k, 8 * k, 2 * k, Color(0.5, 0.5, 0.52), 1)
+	_rect(img, 31 * k, 61 * k, 2 * k, k, Color(0.06, 0.06, 0.06))
+	if tagged:
+		var alpha := _alphabet(rng, 10)
+		for tag in rng.randi_range(2, 3):
+			var ink := Color.from_hsv(rng.randf(), rng.randf_range(0.3, 0.45), rng.randf_range(0.45, 0.7))
+			var gh := float(t) * rng.randf_range(0.14, 0.22)
+			var x0 := float(t) * rng.randf_range(0.04, 0.45)
+			var y0 := float(t) * rng.randf_range(0.12, 0.6)
+			var n := rng.randi_range(3, 5)
+			var tilt := rng.randf_range(-0.12, 0.12)
+			for pass_i in 3:   # outline, fill, highlight
+				var wd: float = [gh * 0.2, gh * 0.12, gh * 0.03][pass_i]
+				var c: Color = [Color(0.05, 0.05, 0.05), ink, ink.lightened(0.35)][pass_i]
+				var off: Vector2 = [Vector2.ZERO, Vector2.ZERO, Vector2(-gh * 0.03, -gh * 0.03)][pass_i]
+				var gr := RandomNumberGenerator.new()
+				gr.seed = hash(Vector3i(tag, variant, 7))
+				for i in n:
+					var g: Array = alpha[gr.randi() % alpha.size()]
+					var gx := x0 + float(i) * gh * 0.72
+					var gy := y0 + float(i) * gh * tilt + gr.randf_range(-0.06, 0.06) * gh
+					for st in g:
+						var a: Vector2 = st[0]
+						var b: Vector2 = st[1]
+						_stroke(img, Vector2(gx + a.x * gh * 0.6, gy + a.y * gh) + off, Vector2(gx + b.x * gh * 0.6, gy + b.y * gh) + off, wd, c)
+			for d in rng.randi_range(2, 5):   # drips
+				var dx := int(x0 + rng.randf_range(0.0, float(n) * gh * 0.72))
+				var dy := int(y0 + gh * 0.9)
+				for i in rng.randi_range(k * 2, k * 8):
+					_p(img, dx, dy + i, ink.darkened(0.1))
+					_p(img, dx + 1, dy + i, ink.darkened(0.2))
+	return _finish(img)
+
+
+## A flat roof (1 Dec 2026, the roof pass; was 64 px violet sheets with glowing dots): a bitumen membrane laid in
+## strips 16 u wide with lapped seams, fine gravel, dark ponding stains where water stands, repair patches in a
+## fresher black, a scuffed walkway, two drain grates with rust round them and bird and moss specks. No self-lit
+## pixels. Same tile as the old one; graded with the city's ground.
+static func roof() -> ImageTexture:
+	var t := size()
+	var k := t / 64
+	var rng := _rng("roof membrane")
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var base := Color(0.17, 0.163, 0.152)
+	var big := _noise(rng, 4, t)
+	var mid := _noise(rng, 13, t)
+	var pond := _noise(rng, 6, t)
+	var strip := 16 * k
+	var tones: Array[float] = []
+	for i in 4:
+		tones.append(rng.randf_range(-0.05, 0.05))
+	for y in t:
+		for x in t:
+			var sx := x / strip
+			var lx := x % strip
+			var c := _shade(base, tones[sx] + (big[y * t + x] - 0.5) * 0.16 + (mid[y * t + x] - 0.5) * 0.1)
+			var r := rng.randf()
+			if r < 0.07:
+				c = c.lightened(0.16 + rng.randf() * 0.1)     # gravel catching light
+			elif r < 0.14:
+				c = c.darkened(0.25)
+			# Ponding: dark, smooth, a lighter tide line at its rim.
+			var pv := pond[y * t + x]
+			if pv < 0.3:
+				c = c.lerp(Color(0.1, 0.105, 0.105), clampf((0.3 - pv) * 5.0, 0.0, 0.8))
+			elif pv < 0.32:
+				c = c.lightened(0.08)
+			# The lap: a raised welt at the strip's edge, lit on its left, shadow beyond.
+			if lx < k / 2:
+				c = c.darkened(0.4)
+			elif lx < k:
+				c = c.lightened(0.14)
+			elif lx < k + k / 2:
+				c = c.darkened(0.12)
+			img.set_pixel(x, y, c)
+	# Cross seams every 32 u, staggered strip to strip.
+	for sx in 4:
+		var off := (sx % 2) * 16 * k
+		for yy in [off, off + 32 * k]:
+			for xx in strip:
+				_p(img, sx * strip + xx, yy, base.darkened(0.45))
+				_dim(img, sx * strip + xx, yy + 1, 0.1)
+	# Repair patches: fresher, blacker squares with a lit top-left edge.
+	for n in 5:
+		var px := rng.randi() % t
+		var py := rng.randi() % t
+		var pw := rng.randi_range(4, 10) * k
+		var ph := rng.randi_range(3, 8) * k
+		for yy in ph:
+			for xx in pw:
+				var c := Color(0.14, 0.14, 0.135).lightened(rng.randf() * 0.06)
+				if xx < 2 or yy < 2:
+					c = c.lightened(0.12)
+				elif xx >= pw - 2 or yy >= ph - 2:
+					c = c.darkened(0.3)
+				_p(img, px + xx, py + yy, c)
+	# A scuffed walkway of pavers along one strip.
+	var wx := 2 * strip + 3 * k
+	for yy in t:
+		for xx in 6 * k:
+			var c := Color(0.27, 0.262, 0.245).darkened(rng.randf() * 0.1 + (mid[yy * t + (wx + xx) % t] - 0.5) * 0.2)
+			if yy % (6 * k) < 1 or xx < 1:
+				c = c.darkened(0.45)
+			elif yy % (6 * k) < 3 or xx < 3:
+				c = c.lightened(0.08)
+			_p(img, wx + xx, yy, c)
+	# Drains: a dark sump with a grate, rust stain round it.
+	for d: Vector2i in [Vector2i(9, 41), Vector2i(53, 12)]:
+		var cx: int = d.x * k
+		var cy: int = d.y * k
+		for yy in range(-5 * k, 5 * k):
+			for xx in range(-5 * k, 5 * k):
+				var dist := sqrt(float(xx * xx + yy * yy)) / float(5 * k)
+				if dist < 1.0:
+					_mix(img, cx + xx, cy + yy, Color(0.16, 0.1, 0.06), (1.0 - dist) * 0.45)
+		_slab(img, cx - 2 * k, cy - 2 * k, 4 * k, 4 * k, Color(0.12, 0.12, 0.12), maxi(1, k / 2))
+		for i in range(-2 * k + k / 2, 2 * k - k / 2, maxi(2, k / 2)):
+			for j in range(-2 * k + k / 2, 2 * k - k / 2):
+				_p(img, cx + i, cy + j, Color(0.03, 0.03, 0.03))
+	# Moss and droppings.
+	for n in 160:
+		var x := rng.randi() % t
+		var y := rng.randi() % t
+		if rng.randf() < 0.5:
+			_mix(img, x, y, Color(0.22, 0.25, 0.17), 0.5)
+		else:
+			_mix(img, x, y, Color(0.52, 0.5, 0.46), 0.6)
+	return _finish(img)
+
+
+## A rooftop skylight's glazing (the roof pass): a steel frame and glazing bars over 3 x 3 panes of wired glass, the
+## room's light coming through dimmed (self-lit, but darker than a lamp: `warm` sodium-tungsten or cool tube), one or
+## two panes dark (blind, board), grime in the corners and bird mess. 256 px, one per skylight.
+static func skylight(warm: bool) -> ImageTexture:
+	var t := 256
+	var rng := _rng("skylight" + str(warm))
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var lit := Color(0.62, 0.46, 0.3) if warm else Color(0.42, 0.5, 0.54)
+	var frame := Color(0.16, 0.16, 0.16)
+	var pane := t / 3
+	var dark_a := rng.randi() % 9
+	var dark_b := rng.randi() % 9
+	var dirt := _noise(rng, 5, t)
+	for y in t:
+		for x in t:
+			var px := x % pane
+			var py := y % pane
+			var idx := (y / pane) * 3 + x / pane
+			var edge := mini(mini(px, pane - 1 - px), mini(py, pane - 1 - py))
+			var c: Color
+			if x < 12 or y < 12 or x >= t - 12 or y >= t - 12:
+				c = frame.lightened(0.12) if (x < 4 or y < 4) else frame
+			elif edge < 4:
+				c = frame.lightened(0.06) if edge < 2 else frame.darkened(0.3)
+			elif idx == dark_a or (idx == dark_b and rng.randf() < 0.97):
+				c = Color(0.07, 0.075, 0.08).lightened(dirt[y * t + x] * 0.05)
+			else:
+				var g := lit.darkened(clampf((dirt[y * t + x] - 0.3) * 0.7, 0.0, 0.5) + float(maxi(0, 14 - edge)) * 0.02)
+				if (px + py) % 14 == 0 or (px - py + 140) % 14 == 0:
+					g = g.darkened(0.35)                     # the wire in the glass
+				c = Color(g.r, g.g, g.b, 0.0)
+			img.set_pixel(x, y, c)
+	for n in 40:
+		var x := rng.randi() % t
+		var y := rng.randi() % t
+		_p(img, x, y, Color(0.5, 0.49, 0.45))
+	return _finish(img)
+
 
 ## Grass in a bed (tiles every 3-4 m): tufts of blades in dark olive greens, worn and dead patches, soil showing,
 ## litter of leaves; light from the upper left on each tuft.
