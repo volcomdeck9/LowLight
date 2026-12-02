@@ -130,8 +130,9 @@ static func _roof(d, r: Rect2, y: float, rng: RandomNumberGenerator) -> void:
 		var tone: int = [0, 2, 3, 4][rng.randi() % 4]
 		var ln := (r.size.x if along_u else r.size.y) * rng.randf_range(0.4, 0.7)
 		var h := rng.randf_range(1.2, 2.2)
-		var at := Vector3(r.get_center().x, y + h / 2.0 + 0.3, r.position.y + 0.4) if along_u else \
-			Vector3(r.position.x + 0.4, y + h / 2.0 + 0.3, r.get_center().y)
+		# Stood 0.62 m in (detail round 3: at 0.4 the parapet's coping, 0.4 m wide, ran through the sign's foot).
+		var at := Vector3(r.get_center().x, y + h / 2.0 + 0.3, r.position.y + 0.62) if along_u else \
+			Vector3(r.position.x + 0.62, y + h / 2.0 + 0.3, r.get_center().y)
 		# A worn lightbox with script (island "sign"), not a bare slab of neon (30 Nov palette).
 		d.lbox("sign%d" % tone, at, Vector3(ln, h, 0.25) if along_u else Vector3(0.25, h, ln), d.MIDT, false, 0.0)
 		d.light_at(d.wp(at + Vector3(0, 0, -2.0) if along_u else at + Vector3(-2.0, 0, 0)), d.w.NEON[tone], 0.7)

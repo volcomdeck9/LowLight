@@ -418,8 +418,8 @@ func _build_bay(g: Dictionary) -> void:
 	var width: float = g["width"]
 	var high: float = g["high"]
 	var steel := _street_mat("steel", Color(0.7, 0.72, 0.76), 0.0, w.face_uv(1, 2))
-	var wall := _street_mat("concrete", Color(0.5, 0.5, 0.52), 0.0, Vector2(2, 2))
-	var floor_m := _street_mat("floor", Color(0.8, 0.8, 0.82), 0.0, Vector2(2, 2))
+	var wall := _street_mat("concrete", Color(0.44, 0.44, 0.46), 0.0, Vector2(2, 2))
+	var floor_m := _street_mat("floor", Color(0.6, 0.6, 0.62), 0.0, Vector2(2, 2))
 	var dark := _street_mat("dark", Color(0.4, 0.4, 0.42))
 	var hazard := _street_mat("hazard", Color.WHITE, 0.0, Vector2(3, 2))
 	var rusty: bool = g["tier"] == "lockup"
@@ -494,7 +494,7 @@ func _build_bay(g: Dictionary) -> void:
 		if lp == null or lp.is_empty():
 			continue
 		lp.insert(0, lamp_at)
-		lc.insert(0, Vector3(1.0, 0.82, 0.55) * 0.9)
+		lc.insert(0, Vector3(1.0, 0.82, 0.55) * 0.45)   # detail round 3: was 0.9; inside the recess it lit the walls white
 		lp.resize(w.MAX_LIGHTS)
 		lc.resize(w.MAX_LIGHTS)
 		m.set_shader_parameter("light_pos", lp)

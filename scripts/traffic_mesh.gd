@@ -255,18 +255,21 @@ func pod() -> ArrayMesh:
 	for k in 4:
 		quad(b[k], b[(k + 1) % 4], t[(k + 1) % 4], t[k], GLASS, c)
 	quad(t[0], t[1], t[2], t[3], GLASS, c)
-	# Thruster pods either side.
+	# Thruster pods either side, let into the flank (detail round 3: they hung 5-10 cm clear of it), on a short strut.
 	for e in [-1.0, 1.0]:
-		box(Vector3(e * 0.68, 0.18, 0.75), Vector3(0.22, 0.24, 0.8), dark)
+		box(Vector3(e * 0.64, 0.18, 0.75), Vector3(0.24, 0.24, 0.8), dark)
+		box(Vector3(e * 0.5, 0.2, 0.62), Vector3(0.12, 0.08, 0.4), dark)
 	return mesh()
 
 
 ## The pod's lamps: two white heads at the nose, a red bar at the tail, a thin side strip (white: the instance's
 ## tint shows there and on the heads). Self-lit through the material.
 func pod_lamps() -> ArrayMesh:
+	# Detail round 3: the heads sat out past the nose's corners and the tail bar was wider than the tail and 4 cm
+	# behind it; both now sit on the end faces.
 	for e in [-1.0, 1.0]:
-		box(Vector3(e * 0.26, 0.2, -1.43), Vector3(0.16, 0.07, 0.04), Color(1, 1, 1))
+		box(Vector3(e * 0.17, 0.19, -1.44), Vector3(0.13, 0.06, 0.03), Color(1, 1, 1))
 		box(Vector3(e * 0.56, 0.22, 0.0), Vector3(0.02, 0.03, 1.4), Color(0.6, 0.6, 0.6))
-		box(Vector3(e * 0.68, 0.18, 1.16), Vector3(0.16, 0.16, 0.03), Color(1.0, 0.45, 0.2))
-	box(Vector3(0, 0.27, 1.46), Vector3(0.7, 0.05, 0.04), Color(1.0, 0.12, 0.08))
+		box(Vector3(e * 0.64, 0.18, 1.16), Vector3(0.16, 0.16, 0.03), Color(1.0, 0.45, 0.2))
+	box(Vector3(0, 0.24, 1.405), Vector3(0.36, 0.05, 0.03), Color(1.0, 0.12, 0.08))
 	return mesh()
