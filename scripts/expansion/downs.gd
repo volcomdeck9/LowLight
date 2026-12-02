@@ -39,6 +39,7 @@ const ROAD := "downs road"
 const ROAD_W := 12.0         # two lanes of 3.6 m, a double centre line, 2.2 m verges inside the edge lines
 const GRADE := 0.08          # the road's steepest grade (plan.MAX_GRADE is 0.10)
 const LEVEL := 3             # control points held at street level at each end (about 33 m)
+const CLIFF_NEAR := 34.0     # the road keeps its barriers where the coast is nearer its centreline than this
 const BLEND := 34.0          # the ground eases from the road's level back to the hills over this
 const FLAT := 6.0            # and stays at the road's level this far past its edge first
 const NEAR_R := 56.0         # road_near looks this far (the road's lookup grid is filled out to it)
@@ -96,11 +97,11 @@ static func coast_e(z: float) -> float:
 	return BACK_X.y - 5.0 * sin(d * 0.043) - d * 0.1
 
 
-## How high the coast lets the ground be: chalk cliffs on the south (steep), shingle banks east and west.
+## How high the coast lets the ground be: chalk cliffs on the south (steeper), chalk banks east and west.
 static func coast_limit(p: Vector2) -> float:
 	var south := (coast_s(p.x) - p.y) * 1.9 - 1.0
-	var west := (p.x - coast_w(p.y)) * 0.45 - 1.0
-	var east := (coast_e(p.y) - p.x) * 0.45 - 1.0
+	var west := (p.x - coast_w(p.y)) * 1.1 - 1.0
+	var east := (coast_e(p.y) - p.x) * 1.1 - 1.0
 	return minf(south, minf(west, east))
 
 
@@ -182,10 +183,21 @@ static func road() -> Dictionary:
 	var pts: Array = []
 	for i in n:
 		pts.append(Vector3((PLAN[i] as Vector2).x, y[i], (PLAN[i] as Vector2).y))
+	# Barriers only where the road runs near the cliff tops or over the combe: elsewhere the verges are open grass.
+	var gaps: Array = [[TRACK_FROM, 14.0]]
+	for i in n - 1:
+		var a: Vector2 = PLAN[i]
+		var b: Vector2 = PLAN[i + 1]
+		var m := ceili(a.distance_to(b) / 8.0)
+		for j in m:
+			var q := a.lerp(b, float(j) / float(m))
+			var coast := minf(coast_s(q.x) - q.y, minf(q.x - coast_w(q.y), coast_e(q.y) - q.x))
+			if coast > CLIFF_NEAR and combe_mask(q) < 0.02:
+				gaps.append([q, 10.0])
 	return {
 		"name": ROAD, "width": ROAD_W, "lanes": 2, "lane_w": 3.6, "median": 0.3, "ground": true, "terrain": "downs",
 		"fill": 3.0, "grade": true, "vcurve": 40.0, "pylons": 24.0, "lamps": 52.0, "light": "warm", "neon": 0,
-		"barrier_h": 0.9, "shoulder": 10.0, "points": pts,
+		"barrier_h": 0.9, "shoulder": 10.0, "open_ends": true, "gaps": gaps, "points": pts,
 	}
 
 
@@ -264,6 +276,8 @@ func _natural(p: Vector2) -> float:
 		var target: float = near[1] - 0.1
 		wgt *= 1.0 - smoothstep(0.05, 0.35, combe_mask(p))
 		land = lerpf(land, target, wgt)
+		if out < FLAT + 4.0:
+			land = minf(land, target)        # never above the road beside it (nor under its deck)
 	return maxf(minf(land, coast_limit(p)), DEPTH)
 
 
@@ -296,10 +310,11 @@ func _grade_places() -> void:
 	var flat := PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.5, 0.0)])
 	terrain.stamp(track_line, half_w, flat, 9.0, -100.0, true)
 	_pad(lookout, PAD_R, 10.0)
-	# The roadhouse forecourt: a round pad at the road's level beside its east edge, reaching it.
+	# The roadhouse forecourt: a round pad at the road's level beside its east edge, its rim a metre off it (a pad
+	# laid over the sloping road would pull the road's own ground out of true).
 	var kh: int = w.roads.nearest_section(road_r, Vector3(HOUSE_AT.x, 0.0, HOUSE_AT.y))
 	var east := 1.0 if right[kh].x > 0.0 else -1.0
-	forecourt = pos[kh] + right[kh] * east * (half[kh] + FORECOURT - 3.0) - Vector3(0.0, sink, 0.0)
+	forecourt = pos[kh] + right[kh] * east * (half[kh] + FORECOURT + 1.0) - Vector3(0.0, sink, 0.0)
 	_pad(forecourt, FORECOURT, 9.0)
 	for c in DProps.cottage_spots(self):
 		_pad(c[0], c[1], 6.0)

@@ -64,12 +64,22 @@ func setup(at: Vector3, size: Vector2, cell_size: float, height_fn: Callable) ->
 ## centreline), piecewise linear; its first y also holds across the middle, and its last x
 ## is where full grading ends. Beyond that the ground eases back to natural over
 ## `shoulder` metres. Vertices nearer the centre than half + `hide` are covered by a road
-## surface and not drawn; `graded` marks the ground for the track material.
+## surface and not drawn; `graded` marks the ground for the track material. With `open_ends`
+## the corridor has no round caps: ground past either end of the line is left alone (a graded
+## run that carries on as a raised deck must not leave a level shelf poking up beside it).
 func stamp(line: PackedVector3Array, half: PackedFloat32Array, profile: PackedVector2Array,
-		shoulder: float, hide: float, graded := false) -> void:
+		shoulder: float, hide: float, graded := false, open_ends := false) -> void:
 	var reach := profile[profile.size() - 1].x + shoulder
 	var best := {}      # vertex index -> [distance, centre height, half width]
 	var count := maxi(1, line.size() - 1)
+	# With open_ends: the planes square to the line through its two ends; nothing past them is stamped.
+	var head := Vector2(line[0].x, line[0].z)
+	var tail := Vector2(line[line.size() - 1].x, line[line.size() - 1].z)
+	var head_dir := Vector2.ZERO
+	var tail_dir := Vector2.ZERO
+	if line.size() > 1:
+		head_dir = (Vector2(line[1].x, line[1].z) - head).normalized()
+		tail_dir = (tail - Vector2(line[line.size() - 2].x, line[line.size() - 2].z)).normalized()
 	for k in count:
 		var a := line[k]
 		var b := line[mini(k + 1, line.size() - 1)]
@@ -82,6 +92,8 @@ func stamp(line: PackedVector3Array, half: PackedFloat32Array, profile: PackedVe
 		for j in range(j0, j1 + 1):
 			for i in range(i0, i1 + 1):
 				var p := Vector2(origin.x + i * cell, origin.z + j * cell)
+				if open_ends and ((p - head).dot(head_dir) < 0.0 or (p - tail).dot(tail_dir) > 0.0):
+					continue
 				var t := 0.0
 				if ab.length_squared() > 0.0001:
 					t = clampf((p - Vector2(a.x, a.z)).dot(ab) / ab.length_squared(), 0.0, 1.0)

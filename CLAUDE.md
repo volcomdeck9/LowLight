@@ -178,7 +178,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   shader: change both) on the script's own clock (`time` -> `sea_time`), calmed to a quarter against the land.
   Queries: `height_at(xz)`, `normal_at(xz)` (the drawn surface, now), `shore_dist(xz)` (metres to land, up to 32),
   `LEVEL`, `ripple(pos, strength)` (eight live rings, drawn only), `sheet(state)` (the same water for another level
-  surface: the Heights' reservoir), `set_state` (swell height, 1 = normal). Baked maps over the 2048 m square at
+  surface: the Heights' reservoir), `set_state` (swell height, 1 = normal). Baked maps over the 2304 m square (2048 until piece 3) at
   `MAP_ORIGIN`: the shore map (1024 px; land = `world.terrain_at` or a StaticBody3D under 2.6 m, so piers, pylons
   and the causeway count, AnimatableBody3D boats do not; baked three physics ticks after the world is built, about 2 to 5 s, then kept in
   user://texcache/sea/ until one of `STAMP_FILES` changes) and the light map (512 px, every light in the island pool
@@ -542,11 +542,14 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     town to "southshore east" (690, 0, 885) at its back edge. A cable-stayed tower at z 556 (`towers`) carries the
     two 75 m spans over the SKIMMER's and the BARGEHAND's loops. `boat_clearance(points)` reads boats.gd ROUTES and
     KINDS (load(), not edited) and returns a circle per boat sample point near the route (room + column + 1 m).
-    `THROUGH` [["south spur"]]: its own traffic chain (world.gd runs KILN_THROUGH + SouthRoutes.THROUGH); the
+    `THROUGH` [["south spur"]] (the Downs road has no traffic): its own traffic chain (world.gd runs KILN_THROUGH + SouthRoutes.THROUGH); the
     arterial joins highways.gd `THROUGH` (the east bridge, the stub and the south arterial: one chain end to end).
   - roads.gd options added (old routes untouched): `clear_of` ([Vector2, radius]: a bent with a leg inside one is left
     out), `terrain` (`grade(terrain, key)` grades only the "ground" routes whose `terrain` is key; the Heights call it
-    with "", the Downs with "downs").
+    with "", the Downs with "downs"), `open_ends` (a ground route's graded runs are stamped with no round caps:
+    terrain.gd `stamp(..., open_ends)` leaves the ground past the planes square to a line's two ends alone; off by
+    default, so the Heights do not move).
+    "downs road" is appended to `routes()` from downs.gd `road()` (see below).
   - saltflats.gd: `PORTAL_STREETS` "flats south" now runs to z 347 through the seawall; `_bridgeheads` leaves a street
     open when a road deck carries on from its end (so no barriers there now).
   - `scripts/expansion/southshore.gd` - the town (outlands district): flat ground at y 0 in plan.SS_LAND (a polygon;
@@ -574,14 +577,69 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     (LIGHTHOUSE: banded tower, gallery, lit lantern, island-pool light). Per-structure RNG from position (`_own`);
     `_ok` (off streets with the junction fillets, inside the coast, clear of columns, lamps, low decks).
   - `scripts/expansion/southshore_tex.gd` - 512 px painters cached in user://texcache/south/: sand, planks, render,
-    boards, turf. (`ss_lot` and `ss_corrugated` reuse flats_tex.gd's yard and corrugated.)
-  Tests outside the repo (/home/claude/expansion-3-tests): check.gd (roads only: grade, crest launch at 60 m/s,
-  headroom to every other deck, portal feet, bents; CHECK OK), drive.gd (headless `--fixed-fps 60 -s`,
-  LOWLIGHT_DRIVE=1: car 1 from the ring's SW corner down the spur, the promenade, cross street 460, the back road, up
-  the arterial, the flats south portal and the stub to the Knot; traffic removed; DRIVE OK, prints the trip time and
-  lowest clearance), land.gd (terrain_at / ground_at / safe_ground, five summons, boats kept; LAND OK), shot.sh
-  (picture from EYE/AT), loadtime.gd. Pictures: promenade `EYE="150,1.7,771" AT="400,3,768"`; high oblique
-  `EYE="760,80,680" AT="450,0,830"`; arterial over the water `EYE="730,40,380" AT="690,8,640"`.
+    boards, turf, and for the Downs chalk (cliff faces and cuttings: beds, flint bands, rain runs), shingle, flint
+    (knapped flint in lime mortar with brick lacing courses) and slate (roof courses). (`ss_lot` and `ss_corrugated`
+    reuse flats_tex.gd's yard and corrugated.)
+  - `scripts/expansion/downs.gd` - THE DOWNS (2 Dec 2026), outlands district after Southshore: rolling chalk downland
+    between the town's back edge (plan.SS_BACK, z 925) and the south sea, x 118..879, on a terrain.gd heightfield over
+    plan.DOWNS_ORIGIN / DOWNS_SIZE (4 m cells). Ground: `hills` (static: sums of sines, no noise, 0 at the town's edge
+    rising over 125 m to 15-38 m, the SUMMIT bump at (505, 1012), the COMBE: a dry valley along x ~612 from z 1010 down
+    to a shingle cove, `combe_mask`) cut by `coast_limit` (`coast_s` south: chalk cliffs; `coast_w` / `coast_e`: steep
+    chalk banks). Materials per triangle (`_look`): dn_shingle at the waterline, dn_chalk on steep faces, dn_gravel on
+    graded pads and the track, dn_turf elsewhere. The grid rows under the town (z <= SS_BACK) are flat at 0 and hidden
+    (`_flatten_town_side`): the town draws its own ground there and its collision stops a metre short of the edge.
+    THE DOWNS ROAD (`road()`, static, listed by south_routes.gd `routes()`): a roads.gd "ground" route, `terrain`
+    "downs" (graded by `roads.grade(terrain, "downs")` in `plan`), 12 m, two lanes of 3.6 m and a double centre line,
+    lamps every 52 m, no bank (the ground under a graded road is flat across). Barriers (0.9 m) only within CLIFF_NEAR
+    (34 m) of the coast and over the combe; elsewhere `gaps` (every 8 m of the line) leave the verges open grass, and
+    there is always a gap at the lookout track's mouth. Its line (`plan_points`: lines and arcs, ARC_STEP 9 m): out of
+    the "downs west gate" (300, 925) south, a 120 m right-hand sweep, the WEST HAIRPIN (left, WEST_R 34), the ridge
+    above the cliffs in fast bends through RIDGE, over the combe on a viaduct (the one raised stretch, about s 525-580,
+    pylons every 24 m), the EAST HAIRPIN (left, EAST_R 36), west along z 1016, a 70 m right-hander down to the
+    "downs east gate" (690, 925), where the south arterial comes down (the town's gate streets run to z 927). 1,032 m.
+    Heights: each control point takes `raw_height` (combe left out), then passes hold every stretch to GRADE (8%); the
+    first and last LEVEL (3) points are at 0, so it meets the gate streets flush and level. `_natural` eases the
+    ground to the road's level within FLAT + BLEND (6 + 34 m) of its edge (cut or fill), never above it within FLAT + 4,
+    and not in the combe, so the road lies on the land everywhere but the viaduct. `open_ends` (roads.gd, new): its
+    graded runs are stamped with no round caps, so no level shelf pokes up beside the viaduct's first span.
+    Places: the LOOKOUT (a gravel track at 9% at most from the ridge road, TRACK_FROM, up to a round pad PAD_R 16 on
+    the summit: the one dead end, a turnaround), the HALFWAY HOUSE forecourt (a pad FORECOURT 17 beside the road's east
+    edge nearest HOUSE_AT, its rim 1 m off it), a flat for each cottage. Drops DOWNS LOOKOUT and HALFWAY HOUSE,
+    terminal DOWNS TERMINAL (by the diner's door). MAP: land, the high ground, the road and track, THE DOWNS; marks
+    DOWNS ROAD, DOWNS LOOKOUT, HALFWAY HOUSE, COMBE VIADUCT. Own RNG (SEED 61873) for materials; structures from
+    position. Queries: land_at, deck_at (NAN), covers (z > SS_BACK), safe_at (slope < 0.35), summon_spot (a lane of
+    the Downs road ahead), `road_near(p)` ([distance, road height, half, section] within NEAR_R), map_shapes /
+    map_bounds / map_marks. `_process` turns the turbines' rotors. `LOWLIGHT_DOWNS_STATS=1` prints build time,
+    triangles, the raised stretches and structure counts.
+  - `scripts/expansion/downs_props.gd` - its structures, drawn with flats_props.gd's helpers into downs.gd's batches:
+    cottages (COTTAGES: metres along the road, side, setback; flint or render walls, slate roof, chimney, lit windows,
+    a garden wall, one lamp; `cottage_spots` is static, downs.gd stamps their flats from it), the HALFWAY HOUSE (diner
+    with a glazed front under a lit band and canopy, rooftop plant, a fuel canopy over two pumps, a roadside sign on
+    two posts with the name in sign_paint.gd capitals over invented script), the lookout (flint wall round the north
+    half facing the city, benches, coin viewer, lamp, board), five wind turbines (TURBINES; tower, nacelle, a rotor
+    of three blades as its own mesh that turns; one left out within 34 m of the road), flint field walls (WALLS,
+    broken at the road, the track and pads; solid), chevron boards on the outside of every bend under CHEVRON_R 75 m
+    (back to back: the mirrored back points the other way into the bend), marker posts with amber reflectors every
+    POST_EVERY 48 m. Everything else keeps out of `keep` (pads, track, cottages, turbines).
+  - streets.gd (`_south`, run last so no older line's name moves): Southshore's streets in a "south" flavour (SEAFRONT
+    LOOP kept) and the Downs road as DOWNS ROAD (at its own height where it climbs).
+  - sea.gd: MAP_SIZE 2304 (was 2048) so the shore map reaches the Downs' coast; downs.gd and downs_props.gd in STAMP_FILES.
+  Tests outside the repo (/home/claude/exptests): check.gd (roads only, headless `-s`: grade, crest launch at 60 m/s,
+  tightest radius, headroom to every other deck, portal feet (ground routes at 0, decks at -0.08); ROUTES="a,b"; CHECK
+  OK), drive.gd (headless `--fixed-fps 60 -s`, LOWLIGHT_DRIVE=1, traffic removed; TRIP= a comma list of: part1 (the
+  ring's SW corner down the spur, the seafront loop, the back road, up the arterial to the flats south portal), town
+  (every cross street and the middle street, 90-degree turns), downs (the Downs road west to east, round the town, and
+  back east to west), lookout (up the track, round the pad, down, on along the road), main (spur, loop, west gate, the
+  Downs road, the arterial); fails on leaving the floor, dropping under the road, a wall hit, straying 7 m off the line
+  or stopping; LAND=1 then rays every carriageway of Southshore and every lane of the Downs road for anything solid
+  or out of level, checks terrain_at / ground_at, five summons and the boats; DRIVE OK), probe.gd (route, terrain and
+  ray heights along a lane, S0..S1), shots.gd (several pictures in one run: SHOTS="name|eye|at|fov;...", eye/at
+  "x,y,z" or "road:<s>:<across>:<height>" on the Downs road), run.sh (retries a run the memory limit killed).
+  The low-memory flags for a headless boot (three agents share 8 GB): LOWLIGHT_NPCS=off LOWLIGHT_VFX=off.
+  Pictures: promenade `EYE="150,1.7,771" AT="400,3,768"`; high oblique `EYE="760,80,680" AT="450,0,830"`; arterial over
+  the water `EYE="730,40,380" AT="690,8,640"`; the Downs from over the town `EYE="480,160,830" AT="480,10,1060"`;
+  the combe viaduct from the cove `EYE="650,24,1150" AT="600,14,1088"`; the west gate looking into the Downs
+  `EYE="300,1.7,895" AT="300,6,990"`.
 - `scripts/story/west_shore.gd` - the start: Kiln's natural west shore round local (u -290, v 8), in its own frame (x along
   the shore, z to sea; `coast_z`). Nell Harrow's shack on blocks and stilts (cot, stove and pot (eat 4 cr), mending bench
   and stool (sit), shelves, radio (on/off), chalk board, hurricane lamp, a plank door that swings), the squat lean-to

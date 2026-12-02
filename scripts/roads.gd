@@ -149,6 +149,8 @@ const LEGACY_RING := {
 ##          loops on the south sea, so the bents there are left out and the deck spans over them).
 ## terrain: which terrain grades this "ground" route: grade(terrain, key) takes only the routes whose
 ##          `terrain` is key ("" by default: the Heights' routes).
+## open_ends: a "ground" route's graded runs are stamped with no round caps (terrain.gd `open_ends`), so
+##          the ground past a run's end, under the deck it carries on as, keeps its own (lower) level.
 static func all() -> Array:
 	return [
 		{
@@ -950,7 +952,7 @@ func _stamp_run(r: Dictionary, terrain, a: int, b: int) -> void:
 		profile = PackedVector2Array([Vector2(0.0, 0.0), Vector2(4.0, 0.0), Vector2(bank.y, bank.x - 0.4),
 			Vector2(bank.y + 0.1, bank.x), Vector2(bank.y + RIM + 2.0, bank.x)])
 		hide = bank.y + RIM - 0.5
-	terrain.stamp(line, widths, profile, spec.get("shoulder", SHOULDER), hide)
+	terrain.stamp(line, widths, profile, spec.get("shoulder", SHOULDER), hide, false, spec.get("open_ends", false))
 
 
 # --- queries ------------------------------------------------------------------------
