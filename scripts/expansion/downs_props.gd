@@ -233,7 +233,7 @@ func _roadhouse() -> void:
 	d.light_at(cn + Vector3(0.0, 4.6, 0.0), Color(0.9, 0.95, 1.0), 1.2)
 	# The roadside sign on two posts, near the forecourt's road edge, facing along the road both ways.
 	var sp: Vector3 = fc + to_road * (d.FORECOURT - 2.0) - along * 9.0
-	sp.y = d.ground(sp.x, sp.z)
+	sp.y = d.ground_y(sp.x, sp.z)
 	for sx in [-1.6, 1.6]:
 		Props.box(d, "dn_steel", sp + to_road * sx + Vector3(0.0, 3.0, 0.0), Vector3(0.2, 6.0, 0.2), 0.0, MID, true)
 	var board: Vector3 = sp + Vector3(0.0, 5.0, 0.0)
@@ -298,7 +298,7 @@ func _turbines() -> void:
 			continue
 		if _kept(t):
 			continue
-		var g: float = d.ground(t.x, t.y)
+		var g: float = d.ground_y(t.x, t.y)
 		if g < 6.0:
 			continue
 		var r := _own(t)
@@ -373,10 +373,10 @@ func _walls() -> void:
 				var near: Array = d.road_near(c)
 				if not near.is_empty() and float(near[0]) - float(near[2]) < 7.0:
 					continue
-				if _kept(c) or d.coast_limit(c) < d.ground(c.x, c.y) + 2.0:
+				if _kept(c) or d.coast_limit(c) < d.ground_y(c.x, c.y) + 2.0:
 					continue
-				var y0: float = d.ground(p0.x, p0.y)
-				var y1: float = d.ground(p1.x, p1.y)
+				var y0: float = d.ground_y(p0.x, p0.y)
+				var y1: float = d.ground_y(p1.x, p1.y)
 				var g := minf(y0, y1)
 				var top := maxf(y0, y1) + 1.0
 				Props.box(d, "dn_flint", Vector3(c.x, (g - 0.4 + top) / 2.0, c.y), Vector3(p0.distance_to(p1) + 0.15, top - g + 0.4, 0.6),
@@ -410,7 +410,7 @@ func _chevrons() -> void:
 		tan3.y = 0.0
 		tan3 = tan3.normalized()
 		var at: Vector3 = pos[k] + right[k] * outside * (half[k] + 3.0)
-		at.y = d.ground(at.x, at.z)
+		at.y = d.ground_y(at.x, at.z)
 		Props.post(d, "dn_dark", at, 0.06, 1.6, 4, NEAR)
 		# Facing traffic travelling along +tangent; its arrows point into the bend for it, and (mirrored on the
 		# back) for the other way too.
@@ -448,7 +448,7 @@ func _posts() -> void:
 			var at: Vector3 = pos[k] + right[k] * side * (half[k] + 1.6)
 			if _kept(Vector2(at.x, at.z)) or at.z < Plan.SS_BACK + 4.0:
 				continue
-			at.y = d.ground(at.x, at.z)
+			at.y = d.ground_y(at.x, at.z)
 			Props.box(d, "dn_white", at + Vector3(0.0, 0.5, 0.0), Vector3(0.14, 1.0, 0.14), 0.0, NEAR)
 			Props.box(d, "dn_amber", at + Vector3(0.0, 0.85, 0.0), Vector3(0.16, 0.12, 0.16), 0.0, NEAR)
 			_note("post")

@@ -575,7 +575,7 @@ func _count(tier: int, tris: int) -> void:
 	counts[tier] = counts.get(tier, 0) + tris
 
 
-func ground(x: float, z: float) -> float:
+func ground_y(x: float, z: float) -> float:
 	return terrain.height_at(Vector3(x, 0.0, z))
 
 

@@ -608,7 +608,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     terminal DOWNS TERMINAL (by the diner's door). MAP: land, the high ground, the road and track, THE DOWNS; marks
     DOWNS ROAD, DOWNS LOOKOUT, HALFWAY HOUSE, COMBE VIADUCT. Own RNG (SEED 61873) for materials; structures from
     position. Queries: land_at, deck_at (NAN), covers (z > SS_BACK), safe_at (slope < 0.35), summon_spot (a lane of
-    the Downs road ahead), `road_near(p)` ([distance, road height, half, section] within NEAR_R), map_shapes /
+    the Downs road ahead), `road_near(p)` ([distance, road height, half, section] within NEAR_R), `ground_y(x, z)` (not `ground`: kiln_crowd.gd looks for a district with a `ground` property), map_shapes /
     map_bounds / map_marks. `_process` turns the turbines' rotors. `LOWLIGHT_DOWNS_STATS=1` prints build time,
     triangles, the raised stretches and structure counts.
   - `scripts/expansion/downs_props.gd` - its structures, drawn with flats_props.gd's helpers into downs.gd's batches:
