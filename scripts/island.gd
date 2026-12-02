@@ -682,25 +682,31 @@ func _mid_block(cell: Vector2i) -> void:
 	if rng.randf() < 0.22:
 		# Two long slabs instead of four towers.
 		for s in [-1.0, 1.0]:
-			var h := rng.randf_range(18.0, 52.0)
+			var drawn := rng.randf_range(18.0, 52.0)
+			var h := minf(drawn, _mid_cap(cell, lot * 2.0, 7.8))
 			var key := _pick("mid")
 			var pos := Vector3(c.x, h / 2.0, c.z + s * (lot - 3.9))
 			_box(key, pos, Vector3(lot * 2.0, h, 7.8), 5.0, true, "roof")
 			gf.note(pos, Vector3(lot * 2.0, h, 7.8), "mid")
 			_roof(Vector3(pos.x, h, pos.z), lot * 2.0, 7.8)
 			_sign(pos.x, pos.z, lot * 2.0, 7.8, s, s)
-			if h > 40.0:
-				_beacon(Vector3(pos.x, h, pos.z))
+			if drawn > 40.0:
+				if h > 40.0:
+					_beacon(Vector3(pos.x, h, pos.z))
+				else:
+					rng.randf_range(3.0, 9.0)      # the beacon's draw: capped below a beacon's height, nothing else moves
 		return
 	for a in [-1.0, 1.0]:
 		for b in [-1.0, 1.0]:
 			if rng.randf() < 0.08:
-				continue                         # an empty lot
+				_infill(cell, c, a, b, lot)      # was an empty lot (bare paving); built without random numbers
+				continue
 			var wd := rng.randf_range(6.8, 8.4)
 			var dp := rng.randf_range(6.8, 8.4)
-			var h := rng.randf_range(10.0, 38.0)
+			var drawn := rng.randf_range(10.0, 38.0)
 			if rng.randf() < 0.14:
-				h = rng.randf_range(46.0, 74.0)
+				drawn = rng.randf_range(46.0, 74.0)
+			var h := minf(drawn, _mid_cap(cell, wd, dp))
 			var x: float = c.x + a * (lot - wd / 2.0)
 			var z: float = c.z + b * (lot - dp / 2.0)
 			_box(_pick("mid"), Vector3(x, h / 2.0, z), Vector3(wd, h, dp), 5.0, true, "roof")
@@ -708,8 +714,57 @@ func _mid_block(cell: Vector2i) -> void:
 			_roof(Vector3(x, h, z), wd, dp)
 			if rng.randf() < 0.65:
 				_sign(x, z, wd, dp, a, b)
-			if h > 44.0:
-				_beacon(Vector3(x, h, z))
+			if drawn > 44.0:
+				if h > 44.0:
+					_beacon(Vector3(x, h, z))
+				else:
+					rng.randf_range(3.0, 9.0)      # the beacon's draw (see the slabs above)
+
+
+## Height zoning for the housing blocks (2 Dec 2026, the city-plan audit: towers of 55-74 m stood on 3.5-6 m
+## footprints, and lone skyscrapers among 20 m walk-ups far from downtown). A building is capped by its footprint
+## as finally built (after boulevards.gd's squeeze): no taller than 8 times its narrow side (a Tokyo pencil building),
+## and by its distance from the core, so the city grades from downtown's towers down to mid-rise housing at the
+## edges. Heights are only ever lowered; the random numbers are drawn exactly as before.
+const MID_CAPS := [[4.0, 74.0], [5.5, 52.0], [7.0, 42.0], [99.0, 34.0]]   # [lattice cells from CORE under, cap]
+const PENCIL := 8.0
+
+
+func _mid_cap(cell: Vector2i, wd: float, dp: float) -> float:
+	var k := _squeeze(cell)
+	var side := minf(wd * k.x, dp * k.y)
+	var dist := (Vector2(cell) - CORE).length()
+	var cap := 74.0
+	for row in MID_CAPS:
+		if dist < row[0]:
+			cap = row[1]
+			break
+	return minf(cap, maxf(12.0, PENCIL * side))
+
+
+## How much boulevards.gd squeezes a block's lot on each axis (x, z): 1 where it does not.
+func _squeeze(cell: Vector2i) -> Vector2:
+	if not blvd.lots.has(cell):
+		return Vector2.ONE
+	var lot: Dictionary = blvd.lots[cell]
+	return Vector2((lot[0].y - lot[0].x) / (2.0 * blvd.LOT), (lot[2].y - lot[2].x) / (2.0 * blvd.LOT))
+
+
+## A corner lot the layout leaves empty (one in twelve: bare paving behind the kerb, a gap no city leaves) gets a low
+## walk-up instead: 3 to 5 storeys on the 2.5 m storey grid, a mid facade, a shop floor (groundfloor.gd) and a parapet
+## (roof_kit.gd adds the stair hut and tank). Size, height and facade come from a hash of the lot, so no random
+## numbers are drawn and nothing else in the city moves.
+func _infill(cell: Vector2i, c: Vector3, a: float, b: float, lot: float) -> void:
+	var hh := absi(hash(Vector3i(cell.x, cell.y, int(a + 1.0) * 2 + int(b + 1.0))))
+	var wd := 6.8 + 0.2 * float(hh % 9)
+	var dp := 6.8 + 0.2 * float((hh / 9) % 9)
+	var h := 7.5 + 2.5 * float((hh / 81) % 3)
+	var list: Array = by_zone["mid"]
+	var key: String = list[(hh / 243) % list.size()]
+	var pos := Vector3(c.x + a * (lot - wd / 2.0), h / 2.0, c.z + b * (lot - dp / 2.0))
+	_box(key, pos, Vector3(wd, h, dp), 5.0, true, "roof")
+	gf.note(pos, Vector3(wd, h, dp), "mid")
+	_parapet(Vector3(pos.x, h, pos.z), wd, dp)
 
 
 ## Rooftop clutter: a parapet, plant, the odd tank, skylight or billboard. It is
@@ -718,11 +773,7 @@ func _mid_block(cell: Vector2i) -> void:
 ## seven is gone (its numbers are still drawn); the lit skylight is a framed, glazed light on a curb, not a slab of
 ## lamp; and a piece that would stand in one already on this roof is left out (its numbers drawn all the same).
 func _roof(top: Vector3, wd: float, dp: float) -> void:
-	for s in [-1.0, 1.0]:
-		_box("concrete", top + Vector3(s * (wd / 2.0 - 0.12), 0.25, 0), Vector3(0.24, 0.5, dp), 2.0)
-		_box("concrete", top + Vector3(0, 0.25, s * (dp / 2.0 - 0.12)), Vector3(wd - 0.48, 0.5, 0.24), 2.0)
-		_box("rf_coping", top + Vector3(s * (wd / 2.0 - 0.1), 0.54, 0), Vector3(0.36, 0.08, dp + 0.08), 2.0)
-		_box("rf_coping", top + Vector3(0, 0.54, s * (dp / 2.0 - 0.1)), Vector3(wd - 0.64, 0.08, 0.36), 2.0)
+	_parapet(top, wd, dp)
 	if rng.randf() < 0.14:                                 # was a neon line round the roof edge: drawn, not built
 		rng.randi()
 	var rx := wd / 2.0 - 1.4
@@ -771,6 +822,15 @@ func _roof(top: Vector3, wd: float, dp: float) -> void:
 			_box("metal", top + leg - (Vector3(0.25, 0, 0) if face_x else Vector3(0, 0, 0.25)), Vector3(0.14, 1.8, 0.14), 2.0)
 			_box("metal", top + leg + (Vector3(0.0, 0.0, 0.0)), Vector3(0.14, 1.8, 0.14), 2.0)
 		_box("metal", top + Vector3(0, 1.78, 0), Vector3(0.3, 0.08, span) if face_x else Vector3(span, 0.08, 0.3), 1.0)
+
+
+## A roof's parapet and its coping (no random numbers).
+func _parapet(top: Vector3, wd: float, dp: float) -> void:
+	for s in [-1.0, 1.0]:
+		_box("concrete", top + Vector3(s * (wd / 2.0 - 0.12), 0.25, 0), Vector3(0.24, 0.5, dp), 2.0)
+		_box("concrete", top + Vector3(0, 0.25, s * (dp / 2.0 - 0.12)), Vector3(wd - 0.48, 0.5, 0.24), 2.0)
+		_box("rf_coping", top + Vector3(s * (wd / 2.0 - 0.1), 0.54, 0), Vector3(0.36, 0.08, dp + 0.08), 2.0)
+		_box("rf_coping", top + Vector3(0, 0.54, s * (dp / 2.0 - 0.1)), Vector3(wd - 0.64, 0.08, 0.36), 2.0)
 
 
 ## Notes something standing on a roof (after the boulevards' squeeze), so roof_kit.gd keeps clear of it.
@@ -955,10 +1015,21 @@ func _dock_block(cell: Vector2i) -> void:
 		_box("metal", vent + Vector3(0, 1.16, 0), Vector3(1.6, 0.08, 1.6), 1.0)
 		_box("lamp", c + off + Vector3(0, h - 1.0, 0) - off.normalized() * 5.6, Vector3(1.0, 0.2, 0.2) if along_x else Vector3(0.2, 0.2, 1.0), 0.0)
 		_light(c - off * 1.2 + Vector3(0, 4.0, 0), Color(1.0, 0.78, 0.5), 0.9)
-		_containers(c - off * 2.0, along_x, rng.randi_range(2, 5))
+		# The yard beside the shed: a row of containers end to end along it (they used to stand in a stack across the
+		# yard that ran into the shed's wall and out over the kerb).
+		var yard_ax := 2 if along_x else 0
+		var yard := (_lot_map(cell, yard_ax, c[yard_ax] + 2.5) + _lot_span(cell, yard_ax).y) / 2.0
+		var at := c
+		at[yard_ax] = yard
+		_container_row(cell, at, 0 if along_x else 2, along_x, rng.randi_range(2, 5), 6.5)
 	elif roll < 0.8:
-		_containers(c + Vector3(0, 0, -5.0), true, rng.randi_range(4, 7))
-		_containers(c + Vector3(0, 0, 4.0), true, rng.randi_range(3, 7))
+		# Two rows of containers side by side (they were two stacks laid over each other); where a boulevard has
+		# narrowed the lot below two lengths, one row in the middle (the second's numbers are still drawn).
+		var sx := _lot_span(cell, 0)
+		var mid := Vector3((sx.x + sx.y) / 2.0, 0, _lot_map(cell, 2, c.z))
+		var two: bool = sx.y - sx.x >= 12.4
+		_container_row(cell, mid + Vector3(-3.4 if two else 0.0, 0, 0), 2, true, rng.randi_range(4, 7), 2.7)
+		_container_row(cell, mid + Vector3(3.4, 0, 0), 2, true, rng.randi_range(3, 7), 2.7, two)
 	else:
 		# Storage tanks and pipework.
 		for a in [-1.0, 1.0]:
@@ -1009,15 +1080,43 @@ func _tank(pos: Vector3, size: Vector3, key: String) -> void:
 	blvd.on = was2
 
 
-func _containers(at: Vector3, along_x: bool, count: int) -> void:
+## A row of `count` container stacks (1-3 high) round `at`, spaced `pitch` along axis `ax` (0 x, 2 z), each 6.1 m
+## long along x if `long_x`. Laid out at their real size in the block's lot as built (boulevards.gd's squeeze is
+## not applied to them: squeezed, they shrank and ran into each other); a stack that would leave the lot is not
+## built, but its random numbers are still drawn, so nothing else moves. `at` is a point in the built lot.
+## (2 Dec 2026, the city-plan audit; it was `_containers`, which drew the same numbers.)
+func _container_row(cell: Vector2i, at: Vector3, ax: int, long_x: bool, count: int, pitch: float, build := true) -> void:
+	var span := _lot_span(cell, ax)
+	var size := Vector3(6.1, 2.6, 2.44) if long_x else Vector3(2.44, 2.6, 6.1)
+	var was: bool = blvd.on
 	for n in count:
-		var slot := (float(n) - float(count - 1) / 2.0) * 2.7
+		var slot := (float(n) - float(count - 1) / 2.0) * pitch
+		var foot := at
+		foot[ax] += slot
+		var fits: bool = build and foot[ax] - size[ax] / 2.0 >= span.x - 0.6 and foot[ax] + size[ax] / 2.0 <= span.y + 0.6
 		for level in rng.randi_range(1, 3):
-			var p := at + (Vector3(0, 0, slot) if along_x else Vector3(slot, 0, 0)) + Vector3(0, 1.3 + level * 2.6, 0)
-			var size := Vector3(6.1, 2.6, 2.44) if along_x else Vector3(2.44, 2.6, 6.1)
-			_box("box%d" % (rng.randi() % 4), p, size, 2.6, level == 0)
-			if level > 0:
-				_solid(p, size)
+			var key := "box%d" % (rng.randi() % 4)
+			if not fits:
+				continue
+			var p := foot + Vector3(0, 1.3 + level * 2.6, 0)
+			blvd.on = false
+			_box(key, p, size, 2.6, true)
+			blvd.on = was
+
+
+## A block's lot as built on axis `ax` (0 x, 2 z): boulevards.gd's `lots` span, else the old one (8.5 m each side).
+func _lot_span(cell: Vector2i, ax: int) -> Vector2:
+	var c: float = w.block_centre(cell.x if ax == 0 else cell.y)
+	if blvd.lots.has(cell):
+		return blvd.lots[cell][ax]
+	return Vector2(c - blvd.LOT, c + blvd.LOT)
+
+
+## Where a point of the old lot (axis `ax`) is in the lot as built (boulevards.gd `fit`'s linear map).
+func _lot_map(cell: Vector2i, ax: int, v: float) -> float:
+	var c: float = w.block_centre(cell.x if ax == 0 else cell.y)
+	var span := _lot_span(cell, ax)
+	return span.x + (v - (c - blvd.LOT)) * (span.y - span.x) / (2.0 * blvd.LOT)
 
 
 # --- landmarks ----------------------------------------------------------------------

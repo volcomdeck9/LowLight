@@ -91,6 +91,15 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   Spire, and fixtures such as fins and screens); upper.gd fits its decks and pads round them. Keep the
   random numbers `_core_tower` draws unchanged, or the whole city reshuffles (`_discard` builds a plaza
   block's tower into scratch and throws it away for that reason).
+  City plan (2 Dec 2026, the city-plan audit; the user: "unrealistic city planning"): housing heights are zoned
+  (`_mid_cap`: at most PENCIL 8 x the footprint's narrow side as built after the boulevards' squeeze, and MID_CAPS by
+  lattice distance from CORE: 74 / 52 / 42 / 34 m), only ever lowered, every number still drawn (a capped building's
+  beacon draw is drawn and dropped); an empty corner lot (one in twelve) is a 3-5 storey walk-up (`_infill`, hashes,
+  `_parapet`); dock containers are `_container_row` (real size, laid in the lot as built, never squeezed; stacks that
+  would leave the lot are not built but drawn). Checks outside the repo: /home/claude/cityplan_tests (audit.gd: overlaps,
+  footprints on carriageways, decks through or low over buildings, highway columns, slender and lone towers, floating
+  parts, empty lots, deck edges near walls -> JSON; plot.py: top-down PNG; zfight.py: coplanar faces from the
+  LOWLIGHT_BOX_NEAR log; dumpdiff.py: layout dump changes per lattice cell; doors.gd: homes' door spots).
 - `scripts/boulevards.gd` - (1 Dec 2026; the user: the old city felt like "a go-kart track") six of the lattice's
   street lines widened into boulevards (`SEGMENTS`): 2+2 lanes of 3.2 m, a parking lane each side (kerb at 8.6 m from
   the centre line), 4 m sidewalks (building line at 12.6 m; an ordinary street is 11 m wall to wall). The lattice does
