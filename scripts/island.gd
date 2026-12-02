@@ -523,7 +523,10 @@ func _coast(cell: Vector2i) -> void:
 			var out := c + Vector3(d.x, 0, d.y) * (h + 11.0)
 			out += Vector3(0, 0, rng.randf_range(-7.0, 7.0)) if d.x != 0 else Vector3(rng.randf_range(-7.0, 7.0), 0, 0)
 			_box("concrete", out + Vector3(0, -0.1, 0), Vector3(22.0, 1.0, 4.0) if d.x != 0 else Vector3(4.0, 1.0, 22.0), 2.0, true)
-			_box("neon4", out + Vector3(d.x, 0, d.y) * 10.5 + Vector3(0, 0.8, 0), Vector3(0.3, 0.8, 0.3), 0.0)
+			# A pier-head bollard with a small green harbour light on it (it was a glowing green post).
+			var head := out + Vector3(d.x, 0, d.y) * 10.5
+			_box("metal", head + Vector3(0, 0.65, 0), Vector3(0.32, 0.5, 0.32), 1.0)
+			_box("neon_dim4", head + Vector3(0, 1.0, 0), Vector3(0.18, 0.2, 0.18), 0.0)
 			if rng.randf() < 0.6:
 				_crane(c + Vector3(d.x, 0, d.y) * (h - 5.0), d)
 
@@ -865,6 +868,15 @@ func _stepped(c: Vector3, base: float, height: float, key: String, band: String,
 	_beacon(c + Vector3(0, y, 0))
 
 
+## The light a screen wall throws on the street: its accent, mostly washed out to a cold white (2 Dec 2026: the
+## screens lit whole stretches of the Crown deck green or magenta).
+func _screen_glow(neon: int) -> Color:
+	return (w.NEON[neon] as Color).lerp(Color(0.78, 0.84, 0.88), 0.6)
+
+
+const FIN_FROM := 18.0       # accent fins are lit from here up (the Crown deck is at 12)
+
+
 ## A fixed hash of a cell (no random numbers), for choices that must not move the city.
 func _cell_hash(cell: Vector2i) -> int:
 	return absi((cell.x * 73856093) ^ (cell.y * 19349663) ^ 0x5bd1e995) >> 3
@@ -937,18 +949,22 @@ func _core_tower(cell: Vector2i) -> void:
 			at.y = upper.above_deck(at, 3.75)
 			_box("screens", at, Vector3(0.3, 7.5, 10.0), 5.0)
 			_mark("fixture", at, Vector3(0.3, 7.5, 10.0))
-			_light(c + Vector3(s * (base / 2.0 + 2.5), at.y - 5.0, 0), w.NEON[neon], 1.6)
+			_light(c + Vector3(s * (base / 2.0 + 2.5), at.y - 5.0, 0), _screen_glow(neon), 1.1)
 		else:
 			var at := c + Vector3(0, by, s * (base / 2.0 + 0.15))
 			at.y = upper.above_deck(at, 3.75)
 			_box("screens", at, Vector3(10.0, 7.5, 0.3), 5.0)
 			_mark("fixture", at, Vector3(10.0, 7.5, 0.3))
-			_light(c + Vector3(0, at.y - 5.0, s * (base / 2.0 + 2.5)), w.NEON[neon], 1.6)
-		# Fins up two corners: a dim accent tube, narrower, on one tower in three; a dead sleeve on the rest.
+			_light(c + Vector3(0, at.y - 5.0, s * (base / 2.0 + 2.5)), _screen_glow(neon), 1.1)
+		# Fins up two corners: a dim accent tube, narrower, on one tower in three; a dead sleeve on the rest. The accent
+		# tube starts FIN_FROM up (2 Dec 2026: from the street it stood at the corner like a lit pole, on the Crown deck
+		# beside the screens; the green and magenta "poles"). The mark keeps the whole fin, so upper.gd is unchanged.
 		for k in [-1.0, 1.0]:
 			var fin := c + Vector3(k * (base / 2.0 + 0.1), h * 0.25, k * (base / 2.0 + 0.1))
 			if accent:
-				_box("neon_dim%d" % neon, fin, Vector3(0.16, h * 0.5, 0.16), 0.0)
+				var lit := Vector3(fin.x, (FIN_FROM + h * 0.5) / 2.0, fin.z)
+				_box("neon_dim%d" % neon, lit, Vector3(0.16, h * 0.5 - FIN_FROM, 0.16), 0.0)
+				_box("tube_dead", Vector3(fin.x, FIN_FROM / 2.0, fin.z), Vector3(0.2, FIN_FROM, 0.2), 0.0)
 			else:
 				_box("tube_dead", fin, Vector3(0.3, h * 0.5, 0.3), 0.0)
 			_mark("fixture", fin, Vector3(0.3, h * 0.5, 0.3))
@@ -1146,15 +1162,15 @@ func _spire(cell: Vector2i) -> void:
 			for a in [-1.0, 1.0]:
 				_box("metal", c + Vector3(a * (s / 2.0 + 4.0), y + 2.0, 0), Vector3(8.0, 0.6, 7.0), 2.0, true)
 				_mark("fixture", c + Vector3(a * (s / 2.0 + 4.0), y + 2.0, 0), Vector3(8.0, 0.6, 7.0))
-				_box("neon2", c + Vector3(a * (s / 2.0 + 7.8), y + 2.5, 0), Vector3(0.3, 0.3, 7.0), 0.0)
+				_box("road_stripe2", c + Vector3(a * (s / 2.0 + 7.8), y + 2.35, 0), Vector3(0.3, 0.1, 7.0), 0.0)   # was an amber neon edge
 		y += h
 	_box("metal", c + Vector3(0, y + 14.0, 0), Vector3(0.8, 28.0, 0.8), 2.0, true)
 	_box("beacon", c + Vector3(0, y + 28.6, 0), Vector3(1.4, 1.4, 1.4), 0.0)
 	for a in [-1.0, 1.0]:
 		_box("screens", c + Vector3(a * 9.7, 24.0, 0), Vector3(0.3, 15.0, 15.0), 5.0)
 		_mark("fixture", c + Vector3(a * 9.7, 24.0, 0), Vector3(0.3, 15.0, 15.0))
-		_light(c + Vector3(a * 13.0, 8.0, 0), w.NEON[0], 1.8)
-		_light(c + Vector3(0, 8.0, a * 13.0), w.NEON[1], 1.8)
+		_light(c + Vector3(a * 13.0, 8.0, 0), _screen_glow(0), 1.6)
+		_light(c + Vector3(0, 8.0, a * 13.0), _screen_glow(1), 1.6)
 
 
 ## A stepped arcology filling a whole block: housing for people who never come down.
@@ -1278,7 +1294,7 @@ func _home_tower(cell: Vector2i) -> void:
 	_box("facade1", c + Vector3(0, 29.0, 0), Vector3(16.0, 58.0, 16.0), 5.0, true, "roof")
 	gf.note(c + Vector3(0, 29.0, 0), Vector3(16.0, 58.0, 16.0), "core", "home")
 	_box("concrete", c + Vector3(0, 58.9, 0), Vector3(16.6, 1.8, 16.6), 2.0, true)
-	_box("neon2", c + Vector3(0, 57.9, 0), Vector3(16.8, 0.3, 16.8), 0.0)
+	_box("tube_white", c + Vector3(0, 57.9, 0), Vector3(16.8, 0.3, 16.8), 0.0)   # was an amber neon band round the top
 	# Brackets under the landing pad.
 	for z in [-3.5, 3.5]:
 		_box("metal", c + Vector3(11.0, 59.2, z), Vector3(6.4, 0.9, 0.5), 2.0)
@@ -1289,7 +1305,7 @@ func _home_tower(cell: Vector2i) -> void:
 	_box("metal", room + Vector3(0, 61.8, 6.3), Vector3(10.6, 3.6, 0.16), 2.0)
 	_box("metal", room + Vector3(-5.3, 61.8, 0), Vector3(0.16, 3.6, 12.6), 2.0)
 	_box("roof", c + Vector3(-0.6, 63.95, 0), Vector3(13.8, 0.5, 13.6), 5.0)
-	_box("neon0", c + Vector3(-0.6, 63.9, 0), Vector3(14.0, 0.14, 13.8), 0.0)
+	_box("neon_dim0", c + Vector3(-0.6, 63.9, 0), Vector3(14.0, 0.14, 13.8), 0.0)   # the penthouse's rim, dimmed
 	_box("metal", c + Vector3(-4.0, 67.0, -3.0), Vector3(0.3, 6.0, 0.3), 2.0)
 	_box("beacon", c + Vector3(-4.0, 70.2, -3.0), Vector3(0.5, 0.5, 0.5), 0.0)
 	for k in [-1.0, 1.0]:

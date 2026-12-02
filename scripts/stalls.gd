@@ -661,10 +661,13 @@ func _cart(wd: float, dp: float) -> void:
 	_b("stall_shelf%d" % (rng.randi() % 4), -0.3, 1.05, cz - 0.08, 0.6, 0.36, 0.4)
 	_b("metal", 0.35, 1.05, cz, 0.4, 0.25, 0.36)                      # a pot
 	for s in [-1.0, 1.0]:
-		_b("metal", s * 0.74, 0.02, cz, 0.08, 0.5, 0.5)                 # wheels
+		_wheel(s * 0.74, 0.02, cz, 0.24, 0.08)                         # wheels (were boxes)
 		_b("metal", s * 0.5, 0.85, -dp + 0.25, 0.04, 0.04, 0.4)         # handle arms
 	_b("metal", 0, 0.85, -dp + 0.07, 1.04, 0.05, 0.05)
-	_b("stall_paint%d" % ([0, 4][rng.randi() % 2]), 0.45, 0, -dp + 0.15, 0.24, 0.55, 0.24)   # gas bottle
+	# The gas bottle: a turned cylinder with a domed shoulder and a valve (was a box).
+	var gas := "stall_paint%d" % ([0, 4][rng.randi() % 2])
+	_lathe(gas, _p(0.45, 0, -dp + 0.15), [[0.1, 0.0], [0.12, 0.03], [0.12, 0.42], [0.09, 0.5], [0.035, 0.53]], 10, "metal")
+	_b("metal", 0.45, 0.53, -dp + 0.15, 0.05, 0.06, 0.05)
 	_b("metal", -0.62, 1.05, cz, 0.04, 1.1, 0.04)                      # umbrella pole, clamped on
 	_tent("stall_tarp%d" % (rng.randi() % 4), 0, cz, wd / 2.0 + 0.05, dp / 2.0 + 0.15, 2.05, 2.45)
 	_lantern("stall_lantern%d" % (rng.randi() % 3), _p(wd / 2.0 - 0.15, 1.72, 0.1), 0.26, 0.32)
@@ -719,7 +722,8 @@ func _tower(wd: float, dp: float, dock: bool) -> void:
 	else:
 		var neon := _neon()
 		_b("stall_vsign%d" % neon, 0, 3.0, zc, wd + 0.1, h - 3.6, 0.22)
-		_b("neon%d" % _neon(), 0, h, zc, wd + 0.2, 0.15, dp + 0.2)
+		_neon()                                                          # drawn as before; the cap was a lit slab
+		_b("metal", 0, h, zc, wd + 0.2, 0.15, dp + 0.2)
 		_b("metal", 0, h, zc, 0.06, 2.5, 0.06)
 		_b("beacon", 0, h + 2.5, zc, 0.22, 0.22, 0.22)
 		_glow(0, 4.5, 1.2, w.NEON[neon], 1.0)
@@ -807,16 +811,42 @@ func _bin(x: float, z: float) -> void:
 	_lathe("metal", _p(x, 0.75, z), [[0.25, 0.0], [0.25, 0.05], [0.2, 0.09]], 8, "metal")
 
 
+## A potted shrub: a tapered pot with a rim, two lumps of leaves (2 Dec 2026: three boxes).
 func _plant(x: float, z: float) -> void:
-	_b("stall_paint1", x, 0, z, 0.36, 0.36, 0.36)
-	_b("stall_leaf", x, 0.36, z, 0.55, 0.45, 0.55)
-	_b("stall_leaf", x + 0.05, 0.81, z, 0.32, 0.3, 0.32)
+	_lathe("stall_paint1", _p(x, 0, z), [[0.13, 0.0], [0.18, 0.32], [0.2, 0.33], [0.2, 0.37]], 10, "stall_floor")
+	_lathe("stall_leaf", _p(x, 0.34, z), [[0.1, 0.0], [0.27, 0.12], [0.29, 0.3], [0.21, 0.46], [0.05, 0.54]], 7, "stall_leaf")
+	_lathe("stall_leaf", _p(x + 0.06, 0.74, z + 0.03), [[0.06, 0.0], [0.17, 0.09], [0.16, 0.24], [0.04, 0.32]], 6, "stall_leaf")
 
 
+## A wheel in the piece's frame, its foot at (x, y, z), axle across x: a tyre of `sides` facets, its two faces and a
+## hub. `rad` radius, `wd` width.
+func _wheel(x: float, y: float, z: float, rad: float, wd: float, sides := 10) -> void:
+	var c := _p(x, y + rad, z)
+	var ax := r.normalized()
+	var pts: Array[Vector3] = []
+	for k in sides:
+		var a := TAU * float(k) / float(sides)
+		pts.append(c + f * cos(a) * rad + Vector3.UP * sin(a) * rad)
+	for k in sides:
+		var p0 := pts[k]
+		var p1 := pts[(k + 1) % sides]
+		var o := ax * wd / 2.0
+		_tri("metal", p0 - o, p1 - o, p1 + o, Vector2(0, 0), Vector2(1, 0), Vector2(1, 1))
+		_tri("metal", p0 - o, p1 + o, p0 + o, Vector2(0, 0), Vector2(1, 1), Vector2(0, 1))
+		for e in [-1.0, 1.0]:
+			_tri("metal", c + ax * e * wd / 2.0, p0 + ax * e * wd / 2.0, p1 + ax * e * wd / 2.0, Vector2(0.5, 0.5), Vector2(0, 0), Vector2(1, 0))
+	_small("stall_paint5", c, (ax * (wd + 0.04) + f * rad * 0.7).abs() + Vector3(0, rad * 0.7, 0))
+
+
+## A bench: steel frames, three seat slats and a two-slat back (2 Dec 2026: a plank on two legs).
 func _bench(x: float, z: float, length: float) -> void:
 	for s in [-1.0, 1.0]:
 		_b("metal", x + s * (length / 2.0 - 0.15), 0, z, 0.06, 0.42, 0.36)
-	_b("stall_wood", x, 0.42, z, length, 0.05, 0.4)
+		_b("metal", x + s * (length / 2.0 - 0.15), 0.42, z - 0.17, 0.06, 0.42, 0.05)
+	for k in 3:
+		_b("stall_wood", x, 0.42, z + 0.13 - 0.13 * float(k), length, 0.04, 0.11)
+	for k in 2:
+		_b("stall_wood", x, 0.56 + 0.16 * float(k), z - 0.2, length, 0.1, 0.03)
 
 
 func _hand_truck(x: float, z: float) -> void:

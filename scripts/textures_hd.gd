@@ -240,7 +240,7 @@ static func _window(img: Image, rng: RandomNumberGenerator, x: int, y: int, w: i
 ##   the wear's RNG is seeded from the profile and the source's pixels. Cached like `cached`.
 
 const GRADE := {
-	"road": [0.08, 0.95, 0.04], "paving": [0.10, 0.92, 0.04], "grate": [0.12, 1.0, 0.0], "manhole": [0.12, 1.0, 0.0],
+	"road": [0.08, 0.95, 0.04], "wet_road": [0.08, 1.0, 0.03], "paving": [0.10, 0.92, 0.04], "grate": [0.12, 1.0, 0.0], "manhole": [0.12, 1.0, 0.0],
 	"roof": [0.14, 1.0, 0.02], "brick": [0.30, 0.9, 0.0], "tenement": [0.22, 0.9, 0.03], "neon_frames": [0.18, 0.88, 0.03],
 }
 
@@ -1921,4 +1921,162 @@ static func ward_shop(glass: Color, sign_colour: Color, variant: int) -> ImageTe
 				_dim(img, x, y, f)
 	for n in 14:
 		_run(img, rng, rng.randi_range(0, t - 2), rng.randi_range(12 * k, 14 * k), rng.randi_range(6 * k, 30 * k), rng.randi_range(1, 2), 0.18)
+	return _finish(img)
+
+
+## Market goods (stalls.gd "stall_goods<n>", textures.gd `goods` hands over; 2 Dec 2026, the detail pass: the 64 px
+## piles were a blur of squares). produce: crates of round fruit in two colours, lit from the upper left, stalks
+## and a slatted crate edge; fish: fish laid on crushed ice, dark backs, pale bellies, eyes, scale glints; tech: rows
+## of boxed gadgets with small screens and a few lit LEDs; bottles: crates of bottles seen from above, caps and glass
+## glints. Colours muted for small painted things (saturation about 0.35). Its own RNG per kind and variant.
+static func goods(kind: String, variant: int) -> ImageTexture:
+	var t := size()
+	var k := t / 64
+	var rng := _rng("goods" + kind + str(variant))
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var big := _noise(rng, 6, t)
+	var bg: Color = {"produce": Color(0.2, 0.14, 0.09), "fish": Color(0.56, 0.6, 0.62), "tech": Color(0.07, 0.07, 0.08),
+		"bottles": Color(0.12, 0.1, 0.08)}[kind]
+	for y in t:
+		for x in t:
+			_p(img, x, y, _shade(bg, (big[y * t + x] - 0.5) * 0.2 + rng.randf_range(-0.03, 0.03)))
+	match kind:
+		"produce":
+			var fruit: Array = [Color(0.62, 0.36, 0.14), Color(0.52, 0.16, 0.12), Color(0.34, 0.46, 0.18), Color(0.64, 0.56, 0.22),
+				Color(0.38, 0.16, 0.3)]
+			var a: Color = fruit[rng.randi() % fruit.size()]
+			var b: Color = fruit[rng.randi() % fruit.size()]
+			# Two crates side by side: slatted rims, fruit packed in staggered rows.
+			for half in 2:
+				var x0 := half * t / 2
+				_slab(img, x0, 0, t / 2, 2 * k, Color(0.34, 0.25, 0.16), k / 2)
+				_slab(img, x0, t - 2 * k, t / 2, 2 * k, Color(0.3, 0.22, 0.14), k / 2)
+				_rect(img, x0, 0, k / 2, t, Color(0.1, 0.07, 0.05))
+				var col: Color = a if half == 0 else b
+				var r := int(2.3 * k)
+				var row := 0
+				var y := 2 * k + r
+				while y < t - 2 * k:
+					var x := x0 + r + 2 + (r if row % 2 == 1 else 0)
+					while x < x0 + t / 2 - r:
+						_fruit(img, rng, x + rng.randi_range(-2, 2), y + rng.randi_range(-2, 2), r, _shade(col, rng.randf_range(-0.1, 0.08)))
+						x += 2 * r + 1
+					y += int(1.75 * r)
+					row += 1
+		"fish":
+			for n in 2200:                                   # crushed ice
+				var x := rng.randi_range(0, t - 1)
+				var y := rng.randi_range(0, t - 1)
+				var s := rng.randi_range(2, 6)
+				_rect(img, x, y, s, s, Color(0.78, 0.82, 0.84).darkened(rng.randf_range(0.0, 0.25)))
+				_p(img, x, y, Color(0.92, 0.94, 0.95))
+			for n in 11:
+				var x := rng.randi_range(4 * k, t - 16 * k)
+				var y := int((float(n) + 0.5) / 11.0 * float(t)) + rng.randi_range(-k, k)
+				var red := rng.randf() < 0.2
+				_fish(img, rng, x, y, rng.randi_range(10 * k, 13 * k), int(1.6 * k), Color(0.5, 0.2, 0.17) if red else Color(0.3, 0.34, 0.37))
+		"tech":
+			for y in range(k, t - 8 * k, 10 * k):
+				_rect(img, 0, y + 8 * k, t, k, Color(0.16, 0.16, 0.17))           # shelf lip
+				var x := k
+				while x < t - 6 * k:
+					var bw := rng.randi_range(5, 9) * k
+					if x + bw > t - k:
+						break
+					var box: Color = [Color(0.2, 0.2, 0.22), Color(0.12, 0.12, 0.13), Color(0.32, 0.3, 0.27), Color(0.18, 0.22, 0.24)][rng.randi() % 4]
+					_slab(img, x, y + k, bw - k, 7 * k, box, 2)
+					if rng.randf() < 0.6:                    # a small screen
+						_rect(img, x + k, y + 2 * k, bw - 3 * k, 3 * k, Color(0.06, 0.1, 0.11))
+						_rect(img, x + k, y + 2 * k, bw - 3 * k, 2, Color(0.2, 0.26, 0.27))
+					else:                                    # a printed label
+						_rect(img, x + k, y + 5 * k, bw - 3 * k, k, Color(0.5, 0.5, 0.46))
+					if rng.randf() < 0.35:                    # an LED, lit
+						var led: Color = [Color(0.4, 0.9, 0.7), Color(0.95, 0.5, 0.2), Color(0.9, 0.2, 0.2)][rng.randi() % 3]
+						_rect(img, x + bw - 3 * k, y + 6 * k, 3, 3, _glow(led))
+					x += bw + rng.randi_range(0, 1) * k
+		_:
+			# Crates of bottles from above: a grid of cells, each a bottle neck and cap with a glint.
+			var cell := 6 * k
+			for cy in range(0, t, cell):
+				for cx in range(0, t, cell):
+					_rect(img, cx, cy, cell, 2, Color(0.2, 0.16, 0.1))
+					_rect(img, cx, cy, 2, cell, Color(0.2, 0.16, 0.1))
+					var glass: Color = [Color(0.16, 0.24, 0.16), Color(0.28, 0.2, 0.1), Color(0.3, 0.32, 0.3)][(cx / cell + cy / cell * 3 + rng.randi() % 2) % 3]
+					var cap := Color.from_hsv(rng.randf(), 0.35, rng.randf_range(0.35, 0.6))
+					var mx := cx + cell / 2
+					var my := cy + cell / 2
+					_disc(img, mx, my, int(2.2 * k), glass)
+					_disc(img, mx, my, int(1.2 * k), cap)
+					_disc(img, mx - k / 2, my - k / 2, k / 3 + 1, cap.lightened(0.35))
+					_p(img, mx - int(1.8 * k), my - int(1.2 * k), Color(0.8, 0.82, 0.8))
+	return _finish(img)
+
+
+static func _disc(img: Image, cx: int, cy: int, r: int, c: Color) -> void:
+	for y in range(-r, r + 1):
+		for x in range(-r, r + 1):
+			if x * x + y * y <= r * r:
+				_p(img, cx + x, cy + y, c)
+
+
+## A round fruit lit from the upper left: dark rim, a soft highlight, a stalk.
+static func _fruit(img: Image, rng: RandomNumberGenerator, cx: int, cy: int, r: int, c: Color) -> void:
+	for y in range(-r, r + 1):
+		for x in range(-r, r + 1):
+			var d := sqrt(float(x * x + y * y)) / float(r)
+			if d > 1.0:
+				continue
+			var light := clampf(0.5 - (float(x) + float(y)) / float(2 * r), 0.0, 1.0)
+			var o := c.darkened(0.45 * d * d).lightened(0.18 * light * (1.0 - d))
+			if d > 0.88:
+				o = o.darkened(0.3)
+			_p(img, cx + x, cy + y, o)
+	var hx := cx - r / 3
+	var hy := cy - r / 3
+	_disc(img, hx, hy, maxi(1, r / 6), c.lightened(0.35))
+	_rect(img, cx, cy - r + 1, 2, maxi(2, r / 4), Color(0.22, 0.18, 0.1))
+
+
+## A fish lying along x from (x, y): tapered body, dark back, pale belly, eye, tail fin, a few scale glints.
+static func _fish(img: Image, rng: RandomNumberGenerator, x0: int, y0: int, length: int, half: int, back: Color) -> void:
+	for i in length:
+		var u := float(i) / float(length)
+		var hh := int(float(half) * (sin(minf(u * 1.15, 1.0) * PI) * 0.85 + 0.15))
+		for j in range(-hh, hh + 1):
+			var v := float(j) / float(maxi(hh, 1))
+			var c := back.lerp(Color(0.72, 0.74, 0.72), clampf((v + 0.2) * 0.9, 0.0, 1.0))
+			if absf(v) > 0.85:
+				c = c.darkened(0.3)
+			_p(img, x0 + i, y0 + j, c)
+		if i % 5 == 0 and rng.randf() < 0.5:
+			_p(img, x0 + i, y0 - hh / 3, Color(0.85, 0.87, 0.86))
+	for j in range(-half, half + 1):                       # the tail
+		for i in range(0, half + absi(j) / 2):
+			_p(img, x0 + length + i - 2, y0 + j, back.darkened(0.15))
+	_disc(img, x0 + half, y0 - half / 3, maxi(1, half / 3), Color(0.04, 0.04, 0.04))
+	_p(img, x0 + half - 1, y0 - half / 3 - 1, Color(0.8, 0.8, 0.8))
+
+
+## The wet floor of the under-city beneath the Crown's deck (upper.gd "road_wet"; textures.gd `wet_road` hands over,
+## 2 Dec 2026: it was a 64 px violet-grey blur). The street's own asphalt, darker under the deck, with wider standing
+## water and oily edges round the pools; no painted reflections (the shader's wet pass makes those from real lights).
+static func wet_road() -> ImageTexture:
+	var t := size()
+	var img := road().get_image()
+	img.clear_mipmaps()
+	var rng := _rng("wet_road")
+	var pools := _noise(rng, 6, t)
+	var fine := _noise(rng, 24, t)
+	var water := Color(0.045, 0.05, 0.055)
+	for y in t:
+		for x in t:
+			var i := y * t + x
+			var c := img.get_pixel(x, y).darkened(0.22)
+			var p := pools[i] * 0.8 + fine[i] * 0.2
+			if p > 0.52:
+				var depth := minf(1.0, (p - 0.52) * 7.0)
+				c = c.lerp(water, depth * 0.9)
+				if depth > 0.15 and depth < 0.35:              # a dull oily rim round the pool
+					c = c.lerp(Color(0.12, 0.11, 0.09), 0.25)
+			img.set_pixel(x, y, c)
 	return _finish(img)
