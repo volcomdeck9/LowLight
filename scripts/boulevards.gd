@@ -32,6 +32,18 @@ const SEGMENTS := [
 	["z", 4, -1, 1],     # z = 84, south of the ward, x -70 .. -14
 ]
 
+## Frontage lanes (the road audit, 2 Dec 2026): where a Crown ramp runs down a lattice street its foot cuts the cross
+## streets (a low deck with barriers, then side walls to the ground). The blocks either side step back like a
+## boulevard's (FR_FACE) and a lane runs beside the ramp from the last open crossing before its foot to the first one
+## it clears overhead, so every cut cross street turns onto it. Same format as SEGMENTS; no dressing but a kerb
+## stripe, an edge line and a lamp per block side.
+const FRONTAGES := [
+	["x", 5, -1, 1],     # x = 112, the Crown north ramp: z -84 .. 0 (it cuts z = -56 and z = -28)
+	["z", 7, 0, 2],      # z = 168, the Crown west ramp: x -56 .. 28 (it cuts x = -28 and x = 0)
+]
+const FR_KERB := 7.9       # the frontage lane's kerb from the line (the ramp and its barrier take 4.2)
+const FR_FACE := 10.4      # and the building line
+
 const LANE := 3.2          # two lanes each way
 const PARK := 6.4          # the parking lane's inner edge (from the centre line)
 const KERB := 8.6          # kerb line
@@ -54,6 +66,7 @@ var maps := {}             # Vector2i cell -> [[axis 0 | 2, X (the line), s (+1:
 var lots := {}             # Vector2i cell -> {0: Vector2 x span, 2: Vector2 z span}: where an ordinary block's lot now is
 var open_lots := {}        # Vector2i cell -> "park" | "parking": blocks with no buildings
 var segments: Array = []   # the segments kept by `plan`: [axis 0 | 2, X, along from, along to, cells]
+var frontages: Array = []  # the same for FRONTAGES
 var stats := {"squeezed": 0, "cut": 0, "dropped": 0, "lights_dropped": 0}
 var rng := RandomNumberGenerator.new()
 ## Street lamps' lights (y 4.2) as the island first placed them, where a boulevard moved or dropped them: stalls.gd
@@ -95,6 +108,21 @@ func plan(island) -> void:
 			_add_map(pair[0], ax, X, 1.0)
 			_add_map(pair[1], ax, X, -1.0)
 		segments.append([ax, X, w.block_centre(int(seg[2])), w.block_centre(int(seg[3])), cells])
+	for fr in FRONTAGES:
+		var ax: int = 0 if fr[0] == "x" else 2
+		var k: int = fr[1]
+		var X: float = w.block_centre(k) + w.PITCH / 2.0
+		var cells: Array = []
+		for t in range(int(fr[2]), int(fr[3]) + 1):
+			var a := Vector2i(k, t) if ax == 0 else Vector2i(t, k)
+			var b := a + (Vector2i(1, 0) if ax == 0 else Vector2i(0, 1))
+			for pair in [[a, 1.0], [b, -1.0]]:
+				if _plain(pair[0]):
+					_add_map(pair[0], ax, X, pair[1], FR_FACE, FR_KERB)
+				else:
+					push_warning("boulevards.gd: frontage %s: block %s is not an ordinary block" % [str(fr), str(pair[0])])
+			cells.append([a, b])
+		frontages.append([ax, X, w.block_centre(int(fr[2])), w.block_centre(int(fr[3])), cells])
 	# Every ordinary block: its buildings step back SIDE_GAIN from each side street (a 3 m pavement), FACE from a
 	# boulevard; some blocks are given over to a pocket park or a coin car park instead (`open_lots`).
 	for i in range(isl.LO, isl.HI + 1):
@@ -106,7 +134,7 @@ func plan(island) -> void:
 			var lot := {0: Vector2(c.x - LOT + SIDE_GAIN, c.x + LOT - SIDE_GAIN), 2: Vector2(c.y - LOT + SIDE_GAIN, c.y + LOT - SIDE_GAIN)}
 			for m in maps.get(cell, []):
 				var ax: int = m[0]
-				var edge: float = float(m[1]) - float(m[2]) * FACE
+				var edge: float = float(m[1]) - float(m[2]) * face_of(m)
 				var span: Vector2 = lot[ax]
 				if float(m[2]) > 0.0:
 					span.y = edge
@@ -130,10 +158,19 @@ func _plain(cell: Vector2i) -> bool:
 	return not (cell in [isl.SPIRE, isl.ZIGGURAT, isl.HOME])
 
 
-func _add_map(cell: Vector2i, ax: int, X: float, s: float) -> void:
+func _add_map(cell: Vector2i, ax: int, X: float, s: float, face := FACE, kerb := KERB) -> void:
 	if not maps.has(cell):
 		maps[cell] = []
-	maps[cell].append([ax, X, s])
+	maps[cell].append([ax, X, s, face, kerb])
+
+
+## A map entry's building line and kerb, from its line (a boulevard's FACE and KERB, a frontage's FR_FACE, FR_KERB).
+static func face_of(m: Array) -> float:
+	return float(m[3])
+
+
+static func kerb_of(m: Array) -> float:
+	return float(m[4])
 
 
 ## True if a boulevard runs along one side of the cell.
@@ -162,7 +199,7 @@ func fit(pos: Vector3, size: Vector3, solid := false) -> Array:
 			var s: float = m[2]
 			var b0: float = pos[ax] - size[ax] / 2.0
 			var b1: float = pos[ax] + size[ax] / 2.0
-			var kerb := X - s * KERB
+			var kerb := X - s * kerb_of(m)
 			if s > 0.0:
 				b1 = minf(b1, kerb)
 			else:
@@ -200,7 +237,7 @@ func fit(pos: Vector3, size: Vector3, solid := false) -> Array:
 			if absf(pos[ax] - X) < DROP and size[ax] < 4.0:
 				stats["dropped"] += 1
 				return []
-			if minf(absf(b0 - X), absf(b1 - X)) < FACE - 0.3 and size[ax] < 20.0:
+			if minf(absf(b0 - X), absf(b1 - X)) < face_of(m) - 0.3 and size[ax] < 20.0:
 				# Something set out past the lot (a dock's container stack) that would stand in the new street.
 				if DEBUG:
 					print("BLVD DROPPED ", cell, " ax", ax, " pos ", pos, " size ", size)
@@ -249,7 +286,7 @@ func fronts(plane: Vector3, n: Vector3) -> bool:
 		var ax: int = m[0]
 		var X: float = m[1]
 		var s: float = m[2]
-		if n[ax] * s > 0.5 and absf(plane[ax] - (X - s * FACE)) < 0.7:
+		if n[ax] * s > 0.5 and absf(plane[ax] - (X - s * face_of(m))) < 0.7:
 			return true
 	return false
 
@@ -264,8 +301,8 @@ func relocate(p: Vector3) -> Vector3:
 		var ax: int = m[0]
 		var X: float = m[1]
 		var s: float = m[2]
-		if absf(p[ax] - X) < FACE:
-			p[ax] = X - s * (KERB + 1.0)
+		if absf(p[ax] - X) < face_of(m):
+			p[ax] = X - s * (kerb_of(m) + 1.0)
 	return p
 
 
@@ -302,6 +339,8 @@ func build() -> void:
 	_materials()
 	for seg in segments:
 		_segment(seg)
+	for fr in frontages:
+		_frontage(fr)
 	for cell in open_lots:
 		if open_lots[cell] == "park":
 			_park(cell)
@@ -349,6 +388,36 @@ func _segment(seg: Array) -> void:
 		# Zebra crossings over the boulevard at each end of the block, in the cross street's mouth.
 		for e in [-1.0, 1.0]:
 			_zebra(seg, c + e * (SPAN + 1.9))
+
+
+## A frontage lane's paint and lamps, per block side that was stepped back.
+func _frontage(fr: Array) -> void:
+	var cells: Array = fr[4]
+	for n in cells.size():
+		var c: float = float(fr[2]) + n * w.PITCH
+		for side in 2:
+			var cell: Vector2i = cells[n][side]
+			var s := 1.0 if side == 1 else -1.0      # pair[0] lies on the line's - side
+			if not lots.has(cell) or not maps.has(cell):
+				continue
+			var key: String = "road_stripe2" if isl.zone[cell] == "mid" else "road_stripe4"
+			_bx(fr, key, c, s * (FR_KERB + 0.1), 0.01, SPAN * 2.0 + 0.4, 0.2, 0.08, 0.0)
+			_bx(fr, "marking", c, s * 4.6, 0.002, w.PITCH, 0.12, 0.02, 1.0)
+			_fr_lamp(fr, c - 4.0 * s, s)
+
+
+func _fr_lamp(seg: Array, along: float, s: float) -> void:
+	var foot := _p(seg, along, s * (FR_KERB + 0.5), 0.06)
+	Props.cyl(self, "bv_pole", foot, 0.13, 0.5, 8, MIDT, 0.0, 0.5, "bv_pole")
+	Props.cyl(self, "bv_pole", foot, 0.085, 6.2, 6, MIDT, 0.0, 6.2, "bv_pole", 0.0, 0.065)
+	var top := foot + Vector3(0, 6.0, 0)
+	var head := _p(seg, along, s * (FR_KERB - 1.4), 6.3)
+	Props.beam(self, "bv_pole", top, head, 0.09, MIDT)
+	var hs := Vector3(0.36, 0.16, 0.9) if seg[0] == 2 else Vector3(0.9, 0.16, 0.36)
+	isl._box("bv_pole", head + Vector3(0, 0.02, 0), hs + Vector3(0.06, 0.04, 0.06), 0.0)
+	isl._box("lamp", head - Vector3(0, 0.08, 0), Vector3(hs.x - 0.08, 0.05, hs.z - 0.08), 0.0)
+	isl._solid(foot + Vector3(0, 2.0, 0), Vector3(0.26, 4.0, 0.26))
+	isl._light(head - Vector3(0, 1.4, 0), Color(1.0, 0.76, 0.48), 1.05)
 
 
 ## One sidewalk of one block: trees in pits, a tall lamp, a bin, bollards at the corners, and on one block of the

@@ -34,6 +34,7 @@ var paint := PackedByteArray()       # 1: graded ground (tracks and pads): its o
 var _weight := PackedFloat32Array()  # per vertex, summed over stamps until finish(): weight^4,
 var _target := PackedFloat32Array()  # weight^4 * target,
 var _open := PackedFloat32Array()    # and the product of (1 - weight): how much natural ground still shows
+var _firm := {}                      # vertex -> [sum, count] of `firm` stamps' flat middles, which beat every other stamp
 var chunks: Array = []               # {"mats", "centre"}
 
 
@@ -65,8 +66,11 @@ func setup(at: Vector3, size: Vector2, cell_size: float, height_fn: Callable) ->
 ## is where full grading ends. Beyond that the ground eases back to natural over
 ## `shoulder` metres. Vertices nearer the centre than half + `hide` are covered by a road
 ## surface and not drawn; `graded` marks the ground for the track material.
+## `firm`: the stamp's flat middle (out to the profile's last point) is not averaged with other stamps' shoulders:
+## a road's graded run stays level across its whole width (the road audit, 2 Dec 2026: the flood channel's shoulder
+## pulled the dam road's east lane 0.29 m down).
 func stamp(line: PackedVector3Array, half: PackedFloat32Array, profile: PackedVector2Array,
-		shoulder: float, hide: float, graded := false) -> void:
+		shoulder: float, hide: float, graded := false, firm := false) -> void:
 	var reach := profile[profile.size() - 1].x + shoulder
 	var best := {}      # vertex index -> [distance, centre height, half width]
 	var count := maxi(1, line.size() - 1)
@@ -96,6 +100,9 @@ func stamp(line: PackedVector3Array, half: PackedFloat32Array, profile: PackedVe
 		if out > edge + shoulder:
 			continue
 		var w := 1.0 - smoothstep(0.0, shoulder, out - edge)
+		if firm and out <= edge:
+			var f: Array = _firm.get(v, [0.0, 0])
+			_firm[v] = [float(f[0]) + float(e[1]) + _across(profile, out), int(f[1]) + 1]
 		_weight[v] += pow(w, 4.0)
 		_target[v] += pow(w, 4.0) * (float(e[1]) + _across(profile, out))
 		_open[v] *= 1.0 - w
@@ -125,6 +132,9 @@ func finish() -> void:
 		if _weight[v] <= 0.0:
 			continue
 		h[v] = lerpf(base[v], _target[v] / _weight[v], 1.0 - _open[v])
+	for v in _firm:
+		h[v] = float(_firm[v][0]) / float(_firm[v][1])
+	_firm = {}
 	_weight = PackedFloat32Array()
 	_target = PackedFloat32Array()
 	_open = PackedFloat32Array()

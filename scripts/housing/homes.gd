@@ -116,10 +116,13 @@ func _finish_setup() -> void:
 	if not stalls["market"].is_empty():
 		_taken.append(Vector2(stalls["market"]["door"].x, stalls["market"]["door"].z))
 	stalls["crown"] = _shop_spot("crown")
-	_taken.clear()
+	var old_crown := _deck_spot()     # where the crown kiosk stood until 2 Dec (in the deck street): still held, so doors
+	_taken.clear()                    # and garages are found exactly as before
 	for k in stalls:
 		if not stalls[k].is_empty():
 			_taken.append(Vector2(stalls[k]["door"].x, stalls[k]["door"].z))
+	if not old_crown.is_empty():
+		_taken.append(Vector2(old_crown["door"].x, old_crown["door"].z))
 	for id in order:
 		_place_door(places[id])
 	_place_shops(stalls)

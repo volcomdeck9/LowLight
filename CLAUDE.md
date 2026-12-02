@@ -106,6 +106,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   guard rails (Tokyo style) and bollards, one bus stop per segment, and parked cars (`_parked`: ~200 triangles, four
   builds: sedan, hatch, kei box, van; two bays in three taken, by hash; solid). Add a boulevard: an entry in
   SEGMENTS; `plan` leaves out a segment whose cells are not all plain mid/dock blocks or that a ramp comes down.
+  `FRONTAGES` (road audit, 2 Dec): beside the Crown ramps (x = 112, z -84..0; z = 168, x -56..28) the blocks step
+  back like a boulevard's (FR_KERB 7.9, FR_FACE 10.4: map entries carry their own face and kerb, `face_of` / `kerb_of`)
+  and a frontage lane runs beside the ramp, so the cross streets its foot cuts turn onto it; avenue-owned blocks keep
+  their buildings (then that side has no lane there). street_kit.gd keeps poles and mirrors off any such carriageway.
   `LOWLIGHT_BLVD_STATS=1` prints counts, `LOWLIGHT_BLVD_DEBUG=1` what it drops past the lot. `people` records seats
   (park and bus-stop benches), stands (bus stop, car-park pay machine) and sidewalk trees for city_crowd.gd.
   Since batch 2 (1 Dec) it governs every ordinary block (`_plain`: mid or dock, not avenue, market, landmark, core or
@@ -237,7 +241,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   them), `lane_offsets(spec)` (static: each lane's middle in metres from the centre line, left first).
   Road audit (2 Dec 2026): `pylon_phase` shifts a route's support spacing (the Crown ramps: every 28 m, mid-block, never
   in a crossing under them); where a deck on land rises past SKIRT, `_deck` closes the opening under it with an
-  abutment wall (a car on the street under a ramp used to drive in and jam where the headroom ran out).
+  abutment wall (a car on the street under a ramp used to drive in and jam where the headroom ran out). Banks ease in
+  and out more slowly (BANK_SMOOTH 6, BANK_EASE 55 m) and two flat stretches nearer than BANK_GAP are joined, so no lane
+  rises and falls fast enough to launch a car under 55 m/s (it was 44-46 on the ring). A `grade` route's free ends keep
+  their own heights (the rounding used to sink a sloped end: the knot loop sat 0.35 m under the spur it carries on).
+  Graded runs stamp the terrain `firm` (terrain.gd): their flat middle is never averaged with another stamp's shoulder.
 - `scripts/expansion/highways.gd` - the new highways, plain roads.gd route entries (`routes()`):
   - "east bridge" (3+3, 25 m): diverges from the ring's east side going north (taper 90 m, z 190 to
     100), an 80 m quarter turn out over the water at 14 m (plan.MIDLINE), lands on the Saltflats near

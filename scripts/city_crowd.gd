@@ -313,9 +313,9 @@ func _ring(cell: Vector2i) -> Array:
 		var ax: int = m[0]
 		var k: Vector2 = kerb[ax]
 		if float(m[2]) > 0.0:
-			k.y = float(m[1]) - blvd.KERB
+			k.y = float(m[1]) - blvd.kerb_of(m)
 		else:
-			k.x = float(m[1]) + blvd.KERB
+			k.x = float(m[1]) + blvd.kerb_of(m)
 		kerb[ax] = k
 	var face := {}
 	for ax in [0, 2]:

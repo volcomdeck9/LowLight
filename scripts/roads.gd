@@ -34,7 +34,11 @@ const OVERLAP := 0.05        # a merging deck tucks this far under the edge of t
 const HASH := 16.0           # cell size of the lookup grid for deck queries
 const LAMP_UP := 6.0
 const BANK_K := 20.0         # radians of bank per unit of curvature (1 / radius): a 175 m bend gets the full bank
-const BANK_SMOOTH := 3       # sections either side, averaged twice: the bank eases in and out over about 40 m
+const BANK_SMOOTH := 6       # sections either side, averaged twice: the bank eases in and out over about 75 m
+                             # (3 until the road audit, 2 Dec 2026: the outer lanes' rise and fall where the bank changed
+                             # launched a car over 44-46 m/s; now over 55, the fastest car does 50)
+const BANK_GAP := 110.0     # flat stretches nearer than this along a route are joined (no bank hump between them)
+const BANK_EASE := 55.0      # metres over which the bank eases to nothing toward a flat stretch (was BANK_TAPER, 30)
 const BANK_TAPER := 30.0     # metres over which the bank fades to nothing beside a flat stretch
 const TOWER_FLAT := 45.0     # no bank this close to a cable-stayed tower
 const MERGE_FLAT := 6        # sections kept flat before and after where a slip road runs alongside
@@ -754,6 +758,26 @@ func _bank(r: Dictionary) -> void:
 	for k in n:
 		if flat[k] != 0:
 			stops.append(k)
+	# Between two flat stretches closer than BANK_GAP the bank would rise and fall again in a short hump, which
+	# throws the outer lanes up and down (a launch near 49 m/s off the harbour bridge's north end): keep it flat.
+	var gap_max := int(BANK_GAP / step)
+	var filled := PackedInt32Array()
+	for i in stops.size():
+		var a: int = stops[i]
+		var b: int = stops[(i + 1) % stops.size()] if (closed or i + 1 < stops.size()) else -1
+		if b < 0:
+			continue
+		var span := posmod(b - a, n)
+		if span > 1 and span <= gap_max:
+			for d in range(1, span):
+				filled.append((a + d) % n)
+	for k in filled:
+		flat[k] = 1
+	if not filled.is_empty():
+		stops = PackedInt32Array()
+		for k in n:
+			if flat[k] != 0:
+				stops.append(k)
 	r["flat"] = flat
 	var tilt: PackedFloat32Array = r["tilt"]
 	for k in n:
@@ -761,7 +785,7 @@ func _bank(r: Dictionary) -> void:
 		for f in stops:
 			var gap := absi(f - k)
 			near = minf(near, float(mini(gap, n - gap) if closed else gap) * step)
-		tilt[k] = tan(bank[k] * smoothstep(0.0, BANK_TAPER, near))
+		tilt[k] = tan(bank[k] * smoothstep(0.0, BANK_EASE, near))
 	r["tilt"] = tilt
 
 
@@ -960,7 +984,7 @@ func _stamp_run(r: Dictionary, terrain, a: int, b: int) -> void:
 		profile = PackedVector2Array([Vector2(0.0, 0.0), Vector2(4.0, 0.0), Vector2(bank.y, bank.x - 0.4),
 			Vector2(bank.y + 0.1, bank.x), Vector2(bank.y + RIM + 2.0, bank.x)])
 		hide = bank.y + RIM - 0.5
-	terrain.stamp(line, widths, profile, spec.get("shoulder", SHOULDER), hide)
+	terrain.stamp(line, widths, profile, spec.get("shoulder", SHOULDER), hide, false, not spec.has("banks"))
 
 
 # --- queries ------------------------------------------------------------------------
