@@ -23,10 +23,26 @@ const STYLE := {
 	"capsule": "neo", "unit4c": "neo", "studio": "neo", "onebed": "neo", "family": "neo", "loft": "works",
 	"dock": "works", "corp": "deco", "duplex": "deco", "highrise": "deco", "skyhold": "deco", "den": "neo",
 	"vat": "grow", "squat": "ruin", "hostel": "neo", "houseboat": "boat", "villa": "deco", "mansion": "deco",
+	"sumproom": "neo", "midflat": "neo", "skyglass": "deco", "shedloft": "works", "workshop": "works",
 }
+## The Kiln and Saltflats homes (2 Dec) share an older home's floor plan, so they share its fit-out spans.
+const SHARES := {"sumproom": "unit4c", "midflat": "onebed", "shedloft": "dock", "workshop": "loft"}
 
 
 static func plans() -> Dictionary:
+	var out := _plans()
+	for id in SHARES:
+		out[id] = out[SHARES[id]]
+	# The glass apartment: the highrise's plan, less the shelves where its north window is.
+	out["skyglass"] = [
+		{"k": "kitchen", "room": 0, "side": "s", "a": [1.0, 3.35], "sink": 1.6, "hob": 2.7, "upper": true},
+		{"k": "hearth", "room": 0, "side": "w", "at": 1.7, "w": 1.7},
+		{"k": "sunburst", "room": 0, "side": "n", "at": -3.2, "y": 2.15, "r": 0.75},
+	]
+	return out
+
+
+static func _plans() -> Dictionary:
 	return {
 		"capsule": [
 			{"k": "ribs", "room": 0, "axis": "z", "every": 0.6},

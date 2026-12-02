@@ -358,6 +358,7 @@ func _tidy() -> void:
 	await w.get_tree().process_frame
 	await wait_for_garages(w)
 	var lanes := garage_lanes(w)
+	_round_portals(lanes)
 	var uses: Array[Vector3] = []
 	for b in w.find_children("*", "StaticBody3D", true, false):
 		if b.has_meta("action") and absf(b.global_position.x) < w.HALF + 2.0 and absf(b.global_position.z) < w.HALF + 2.0:
@@ -375,10 +376,57 @@ func _tidy() -> void:
 				break
 
 
+## Splits every pavement link that runs past a garage portal into a way round it (`detour`); a walker already on such
+## a link (they were placed before the garages went in) starts it again from its first node.
+func _round_portals(lanes: Array) -> void:
+	var split := {}
+	for a in nodes.size():
+		for l: Array in links[a].duplicate():
+			var b: int = l[0]
+			if l[1] or b < a:
+				continue
+			var pts := detour(lanes, nodes[a], nodes[b])
+			if pts.is_empty():
+				continue
+			_unlink(a, b)
+			var prev := a
+			for p: Vector3 in pts:
+				nodes.append(Vector3(p.x, PAVE_Y, p.z))
+				links.append([])
+				_link(prev, nodes.size() - 1)
+				prev = nodes.size() - 1
+			_link(prev, b)
+			split[Vector2i(a, b)] = [a, nodes.size() - pts.size(), nodes.size() - 1]
+	for npc in walkers:
+		var at: int = npc.at
+		var to: int = npc.to
+		var key := Vector2i(mini(at, to), maxi(at, to))
+		if split.has(key):
+			var e: Array = split[key]
+			npc.to = e[1] if at == e[0] else e[2]
+			npc.base = nodes[at]
+			npc.position = npc.base
+
+
+func _link(a: int, b: int) -> void:
+	links[a].append([b, false])
+	links[b].append([a, false])
+
+
+func _unlink(a: int, b: int) -> void:
+	for pair in [[a, b], [b, a]]:
+		for l: Array in links[pair[0]]:
+			if l[0] == pair[1]:
+				links[pair[0]].erase(l)
+				break
+
+
 ## Garages (housing/garages.gd) go into the walls a couple of physics frames after the world; wait for them (at
 ## most GARAGE_WAIT frames: a run without housing goes on without).
 const GARAGE_WAIT := 240
-const LANE_DEPTH := 7.0     # a shutter's drive-in path: this far out from the wall
+const LANE_DEPTH := 7.0     # a shutter's drive-in path: this far out past the portal's mouth (garages.gd DEPTH)
+const PORTAL_CLEAR := 0.65  # walkers pass a garage portal this far out past its mouth (in the road where it pokes out)
+const PORTAL_RAMP := 1.6    # and leave their line this far before it (and rejoin it this far after)
 const LANE_SIDE := 0.8      # and this much wider than the door each side
 
 
@@ -390,16 +438,19 @@ static func wait_for_garages(world) -> void:
 		await world.get_tree().process_frame
 
 
-## Each roller-door garage's drive-in path: [foot, out normal, half width]. Nobody stays put in one (the shutter's
-## use point is its centre, so CLEAR_USE alone left room for someone at its edge, in the car's way).
+## Each roller-door garage's drive-in path: [foot, out normal, half width, depth, half length along the wall].
+## Nobody stays put in one: the portal garages.gd builds DEPTH out from the wall and LANE_DEPTH on past its mouth (the
+## shutter's use point is its centre, so CLEAR_USE alone left room for someone at its edge, in the car's way).
 static func garage_lanes(world) -> Array:
 	var out: Array = []
 	var h = world.get_node_or_null("Housing")
 	if h == null or h.get("garages") == null:
 		return out
+	var G = load("res://scripts/housing/garages.gd")
 	for g: Dictionary in h.garages.list:
 		if g.get("kind", "") == "bay" and g.has("foot") and g.has("n"):
-			out.append([g["foot"], g["n"], float(g.get("width", 3.0)) / 2.0 + LANE_SIDE])
+			var half := float(g.get("width", 3.0)) / 2.0
+			out.append([g["foot"], g["n"], half + LANE_SIDE, float(G.DEPTH) + LANE_DEPTH, half + float(G.CHEEK)])
 	return out
 
 
@@ -410,9 +461,51 @@ static func in_lane(lanes: Array, p: Vector3) -> bool:
 			continue
 		var n: Vector3 = l[1]
 		var o := rel.x * n.x + rel.z * n.z
-		if o > -0.3 and o < LANE_DEPTH and absf(rel.x * -n.z + rel.z * n.x) < float(l[2]):
+		if o > -0.3 and o < float(l[3]) and absf(rel.x * -n.z + rel.z * n.x) < float(l[2]):
 			return true
 	return false
+
+
+## A garage portal stands up to 2.6 m out from the wall, across a ward or side-street pavement and sometimes into the
+## road. Walkers go round it: the points a pavement stretch from `a` to `b` must pass through instead of its straight
+## line (empty if no portal stands on it): off the line PORTAL_RAMP before the portal, out to PORTAL_CLEAR past its
+## mouth, along, and back. A portal by a corner is gone round from the corner itself (a diagonal step out).
+static func detour(lanes: Array, a: Vector3, b: Vector3) -> Array:
+	var dir := Vector3(b.x - a.x, 0.0, b.z - a.z)
+	var length := dir.length()
+	if length < 0.5:
+		return []
+	dir /= length
+	var best: Array = []
+	var best_s := INF
+	for l: Array in lanes:
+		var n: Vector3 = l[1]
+		if absf(dir.x * n.x + dir.z * n.z) > 0.3:
+			continue   # a crossing or a stretch at right angles to the wall
+		var rel: Vector3 = a - (l[0] as Vector3)
+		if absf(rel.y) > 3.0:
+			continue
+		var o := rel.x * n.x + rel.z * n.z   # the line's distance out from the wall
+		var out: float = float(l[3]) - LANE_DEPTH + PORTAL_CLEAR
+		if o < -0.5 or o >= out:
+			continue
+		var c := -(rel.x * dir.x + rel.z * dir.z)   # the portal's middle along the stretch
+		var half: float = float(l[4]) + 0.3
+		if c + half < -0.3 or c - half > length + 0.3 or c >= best_s:
+			continue
+		var side := Vector3(n.x, 0.0, n.z) * (out - o)
+		var pts: Array = []
+		var s0 := c - half - PORTAL_RAMP
+		if s0 > 0.3:
+			pts.append(a + dir * s0)
+		pts.append(a + dir * maxf(c - half, 0.0) + side)
+		pts.append(a + dir * minf(c + half, length) + side)
+		var s1 := c + half + PORTAL_RAMP
+		if s1 < length - 0.3:
+			pts.append(a + dir * s1)
+		best = pts
+		best_s = c
+	return best
 
 
 func _cig_materials() -> Dictionary:

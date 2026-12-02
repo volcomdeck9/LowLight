@@ -375,7 +375,10 @@ void fragment() {
 			float arm_at = hb.y * 0.9 + back * 0.36;   // the Kelvin wedge, about 19.5 degrees each side
 			float arm_w = 0.5 + back * 0.04;
 			float off = abs(ac) - arm_at;
-			arms = exp(-(off * off) / (arm_w * arm_w)) * (1.0 - smoothstep(0.0, reach_w * 1.6, back)) * go * 0.55;
+			// (1 Dec 2026, boat-models: the arms read as two bright smooth beams from a high view; toned down and broken
+			// up by the churn like the wash, fading sooner.)
+			arms = exp(-(off * off) / (arm_w * arm_w)) * (1.0 - smoothstep(0.0, reach_w * 1.3, back)) * go * 0.34
+				* (0.3 + 0.7 * smoothstep(0.35, 0.8, churn));
 		}
 		float hull_foam = max(ring, max(wash, arms)) * smoothstep(0.2, 0.7, churn * 0.7 + 0.45 - back * 0.004);
 		foam = max(foam, clamp(hull_foam, 0.0, 0.9));

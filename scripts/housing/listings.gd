@@ -11,6 +11,9 @@ extends RefCounted
 ## change to the city does not have to move these by hand.
 
 
+const Pricing := preload("res://scripts/housing/pricing.gd")
+
+
 static func all() -> Array:
 	var out: Array = [
 		_capsule(),
@@ -31,15 +34,16 @@ static func all() -> Array:
 		_houseboat(),
 		_villa(),
 		_mansion(),
+		# 2 Dec batch "feels real": Kiln Stack (one per level) and the Saltflats. Appended, so every older home keeps
+		# its interior slot (homes.gd lays interiors out by index).
+		_sump_room(),
+		_mid_flat(),
+		_sky_glass(),
+		_shed_loft(),
+		_workshop(),
 	]
-	var fee := {
-		"capsule": 4, "unit4c": 5, "studio": 8, "onebed": 8, "family": 10,
-		"loft": 8, "dock": 12, "corp": 14, "duplex": 16, "highrise": 18,
-		"skyhold": 24, "den": 6, "vat": 8, "squat": 2, "hostel": 3,
-		"houseboat": 10, "villa": 20, "mansion": 28,
-	}
 	for spec in out:
-		spec["service"] = int(fee.get(str(spec["id"]), 8))
+		Pricing.apply(spec)
 	return out
 
 
@@ -68,7 +72,7 @@ static func _capsule() -> Dictionary:
 		"name": "Pod 12",
 		"where": "Stack House, Tallow Ward",
 		"blurb": "A two-metre sleep tube. Vent, screen, and just enough room to lie down.",
-		"price": 280,
+		"district": "ward", "grade": 1.3, "floor": 2, "view": false,   # price and fee: pricing.gd
 		"door": {"zone": "ward", "n": 0, "face": "s", "along": -3.0},
 		"look": _look("metal", Color(0.55, 0.62, 0.7), "dark", Color(0.7, 0.75, 0.85), Color(0.2, 0.9, 1.0), Color(0.35, 0.7, 0.9), Color(0.22, 0.28, 0.34)),
 		"rooms": [{"x": 0.0, "z": 0.0, "w": 2.3, "d": 4.8, "y": 0.0, "h": 2.2}],
@@ -90,7 +94,7 @@ static func _unit() -> Dictionary:
 		"name": "Unit 4-C",
 		"where": "Tallow Ward, fourth floor",
 		"blurb": "The classic one room. A bed, a hotplate, a window onto the alley.",
-		"price": 460,
+		"district": "ward", "grade": 0.9, "floor": 4, "view": false,   # price and fee: pricing.gd
 		"door": {"zone": "ward", "n": 1, "face": "s", "along": 2.5},
 		"look": _look("plaster", Color(0.85, 0.7, 0.68), "wood", Color(0.75, 0.6, 0.5), Color(1.0, 0.55, 0.25), Color(0.9, 0.45, 0.35), Color(0.36, 0.28, 0.3)),
 		"rooms": [{"x": 0.0, "z": 0.0, "w": 4.4, "d": 5.6, "y": 0.0, "h": 2.65}],
@@ -112,9 +116,9 @@ static func _studio() -> Dictionary:
 	return {
 		"id": "studio",
 		"name": "Studio 9",
-		"where": "Midline, a housing block",
+		"where": "The mid blocks, a housing block",
 		"blurb": "One room and a bed alcove, with a kitchenette under the window.",
-		"price": 820,
+		"district": "mid", "grade": 0.8, "floor": 3, "view": false,   # price and fee: pricing.gd
 		"door": {"zone": "mid", "n": 1, "face": "s", "along": -2.0},
 		"look": _look("plaster", Color(0.78, 0.74, 0.66), "wood", Color(0.85, 0.7, 0.5), Color(0.2, 0.85, 0.8), Color(0.45, 0.7, 0.85), Color(0.34, 0.32, 0.3)),
 		"rooms": [
@@ -140,7 +144,7 @@ static func _onebed() -> Dictionary:
 		"name": "Flat 2B",
 		"where": "Kite Block",
 		"blurb": "A separate bedroom, a living room, and a kitchen you can shut the door on.",
-		"price": 1250,
+		"district": "mid", "grade": 1.0, "floor": 2, "view": false,   # price and fee: pricing.gd
 		"door": {"zone": "mid", "n": 3, "face": "e", "along": 1.5},
 		"look": _look("plaster", Color(0.7, 0.74, 0.82), "wood", Color(0.7, 0.58, 0.45), Color(0.45, 0.6, 1.0), Color(0.4, 0.55, 0.9), Color(0.3, 0.32, 0.4)),
 		"rooms": [
@@ -170,7 +174,7 @@ static func _family() -> Dictionary:
 		"name": "Hab Court 6",
 		"where": "Hab Court",
 		"blurb": "Two bedrooms off a living room. Built for more people than it ever held.",
-		"price": 1980,
+		"district": "mid", "grade": 1.0, "floor": 1, "view": false,   # price and fee: pricing.gd
 		"door": {"zone": "mid", "n": 5, "face": "n", "along": -1.0},
 		"look": _look("plaster", Color(0.9, 0.82, 0.65), "wood", Color(0.8, 0.65, 0.45), Color(0.4, 0.9, 0.45), Color(0.85, 0.7, 0.4), Color(0.38, 0.34, 0.26)),
 		"rooms": [
@@ -202,7 +206,7 @@ static func _loft() -> Dictionary:
 		"name": "Noodle Loft",
 		"where": "Over a shop on Noodle Row",
 		"blurb": "A long room above a shuttered counter. The bed is up a ramp, under the pipes.",
-		"price": 1640,
+		"district": "ward", "grade": 1.4, "floor": 1, "view": false,   # price and fee: pricing.gd
 		"door": {"zone": "ward", "n": 4, "face": "e", "along": -2.5},
 		"look": _look("plaster", Color(0.72, 0.48, 0.4), "wood", Color(0.65, 0.5, 0.38), Color(1.0, 0.25, 0.6), Color(1.0, 0.4, 0.55), Color(0.36, 0.24, 0.26)),
 		"rooms": [
@@ -233,7 +237,7 @@ static func _dock() -> Dictionary:
 		"name": "Drydock Bay 3",
 		"where": "The docks",
 		"blurb": "A shed that someone panelled and called a home. The office is up the stair.",
-		"price": 2460,
+		"district": "dock", "grade": 1.1, "floor": 0, "view": false,   # price and fee: pricing.gd
 		"door": {"zone": "dock", "n": 0, "face": "s", "along": 2.0},
 		"look": _look("concrete", Color(0.7, 0.68, 0.64), "concrete", Color(0.55, 0.5, 0.45), Color(1.0, 0.65, 0.2), Color(0.9, 0.6, 0.3), Color(0.32, 0.3, 0.28)),
 		"rooms": [
@@ -268,7 +272,7 @@ static func _corp() -> Dictionary:
 		"name": "Keel Suite 18",
 		"where": "Keel Corp, mid floors",
 		"blurb": "Grey carpet, a glass nook, and a view the brochure calls the harbour.",
-		"price": 3600,
+		"district": "core", "grade": 0.8, "floor": 12, "view": true,   # price and fee: pricing.gd
 		"door": {"zone": "core", "n": 1, "face": "w", "along": 2.0},
 		"look": _look("plaster", Color(0.78, 0.8, 0.84), "tile", Color(0.65, 0.68, 0.72), Color(0.35, 0.85, 1.0), Color(0.45, 0.75, 1.0), Color(0.32, 0.34, 0.4)),
 		"rooms": [
@@ -296,7 +300,7 @@ static func _duplex() -> Dictionary:
 		"name": "Stack 7 Duplex",
 		"where": "Stack 7",
 		"blurb": "Two floors in the height of one and a half. The bed looks down on the kitchen.",
-		"price": 4900,
+		"district": "mid", "grade": 1.6, "floor": 7, "view": false,   # price and fee: pricing.gd
 		"door": {"zone": "mid", "n": 8, "face": "w", "along": -2.0},
 		"look": _look("plaster", Color(0.55, 0.5, 0.62), "wood_dark", Color(0.8, 0.7, 0.6), Color(0.6, 0.4, 1.0), Color(0.55, 0.4, 0.85), Color(0.28, 0.24, 0.36)),
 		"rooms": [
@@ -328,7 +332,8 @@ static func _highrise() -> Dictionary:
 		"name": "Residence 40",
 		"where": "A tower off the Spire",
 		"blurb": "One glass wall, a stone floor, and enough empty floor to hear yourself.",
-		"price": 7800,
+		"district": "core", "grade": 1.1, "floor": 40, "view": true,   # price and fee: pricing.gd
+		"vista": "crown",   # pinned: the view it had when it cost 7800 (build.gd vista_of reads the price otherwise)
 		"door": {"zone": "core", "n": 3, "face": "s", "along": -3.0},
 		"look": _look("plaster", Color(0.88, 0.88, 0.9), "stone", Color(0.85, 0.84, 0.8), Color(0.95, 0.8, 0.4), Color(0.7, 0.75, 0.95), Color(0.4, 0.4, 0.44)),
 		"rooms": [{"x": 0.0, "z": 0.0, "w": 9.6, "d": 7.8, "y": 0.0, "h": 3.35}],
@@ -360,7 +365,7 @@ static func _skyhold() -> Dictionary:
 		"name": "Skyhold",
 		"where": "The Crown deck",
 		"blurb": "Pool, balcony, and a pad for whatever you fly. The lease on the Harbour penthouse is a different bill.",
-		"price": 12500,
+		"district": "deck", "grade": 1.0, "floor": 0, "view": true,   # price and fee: pricing.gd
 		"door": {"kind": "deck"},
 		"look": _look("plaster", Color(0.4, 0.38, 0.48), "stone", Color(0.7, 0.68, 0.74), Color(1.0, 0.25, 0.7), Color(0.85, 0.4, 0.7), Color(0.3, 0.24, 0.36)),
 		"rooms": [
@@ -397,7 +402,7 @@ static func _den() -> Dictionary:
 		"name": "Node 0",
 		"where": "The Heights shore",
 		"blurb": "No windows. The light is whatever the racks throw on the wall.",
-		"price": 980,
+		"district": "shore", "grade": 1.0, "floor": 0, "view": false,   # price and fee: pricing.gd
 		"door": {"kind": "heights"},
 		"look": _look("dark", Color(0.8, 0.85, 0.8), "dark", Color(0.6, 0.65, 0.6), Color(0.3, 1.0, 0.45), Color(0.2, 0.5, 0.3), Color(0.16, 0.22, 0.18)),
 		"rooms": [
@@ -425,7 +430,7 @@ static func _vat() -> Dictionary:
 		"name": "Vat House",
 		"where": "A glasshouse in the mid blocks",
 		"blurb": "Grow lights, troughs, and a ceiling that pretends to be weather.",
-		"price": 2200,
+		"district": "mid", "grade": 1.4, "floor": 0, "view": false,   # price and fee: pricing.gd
 		"door": {"zone": "mid", "n": 11, "face": "n", "along": 2.0},
 		"look": _look("plaster", Color(0.75, 0.82, 0.74), "tile", Color(0.6, 0.65, 0.6), Color(0.45, 1.0, 0.55), Color(0.4, 0.75, 0.5), Color(0.26, 0.34, 0.28)),
 		"rooms": [{"x": 0.0, "z": 0.0, "w": 6.8, "d": 7.4, "y": 0.0, "h": 3.5}],
@@ -456,7 +461,7 @@ static func _squat() -> Dictionary:
 		"name": "The Squat",
 		"where": "An empty lot behind Tallow Ward",
 		"blurb": "The lock is gone and the stain is not. Someone lived here last week.",
-		"price": 90,
+		"district": "ward", "grade": 0.2, "floor": 0, "view": false,   # price and fee: pricing.gd
 		"door": {"zone": "ward", "n": 8, "face": "n", "along": 2.0},
 		"look": _look("concrete", Color(0.55, 0.5, 0.46), "concrete", Color(0.4, 0.36, 0.32), Color(0.4, 1.0, 0.35), Color(0.35, 0.4, 0.3), Color(0.2, 0.2, 0.18)),
 		"rooms": [{"x": 0.0, "z": 0.0, "w": 5.2, "d": 4.6, "y": 0.0, "h": 2.45}],
@@ -477,7 +482,7 @@ static func _hostel() -> Dictionary:
 		"name": "Bunk 7",
 		"where": "Capsule hostel, Stack House",
 		"blurb": "Three bunks, one locker, and a rule about shoes. The rent is the point.",
-		"price": 160,
+		"district": "ward", "grade": 0.3, "floor": 1, "view": false,   # price and fee: pricing.gd
 		"door": {"zone": "ward", "n": 9, "face": "e", "along": -1.5},
 		"look": _look("plaster", Color(0.7, 0.68, 0.62), "tile", Color(0.6, 0.58, 0.52), Color(0.3, 0.85, 1.0), Color(0.4, 0.55, 0.7), Color(0.28, 0.28, 0.26)),
 		"rooms": [{"x": 0.0, "z": 0.0, "w": 8.2, "d": 3.4, "y": 0.0, "h": 2.55}],
@@ -495,7 +500,7 @@ static func _houseboat() -> Dictionary:
 		"name": "Berth 12",
 		"where": "A houseboat on the docks",
 		"blurb": "Narrow as a corridor, with a deck that is mostly rope and a lantern.",
-		"price": 2400,
+		"district": "dock", "grade": 3.2, "floor": 0, "view": true,   # price and fee: pricing.gd
 		"door": {"zone": "dock", "n": 2, "face": "e", "along": -2.0},
 		"look": _look("wood", Color(0.75, 0.62, 0.45), "wood_dark", Color(0.7, 0.55, 0.4), Color(1.0, 0.65, 0.25), Color(0.85, 0.55, 0.3), Color(0.32, 0.26, 0.2)),
 		"rooms": [
@@ -518,7 +523,7 @@ static func _villa() -> Dictionary:
 		"name": "Cliff Villa",
 		"where": "Above the Heights shore",
 		"blurb": "Stone, a long window, and a balcony that pretends the drop is a view.",
-		"price": 9400,
+		"district": "cliff", "grade": 1.3, "floor": 0, "view": true,   # price and fee: pricing.gd
 		"door": {"kind": "heights", "n": 1},
 		"look": _look("plaster", Color(0.82, 0.78, 0.7), "stone", Color(0.75, 0.72, 0.66), Color(1.0, 0.72, 0.35), Color(0.7, 0.55, 0.4), Color(0.36, 0.32, 0.28)),
 		"rooms": [
@@ -544,7 +549,7 @@ static func _mansion() -> Dictionary:
 		"name": "Executive Sky",
 		"where": "Above the Crown deck",
 		"blurb": "A whole floor bought to be empty, then filled with things that glow on purpose.",
-		"price": 18000,
+		"district": "deck", "grade": 1.2, "floor": 12, "view": true,   # price and fee: pricing.gd
 		"door": {"kind": "deck"},
 		"look": _look("plaster", Color(0.45, 0.42, 0.55), "stone", Color(0.72, 0.7, 0.78), Color(0.75, 0.45, 1.0), Color(0.55, 0.4, 0.9), Color(0.28, 0.24, 0.36)),
 		"rooms": [{"x": 0.0, "z": 0.0, "w": 11.0, "d": 8.4, "y": 0.0, "h": 3.8}],
@@ -567,3 +572,115 @@ static func _mansion() -> Dictionary:
 			_D(Vector3(-5.3, 1.8, 0), Vector3(0.05, 1.2, 2.4), "trim"),
 		],
 	}
+
+
+# --- Kiln Stack and the Saltflats (2 Dec 2026). Each reuses the floor plan of an older home whose fit-out and show
+# dressing are proven to fit (fitout.gd and dressing.gd follow the same spans), with its own look, lights and door.
+# The doors name a district kind (homes.gd `_wall_door`): "kiln_sump", "kiln_mid", "kiln_sky" with `at` a Kiln local
+# (u, v) to stand near, or "flats" with `at` a world (x, z) on the Saltflats.
+
+static func _sump_room() -> Dictionary:
+	var spec := _unit()
+	spec["id"] = "sumproom"
+	spec["name"] = "Room 3, Ash Row"
+	spec["where"] = "A tenement in the Kiln Sump"
+	spec["blurb"] = "One room under the deck. The window looks at a column, and the column drips."
+	spec["district"] = "kiln_sump"
+	spec["grade"] = 0.6
+	spec["floor"] = 1
+	spec["view"] = false
+	spec["vista"] = "street"
+	spec["door"] = {"kind": "kiln_sump", "at": Vector2(30.0, -30.0)}
+	spec["look"] = _look("concrete", Color(0.66, 0.6, 0.54), "wood", Color(0.6, 0.48, 0.38), Color(1.0, 0.6, 0.18), Color(0.85, 0.5, 0.25), Color(0.3, 0.25, 0.22))
+	spec["lights"] = [_L(-0.8, 2.2, 0.2, Color(1.0, 0.66, 0.36), 0.6), _L(1.4, 1.8, -1.6, Color(1.0, 0.3, 0.16), 0.35)]
+	return spec
+
+
+static func _mid_flat() -> Dictionary:
+	var spec := _onebed()
+	spec["id"] = "midflat"
+	spec["name"] = "Flat 14-6"
+	spec["where"] = "A Midline block, sixth floor"
+	spec["blurb"] = "Three rooms over the deck street. Clean tile, cold light, a lift that mostly works."
+	spec["district"] = "kiln_mid"
+	spec["grade"] = 1.0
+	spec["floor"] = 6
+	spec["view"] = false
+	spec["vista"] = "crown"
+	spec["door"] = {"kind": "kiln_mid", "at": Vector2(60.0, -40.0)}
+	spec["look"] = _look("plaster", Color(0.8, 0.84, 0.86), "tile", Color(0.7, 0.72, 0.74), Color(0.3, 0.9, 0.95), Color(0.5, 0.8, 0.9), Color(0.3, 0.34, 0.38))
+	spec["lights"] = [
+		_L(0, 2.3, 0.6, Color(0.85, 0.95, 1.0), 0.6),
+		_L(0, 2.2, -3.2, Color(0.4, 0.9, 0.95), 0.4),
+		_L(3.8, 2.2, 0.9, Color(0.9, 0.95, 1.0), 0.45),
+	]
+	return spec
+
+
+static func _sky_glass() -> Dictionary:
+	var spec := _highrise()
+	spec["id"] = "skyglass"
+	spec["name"] = "Glasshouse 31"
+	spec["where"] = "A glass tower on the Kiln Skyline"
+	spec["blurb"] = "Two walls of glass above the smog line. The Sump is a rumour from up here."
+	spec["district"] = "kiln_sky"
+	spec["grade"] = 1.0
+	spec["floor"] = 12
+	spec["view"] = true
+	spec["vista"] = "sky"
+	spec["door"] = {"kind": "kiln_sky", "at": Vector2(70.0, 20.0)}
+	spec["look"] = _look("plaster", Color(0.9, 0.9, 0.92), "stone", Color(0.8, 0.8, 0.78), Color(1.0, 0.85, 0.55), Color(0.75, 0.8, 0.95), Color(0.42, 0.42, 0.46))
+	spec["windows"] = [
+		_W(0, "e", -2.2, 2.2, 0.4, 2.2),
+		_W(0, "e", 0.4, 2.2, 0.4, 2.2),
+		_W(0, "e", 2.8, 1.6, 0.4, 2.2),
+		_W(0, "n", 1.6, 2.4, 0.4, 2.2),
+	]
+	spec["lights"] = [
+		_L(-1.5, 2.8, 0, Color(1.0, 0.92, 0.78), 0.6),
+		_L(2.5, 2.6, -2, Color(1.0, 0.8, 0.5), 0.45),
+		_L(-3, 2.4, 2.5, Color(0.85, 0.9, 1.0), 0.4),
+	]
+	return spec
+
+
+static func _shed_loft() -> Dictionary:
+	var spec := _dock()
+	spec["id"] = "shedloft"
+	spec["name"] = "Shed 9 Loft"
+	spec["where"] = "A shed on the Saltflats"
+	spec["blurb"] = "A cold shed with a bed in the old office. Trucks at four, gulls at five."
+	spec["district"] = "flats"
+	spec["grade"] = 0.7
+	spec["floor"] = 0
+	spec["view"] = false
+	spec["vista"] = "dock"
+	spec["door"] = {"kind": "flats", "at": Vector2(520.0, 240.0)}
+	spec["look"] = _look("concrete", Color(0.66, 0.66, 0.62), "concrete", Color(0.5, 0.5, 0.46), Color(1.0, 0.82, 0.2), Color(0.95, 0.7, 0.3), Color(0.3, 0.3, 0.27))
+	spec["lights"] = [
+		_L(-2, 3.6, 1, Color(1.0, 0.75, 0.4), 0.8),
+		_L(2.8, 3.8, -2.1, Color(0.9, 0.92, 0.85), 0.45),
+		_L(-3.5, 2.4, -2.5, Color(1.0, 0.8, 0.2), 0.4),
+	]
+	return spec
+
+
+static func _workshop() -> Dictionary:
+	var spec := _loft()
+	spec["id"] = "workshop"
+	spec["name"] = "Over the Works"
+	spec["where"] = "Quarters over a workshop, Saltflats"
+	spec["blurb"] = "A long room above a lathe nobody runs at night. The bed is up the stair, by the warm pipe."
+	spec["district"] = "flats"
+	spec["grade"] = 0.7
+	spec["floor"] = 1
+	spec["view"] = false
+	spec["vista"] = "dock"
+	spec["door"] = {"kind": "flats", "at": Vector2(650.0, 250.0)}
+	spec["look"] = _look("plaster", Color(0.62, 0.56, 0.5), "wood", Color(0.6, 0.5, 0.4), Color(1.0, 0.78, 0.25), Color(0.9, 0.65, 0.3), Color(0.32, 0.28, 0.24))
+	spec["lights"] = [
+		_L(-1.5, 3.4, 0, Color(1.0, 0.7, 0.35), 0.7),
+		_L(2.4, 3.6, 0, Color(1.0, 0.82, 0.5), 0.5),
+		_L(-2.5, 2.0, -1.6, Color(1.0, 0.85, 0.25), 0.35),
+	]
+	return spec

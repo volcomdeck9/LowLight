@@ -354,9 +354,43 @@ func _ring_from(cell: Vector2i, corners: Array, sides: Array) -> Array:
 		var hw: float = sides[i][0]
 		edge_room[Vector2i(mini(a, b), maxi(a, b))] = [maxf(hw - 0.35, 0.0), maxf(hw - 0.25, 0.0), sides[i][1]]
 		_sample(nodes[a], nodes[b], hw)
+		_round_portal(a, b)
 		ring.append(a)
 	_rings[cell] = ring
 	return ring
+
+
+## A garage portal standing on the side from a to b: the walkers' way round it (crowd.gd `detour`) replaces the link.
+func _round_portal(a: int, b: int) -> void:
+	var pts := Crowd.detour(_lanes, nodes[a], nodes[b])
+	if pts.is_empty():
+		return
+	for pair in [[a, b], [b, a]]:
+		for l: Array in links[pair[0]]:
+			if l[0] == pair[1]:
+				links[pair[0]].erase(l)
+				break
+	var room: Array = edge_room[Vector2i(mini(a, b), maxi(a, b))]
+	var line := [nodes[a], (nodes[b] - nodes[a]).normalized()]
+	var prev := a
+	for p: Vector3 in pts:
+		nodes.append(Vector3(p.x, nodes[a].y, p.z))
+		links.append([])
+		_join(prev, nodes.size() - 1, room, line)
+		prev = nodes.size() - 1
+	_join(prev, b, room, line)
+
+
+## Links a stretch of a way round a portal: on the pavement's own line it keeps the pavement's room to step aside,
+## off it none toward the wall and a little toward the street.
+func _join(a: int, b: int, room: Array, line: Array) -> void:
+	links[a].append([b, false])
+	links[b].append([a, false])
+	var on := true
+	for i in [a, b]:
+		var rel: Vector3 = nodes[i] - (line[0] as Vector3)
+		on = on and (rel - (line[1] as Vector3) * rel.dot(line[1])).length() < 0.1
+	edge_room[Vector2i(mini(a, b), maxi(a, b))] = room if on else [0.0, 0.2, room[2]]
 
 
 ## Solid things standing on one side's pavement: a ball every 0.5 m along and 0.35 m across, at waist height.

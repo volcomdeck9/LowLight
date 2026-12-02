@@ -83,6 +83,9 @@ var roads: Node3D           # the raised expressway and its slip roads (roads.gd
 var heights: Node3D         # the hilly island to the north-west (heights.gd)
 var heat: Node              # heat.gd: crimes, pursuit, when heat may cool
 var story: Node3D           # the story's places (story/sites.gd): squat, clinic, garages, Roan's boat, ...
+var gantries                 # gantries.gd: sign gantries over the highways
+var streets                  # streets.gd: street names and addresses
+var plates                   # plates.gd: name plates at crossings, door numbers
 var outlands: Node3D        # the new land beyond the island: Saltflats, ... (expansion/outlands.gd)
 var cig_machines := CigMachines.new()   # where cigarettes are bought (cig_machines.gd)
 var vfx: Node3D             # visual effects (vfx.gd); null with LOWLIGHT_VFX=off
@@ -141,10 +144,21 @@ func _ready() -> void:
 	heights.build()
 	outlands.build()
 	roads.build()
+	gantries = load("res://scripts/gantries.gd").new()   # sign gantries over the highways: hashes only, no RNG
+	add_child(gantries)
+	gantries.build(self)
 	story.build()       # after the districts and roads, before the light pool is handed out
 	heights.light()     # once the road lamps are in the light pool
 	outlands.light()
 	story.light()
+	gantries.light()
+	streets = load("res://scripts/streets.gd").new()     # street names (no RNG): HUD, MAP, plates, door numbers
+	streets.name = "Streets"
+	add_child(streets)
+	streets.build(self)
+	plates = load("res://scripts/plates.gd").new()       # street name plates and door numbers (waits for physics)
+	add_child(plates)
+	plates.build(self)
 	var ring_traffic := Traffic.new()
 	ring_traffic.setup(self, "ring")
 	add_child(ring_traffic)
