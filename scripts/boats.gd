@@ -3,12 +3,16 @@ extends Node3D
 ## `world.boats`, made after the world is built (world.gd), so it draws nothing from the city's random numbers: every
 ## choice here is fixed or comes from this script's own seed.
 ##
-## Four invented designs (`KINDS`), each built in code from a lofted hull (`_hull`: stations along the length, a
-## five-point section: deck edge, chine, keel), a lofted cabin (`_cabin`: a trapezoid section that leans in) and boxes:
-##   SKIMMER   a hydrofoil water taxi: rides up on its foils at speed, smoked canopy, amber roof bar.
-##   BARGEHAND an autonomous container barge: no crew, no bridge, a sensor mast with a slow red light.
-##   NETWINCH  a night trawler: high bow, lit wheelhouse, stern gantry with work lamps over the deck.
-##   WARDEN    a harbour patrol hydrofoil: knife hull, low cabin, radar dome, a dim white and blue bar.
+## Five invented designs (`KINDS`), built with boat_kit.gd (1 Dec 2026 rebuild, the road cars' standard): a smooth
+## Catmull-Rom lofted hull from `HULL_FORM` (deadrise V, spray rail, chine ledge, flared topsides, raked stem, transom,
+## cambered deck, bulwarks on the work boats), superstructures from their plans (leaning walls in bands of paint and
+## framed, recessed glass, visors, inside faces where a helm view looks out), fittings (rails, cleats, bitts, fenders,
+## life rings, masts, nav lights, foils with real sections), and boat_tex.gd's 512 px textures (`LOOK`):
+##   SKIMMER   a hydrofoil water taxi: rides up on its foils at speed, glass cabin with benches, amber roof bar.
+##   BARGEHAND an autonomous container barge: no crew, a remote-ops pod aft, a lattice sensor mast with a slow red light.
+##   NETWINCH  a night trawler: high bow, lit wheelhouse on a deckhouse, outriggers, stern gantry with work lamps, net drum.
+##   WARDEN    a harbour patrol hydrofoil: knife hull, fender collar, low cabin, radar dome, searchlight, light bar.
+##   ZEPHRAN   GT, an 80s offshore wedge in the VESPER's colours (marina only).
 ## Each boat runs a closed loop (`ROUTES`: an ellipse over open water). A route is checked at start (`_clear_route`):
 ## every sample must be open water with room either side, clear of highway columns and of decks too low to pass under;
 ## a route that fails is left out (and printed with LOWLIGHT_BOAT_STATS=1), so a later change to the city can only

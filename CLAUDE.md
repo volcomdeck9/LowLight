@@ -639,7 +639,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     ROD; headless `--fixed-fps 60 -s`), saveload.gd (STEP=write|read|old), lineup.gd (fish meshes), shot.sh.
   - Not done: noodle counters do not buy fish; no fishing animations yet.
 - `scripts/boats.gd` - `world.boats` (30 Nov 2026, experimental branch; the user asked for "a few futuristic boats"): four
-  invented designs built in code (lofted hull from `HULLS` stations, lofted cabin, boxes): SKIMMER hydrofoil water taxi,
+  invented designs built in code (since the 1 Dec rebuild with boat_kit.gd, see below): SKIMMER hydrofoil water taxi,
   BARGEHAND crewless container barge, NETWINCH night trawler, WARDEN patrol hydrofoil (`KINDS`: size, speed, colours).
   Seven boats on ellipse loops (`ROUTES`); `_clear_route` checks every route at start (open water with room either side,
   no highway column, no deck too low for the mast) and leaves a failing one out. They ride `island.sea.height_at` (pitch
@@ -653,6 +653,32 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   KINDS also has ZEPHRAN GT (`_zephran`, 1 Dec 2026): an invented 80s offshore wedge in the VESPER's colours (oxblood,
   cyan flank glow lines, red tail bars, raked faceted screen, louvred engine deck, fins and wing); marina only, no route.
   Every boat in range also marks `sea.hull` each tick (foam ring and wake in sea.gdshader).
+  Boat rebuild (1 Dec 2026, branch boat-models; the road cars' standard): every boat is built with `scripts/boat_kit.gd`
+  (one instance per boat; triangles per material key with their own normals, wound clockwise from the normal given,
+  planar UVs in `metres` per tile unless a part passes its own): `hull` lofts `HULL_FORM` stations on a Catmull-Rom
+  curve (deadrise V, one spray rail, a chine ledge, flared topsides, the forefoot raked back of the stem, transom and a
+  blunt bow filled, cambered deck, bulwark inside and cap; creases are doubled points, `skin` shades the rest
+  smoothly; UVs are a side elevation: u along the length, v height from `v_top` to `v_bot`), `house` builds a cabin
+  from its plan (walls leaning in or out per edge, bands of paint and framed recessed glass panes, a visor roof,
+  optional inside faces so a helm view sees a wall, `skip` leaves an edge open), plus `prism`, `cbox`, `box` (one
+  texture per face: containers), `cyl`, `tube`, `dome`, `torus`, `pane`; `at` / `side_x` / `side_line` read the
+  lofted hull back (deck height, the side at a height) to put fittings on it. boats.gd's `LOOK` holds each design's
+  hull options, superstructure colours, deck style, rust and registration seed. `scripts/boat_tex.gd`: 512 px
+  textures from fixed seeds in a static cache: `hull` (side elevation: antifouling under y 0, boot stripe, grime line,
+  sheer stripe following the sheer, rub marks, scuffs, rust weeping from `rust_at` on the work boats, a registration
+  and a stencil plate in invented script, draft marks; the WARDEN's raked slash), `deck` (tread, grit, mat; 2 m a
+  tile), `plate` (superstructure panels, screws, rain streaks, rust), `glass` (smoked; `lit` warm, self-lit). No RNG
+  draws from shared generators (layout dump identical but for the boats). Triangles: SKIMMER ~4,000, BARGEHAND ~4,800,
+  NETWINCH ~5,100, WARDEN ~3,900, ZEPHRAN ~3,700. KINDS sizes, collision boxes, HANDLING, routes and berths unchanged;
+  the BARGEHAND's sensor mast moved from z 16 to 15 (its head sits just behind the helm eye); the ZEPHRAN helm eye is
+  2.1 (was 1.9, low over the dash); the NETWINCH wheelhouse floor is d + 1.75 (eye unchanged).
+  - `tools/boatroom.gd` - pictures of boats.gd's boats on their own (no city): `OUT=/tmp/b.png BOATS=all
+    VIEW=3q,rear,side,front,top,low,helm TILE=640,400 COLS=4 STATS=1 xvfb-run -a godot --path . --rendering-driver
+    opengl3 -s tools/boatroom.gd` (STATS prints triangles and build time; `low` looks up at the hull from under the
+    waterline; `helm` is boat_drive.gd's HELM eye; WATER=1 draws a dark plane at the waterline).
+    Tests outside the repo: /home/claude/boat-models-tests (drive.gd: headless `--fixed-fps 60 -s`, LOWLIGHT_MARINA=zephran,
+    starts from the berth, throttle 10 s, power slide 3 s, astern 4 s, prints TRACE lines: before and after the rebuild
+    identical; layout_dump_boats.gd leaves the boats out; marina_shots.sh).
 - Boats you drive (1 Dec 2026, branch boats-drive; the user: "put them in a dock i can warp to ... i want to be able to
   drive boats"):
   - `scripts/marina.gd` - `world.marina`, made after boats.gd: floating pontoons off Kiln's east quay at local v MOOR_V
