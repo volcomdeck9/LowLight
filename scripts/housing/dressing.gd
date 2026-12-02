@@ -403,7 +403,7 @@ static func _sky_glass() -> Array:
 		S(2.2, -0.65, "magazine"),
 		R(1.6, -1.0, "paper_note", "GLASSHOUSE 31", "Staff come at ten. The Sump is not visible from any window: that is in the lease."),
 		R(3.2, -2.2, "pocket_terminal", "INVITATIONS", "Three dinners, one gallery, a bid you did not make. Reply through the concierge."),
-		H(-1.5, -3.5, "poster_tower"),
+		H(-1.5, -3.5, "poster_tower", "THE TOWER", "The building, framed, in the building. The concierge insists it stays."),
 		H(-4.4, -0.9, "poster_wave"),
 	]
 
@@ -435,6 +435,6 @@ static func _workshop() -> Array:
 		S(-2.25, -0.45, "ashtray_tin"),
 		R(-1.4, -1.5, "paper_note", "OVER THE WORKS", "The lathe is off after ten. If it is running, it is not us. Call the yard."),
 		R(0.6, -1.2, "pocket_terminal", "JOBS", "Two runs to the Knot, one to the quay. Cash at the gate."),
-		H(-1.0, -2.05, "poster_dock"),
+		H(-1.0, -2.05, "poster_dock", "QUAY 4", "A shipping line that went under. The lathe man keeps it for the colour."),
 		H(-3.6, 0.4, "poster_wire"),
 	]

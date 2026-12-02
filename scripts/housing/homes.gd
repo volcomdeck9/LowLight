@@ -18,6 +18,7 @@ const Trophies := preload("res://scripts/housing/trophies.gd")
 const Tex := preload("res://scripts/textures.gd")
 const Island := preload("res://scripts/island.gd")
 const Garages := preload("res://scripts/housing/garages.gd")
+const SignPaint := preload("res://scripts/sign_paint.gd")
 
 const CATS := ["seating", "beds", "tables", "desks", "storage", "kitchen", "tech", "lights", "signs", "plants", "decor", "small", "bath"]
 const LIGHT_CAP := 12
@@ -491,6 +492,7 @@ func _build_door(spec: Dictionary, spot: Dictionary) -> void:
 			var top := -rise * float(i)
 			var bottom := -lift - 0.3
 			w.box(Vector3(0, (top + bottom) / 2.0, deep / 2.0), Vector3(1.4, top - bottom, deep), metal, true, pivot)
+	_door_number(spot, pivot)
 	var id := str(spec["id"])
 	body.set_meta("tip", "home_door")
 	body.set_meta("prompt", func() -> String:
@@ -499,6 +501,27 @@ func _build_door(spec: Dictionary, spot: Dictionary) -> void:
 		return "E: View %s (%d cr)" % [str(spec["name"]), int(spec["price"])]
 	)
 	body.set_meta("action", func() -> void: enter(id))
+
+
+## The door's number on the street it fronts (streets.gd), on a small enamel plate on the wall beside the frame.
+func _door_number(spot: Dictionary, pivot: Node3D) -> void:
+	var st = w.get("streets")
+	if st == null:
+		return
+	var num: int = st.number_at(spot["stand"] + spot["n"] * 1.0)
+	if num <= 0:
+		return
+	var img := Image.create(64, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.13, 0.16, 0.2, 1.0))
+	img.fill_rect(Rect2i(1, 1, 62, 1), Color(0.5, 0.52, 0.5, 1.0))
+	img.fill_rect(Rect2i(1, 30, 62, 1), Color(0.5, 0.52, 0.5, 1.0))
+	var tw := SignPaint.text_width(str(num), 3)
+	SignPaint.text(img, Vector2i((64 - tw) / 2, 5), str(num), 3, Color(0.92, 0.92, 0.88, 0.0))
+	img.generate_mipmaps()
+	var m: ShaderMaterial = w.mat(ImageTexture.create_from_image(img), w.face_uv(1, 1))
+	m.set_shader_parameter("ambient", Vector3(0.5, 0.46, 0.55))
+	var plate: Node3D = w.box(Vector3(0.92, 1.95, 0.02), Vector3(0.3, 0.15, 0.03), m, false, pivot)
+	plate.name = "DoorNumber"
 
 
 ## Where a listing's door goes: into a wall of a building in its zone and block (the n-th block of the zone, the

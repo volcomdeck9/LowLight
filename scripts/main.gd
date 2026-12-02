@@ -105,6 +105,11 @@ var fish_ui: Control   # fishing_ui.gd: the fishing gauge, catch card and tackle
 var view3d: SubViewport   # the 3D view, for the performance readout's counts
 var view_box: SubViewportContainer   # holds view3d, scaled onto the canvas (`_fit_view`)
 var fixed_view := Vector2i.ZERO      # LOWLIGHT_RES: a fixed 3D view size for comparison pictures
+var street_label: Label  # the street he is on, near the bottom: fades in on a new street, out again (_street_tick)
+var street_shown := ""
+var street_seen := ""
+var street_seen_t := 0.0
+var street_t := 99.0
 var perf: Label          # the performance readout (CHEATS: PERF READOUT), top right
 var perf_clock := 0.0
 var perf_times := PackedFloat32Array()   # recent frame times, s (the last PERF_WINDOW seconds)
@@ -303,6 +308,13 @@ func _build_hud() -> void:
 	perf.offset_top = 14
 	perf.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	perf.visible = false
+
+	street_label = _label(22, Color(0.86, 0.9, 0.86))
+	street_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	street_label.offset_top = -128
+	street_label.offset_bottom = -98
+	street_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	street_label.modulate.a = 0.0
 
 	help = _label(18, Color(0.7, 0.7, 0.8))
 	help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -588,6 +600,7 @@ func _process(delta: float) -> void:
 		cross.visible = false
 	help.text = ("" if talk.is_open else _help_line(driving, flying) + "      ") + "build " + build_id   # the ring shows its own controls
 
+	_street_tick(delta)
 	toast_time = maxf(0.0, toast_time - delta)
 	toast.modulate.a = clampf(toast_time, 0.0, 1.0)
 
@@ -597,6 +610,36 @@ func _process(delta: float) -> void:
 		if frames == 30:
 			tips.audit()
 			get_tree().quit()
+
+
+## The street name near the bottom (streets.gd): on foot or driving at street level, a highway's name on a highway,
+## nothing in the air or indoors. A new name must hold STREET_SETTLE s (no flicker at crossings), then fades in, stays
+## STREET_HOLD s and fades out.
+const STREET_SETTLE := 0.6
+const STREET_HOLD := 4.0
+func _street_tick(delta: float) -> void:
+	var nm := ""
+	var st = world.get("streets")
+	var car = player.vehicle
+	var airborne: bool = car != null and car.flyer and not car.is_on_floor()
+	if st != null and not title.visible and not airborne and not world.indoors(player.global_position):
+		var at: Vector3 = car.global_position if car != null else player.global_position
+		nm = st.street_at(at)
+	if nm != street_seen:
+		street_seen = nm
+		street_seen_t = 0.0
+	street_seen_t += delta
+	if street_seen != "" and street_seen != street_shown and street_seen_t >= STREET_SETTLE:
+		street_shown = street_seen
+		street_label.text = street_shown
+		street_t = 0.0
+	street_t += delta
+	var a := clampf(street_t / 0.5, 0.0, 1.0) * clampf((STREET_HOLD + 1.0 - street_t) / 1.0, 0.0, 1.0)
+	if street_seen == "" and street_t < STREET_HOLD:
+		street_t = STREET_HOLD           # left the street (or took off): fade out now
+	if street_seen == "" and street_seen_t > 3.0:
+		street_shown = ""                # off the streets a while: the same street shows again on the way back
+	street_label.modulate.a = a if not (phone.is_open or talk.is_open or title.visible) else 0.0
 
 
 func _help_line(driving: bool, flying: bool) -> String:
