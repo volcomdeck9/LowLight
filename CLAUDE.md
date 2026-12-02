@@ -91,6 +91,15 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   Spire, and fixtures such as fins and screens); upper.gd fits its decks and pads round them. Keep the
   random numbers `_core_tower` draws unchanged, or the whole city reshuffles (`_discard` builds a plaza
   block's tower into scratch and throws it away for that reason).
+  City plan (2 Dec 2026, the city-plan audit; the user: "unrealistic city planning"): housing heights are zoned
+  (`_mid_cap`: at most PENCIL 8 x the footprint's narrow side as built after the boulevards' squeeze, and MID_CAPS by
+  lattice distance from CORE: 74 / 52 / 42 / 34 m), only ever lowered, every number still drawn (a capped building's
+  beacon draw is drawn and dropped); an empty corner lot (one in twelve) is a 3-5 storey walk-up (`_infill`, hashes,
+  `_parapet`); dock containers are `_container_row` (real size, laid in the lot as built, never squeezed; stacks that
+  would leave the lot are not built but drawn). Checks outside the repo: /home/claude/cityplan_tests (audit.gd: overlaps,
+  footprints on carriageways, decks through or low over buildings, highway columns, slender and lone towers, floating
+  parts, empty lots, deck edges near walls -> JSON; plot.py: top-down PNG; zfight.py: coplanar faces from the
+  LOWLIGHT_BOX_NEAR log; dumpdiff.py: layout dump changes per lattice cell; doors.gd: homes' door spots).
 - `scripts/boulevards.gd` - (1 Dec 2026; the user: the old city felt like "a go-kart track") six of the lattice's
   street lines widened into boulevards (`SEGMENTS`): 2+2 lanes of 3.2 m, a parking lane each side (kerb at 8.6 m from
   the centre line), 4 m sidewalks (building line at 12.6 m; an ordinary street is 11 m wall to wall). The lattice does
@@ -1570,15 +1579,22 @@ batches split by the new keys. Prims differ only by moving things (searchlight b
   along its lintel (glow painted only there) and dead sleeves sit near the wall's tone. (Its own RNG draws a little
   differently: private to the texture.)
 
-Not done: the Crown's screen-wall billboards are calmed (lit saturation 0.5, 1 Dec) but their green light wash stays; a magenta pole beside them
-on the deck (not island neon0; source not traced); the green accent fin still reads strongly at close range.
+Detail pass (2 Dec 2026, city-plan branch): the "magenta pole" and the strong green fin were the accent towers' corner fins
+(`neon_dim<n>`, lit from the street up): they are lit from FIN_FROM (18 m) up, a dead sleeve below (marks unchanged). The
+screen walls' green wash was their light, a random NEON at 1.6: now `_screen_glow` (the accent 60% toward cold white,
+1.1; the Spire's base lights too). Harbour Tower's amber band is `tube_white`, the penthouse rim `neon_dim0`, the Spire's
+landing-deck edges `road_stripe2`, dock pier heads a bollard with a small `neon_dim4` light, the market sign towers'
+lit cap a steel cap. kiln_deck_build.gd `accent`: Midline (and Skyline lobby) signs, blades and shop tubes show cyan
+or cold white by a hash (`kd_<base><tone>_<cyan|white>`, the drawn tone's texture), lights to match. Stall kit shapes:
+cart wheels and the gas bottle turned, potted plants a turned pot and leaf lumps, benches slatted with a back.
+`stall_goods<n>` (market piles) repainted at 512 (textures_hd.gd `goods`).
 
 ### Not done yet
 - Alpha cut-out trees: ps1.gdshader reads alpha as "self-lit". Needs e.g. `uniform float alpha_cut = 0.0;` (when > 0:
   discard where tex.a < alpha_cut and do not treat alpha as self-lit). Then crowns can be crossed cards.
-- Outside this pass's files, still neon on big planes/edges: avenues.gd `KERB` and median (`neon1`, the boulevard's
-  cyan kerb lines), upper.gd's Crown rail lines, kiln.gd / saltflats.gd seawall lamp dots, world.gd ward wall colours.
-- Kiln Sump blade signs still pick any NEON colour (the pick draws RNG); a district accent remap is not done.
+- Outside this pass's files, still neon: kiln.gd / saltflats.gd seawall lamp dots, world.gd ward wall colours, upper.gd's
+  lift-booth caps and landing-pad markers (`neon1`, small), heights.gd's pad ring and village lines. (avenues.gd's kerbs
+  and median and upper.gd's rails were already stripes; the Kiln Sump's blades already go through `_accent`.)
 
 ## Rules for the look (do not break these)
 - THE PALETTE IS GROUNDED (user, 30 Nov 2026: "reads as a kids' cyberpunk game"). Big surfaces (walls, roads, roofs,

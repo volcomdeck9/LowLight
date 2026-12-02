@@ -134,8 +134,27 @@ static func _roof(d, r: Rect2, y: float, rng: RandomNumberGenerator) -> void:
 		var at := Vector3(r.get_center().x, y + h / 2.0 + 0.3, r.position.y + 0.62) if along_u else \
 			Vector3(r.position.x + 0.62, y + h / 2.0 + 0.3, r.get_center().y)
 		# A worn lightbox with script (island "sign"), not a bare slab of neon (30 Nov palette).
-		d.lbox("sign%d" % tone, at, Vector3(ln, h, 0.25) if along_u else Vector3(0.25, h, ln), d.MIDT, false, 0.0)
-		d.light_at(d.wp(at + Vector3(0, 0, -2.0) if along_u else at + Vector3(-2.0, 0, 0)), d.w.NEON[tone], 0.7)
+		var acc: Array = accent(d, "sign", tone, at)
+		d.lbox(acc[0], at, Vector3(ln, h, 0.25) if along_u else Vector3(0.25, h, ln), d.MIDT, false, 0.0)
+		d.light_at(d.wp(at + Vector3(0, 0, -2.0) if along_u else at + Vector3(-2.0, 0, 0)), acc[1], 0.7)
+
+
+## The decks' accent (2 Dec 2026, the detail pass; "one accent per district": the Midline cyan and white, the Skyline
+## white): a sign, blade or tube drawn in colour `tone` is shown cyan (two in three, by a hash of where it is) or a
+## cold white, keeping the drawn tone's texture so the signs still differ. No random numbers. [material key, light].
+const ACCENTS := {"cyan": Color(0.3, 0.82, 0.95), "white": Color(0.88, 0.9, 0.92)}
+
+
+static func accent(d, base: String, tone: int, at: Vector3) -> Array:
+	var h := absi(hash(Vector3i(roundi(at.x * 4.0), roundi(at.y * 4.0), roundi(at.z * 4.0))))
+	var acc := "cyan" if h % 3 != 0 else "white"
+	var key := "kd_%s%d_%s" % [base, tone, acc]
+	var isl = d.island
+	if not isl.defs.has(key):
+		var src: Dictionary = isl.defs["lamp_cool" if base == "tube" else base + "%d" % tone]
+		var tint: Color = ACCENTS[acc]
+		isl._def(key, src["tex"], src["emission"], tint.darkened(0.1) if base == "tube" else tint)
+	return [key, ACCENTS[acc]]
 
 
 ## A tall blade sign hung off one face: a lit box of script on a steel frame.
@@ -153,8 +172,9 @@ static func _blade(d, r: Rect2, base: float, rng: RandomNumberGenerator) -> void
 	d.lbox("metal", Vector3(p.x, y, p.y), size * Vector3(1.0, 1.04, 1.0) + Vector3(0.1, 0, 0.1) * Vector3(absf(n.x), 0, absf(n.y)), d.MIDT)
 	var face := size * Vector3(1.0, 0.94, 1.0)
 	# The face is a worn blade lightbox with script (stalls' "stall_vsign", 30 Nov palette), not bare neon.
-	d.lbox("stall_vsign%d" % tone, Vector3(p.x + n.x * 0.08, y, p.y + n.y * 0.08), face, d.MIDT, false, 0.0)
-	d.light_at(d.wp(Vector3(p.x + n.x * 2.0, y, p.y + n.y * 2.0)), d.w.NEON[tone], 0.8)
+	var acc: Array = accent(d, "stall_vsign", tone, Vector3(p.x, y, p.y))
+	d.lbox(acc[0], Vector3(p.x + n.x * 0.08, y, p.y + n.y * 0.08), face, d.MIDT, false, 0.0)
+	d.light_at(d.wp(Vector3(p.x + n.x * 2.0, y, p.y + n.y * 2.0)), acc[1], 0.8)
 
 
 ## The deck storey of a building with footprint r: bays of shopfront along each face, `height` tall from y0, about
@@ -199,7 +219,7 @@ static func shopfront(d, r: Rect2, y0: float, height: float, fronts: Array, bay:
 			d.lbox("metal", Vector3(pp.x, (y0 + y1) / 2.0, pp.y), Vector3(0.3 if n.y != 0 else 0.24, y1 - y0, 0.24 if n.y != 0 else 0.3), d.NEAR)
 			var bm := start + right * (bw * (k + 0.5))
 			if lit and h % 3 != 0:
-				var neon := "neon%d" % [0, 1, 2, 3, 4][(h / 7) % 5]
+				var neon: String = accent(d, "tube", [0, 1, 2, 3, 4][(h / 7) % 5], Vector3(bm.x, y1, bm.y))[0]
 				var sp := bm + n * 0.32
 				var sw := bw * 0.7
 				d.lbox(neon, Vector3(sp.x, y1 + 0.3, sp.y), Vector3(sw, 0.14, 0.05) if n.y != 0 else Vector3(0.05, 0.14, sw), d.NEAR, false, 0.0)

@@ -1016,6 +1016,8 @@ static func goods(rng: RandomNumberGenerator, kind: String) -> ImageTexture:
 					var cap := Color.from_hsv(rng.randf(), 0.7, 0.7)
 					img.fill_rect(Rect2i(x, y, 4, 4), cap.darkened(0.5))
 					img.fill_rect(Rect2i(x + 1, y + 1, 2, 2), cap)
+	if Hd.size() > 0:      # repainted at 512 (2 Dec 2026); the painting above still runs for its random numbers
+		return Hd.cached("goods", [kind, hash(img.get_data()) % 9973])
 	return _finish(img)
 
 
@@ -1115,6 +1117,8 @@ static func wet_road(rng: RandomNumberGenerator) -> ImageTexture:
 				img.set_pixel(x, (y + k) % S, tone.darkened(0.1 * k))
 	for n in 4:
 		_crack(img, rng, rng.randi_range(16, 30))
+	if Hd.size() > 0:      # repainted at 512 (2 Dec 2026); the painting above still runs for its random numbers
+		return Hd.cached("wet_road")
 	return _finish(img)
 
 
