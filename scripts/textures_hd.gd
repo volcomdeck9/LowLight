@@ -856,6 +856,205 @@ static func shutter(base: Color, tagged: bool, variant: int) -> ImageTexture:
 	return _finish(img)
 
 
+## A paper poster at 512 (detail round 3; the housing posters were 64 px blocks of colour): printed on aged paper or
+## dark stock, laid out by `kind` (sky: a skyline print; face: a portrait in two tones; kanji: brush columns of invented
+## script; circuit: a technical print; band: a gig bill; graff: a sprayed panel; anything else an abstract print), then
+## worn: fold creases, a torn corner, tape at the top, water stains, fading, grime. Invented script only. Opaque (no
+## self-lit pixels). Own RNG from the kind.
+static func poster(kind: String) -> ImageTexture:
+	var t := size()
+	var rng := _rng("poster_" + kind)
+	var alpha := _alphabet(rng, 14)
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var dark := kind in ["sky", "circuit", "face", "graff"]
+	var paper := Color(0.12, 0.12, 0.13) if dark else Color(0.74, 0.7, 0.6)
+	var ink := Color(0.7, 0.66, 0.58) if dark else Color(0.12, 0.1, 0.09)
+	var accent := Color(0.62, 0.22, 0.16)
+	var blot := _noise(rng, 6, t)
+	for y in t:
+		for x in t:
+			img.set_pixel(x, y, _shade(paper, (blot[y * t + x] - 0.5) * 0.16 + rng.randf_range(-0.015, 0.015)))
+	var m := t / 16       # margin
+	match kind:
+		"sky":
+			# A night skyline in three tones under a band of script; a few lit windows.
+			var sky := Color(0.2, 0.16, 0.22)
+			_rect(img, m, m, t - 2 * m, t / 2, sky)
+			for band in 3:
+				var tone: Color = [Color(0.16, 0.15, 0.19), Color(0.1, 0.1, 0.12), Color(0.05, 0.05, 0.06)][band]
+				var x := m
+				while x < t - m:
+					var bw := rng.randi_range(t / 24, t / 9)
+					var bh := rng.randi_range(t / 8, t / 2) - band * t / 16
+					var top := t - m * 4 - bh + band * t / 12
+					_rect(img, x, top, mini(bw, t - m - x), t - m * 4 - top, tone)
+					if band == 2:
+						for wy in range(top + 6, t - m * 4 - 6, t / 40):
+							for wx in range(x + 4, x + bw - 4, t / 48):
+								if rng.randf() < 0.12:
+									_rect(img, wx, wy, 3, 4, Color(0.62, 0.5, 0.3))
+					x += bw + rng.randi_range(0, 4)
+			_script_line(img, rng, alpha, m * 2, t - m * 2, t - m * 3, float(t) / 22.0, 3.0, ink)
+		"face":
+			# A portrait as a flat two-tone print: head and shoulders in shadow, a hard light down one side.
+			_rect(img, m, m, t - 2 * m, t - 2 * m, Color(0.3, 0.14, 0.12))
+			var cx := t / 2
+			for y in range(t / 6, t - m):
+				var r := 0.0
+				if y < t * 0.6:
+					var v := (float(y) - t * 0.38) / (t * 0.22)
+					r = t * 0.17 * sqrt(maxf(0.0, 1.0 - v * v))
+				else:
+					r = t * 0.17 + (float(y) - t * 0.6) * 0.9
+				for x in range(int(cx - r), int(cx + r)):
+					if x >= m and x < t - m:
+						var lit := float(x - cx) > r * 0.25 and y < t * 0.62
+						img.set_pixel(x, y, Color(0.66, 0.55, 0.46) if lit else Color(0.07, 0.06, 0.07))
+			_script_line(img, rng, alpha, m * 2, t - m * 2, m * 2, float(t) / 16.0, 5.0, Color(0.78, 0.74, 0.66))
+		"kanji":
+			# Brush columns of invented script, one red seal.
+			var col_w := t / 5
+			for c in 3:
+				var x := t - m * 2 - (c + 1) * col_w
+				var y := m * 2
+				while y < t - m * 4:
+					_glyph_at(img, alpha[rng.randi() % alpha.size()], x + col_w * 0.2, y, col_w * 0.6, col_w * 0.7, float(t) / 48.0, ink)
+					y += int(col_w * 0.85)
+			_slab(img, m * 2, t - m * 5, t / 8, t / 8, accent, 2)
+			_glyph_at(img, alpha[0], m * 2 + t / 40, t - m * 5 + t / 40, t / 13, t / 13, 3.0, Color(0.76, 0.66, 0.56))
+		"circuit":
+			# A technical print: traces, pads, a block of small script.
+			var trace := Color(0.3, 0.38, 0.36)
+			for i in 26:
+				var x := rng.randi_range(m, t - m)
+				var y := rng.randi_range(m, t - m * 5)
+				var ln := rng.randi_range(t / 12, t / 3)
+				if rng.randf() < 0.5:
+					_rect(img, x, y, mini(ln, t - m - x), 3, trace)
+				else:
+					_rect(img, x, y, 3, mini(ln, t - m * 5 - y), trace)
+				_rect(img, x - 4, y - 4, 10, 10, trace.lightened(0.2))
+			for r in 3:
+				_script_line(img, rng, alpha, m * 2, t / 2, t - m * 4 + r * t / 30, float(t) / 40.0, 2.0, ink)
+		"band":
+			# A gig bill: a big name in invented script, a figure, a block of dates.
+			_rect(img, m, m * 4, t - 2 * m, t / 2, Color(0.2, 0.18, 0.17))
+			var fx := t / 2
+			for y in range(m * 6, m * 4 + t / 2):
+				var w := t * 0.06 if y < m * 10 else t * 0.14
+				_rect(img, int(fx - w), y, int(w * 2), 1, Color(0.06, 0.06, 0.06))
+			_script_line(img, rng, alpha, m * 2, t - m * 2, m * 1.2, float(t) / 10.0, 9.0, accent)
+			for r in 4:
+				_script_line(img, rng, alpha, m * 2, t - m * 2, t / 2 + m * 5 + r * t / 18, float(t) / 26.0, 3.0, ink)
+		"graff":
+			_tags(img, rng, alpha, 3, 1)
+		_:
+			# An abstract print: overlapping blocks in two muted inks and a line of script.
+			for i in 7:
+				var c: Color = [accent, Color(0.24, 0.3, 0.34), Color(0.5, 0.44, 0.3)][i % 3]
+				_rect(img, rng.randi_range(m, t / 2), rng.randi_range(m, t / 2), rng.randi_range(t / 8, t / 2), rng.randi_range(t / 10, t / 3), c)
+			_script_line(img, rng, alpha, m * 2, t - m * 2, t - m * 3, float(t) / 20.0, 4.0, ink)
+	_poster_wear(img, rng)
+	grade(img, 0.35, 0.95, 0.04)
+	return _finish(img)
+
+
+## Sprayed tags over a surface already in `img`: `count` tags of invented letterforms with a dark outline, a fill and a
+## highlight, and drips. `seed_salt` keeps two callers' tags apart.
+static func _tags(img: Image, rng: RandomNumberGenerator, alpha: Array, count: int, seed_salt: int) -> void:
+	var t := img.get_width()
+	for tag in count:
+		var ink := Color.from_hsv(rng.randf(), rng.randf_range(0.25, 0.4), rng.randf_range(0.4, 0.66))
+		var gh := float(t) * rng.randf_range(0.1, 0.2)
+		var x0 := float(t) * rng.randf_range(0.03, 0.5)
+		var y0 := float(t) * rng.randf_range(0.08, 0.68)
+		var n := rng.randi_range(3, 5)
+		var tilt := rng.randf_range(-0.12, 0.12)
+		for pass_i in 3:
+			var wd: float = [gh * 0.2, gh * 0.12, gh * 0.03][pass_i]
+			var c: Color = [Color(0.05, 0.05, 0.05), ink, ink.lightened(0.3)][pass_i]
+			var off: Vector2 = [Vector2.ZERO, Vector2.ZERO, Vector2(-gh * 0.03, -gh * 0.03)][pass_i]
+			var gr := RandomNumberGenerator.new()
+			gr.seed = hash(Vector3i(tag, seed_salt, 11))
+			for i in n:
+				var g: Array = alpha[gr.randi() % alpha.size()]
+				var gx := x0 + float(i) * gh * 0.72
+				var gy := y0 + float(i) * gh * tilt + gr.randf_range(-0.06, 0.06) * gh
+				for st in g:
+					var a: Vector2 = st[0]
+					var b: Vector2 = st[1]
+					_stroke(img, Vector2(gx + a.x * gh * 0.6, gy + a.y * gh) + off, Vector2(gx + b.x * gh * 0.6, gy + b.y * gh) + off, wd, c)
+		for d in rng.randi_range(2, 5):
+			var dx := int(x0 + rng.randf_range(0.0, float(n) * gh * 0.72))
+			var dy := int(y0 + gh * 0.9)
+			for i in rng.randi_range(t / 40, t / 9):
+				_p(img, dx, dy + i, ink.darkened(0.1))
+				_p(img, dx + 1, dy + i, ink.darkened(0.2))
+
+
+## A poster's wear: fading toward the top, two fold creases, water stains, a torn corner showing the wall, tape.
+static func _poster_wear(img: Image, rng: RandomNumberGenerator) -> void:
+	var t := img.get_width()
+	var stain := _noise(rng, 4, t)
+	for y in t:
+		var fade := 0.12 * (1.0 - float(y) / float(t))
+		for x in t:
+			var c := img.get_pixel(x, y)
+			var s := clampf((stain[y * t + x] - 0.62) * 4.0, 0.0, 1.0)
+			c = c.lerp(Color(0.62, 0.58, 0.5), fade).lerp(Color(0.32, 0.26, 0.18), s * 0.35)
+			c.a = 1.0
+			img.set_pixel(x, y, c)
+	for crease in [t / 2, t / 3 + rng.randi_range(-t / 20, t / 20)]:
+		for x in t:
+			_mix(img, x, crease, Color(0.82, 0.8, 0.74), 0.18)
+		_dim_rect(img, 0, crease + 1, t, 2, -0.1)
+	var torn := rng.randi() % 4
+	var cx := 0 if torn % 2 == 0 else t - 1
+	var cy := 0 if torn < 2 else t - 1
+	var reach := rng.randi_range(t / 10, t / 6)
+	for y in t:
+		for x in t:
+			var d := absi(x - cx) + absi(y - cy) + int(rng.randf_range(-3.0, 3.0))
+			if d < reach:
+				img.set_pixel(x, y, Color(0.3, 0.29, 0.28))
+	for e in [t / 6, t - t / 6]:
+		_rect(img, e - t / 20, 0, t / 10, t / 28, Color(0.66, 0.62, 0.5, 1.0))
+	for n in 10:
+		_run(img, rng, rng.randi_range(0, t - 1), rng.randi_range(0, t / 3), rng.randi_range(t / 8, t / 2), 2, 0.15)
+
+
+## A wall of layered graffiti at 512 (detail round 3; the housing "graff" finish was 64 px blocks): stained concrete,
+## old tags buffed out in grey patches, newer tags on top, posters' paste marks, grime at the foot. Invented letters.
+static func graffiti() -> ImageTexture:
+	var t := size()
+	var rng := _rng("graffiti_wall")
+	var alpha := _alphabet(rng, 16)
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var base := Color(0.36, 0.35, 0.33)
+	var blot := _noise(rng, 7, t)
+	for y in t:
+		for x in t:
+			img.set_pixel(x, y, _shade(base, (blot[y * t + x] - 0.5) * 0.24 + rng.randf_range(-0.03, 0.03)))
+	_tags(img, rng, alpha, 4, 2)
+	for i in 3:   # buffed-out patches in a slightly different grey
+		var w := rng.randi_range(t / 6, t / 3)
+		var h := rng.randi_range(t / 10, t / 5)
+		var x := rng.randi_range(0, t - w)
+		var y := rng.randi_range(0, t - h)
+		for yy in h:
+			for xx in w:
+				_mix(img, x + xx, y + yy, base.lightened(0.06), 0.85)
+	_tags(img, rng, alpha, 3, 3)
+	for n in 14:
+		_run(img, rng, rng.randi_range(0, t - 1), rng.randi_range(0, t / 2), rng.randi_range(t / 6, t / 2), 2, 0.2)
+	for y in range(t - t / 6, t):
+		var f := float(y - (t - t / 6)) / float(t / 6)
+		for x in t:
+			_dim(img, x, y, -f * 0.3)
+	grade(img, 0.35, 0.95, 0.03)
+	return _finish(img)
+
+
 ## Louvred plant casing (roof_pass.gd's setback plant, 1 Dec 2026; was a dark 64 px panel that read as a black cube):
 ## galvanised steel, a frame round two louvre banks, each slat lit along its lip with a dark slot under it, a service
 ## door with hinges and a warning plate, rust from the fixings and rain runs. No self-lit pixels.
