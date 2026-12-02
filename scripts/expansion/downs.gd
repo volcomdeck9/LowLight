@@ -45,7 +45,7 @@ const FLAT := 6.0            # and stays at the road's level this far past its e
 const NEAR_R := 56.0         # road_near looks this far (the road's lookup grid is filled out to it)
 const BACK_X := Vector2(118.0, 879.0)    # the town's back edge runs between these x at z = SS_BACK
 const SUMMIT := Vector2(505.0, 1012.0)   # the lookout pad's middle
-const PAD_R := 16.0
+const PAD_R := 18.0
 const COMBE_X := 612.0       # the combe's floor runs south along about this line
 const TRACK_FROM := Vector2(486.0, 1100.0)   # where the lookout track leaves the road (nearest section)
 const HOUSE_AT := Vector2(300.0, 992.0)      # the roadhouse's forecourt is beside the road nearest here, east side
@@ -113,8 +113,8 @@ static func hills(p: Vector2, combe := true) -> float:
 	var rise := smoothstep(Plan.SS_BACK, 1050.0, z) * (0.55 + 0.45 * smoothstep(1000.0, 1080.0, z))
 	var h := 17.0 + 8.0 * sin(x * 0.0125 + 0.4) * cos(z * 0.021 - 0.3) + 5.0 * sin(x * 0.031 + z * 0.012) \
 		+ 2.2 * sin(x * 0.071 - z * 0.053) + 1.0 * sin(x * 0.13 + z * 0.11) + 0.45 * sin(x * 0.31 - z * 0.27)
-	h += 17.0 * exp(-p.distance_squared_to(SUMMIT) / (2.0 * 75.0 * 75.0))
 	var land := maxf(h * rise, 0.0)
+	land += 20.0 * exp(-p.distance_squared_to(SUMMIT) / (2.0 * 60.0 * 60.0)) * smoothstep(Plan.SS_BACK, 1000.0, z)
 	if combe:
 		var dc := absf(x - (COMBE_X + 12.0 * sin(z * 0.04)))
 		var floor_y := maxf(1.5, (1120.0 - z) * 0.06)
