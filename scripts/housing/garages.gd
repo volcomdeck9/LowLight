@@ -17,13 +17,17 @@ extends Node
 
 const Tex := preload("res://scripts/textures.gd")
 const Doors := preload("res://scripts/doors.gd")
+const Cut := preload("res://scripts/housing/garage_cut.gd")
 const SHADER := preload("res://shaders/ps1.gdshader")
 
 const INSIDE := Vector3(-700, 50, 1100)   # the first interior; the rest follow every ROW metres along x
 const ROW := 30.0
 const REPAIR := 4                         # cr per point of hull
 const MAX_LENGTH := 6.6                   # longer vehicles (the bus) do not fit
-const DEPTH := 2.6                        # the street portal: a lit bay built out from the wall, shutter at its mouth
+const DEPTH := 2.6                        # the street portal: a lit recess this deep into the building, shutter at its mouth
+const FRAME_D := 0.4                      # the steel frame round the mouth stands this far out (the ground floor's steps)
+const SHUT_Z := -0.1                      # the shutter, just behind the wall face
+const STREET_OUT := 3.8                   # `street_point`: this far out from the wall face
 const BACK := 0.42                        # the portal's dark back block (hides piers, sills, steps and fascia behind it)
 const CHEEK := 0.3                        # the portal's side walls
 const TIER := {
@@ -44,6 +48,7 @@ var _restored := {}
 var _warned := {}
 var _rng := RandomNumberGenerator.new()
 var _tex := {}
+var cut_stats: Array = []   # garage_cut.gd: meshes cut, collision boxes replaced, shapes left, ms
 var last_hand := NAN      # tests: how far the vehicle's near end was from the wall when it was taken in
 
 
@@ -98,8 +103,25 @@ func setup(host) -> void:
 	var pad :={"id": "penthouse", "name": "Harbour Tower penthouse", "tier": "pad", "kind": "stall",
 		"centre": w.APT + Vector3(12.5, 0.0, 0.0), "yaw": 0.0, "half": Vector2(3.6, 4.6), "slots": [Vector3.ZERO]}
 	_add(pad)
+	_cut()
 	_restore_all()
 	_hooks()
+
+
+## Opens every bay's recess in its building: the scenery meshes and the box collision there (garage_cut.gd).
+func _cut() -> void:
+	var recesses: Array = []
+	var skip: Array = []
+	for g: Dictionary in list:
+		if g["kind"] != "bay":
+			continue
+		recesses.append({"o": g["foot"], "n": g["n"], "t": g["t"], "half": float(g["width"]) / 2.0, "y0": 0.015,
+			"y1": float(g["high"]), "d0": -(DEPTH - BACK) + 0.01, "d1": FRAME_D + 0.05})
+		skip.append(g["pivot"])
+	var t0 := Time.get_ticks_usec()
+	var meshes := Cut.meshes(w, recesses, skip)
+	var solids: Array = Cut.solids(w.get_world_3d().direct_space_state, recesses)
+	cut_stats = [meshes, solids[0], solids[1], (Time.get_ticks_usec() - t0) / 1000.0]
 
 
 func _add(g: Dictionary) -> void:
@@ -236,6 +258,16 @@ func _wall_ok(guess: Vector3, n: Vector3, width: float, tier: String) -> Diction
 	for g: Dictionary in list:
 		if g["kind"] == "bay" and here.distance_to(Vector2(g["foot"].x, g["foot"].z)) < width + 1.5:
 			return {}
+	# The recess goes DEPTH into the building: the building must be solid all through it (and round its side walls).
+	var space: PhysicsDirectSpaceState3D = w.get_world_3d().direct_space_state
+	for d in [-0.4, -DEPTH / 2.0, -DEPTH - 0.2]:
+		for s in [-half_out, 0.0, half_out]:
+			for h in [0.6, high - 0.2]:
+				var q := PhysicsPointQueryParameters3D.new()
+				q.position = foot + n * float(d) + t * float(s) + Vector3(0, h, 0)
+				q.collide_with_areas = false
+				if space.intersect_point(q, 1).is_empty():
+					return {}
 	return {"kind": "bay", "foot": foot, "n": n, "t": t, "yaw": atan2(n.x, n.z), "width": width, "high": high}
 
 
@@ -371,9 +403,12 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, m: ShaderMaterial, solid :
 	return w.box(at, size, m, solid, parent)
 
 
-## The street side: a portal built DEPTH out from the wall (side walls, a roof, a lit floor, a dark back block where
-## the drive continues into the building), the shutter at its mouth (rolls up; solid while shut), a lamp (green
-## yours, red not), the home's colour bar, and the use plate. A car is taken inside once its nose is deep in the bay.
+## The street side (detail round 3, 1 Dec 2026: it was a box 2.6 m out over the pavement): a recess DEPTH into the
+## building behind the wall face (garage_cut.gd opens the wall, the ground floor's dressing and the building's
+## collision there): side walls, a roof, a lit floor, a dark back block where the drive goes on into the building, a
+## steel frame round the mouth (as deep as the ground floor's piers and steps), the shutter just behind the wall face
+## (rolls up; solid while shut), a lamp on the frame (green yours, red not), the home's colour bar and the use plate.
+## A car is taken inside once its near end is deep in the recess.
 func _build_bay(g: Dictionary) -> void:
 	var pivot := Node3D.new()
 	pivot.name = "Garage_%s" % str(g["id"])
@@ -383,35 +418,41 @@ func _build_bay(g: Dictionary) -> void:
 	var width: float = g["width"]
 	var high: float = g["high"]
 	var steel := _street_mat("steel", Color(0.7, 0.72, 0.76), 0.0, w.face_uv(1, 2))
-	var wall := _street_mat("concrete", Color(0.62, 0.62, 0.64), 0.0, Vector2(2, 2))
+	var wall := _street_mat("concrete", Color(0.5, 0.5, 0.52), 0.0, Vector2(2, 2))
 	var floor_m := _street_mat("floor", Color(0.8, 0.8, 0.82), 0.0, Vector2(2, 2))
 	var dark := _street_mat("dark", Color(0.4, 0.4, 0.42))
 	var hazard := _street_mat("hazard", Color.WHITE, 0.0, Vector2(3, 2))
 	var rusty: bool = g["tier"] == "lockup"
 	var half := width / 2.0
-	var top := high + 0.55
-	# Side walls, roof, floor, back block.
+	var mid := -(DEPTH + BACK) / 2.0          # the middle of the open part of the recess
+	var open := DEPTH - BACK
+	# Side walls, roof, floor (drawn a touch over the cut pavement in front), the solid floor under it, back block.
 	for side in [-1.0, 1.0]:
-		_box(pivot, Vector3(side * (half + CHEEK / 2.0), top / 2.0, DEPTH / 2.0), Vector3(CHEEK, top, DEPTH), wall, true)
-		_box(pivot, Vector3(side * (half + CHEEK / 2.0), 0.5, DEPTH + 0.01), Vector3(CHEEK, 1.0, 0.03), hazard)
-		_box(pivot, Vector3(side * (half - 0.08), 0.02, (DEPTH + BACK) / 2.0), Vector3(0.12, 0.02, DEPTH - BACK - 0.2), hazard)
-	_box(pivot, Vector3(0, high + 0.3, DEPTH / 2.0 + 0.05), Vector3(width + CHEEK * 2.0 + 0.1, 0.5, DEPTH + 0.1), steel)
-	_box(pivot, Vector3(0, 0.015, DEPTH / 2.0), Vector3(width, 0.03, DEPTH), floor_m)
-	_box(pivot, Vector3(0, (high + 0.06) / 2.0, BACK / 2.0), Vector3(width + 0.02, high + 0.06, BACK), dark, true)
+		_box(pivot, Vector3(side * (half + CHEEK / 2.0), (high + 0.3) / 2.0, -DEPTH / 2.0), Vector3(CHEEK, high + 0.3, DEPTH), wall, true)
+		_box(pivot, Vector3(side * (half - 0.08), 0.045, mid), Vector3(0.12, 0.02, open - 0.2), hazard)
+	_box(pivot, Vector3(0, high + 0.15, -DEPTH / 2.0), Vector3(width + 0.02, 0.3, DEPTH), wall)
+	_box(pivot, Vector3(0, -0.02, -DEPTH / 2.0 + FRAME_D / 2.0 + 0.03), Vector3(width + 0.3, 0.1, DEPTH + FRAME_D + 0.06), floor_m)
+	_box(pivot, Vector3(0, -0.25, -DEPTH / 2.0), Vector3(width, 0.5, DEPTH), dark, true).visible = false
+	_box(pivot, Vector3(0, (high + 0.06) / 2.0, -DEPTH + BACK / 2.0), Vector3(width + 0.02, high + 0.06, BACK), dark, true)
+	# The frame round the mouth: jambs and a header, hazard plates on the jambs' faces.
+	for side in [-1.0, 1.0]:
+		_box(pivot, Vector3(side * (half + 0.13), (high + 0.32) / 2.0, FRAME_D / 2.0 - 0.03), Vector3(0.26, high + 0.32, FRAME_D + 0.06), steel, true)
+		_box(pivot, Vector3(side * (half + 0.13), 0.5, FRAME_D + 0.005), Vector3(0.2, 1.0, 0.02), hazard)
+	_box(pivot, Vector3(0, high + 0.16, FRAME_D / 2.0 - 0.03), Vector3(width + 0.52, 0.32, FRAME_D + 0.06), steel)
 	# The lit ceiling and the strip lamps down each wall.
 	var warm := _street_mat("glow", Color(1.0, 0.86, 0.6), 1.0)
-	_box(pivot, Vector3(0, high + 0.03, (DEPTH + BACK) / 2.0), Vector3(width * 0.5, 0.04, 0.16), warm)
+	_box(pivot, Vector3(0, high - 0.02, mid), Vector3(width * 0.5, 0.04, 0.16), warm)
 	for side in [-1.0, 1.0]:
-		_box(pivot, Vector3(side * (half - 0.02), high - 0.25, (DEPTH + BACK) / 2.0), Vector3(0.03, 0.05, DEPTH - BACK - 0.4), warm)
+		_box(pivot, Vector3(side * (half - 0.02), high - 0.25, mid), Vector3(0.03, 0.05, open - 0.4), warm)
 	var glow := _street_mat("glow", (g["trim"] as Color).lightened(0.1), 1.0)
-	_box(pivot, Vector3(0, high + 0.3, DEPTH + 0.12), Vector3(width * 0.7, 0.07, 0.03), glow)
-	# The shutter at the mouth.
+	_box(pivot, Vector3(0, high + 0.16, FRAME_D + 0.01), Vector3(width * 0.7, 0.07, 0.03), glow)
+	# The shutter just behind the wall face.
 	var shutter := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(width, high, 0.06)
 	shutter.mesh = mesh
 	shutter.material_override = _street_mat("shutter_rust" if rusty else "shutter")
-	shutter.position = Vector3(0, high / 2.0, DEPTH - 0.08)
+	shutter.position = Vector3(0, high / 2.0, SHUT_Z)
 	pivot.add_child(shutter)
 	g["shutter"] = shutter
 	var gate := StaticBody3D.new()
@@ -420,12 +461,12 @@ func _build_bay(g: Dictionary) -> void:
 	var gcs := CollisionShape3D.new()
 	gcs.shape = gshape
 	gate.add_child(gcs)
-	gate.position = Vector3(0, high / 2.0, DEPTH - 0.08)
+	gate.position = Vector3(0, high / 2.0, SHUT_Z)
 	pivot.add_child(gate)
 	g["gate"] = gcs
 	var red := _street_mat("glow", Color(1.0, 0.18, 0.12), 1.0)
 	var green := _street_mat("glow", Color(0.3, 1.0, 0.45), 1.0)
-	var lamp := _box(pivot, Vector3(half + CHEEK / 2.0, high - 0.3, DEPTH + 0.03), Vector3(0.16, 0.16, 0.06), red)
+	var lamp := _box(pivot, Vector3(half + 0.13, high - 0.3, FRAME_D + 0.02), Vector3(0.14, 0.14, 0.04), red)
 	g["lamp"] = lamp
 	g["lamp_mats"] = [red, green]
 	var body := StaticBody3D.new()
@@ -436,7 +477,7 @@ func _build_bay(g: Dictionary) -> void:
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	body.add_child(cs)
-	body.position = Vector3(0, 1.1, DEPTH + 0.2)
+	body.position = Vector3(0, 1.1, 0.2)
 	pivot.add_child(body)
 	body.set_meta("tip", "garage")
 	body.set_meta("prompt", func() -> String: return _door_prompt(g))
@@ -446,7 +487,7 @@ func _build_bay(g: Dictionary) -> void:
 	if w.island != null:
 		w.island._light_materials(mats, g["foot"], 26.0, 48)
 	# The bay's own lamp under its roof, first in its materials' lists.
-	var lamp_at: Vector3 = (g["foot"] as Vector3) + (g["n"] as Vector3) * ((DEPTH + BACK) / 2.0) + Vector3(0, high - 0.2, 0)
+	var lamp_at: Vector3 = (g["foot"] as Vector3) + (g["n"] as Vector3) * (-(DEPTH + BACK) / 2.0) + Vector3(0, high - 0.2, 0)
 	for m: ShaderMaterial in mats:
 		var lp: PackedVector3Array = m.get_shader_parameter("light_pos")
 		var lc: PackedVector3Array = m.get_shader_parameter("light_col")
@@ -741,7 +782,7 @@ func _inside(g: Dictionary, p: Vector3) -> bool:
 func street_point(p: Vector3) -> Vector3:
 	for g: Dictionary in list:
 		if g["kind"] == "bay" and _inside(g, p):
-			return (g["foot"] as Vector3) + (g["n"] as Vector3) * (DEPTH + 1.2) + Vector3(0, 0.1, 0)
+			return (g["foot"] as Vector3) + (g["n"] as Vector3) * STREET_OUT + Vector3(0, 0.1, 0)
 	return p
 
 
@@ -982,7 +1023,7 @@ func _door(g: Dictionary, car, delta: float) -> void:
 		var rel: Vector3 = car.global_position - foot
 		var dn := rel.dot(n)
 		var dt := rel.dot(t)
-		if dn > -1.0 and dn < 14.0 and absf(dt) < 8.0 and absf(rel.y) < 3.0:
+		if dn > -DEPTH - 1.0 and dn < 14.0 and absf(dt) < 8.0 and absf(rel.y) < 3.0:
 			if mine:
 				want = 1.0
 			elif dn < 7.0 and not _warned.has(g["id"]):
@@ -1018,7 +1059,7 @@ func _door(g: Dictionary, car, delta: float) -> void:
 func _try_in(g: Dictionary, car, dn: float, dt: float) -> void:
 	var n: Vector3 = g["n"]
 	# In the portal, its near end deep in the bay (nose-first or backing in), lined up with it.
-	if absf(dt) > float(g["width"]) / 2.0 - 0.2 or dn - car._length / 2.0 > BACK + 0.6:
+	if absf(dt) > float(g["width"]) / 2.0 - 0.2 or dn - car._length / 2.0 > -DEPTH + BACK + 0.6:
 		return
 	var fwd: Vector3 = car.global_transform.basis.z
 	if absf(fwd.dot(n)) < 0.75:
@@ -1056,7 +1097,7 @@ func _try_out(g: Dictionary, car, inside: Vector3) -> void:
 	if not _pushing(car, Vector3(0, 0, 1)):
 		return
 	var n: Vector3 = g["n"]
-	var spot: Vector3 = (g["foot"] as Vector3) + n * (BACK + car._length / 2.0 + 0.4) + Vector3(0, 0.3, 0)
+	var spot: Vector3 = (g["foot"] as Vector3) + n * (-DEPTH + BACK + car._length / 2.0 + 0.4) + Vector3(0, 0.3, 0)
 	for other in w.cars:
 		if other != car and other.global_position.distance_to(spot) < 3.0:
 			_say(g, "blocked", "The %s is blocking the door outside." % other.title)
@@ -1166,6 +1207,7 @@ func _hooks() -> void:
 				missing.append(id)
 		var gf = w.island.get("gf") if w.island != null else null
 		print("GARAGES: %d built, none for %s (gf avoids %d)" % [list.size(), str(missing), gf.avoids.size() if gf != null else -1])
+		print("GARAGE CUT: %d meshes cut, %d collision boxes replaced, %d shapes left, %.0f ms" % cut_stats)
 	var test := OS.get_environment("LOWLIGHT_GARAGE_TEST")
 	if test != "":
 		_run_test.call_deferred(test)
@@ -1257,8 +1299,8 @@ func _run_test(kind: String) -> void:
 		Input.action_release("drive_gas")
 		if not inside:
 			fails.append("never got in: car at %s, open %.2f" % [str(car.global_position), float(g["open"])])
-		print("GARAGE TEST park: taken in with its near end %.2f m from the wall (portal %.1f deep)" % [last_hand, DEPTH])
-		if not (last_hand < DEPTH - 1.0):
+		print("GARAGE TEST park: taken in with its near end %.2f m from the wall face (recess %.1f deep)" % [last_hand, DEPTH])
+		if not (last_hand < 0.0):
 			fails.append("taken in outside the portal: %.2f" % last_hand)
 		for i in 150:
 			await get_tree().physics_frame
