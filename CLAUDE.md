@@ -583,6 +583,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   usable food counter (`counters`). `dress()` puts props on the pavement of some ordinary
   blocks (`dressed`). Own RNG; materials are keyed `stall_...`. `_lathe` (turned shapes, single-sided, capped) draws the
   paper lanterns (`_lantern`: six-sided barrels on strings, carts and gates; were cubes) and the bins (no new draws).
+  `paper_only` (set by kiln_ground.gd `_lanterns`, detail round 3): a string's bulbs become small lanterns and only the
+  red and amber papers are used (the Kiln market's and wells' strings); same numbers drawn.
 - `scripts/groundfloor.gd` - ground floors: the street-facing bottom storey of every building (island.gd's mid towers and
   slabs, core tiers and slabs, dock sheds, the Spire, the ziggurat, Harbour Tower; avenues.gd's stepped strips; the ward's
   towers) dressed as bays of shopfront, noodle bar, boutique, lobby, clinic, capsule hotel, shutter, half-up shutter,
@@ -1125,7 +1127,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     Windows: a deep metal frame, sill and mullions ("frame"); outside, `_city_view` builds two rows of real boxes with
     tower faces 9 to 23 m off (per vista in its `plan` table, own RNG per window) in front of the painted skyline 34 m
     off, so the view has true depth; rain is thin streaks in columns that homes.gd slides 0.7 m; blinds are full slats.
-    Not redone yet: the screens, graffiti, posters (furniture shapes and the penthouse: see shapes.gd and fitout.gd).
+    Posters (build.gd `_poster_tex`) and the graffiti finish (`_graff_tex`) hand over to textures_hd.gd `poster(kind)` /
+    `graffiti()` at 512 (detail round 3); the 64 px painters still run. Not redone yet: the screens.
   - `shapes.gd` - (1 Dec 2026, the `interiors` branch; the user: interiors were "a box with a ramp inside") one builder
     that collects triangles per material key and hands back one mesh per key: `cbox` (chamfered box, 44 triangles;
     `soft` tilts the normals out for cushions), `cyl` (tapered, capped), `clump` (lumpy leaf mass), `blades` (a spray of
@@ -1547,15 +1550,18 @@ batches split by the new keys. Prims differ only by moving things (searchlight b
   along its lintel (glow painted only there) and dead sleeves sit near the wall's tone. (Its own RNG draws a little
   differently: private to the texture.)
 
-Not done: the Crown's screen-wall billboards are calmed (lit saturation 0.5, 1 Dec) but their green light wash stays; a magenta pole beside them
-on the deck (not island neon0; source not traced); the green accent fin still reads strongly at close range.
+Detail round 3 (1 Dec 2026): the billboards' light is `_screen_wash` (mostly cold white, strength 1.0; was the accent
+at 1.6: the Crown's green wash); the "magenta pole" on the deck was an accent tower's corner fin running from the street
+up through the deck: the lit tube now starts at FIN_FROM (14.5 m; its `_mark` keeps the old size); `neon_dim4` (the green)
+is darker and greyer.
 
 ### Not done yet
-- Alpha cut-out trees: ps1.gdshader reads alpha as "self-lit". Needs e.g. `uniform float alpha_cut = 0.0;` (when > 0:
-  discard where tex.a < alpha_cut and do not treat alpha as self-lit). Then crowns can be crossed cards.
-- Outside this pass's files, still neon on big planes/edges: avenues.gd `KERB` and median (`neon1`, the boulevard's
-  cyan kerb lines), upper.gd's Crown rail lines, kiln.gd / saltflats.gd seawall lamp dots, world.gd ward wall colours.
-- Kiln Sump blade signs still pick any NEON colour (the pick draws RNG); a district accent remap is not done.
+- Alpha cut-out trees: ps1_cut.gdshader exists (world.mat `alpha_cut`), but the Skyline's crowns are still lumpy clumps
+  (kiln_sky.gd `tree`); crossed-card foliage was not done in detail round 3.
+- Done since (checked in detail round 3): avenues.gd `KERB` and the median are `road_stripe<n>`; upper.gd's Crown rail
+  tops are `road_stripe1`; Kiln Sump blade signs go through `_accent_key` (kiln_ground.gd). Still neon: kiln.gd /
+  saltflats.gd seawall lamp dots (one in three), world.gd ward wall colours, upper.gd's lift booth caps (`neon1`), a cyan
+  strip along the foot of some ward towers.
 
 ## Rules for the look (do not break these)
 - THE PALETTE IS GROUNDED (user, 30 Nov 2026: "reads as a kids' cyberpunk game"). Big surfaces (walls, roads, roofs,

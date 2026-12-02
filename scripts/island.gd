@@ -300,7 +300,9 @@ func _materials() -> void:
 	_def("tube_dead", G.call(Tex.noise(trng, Color(0.2, 0.2, 0.2), 0.04), "metal"))
 	_def("tube_white", Tex.noise(trng, Color(0.46, 0.48, 0.5), 0.0), 1.0)
 	for i in w.NEON.size():
-		_def("neon_dim%d" % i, Tex.noise(trng, (w.NEON[i] as Color).darkened(0.65), 0.0), 1.0)
+		# The green (NEON[4]) read hard at close range on the accent fins: darker and greyer (detail round 3). Same draws.
+		var dim: Color = (w.NEON[i] as Color).darkened(0.65) if i != 4 else (w.NEON[i] as Color).lerp(Color(0.5, 0.55, 0.52), 0.45).darkened(0.78)
+		_def("neon_dim%d" % i, Tex.noise(trng, dim, 0.0), 1.0)
 	# The roof pass (1 Dec 2026): skylight glazing and the parapets' coping. Own RNG: nothing from `rng`.
 	var rrng := RandomNumberGenerator.new()
 	rrng.seed = 1122026
@@ -813,6 +815,15 @@ func _cell_hash(cell: Vector2i) -> int:
 ## Notes a downtown tower part, so upper.gd can fit its decks and pads round it.
 ## "tier" and "slab" are the tower bodies (pads hang off their sides), "spire" the
 ## megatower's, "fixture" anything else on the walls (fins, screens, bands, decks).
+## The light a billboard of screens throws on the street (detail round 3: its neon colour at 1.6 washed the Crown green
+## or magenta): mostly the screens' cold white, a little of the accent, weaker.
+func _screen_wash(neon: int) -> Color:
+	return (w.NEON[neon] as Color).lerp(Color(0.72, 0.76, 0.8), 0.65)
+
+
+const FIN_FROM := 14.5   # accent fins' lit tube starts here (above the Crown's deck and its traffic)
+
+
 func _mark(kind: String, pos: Vector3, size: Vector3) -> void:
 	towers.append({"kind": kind, "box": AABB(pos - size / 2.0, size)})
 
@@ -877,18 +888,22 @@ func _core_tower(cell: Vector2i) -> void:
 			at.y = upper.above_deck(at, 3.75)
 			_box("screens", at, Vector3(0.3, 7.5, 10.0), 5.0)
 			_mark("fixture", at, Vector3(0.3, 7.5, 10.0))
-			_light(c + Vector3(s * (base / 2.0 + 2.5), at.y - 5.0, 0), w.NEON[neon], 1.6)
+			_light(c + Vector3(s * (base / 2.0 + 2.5), at.y - 5.0, 0), _screen_wash(neon), 1.0)
 		else:
 			var at := c + Vector3(0, by, s * (base / 2.0 + 0.15))
 			at.y = upper.above_deck(at, 3.75)
 			_box("screens", at, Vector3(10.0, 7.5, 0.3), 5.0)
 			_mark("fixture", at, Vector3(10.0, 7.5, 0.3))
-			_light(c + Vector3(0, at.y - 5.0, s * (base / 2.0 + 2.5)), w.NEON[neon], 1.6)
+			_light(c + Vector3(0, at.y - 5.0, s * (base / 2.0 + 2.5)), _screen_wash(neon), 1.0)
 		# Fins up two corners: a dim accent tube, narrower, on one tower in three; a dead sleeve on the rest.
 		for k in [-1.0, 1.0]:
 			var fin := c + Vector3(k * (base / 2.0 + 0.1), h * 0.25, k * (base / 2.0 + 0.1))
 			if accent:
-				_box("neon_dim%d" % neon, fin, Vector3(0.16, h * 0.5, 0.16), 0.0)
+				# The lit tube starts FIN_FROM up (detail round 3: it ran down to the street and through the Crown's deck,
+				# the "magenta pole" on the deck); its `_mark` below keeps the old size, so upper.gd does not move.
+				var top := h * 0.5
+				if top > FIN_FROM + 2.0:
+					_box("neon_dim%d" % neon, Vector3(fin.x, (FIN_FROM + top) / 2.0, fin.z), Vector3(0.16, top - FIN_FROM, 0.16), 0.0)
 			else:
 				_box("tube_dead", fin, Vector3(0.3, h * 0.5, 0.3), 0.0)
 			_mark("fixture", fin, Vector3(0.3, h * 0.5, 0.3))
