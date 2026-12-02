@@ -33,7 +33,7 @@ const HELM := {
 	"bargehand": {"eye": Vector3(0.0, 10.4, 15.6), "roofed": false},
 	"netwinch": {"eye": Vector3(0.0, 3.8, 2.4), "roofed": true},
 	"warden": {"eye": Vector3(0.0, 2.0, -0.7), "roofed": true},
-	"zephran": {"eye": Vector3(0.55, 1.9, -1.75), "roofed": false},
+	"zephran": {"eye": Vector3(0.55, 2.1, -1.75), "roofed": false},   # 1.9 until the rebuild: it sat low over the dash
 }
 const SEAT_YAW := 1.9         # how far the R-stick turns the helm view (rad)
 const SEAT_PITCH := 0.5
