@@ -1010,12 +1010,18 @@ func _tank(pos: Vector3, size: Vector3, key: String) -> void:
 
 
 func _containers(at: Vector3, along_x: bool, count: int) -> void:
+	var c := _centre_of(w.cell_at(at))
 	for n in count:
 		var slot := (float(n) - float(count - 1) / 2.0) * 2.7
 		for level in rng.randi_range(1, 3):
 			var p := at + (Vector3(0, 0, slot) if along_x else Vector3(slot, 0, 0)) + Vector3(0, 1.3 + level * 2.6, 0)
 			var size := Vector3(6.1, 2.6, 2.44) if along_x else Vector3(2.44, 2.6, 6.1)
-			_box("box%d" % (rng.randi() % 4), p, size, 2.6, level == 0)
+			var key := "box%d" % (rng.randi() % 4)
+			# A stack set out past the block's kerb would stand in the street (the road audit, 2 Dec 2026): it is
+			# left out, its numbers still drawn.
+			if absf(p.x - c.x) + size.x / 2.0 > w.BLOCK / 2.0 or absf(p.z - c.z) + size.z / 2.0 > w.BLOCK / 2.0:
+				continue
+			_box(key, p, size, 2.6, level == 0)
 			if level > 0:
 				_solid(p, size)
 

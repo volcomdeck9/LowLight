@@ -122,6 +122,8 @@ const LEGACY_RING := {
 ##          lines. Without it the lanes share the width evenly (the slip roads).
 ## legacy:  the route joined the old ring: planned against LEGACY_RING, then spliced onto the new one.
 ## pylons:  metres between supports (0: none)
+## pylon_phase: metres along the route the supports' spacing is shifted by (the Crown's ramps put theirs mid-block,
+##          out of the crossings under them)
 ## lamps:   metres between street lamps, which alternate sides (0: none)
 ## light:   "cool" or "warm" lamps
 ## neon:    index into World.NEON: the colour the barrier-top stripe is faintly tinted toward (island.gd "road_stripe")
@@ -198,13 +200,15 @@ static func all() -> Array:
 			# The Crown's upper level (upper.gd): up the street at x = 112 from the north,
 			# onto the deck's crossing at z = 84 (its north edge is at z = 77). 9% at most.
 			"name": "crown north ramp", "width": 7.4, "lanes": 2, "climb": true,
-			"pylons": 25.0, "lamps": 24.0, "light": "cool", "neon": 1,
+			# Supports mid-block (z = -14, 14, 42, 70), never in a crossing under the ramp.
+			"pylons": 28.0, "pylon_phase": 5.0, "lamps": 24.0, "light": "cool", "neon": 1,
 			"points": [Vector3(112, -0.08, -75), Vector3(112, 12, 77)],
 		},
 		{
 			# Up the street at z = 168 from the west, onto the deck's crossing at x = 112.
 			"name": "crown west ramp", "width": 7.4, "lanes": 2, "climb": true,
-			"pylons": 25.0, "lamps": 24.0, "light": "cool", "neon": 1,
+			# Supports mid-block (x = 14, 42, 70, 98), never in a crossing under the ramp.
+			"pylons": 28.0, "pylon_phase": 5.0, "lamps": 24.0, "light": "cool", "neon": 1,
 			"points": [Vector3(-47, -0.08, 168), Vector3(105, 12, 168)],
 		},
 		_legacy(Heights.road()),   # the causeway off the ring and the switchback up the Heights
@@ -1248,6 +1252,22 @@ func _deck(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
 		var o1: Array = outer[1]
 		var q_under: Array[Vector3] = [_at(r, k, o1[0], -SLAB), _at(r, k, o0[0], -SLAB), _at(r, nk, o0[1], -SLAB), _at(r, nk, o1[1], -SLAB)]
 		_quad(seg, "concrete", q_under, _wall_uv(v, 0.0, 3.0), Vector3.DOWN, true)
+		# Where the sides stop running down to the ground (SKIRT), the space under the deck opens: close it with an
+		# abutment wall across, so nothing drives in under the deck into a wedge that narrows to nothing (the road
+		# audit, 2 Dec 2026: under the Crown's ramps a car could drive under the deck until it jammed).
+		var hk := pos[k].y - ground[k]
+		var hn := pos[nk].y - ground[nk]
+		if (hk < SKIRT) != (hn < SKIRT):
+			var lo_i := 0 if hk < SKIRT else 1
+			var e: int = ends[lo_i]
+			var hi_e: int = ends[1 - lo_i]
+			if pos[e].y - SLAB - ground[e] > 0.3:
+				var a := _at(r, e, o1[lo_i], -SLAB)
+				var b := _at(r, e, o0[lo_i], -SLAB)
+				var toward := Vector3(pos[hi_e].x - pos[e].x, 0.0, pos[hi_e].z - pos[e].z).normalized()
+				var q_end: Array[Vector3] = [Vector3(a.x, ground[e], a.z), Vector3(b.x, ground[e], b.z), b, a]
+				var wd := a.distance_to(b)
+				_quad(seg, "concrete", q_end, [Vector2(0, 0), Vector2(wd / 2.0, 0), Vector2(wd / 2.0, (b.y - ground[e]) / 2.0), Vector2(0, (a.y - ground[e]) / 2.0)], toward, true)
 
 	_markings(seg, r, k, nk, v)
 
@@ -1479,9 +1499,10 @@ func _plan_pylons(i: int) -> void:
 	var right: PackedVector3Array = r["right"]
 	var half: PackedFloat32Array = r["half"]
 	var dist: PackedFloat32Array = r["s"]
+	var phase: float = r["spec"].get("pylon_phase", 0.0)
 	var out: Array = []
 	for k in range(1, pos.size()):
-		if floori(dist[k] / spacing) == floori(dist[k - 1] / spacing):
+		if floori((dist[k] - phase) / spacing) == floori((dist[k - 1] - phase) / spacing):
 			continue
 		var p := pos[k]
 		if half[k] < 1.5 or p.y - SLAB < 0.0:

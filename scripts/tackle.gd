@@ -89,9 +89,21 @@ func _site(site: Dictionary) -> void:
 			if not level:
 				continue
 			var yaw := atan2(-d.x, -d.z)    # the counter looks inland
+			if _in_street(c, d):
+				continue
 			if _clear(Vector3(c.x, g, c.z), yaw, d):
 				_build(Vector3(c.x, g, c.z), yaw, -d, str(site["name"]))
 				return
+
+
+## True if the shack would stand in a city street's carriageway (past a block's kerb, 10.1 m from its centre): on the
+## city's narrow waterfront lanes it blocked the lane (the road audit, 2 Dec 2026), so it goes back onto the pavement.
+func _in_street(c: Vector3, d: Vector3) -> bool:
+	var cell: Vector2i = w.cell_at(c)
+	if w.island == null or not w.island.land.has(cell):
+		return false
+	var half := (d.abs() * SIZE.z + Vector3(d.z, 0.0, d.x).abs() * SIZE.x) * 0.5
+	return absf(c.x - w.block_centre(cell.x)) + half.x > 10.1 or absf(c.z - w.block_centre(cell.y)) + half.z > 10.1
 
 
 ## Room for the shack and for someone to stand at its counter.
