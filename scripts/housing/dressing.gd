@@ -26,6 +26,11 @@ static func wants(id: String) -> Array:
 		"houseboat": return _boat()
 		"villa": return _villa()
 		"mansion": return _mansion()
+		"sumproom": return _sump_room()
+		"midflat": return _mid_flat()
+		"skyglass": return _sky_glass()
+		"shedloft": return _shed_loft()
+		"workshop": return _workshop()
 		_: return []
 
 
@@ -349,4 +354,87 @@ static func _mansion() -> Array:
 		R(-1.2, 2.8, "house_shrine", "QUIET", "Even this high, someone left a coin for the lift."),
 		H(4.0, -4.0, "poster_dragon"),
 		H(4.8, -0.4, "poster_saint"),
+	]
+
+
+# --- Kiln and the Saltflats (2 Dec). Same spots as the homes whose floor plans they share (unit4c, onebed, highrise,
+# dock, loft), so every piece is known to fit; the notes are their own.
+
+static func _sump_room() -> Array:
+	return [
+		F(1.15, 0.2, "sofa_armless", 90),
+		F(0.35, -0.15, "crate_table"),
+		F(-1.7, 1.3, "laundry_pile", 20),
+		F(1.55, -2.2, "bucket"),
+		S(0.35, -0.15, "noodle_cup"),
+		S(0.5, -0.05, "ashtray_tin"),
+		R(-1.6, 0.4, "paper_note", "ASH ROW", "Water off 02:00-05:00. The column outside is not a wall. Don't hang things on it."),
+		R(1.5, 1.6, "eviction_slip", "ROOM 3", "Rent to the stair, not the door. The Clinkers collect Thursdays."),
+		R(-0.4, 1.7, "pocket_terminal", "INBOX", "NELL: fish at the stall if you want it. NO NAME: we saw the light on."),
+		H(-1.9, -0.4, "taped_poster"),
+		H(0.2, -2.5, "poster_noodle"),
+	]
+
+
+static func _mid_flat() -> Array:
+	return [
+		F(-1.3, 0.6, "sofa_deep", 180),
+		F(-1.1, -0.5, "coffee_slab"),
+		F(1.7, 0.4, "bookcase", 90),
+		F(1.55, -1.3, "fern_pot"),
+		S(-1.1, -0.5, "mug_tall"),
+		S(-0.9, -0.35, "magazine"),
+		S(1.65, 0.4, "book_upright"),
+		R(1.85, 0.1, "paper_note", "14-6", "Lift is on the odd floors this month. The deck sweeper comes at six. Shoes off."),
+		RS(-1.45, -0.6, "photo_frame", "UP ONE LEVEL", "A family on the Midline rail, the Sump behind them out of focus on purpose."),
+		H(1.55, -3.4, "poster_face"),
+		H(0.2, -1.4, "poster_moon", "THE MOON", "From a stall on the deck. The tube light makes it look cold."),
+	]
+
+
+static func _sky_glass() -> Array:
+	return [
+		F(2.2, 0.4, "sofa_deep", 180),
+		F(2.0, -0.8, "coffee_glass"),
+		F(3.4, -2.6, "aquarium"),
+		F(-0.4, 1.6, "statue"),
+		F(3.6, 1.2, "floor_lamp"),
+		S(2.0, -0.8, "wine_glass"),
+		S(2.2, -0.65, "magazine"),
+		R(1.6, -1.0, "paper_note", "GLASSHOUSE 31", "Staff come at ten. The Sump is not visible from any window: that is in the lease."),
+		R(3.2, -2.2, "pocket_terminal", "INVITATIONS", "Three dinners, one gallery, a bid you did not make. Reply through the concierge."),
+		H(-1.5, -3.5, "poster_tower"),
+		H(-4.4, -0.9, "poster_wave"),
+	]
+
+
+static func _shed_loft() -> Array:
+	return [
+		F(-3.5, 1.35, "workbench", 180),
+		F(-3.6, -2.6, "locker_bank"),
+		F(3.6, 2.4, "crate_stack"),
+		F(4.0, 0.8, "bucket"),
+		S(-3.5, 1.35, "mug_chipped"),
+		S(-3.2, 1.5, "spray_can"),
+		RS(-3.7, 1.2, "paper_note", "SHED 9", "Forklift charges overnight. Unplug it and you are walking the loop."),
+		R(3.2, 1.6, "eviction_slip", "YARD NOTICE", "Living in a shed is not a use class. Pay the yard and it is."),
+		R(-3.8, 0.4, "go_bag", "NIGHT SHIFT", "Gloves, a flask, a hazard vest two sizes up."),
+		H(-4.6, 0.5, "poster_dock"),
+		H(1.2, -3.6, "poster_wire"),
+	]
+
+
+static func _workshop() -> Array:
+	return [
+		F(-2.2, -1.3, "sofa_armless", 0),
+		F(-2.0, -0.3, "crate_table"),
+		F(-3.2, 1.3, "toolbox", 90),
+		F(0.8, -1.6, "cable_tangle"),
+		S(-2.0, -0.3, "noodle_cup"),
+		S(-1.8, -0.15, "beer_bottle"),
+		S(-2.25, -0.45, "ashtray_tin"),
+		R(-1.4, -1.5, "paper_note", "OVER THE WORKS", "The lathe is off after ten. If it is running, it is not us. Call the yard."),
+		R(0.6, -1.2, "pocket_terminal", "JOBS", "Two runs to the Knot, one to the quay. Cash at the gate."),
+		H(-1.0, -2.05, "poster_dock"),
+		H(-3.6, 0.4, "poster_wire"),
 	]

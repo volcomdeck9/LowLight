@@ -34,6 +34,13 @@ static func all() -> Array:
 		_houseboat(),
 		_villa(),
 		_mansion(),
+		# 2 Dec batch "feels real": Kiln Stack (one per level) and the Saltflats. Appended, so every older home keeps
+		# its interior slot (homes.gd lays interiors out by index).
+		_sump_room(),
+		_mid_flat(),
+		_sky_glass(),
+		_shed_loft(),
+		_workshop(),
 	]
 	for spec in out:
 		Pricing.apply(spec)
@@ -326,6 +333,7 @@ static func _highrise() -> Dictionary:
 		"where": "A tower off the Spire",
 		"blurb": "One glass wall, a stone floor, and enough empty floor to hear yourself.",
 		"district": "core", "grade": 1.1, "floor": 40, "view": true,   # price and fee: pricing.gd
+		"vista": "crown",   # pinned: the view it had when it cost 7800 (build.gd vista_of reads the price otherwise)
 		"door": {"zone": "core", "n": 3, "face": "s", "along": -3.0},
 		"look": _look("plaster", Color(0.88, 0.88, 0.9), "stone", Color(0.85, 0.84, 0.8), Color(0.95, 0.8, 0.4), Color(0.7, 0.75, 0.95), Color(0.4, 0.4, 0.44)),
 		"rooms": [{"x": 0.0, "z": 0.0, "w": 9.6, "d": 7.8, "y": 0.0, "h": 3.35}],
@@ -564,3 +572,115 @@ static func _mansion() -> Dictionary:
 			_D(Vector3(-5.3, 1.8, 0), Vector3(0.05, 1.2, 2.4), "trim"),
 		],
 	}
+
+
+# --- Kiln Stack and the Saltflats (2 Dec 2026). Each reuses the floor plan of an older home whose fit-out and show
+# dressing are proven to fit (fitout.gd and dressing.gd follow the same spans), with its own look, lights and door.
+# The doors name a district kind (homes.gd `_wall_door`): "kiln_sump", "kiln_mid", "kiln_sky" with `at` a Kiln local
+# (u, v) to stand near, or "flats" with `at` a world (x, z) on the Saltflats.
+
+static func _sump_room() -> Dictionary:
+	var spec := _unit()
+	spec["id"] = "sumproom"
+	spec["name"] = "Room 3, Ash Row"
+	spec["where"] = "A tenement in the Kiln Sump"
+	spec["blurb"] = "One room under the deck. The window looks at a column, and the column drips."
+	spec["district"] = "kiln_sump"
+	spec["grade"] = 0.6
+	spec["floor"] = 1
+	spec["view"] = false
+	spec["vista"] = "street"
+	spec["door"] = {"kind": "kiln_sump", "at": Vector2(30.0, -30.0)}
+	spec["look"] = _look("concrete", Color(0.66, 0.6, 0.54), "wood", Color(0.6, 0.48, 0.38), Color(1.0, 0.6, 0.18), Color(0.85, 0.5, 0.25), Color(0.3, 0.25, 0.22))
+	spec["lights"] = [_L(-0.8, 2.2, 0.2, Color(1.0, 0.66, 0.36), 0.6), _L(1.4, 1.8, -1.6, Color(1.0, 0.3, 0.16), 0.35)]
+	return spec
+
+
+static func _mid_flat() -> Dictionary:
+	var spec := _onebed()
+	spec["id"] = "midflat"
+	spec["name"] = "Flat 14-6"
+	spec["where"] = "A Midline block, sixth floor"
+	spec["blurb"] = "Three rooms over the deck street. Clean tile, cold light, a lift that mostly works."
+	spec["district"] = "kiln_mid"
+	spec["grade"] = 1.0
+	spec["floor"] = 6
+	spec["view"] = false
+	spec["vista"] = "crown"
+	spec["door"] = {"kind": "kiln_mid", "at": Vector2(60.0, -40.0)}
+	spec["look"] = _look("plaster", Color(0.8, 0.84, 0.86), "tile", Color(0.7, 0.72, 0.74), Color(0.3, 0.9, 0.95), Color(0.5, 0.8, 0.9), Color(0.3, 0.34, 0.38))
+	spec["lights"] = [
+		_L(0, 2.3, 0.6, Color(0.85, 0.95, 1.0), 0.6),
+		_L(0, 2.2, -3.2, Color(0.4, 0.9, 0.95), 0.4),
+		_L(3.8, 2.2, 0.9, Color(0.9, 0.95, 1.0), 0.45),
+	]
+	return spec
+
+
+static func _sky_glass() -> Dictionary:
+	var spec := _highrise()
+	spec["id"] = "skyglass"
+	spec["name"] = "Glasshouse 31"
+	spec["where"] = "A glass tower on the Kiln Skyline"
+	spec["blurb"] = "Two walls of glass above the smog line. The Sump is a rumour from up here."
+	spec["district"] = "kiln_sky"
+	spec["grade"] = 1.0
+	spec["floor"] = 12
+	spec["view"] = true
+	spec["vista"] = "sky"
+	spec["door"] = {"kind": "kiln_sky", "at": Vector2(70.0, 20.0)}
+	spec["look"] = _look("plaster", Color(0.9, 0.9, 0.92), "stone", Color(0.8, 0.8, 0.78), Color(1.0, 0.85, 0.55), Color(0.75, 0.8, 0.95), Color(0.42, 0.42, 0.46))
+	spec["windows"] = [
+		_W(0, "e", -2.2, 2.2, 0.4, 2.2),
+		_W(0, "e", 0.4, 2.2, 0.4, 2.2),
+		_W(0, "e", 2.8, 1.6, 0.4, 2.2),
+		_W(0, "n", 1.6, 2.4, 0.4, 2.2),
+	]
+	spec["lights"] = [
+		_L(-1.5, 2.8, 0, Color(1.0, 0.92, 0.78), 0.6),
+		_L(2.5, 2.6, -2, Color(1.0, 0.8, 0.5), 0.45),
+		_L(-3, 2.4, 2.5, Color(0.85, 0.9, 1.0), 0.4),
+	]
+	return spec
+
+
+static func _shed_loft() -> Dictionary:
+	var spec := _dock()
+	spec["id"] = "shedloft"
+	spec["name"] = "Shed 9 Loft"
+	spec["where"] = "A shed on the Saltflats"
+	spec["blurb"] = "A cold shed with a bed in the old office. Trucks at four, gulls at five."
+	spec["district"] = "flats"
+	spec["grade"] = 0.7
+	spec["floor"] = 0
+	spec["view"] = false
+	spec["vista"] = "dock"
+	spec["door"] = {"kind": "flats", "at": Vector2(520.0, 240.0)}
+	spec["look"] = _look("concrete", Color(0.66, 0.66, 0.62), "concrete", Color(0.5, 0.5, 0.46), Color(1.0, 0.82, 0.2), Color(0.95, 0.7, 0.3), Color(0.3, 0.3, 0.27))
+	spec["lights"] = [
+		_L(-2, 3.6, 1, Color(1.0, 0.75, 0.4), 0.8),
+		_L(2.8, 3.8, -2.1, Color(0.9, 0.92, 0.85), 0.45),
+		_L(-3.5, 2.4, -2.5, Color(1.0, 0.8, 0.2), 0.4),
+	]
+	return spec
+
+
+static func _workshop() -> Dictionary:
+	var spec := _loft()
+	spec["id"] = "workshop"
+	spec["name"] = "Over the Works"
+	spec["where"] = "Quarters over a workshop, Saltflats"
+	spec["blurb"] = "A long room above a lathe nobody runs at night. The bed is up the stair, by the warm pipe."
+	spec["district"] = "flats"
+	spec["grade"] = 0.7
+	spec["floor"] = 1
+	spec["view"] = false
+	spec["vista"] = "dock"
+	spec["door"] = {"kind": "flats", "at": Vector2(650.0, 250.0)}
+	spec["look"] = _look("plaster", Color(0.62, 0.56, 0.5), "wood", Color(0.6, 0.5, 0.4), Color(1.0, 0.78, 0.25), Color(0.9, 0.65, 0.3), Color(0.32, 0.28, 0.24))
+	spec["lights"] = [
+		_L(-1.5, 3.4, 0, Color(1.0, 0.7, 0.35), 0.7),
+		_L(2.4, 3.6, 0, Color(1.0, 0.82, 0.5), 0.5),
+		_L(-2.5, 2.0, -1.6, Color(1.0, 0.85, 0.25), 0.35),
+	]
+	return spec
