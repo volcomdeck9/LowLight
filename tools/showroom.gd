@@ -154,8 +154,9 @@ func _show(index: int, view: String) -> void:
 		"top": dir = Vector3(0.3, 2.2, 0.5)
 		"wheel": dir = Vector3(1.0, 0.25, 0.55)
 		"nose": dir = Vector3(0.75, 0.45, 1.0)
+		"chin": dir = Vector3(0.35, 0.05, 1.0)
 	var look := centre
-	if view == "nose":   # close on the nose: bonnet, lamps and bumper
+	if view == "nose" or view == "chin":   # close on the nose: bonnet, lamps and bumper (chin: from low down)
 		look = Vector3(0.0, aabb.position.y + aabb.size.y * 0.3, aabb.end.z - 0.4)
 		reach = 3.0
 	if view == "wheel":

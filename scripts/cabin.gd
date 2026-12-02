@@ -355,7 +355,7 @@ static func _fittings(c: Dictionary, canopy: Array, hub: Vector3, axis: Vector3,
 		var tip: Vector3 = root + u * 0.13 * sd - v * 0.015 + axis * 0.02
 		_strut(P, root, tip, 0.013)
 		_cbox(P, Transform3D(frame, tip + u * 0.015 * sd), Vector3(0.035, 0.02, 0.02), 0.007)
-		_cbox(M, Transform3D(frame, hub - axis * 0.05 + u * 0.13 * sd + v * 0.035), Vector3(0.045, 0.085, 0.006), 0.006)
+		_cbox(P, Transform3D(frame, hub - axis * 0.05 + u * 0.125 * sd + v * 0.03), Vector3(0.03, 0.06, 0.006), 0.006)
 	# Sun visors folded up under the roof at the header, on a hinge rod.
 	# (Only where they sit clear over the driver's line of sight: not in a tall cab whose header is low in the view.)
 	var over := (head_y - 0.02 - eye.y) / maxf(absf(head_z - 0.1 - ez), 0.1)
