@@ -597,7 +597,7 @@ static func all() -> Array:
 				["glow", Vector3(-0.97, 0.38, -1.80), Vector3(0.02, 0.03, 0.50)],
 				["glow", Vector3(0.0, 0.165, 0.0), Vector3(0.8, 0.02, 3.6)],       # belly glow
 			],
-			"spot": [-27.0, -2.4, -PI / 2.0],
+			"spot": [-7.5, -2.4, -PI / 2.0],   # (was x -27: in the x = -28 / z = 0 crossing; the road audit)
 			"jet": {"min": 26.0, "cruise": 56.0, "max": 90.0, "boost": 120.0, "pitch": 1.6, "roll": 3.6,
 				"yaw": 0.40, "boost_time": 3.5, "boost_recharge": 6.5, "cam": Vector3(0.0, 2.3, -10.0)},
 			"armour": {"hull": 75.0, "shield": 25.0},
@@ -658,6 +658,6 @@ static func all() -> Array:
 			"extras": [
 				["paint", Vector3(0.0, 0.915, -2.02), Vector3(1.46, 0.04, 0.20)],   # boot lip spoiler
 			],
-			"spot": [-2.0, -26.0, PI],
+			"spot": [-42.0, -26.0, PI / 2.0],   # (was (-2, -26): in the x = 0 / z = -28 crossing; the road audit, 2 Dec 2026)
 		},
 	]

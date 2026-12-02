@@ -54,6 +54,16 @@ const STREETS := [
 	["z", 7, 6, 9],     # z = 140: the Spire's south side, the east spur out to x = 196
 	["z", 8, 6, 7],     # z = 168: the plaza's south side (the west ramp comes in at x = 105)
 ]
+## More raised streets (the road audit, 2 Dec 2026): the two spurs that ended at a railing (z = 112 west of x = 112,
+## z = 140 east of x = 168) are closed into loops round blocks (5, 6) and (8, 6), so the deck has no dead ends.
+## Their tiles are added after every other, and their signs and walkway dressing take numbers from a generator of
+## their own (`_own`), so nothing else on the deck moves. Same format as STREETS.
+const LOOPS := [
+	["x", 5, 6, 7],     # x = 84 from z = 112 to 140, round block (5, 6)'s west side
+	["z", 7, 5, 6],     # z = 140 from x = 84 to 112
+	["x", 9, 6, 7],     # x = 196 from z = 112 to 140, round block (8, 6)'s east side
+	["z", 6, 8, 9],     # z = 112 from x = 168 to 196
+]
 ## Blocks given over to a raised plaza on a podium, instead of a tower (island.gd
 ## builds the tower into scratch and throws it away, so the city's layout holds).
 const PLAZAS := [Vector2i(6, 7)]
@@ -94,6 +104,7 @@ var isl                       # the island
 var w                         # the world
 var rng := RandomNumberGenerator.new()
 var tiles := {}               # Vector2i tile -> "cross", "street" or "block"
+var extra := {}               # Vector2i tile -> true: first raised by LOOPS
 var obstacles := {}           # Vector2i tile -> Array of Rect2 (x, z): tower parts at deck height, grown by CLEAR
 var grids := {}               # Vector2i tile -> {"xs", "zs", "keys"}: the tile's cells and what covers them
 var mouths: Array = []        # [Vector3 centre, Vector3 across, half width] where a ramp meets the deck
@@ -117,6 +128,13 @@ func plan(island) -> void:
 			tiles[t] = "cross" if v % 2 == 0 else "street"
 	for cell in PLAZAS:
 		tiles[Vector2i(2 * cell.x + 1, 2 * cell.y + 1)] = "block"
+	for s in LOOPS:
+		var along_x: bool = s[0] == "z"
+		for v in range(2 * int(s[2]), 2 * int(s[3]) + 1):
+			var t := Vector2i(v, 2 * int(s[1])) if along_x else Vector2i(2 * int(s[1]), v)
+			if not tiles.has(t):
+				tiles[t] = "cross" if v % 2 == 0 else "street"
+				extra[t] = true
 	for name in RAMPS:
 		var r: Dictionary = w.roads.route(name)
 		var pos: PackedVector3Array = r["pos"]
@@ -654,7 +672,7 @@ func _underside() -> void:
 		_hung("lamp", lamp + Vector3(0, 9.3, 0), Vector3(0.9, 0.2, 0.5) if along_x else Vector3(0.5, 0.2, 0.9), 0.0)
 		isl._light(lamp + Vector3(0, 8.9, 0), Color(1.0, 0.7, 0.4), 1.0)
 	# Pipes and a duct down each raised street, end to end.
-	for s in STREETS:
+	for s in STREETS + LOOPS:
 		var along_x: bool = s[0] == "z"
 		var line: float = 28.0 * float(s[1]) - 56.0
 		var a: float = 28.0 * float(s[2]) - 56.0 - TILE / 2.0 + 0.3
@@ -709,7 +727,9 @@ func _clear(p: Vector3, gap: float) -> bool:
 
 ## Neon signs low on the tower bases facing the covered streets, some casting light.
 func _signs() -> void:
+	var main := rng
 	for t: Vector2i in tiles:
+		rng = _own(t, 1) if extra.has(t) else main
 		if tiles[t] != "street" or rng.randf() > 0.55:
 			continue
 		var c := _tile_rect(t).get_center()
@@ -742,6 +762,14 @@ func _signs() -> void:
 		if rng.randf() < 0.5:
 			var out := Vector3(0, 0, -s) if along_x else Vector3(-s, 0, 0)
 			isl._light(pos + out * 1.5, w.NEON[i], 1.2)
+	rng = main
+
+
+## A generator of a LOOPS tile's own, so the deck's shared one draws exactly what it did before them.
+func _own(t: Vector2i, salt: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(Vector3i(t.x, t.y, salt)) ^ SEED
+	return r
 
 
 # --- on-foot access --------------------------------------------------------------------------
@@ -803,7 +831,7 @@ func _pads() -> void:
 				if top < LANES_BELOW and line % 2 != 0:
 					continue
 				if _pad_fits(centre, d):
-					options.append({"pos": centre, "dir": d, "over": tiles.get(t, "") == "street"})
+					options.append({"pos": centre, "dir": d, "over": tiles.get(t, "") == "street" and not extra.has(t)})   # (LOOPS streets do not count: the pads stay where they were)
 	for n in PAD_HEIGHTS.size():
 		var target: float = PAD_HEIGHTS[n]
 		var best = null
@@ -922,7 +950,11 @@ func _plaza_dressing() -> void:
 ## machine or a bench and planter against the tower wall, off the carriageway.
 func _walkway_dressing() -> void:
 	var kit = isl.stalls
+	var main := rng
+	var kit_main: RandomNumberGenerator = kit.rng
 	for t: Vector2i in tiles:
+		rng = _own(t, 2) if extra.has(t) else main
+		kit.rng = rng if extra.has(t) else kit_main     # (the kit's own numbers stay as they were, too)
 		if tiles[t] != "street" or rng.randf() > 0.6:
 			continue
 		var c := _tile_rect(t).get_center()
@@ -952,6 +984,8 @@ func _walkway_dressing() -> void:
 			"bench":
 				kit._bench(0, -0.45, 1.5)
 				kit._plant(1.2, -0.4)
+	rng = main
+	kit.rng = kit_main
 	kit.pending.clear()     # the walkways are lit by their lamps; the kit's light requests are not wanted here
 
 

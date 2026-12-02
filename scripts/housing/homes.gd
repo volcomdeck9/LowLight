@@ -116,10 +116,13 @@ func _finish_setup() -> void:
 	if not stalls["market"].is_empty():
 		_taken.append(Vector2(stalls["market"]["door"].x, stalls["market"]["door"].z))
 	stalls["crown"] = _shop_spot("crown")
-	_taken.clear()
+	var old_crown := _deck_spot()     # where the crown kiosk stood until 2 Dec (in the deck street): still held, so doors
+	_taken.clear()                    # and garages are found exactly as before
 	for k in stalls:
 		if not stalls[k].is_empty():
 			_taken.append(Vector2(stalls[k]["door"].x, stalls[k]["door"].z))
+	if not old_crown.is_empty():
+		_taken.append(Vector2(old_crown["door"].x, old_crown["door"].z))
 	for id in order:
 		_place_door(places[id])
 	_place_shops(stalls)
@@ -1134,6 +1137,33 @@ func _deck_spot() -> Dictionary:
 			var outward: Vector3 = side.normalized()
 			return {"door": door, "stand": stand, "yaw": atan2(outward.x, outward.z), "axis": "z"}
 	return _zone_spot({"zone": "core", "n": 0, "face": "s", "along": 0.0})
+
+
+## A spot for a kiosk on the Crown deck's walkway, beside a raised street (`_deck_spot` gives the street's middle, which
+## put the CROWN CURIOS kiosk in the carriageway at the top of the north ramp: the road audit, 2 Dec 2026).
+func _deck_walk_spot() -> Dictionary:
+	var upper = w.island.upper
+	for x in [112.0, 140.0, 168.0]:
+		var z := 88.0
+		while z < 176.0:
+			for sx in [1.0, -1.0]:
+				var spot := _deck_walk_try(upper, Vector3(x, 12.2, z), Vector3(sx, 0, 0))
+				if not spot.is_empty():
+					return spot
+			z += 7.0
+	return _deck_spot()
+
+
+func _deck_walk_try(upper, p: Vector3, out: Vector3) -> Dictionary:
+	var door: Vector3 = p + out * (upper.ROAD + 1.3)
+	var stand: Vector3 = p + out * (upper.ROAD - 0.2)
+	door.y = 13.25
+	stand.y = 12.15
+	if not upper.on_deck(Vector3(door.x, 12.15, door.z)) or not _deck_walkway(upper, door) or not upper.on_deck(stand):
+		return {}
+	if not _stand_ok(door, stand):
+		return {}
+	return {"door": door, "stand": stand, "yaw": atan2(-out.x, -out.z), "axis": "x"}
 
 
 func _heights_spot(n: int) -> Dictionary:
@@ -2717,7 +2747,7 @@ func _place_shops(spots := {}) -> void:
 
 func _shop_spot(which: String) -> Dictionary:
 	if which == "crown":
-		var deck := _deck_spot()
+		var deck := _deck_walk_spot()
 		if not deck.is_empty():
 			return deck
 		return _zone_spot({"zone": "core", "n": 2, "face": "e", "along": 3.0})

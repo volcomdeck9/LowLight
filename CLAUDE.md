@@ -115,6 +115,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   guard rails (Tokyo style) and bollards, one bus stop per segment, and parked cars (`_parked`: ~200 triangles, four
   builds: sedan, hatch, kei box, van; two bays in three taken, by hash; solid). Add a boulevard: an entry in
   SEGMENTS; `plan` leaves out a segment whose cells are not all plain mid/dock blocks or that a ramp comes down.
+  `FRONTAGES` (road audit, 2 Dec): beside the Crown ramps (x = 112, z -84..0; z = 168, x -56..28) the blocks step
+  back like a boulevard's (FR_KERB 7.9, FR_FACE 10.4: map entries carry their own face and kerb, `face_of` / `kerb_of`)
+  and a frontage lane runs beside the ramp, so the cross streets its foot cuts turn onto it; avenue-owned blocks keep
+  their buildings (then that side has no lane there). street_kit.gd keeps poles and mirrors off any such carriageway.
   `LOWLIGHT_BLVD_STATS=1` prints counts, `LOWLIGHT_BLVD_DEBUG=1` what it drops past the lot. `people` records seats
   (park and bus-stop benches), stands (bus stop, car-park pay machine) and sidewalk trees for city_crowd.gd.
   Since batch 2 (1 Dec) it governs every ordinary block (`_plain`: mid or dock, not avenue, market, landmark, core or
@@ -244,6 +248,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `lane_pose(route, s, across, forward)` (where a vehicle sits), `nearest_section`, `pylon_spots()`
   ([Vector2 xz, radius] for every column and tower leg, ready after plan(); the districts keep clear of
   them), `lane_offsets(spec)` (static: each lane's middle in metres from the centre line, left first).
+  Road audit (2 Dec 2026): `pylon_phase` shifts a route's support spacing (the Crown ramps: every 28 m, mid-block, never
+  in a crossing under them); where a deck on land rises past SKIRT, `_deck` closes the opening under it with an
+  abutment wall (a car on the street under a ramp used to drive in and jam where the headroom ran out). Banks ease in
+  and out more slowly (BANK_SMOOTH 6, BANK_EASE 55 m) and two flat stretches nearer than BANK_GAP are joined, so no lane
+  rises and falls fast enough to launch a car under 55 m/s (it was 44-46 on the ring). A `grade` route's free ends keep
+  their own heights (the rounding used to sink a sloped end: the knot loop sat 0.35 m under the spur it carries on).
+  Graded runs stamp the terrain `firm` (terrain.gd): their flat middle is never averaged with another stamp's shoulder.
 - `scripts/expansion/highways.gd` - the new highways, plain roads.gd route entries (`routes()`):
   - "east bridge" (3+3, 25 m): diverges from the ring's east side going north (taper 90 m, z 190 to
     100), an 80 m quarter turn out over the water at 14 m (plan.MIDLINE), lands on the Saltflats near
@@ -335,6 +346,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `PAD_DROPS` of the rest are drop points). It draws through `island._box` and the stall kit into
   light patches of its own (`island.sink`, `_patch_batch`), because downtown chunks hold more lights
   than a chunk's materials can take. Queries: `raised`, `on_deck`, `deck_lane`.
+  `LOOPS` (2 Dec, road audit; same format as STREETS) closes the two spurs that ended at a railing into loops round
+  blocks (5, 6) and (8, 6); its tiles are added last (`extra`), their signs and walkway dressing use `_own` RNGs and
+  they never count for a pad's lift, so nothing else on the deck moves. streets.gd names them with the rest.
   Roads on terrain: `ground` grades a route into a terrain.gd heightfield (`grade(terrain)`, between
   `plan()` and the terrain's `finish()`): where the road is on land and at most `fill` above it, the
   ground is cut or filled to it (`graded` per section) and carries the cars (the surface is drawn but
@@ -417,7 +431,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   Piece 2: `PORTAL_STREETS` "flats north" now runs from (600, -306) to (600, -345), out through the seawall; its bridgehead
   barriers and lamp are gone (only "flats south" keeps them). `_seawall` leaves out every wall segment (parapet,
   outer face, invisible wall, lamp-dot) where a road deck lower than 4 m crosses it (`w.roads.deck_height`, reach
-  0.8 m): the causeway's opening, about 16 m.
+  0.8 m): the causeway's opening, about 16 m. There the ground's collision runs on to the wall's outer face under the
+  deck (`_low_deck`; it stopped up to 4 m short and left a 0.7 m hole in the causeway's west lane).
 - `scripts/expansion/flats_props.gd` - the Saltflats' buildings, in zones of use (`ZONES`, rectangles of land
   between the roads): sheds and warehouses in rows with service yards between (loading docks with plinth, roller
   shutters, canopy and lamps; flat, sawtooth or gabled roofs; now and then a lit sign on the roof), the tank farm
@@ -1918,6 +1933,15 @@ The Crown's deck is at y = 12 (`LOWLIGHT_CAM="112,12.1,126,0"` stands on it besi
 puts a ground car on it). Its ramps: "crown north ramp" from the street at (112, -75) up x = 112 to the deck at
 (112, 77), and "crown west ramp" from (-47, 168) along z = 168 to (105, 168). Ground lifts stand at (116.6, 162.1),
 (191.4, 145.9) and (88.6, 117.9); the feature plaza is the block at (126, 154).
+Road audit (2 Dec 2026; tests outside the repo in /home/claude/roadtests): probe.gd (headless `-s`, OUT=json, ONLY=key
+prefixes) walks every streets.gd line and roads.gd lane in 1 m steps (floor ray, lane box 0.4-1.55 m over the floor,
+headroom, past each route end); analyze.py <json> <prefix> writes a clustered issue list and a top-down map; cityobs.py
+lists solids by how far they reach into a city carriageway; drive.gd (`LOWLIGHT_DRIVE=2 TRIPS=idle,idle,deckloop,
+causeway,crownn,crownw,helix,under`, `--fixed-fps 60`) is an autopilot (the first two trips of a run never move: start
+with two `idle`); ldump.gd is layout_dump.gd with node paths named by script and mesh centres (boats, marina craft and
+the roommate differ every run). Rules it enforces: nothing solid past a city block's kerb (10.1 m from its centre:
+dock containers, tackle kiosks, shop kiosks go on the pavement or are left out), no column in a crossing, no open
+space under a ramp foot. Findings and what is still open: /home/claude/out/roads/findings.md.
 The avenues (avenues.gd): the boulevard runs from (-56, -78) by (20, -100), (92, -100), (136, -82) and (157, -38)
 into the roundabout at (182, 14) (island radius 14, ring to 26); crescent round (14, 140) at radius 24 with the park
 inside; plaza octagon round (-112, 56). `LOWLIGHT_CAM="60,1.7,-99,0" LOWLIGHT_LOOK="120,-96"` looks down the boulevard.

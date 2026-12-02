@@ -119,6 +119,16 @@ func _clear(cell: Vector2i, foot: Vector3, along: Vector3) -> Vector3:
 		for a: AABB in isl.gf._obstacles.get(cell, []):
 			if a.grow(0.35).has_point(Vector3(p.x, 0.5, p.z)):
 				ok = false
+		# Not against a slip road's barrier where its foot runs down the street (the road audit: poles touched them).
+		var deck: float = w.roads.deck_height(Vector3(p.x, 0.0, p.z), 1.0)
+		if not is_nan(deck) and deck < 9.0:
+			ok = false
+		# Not past the kerb of a boulevard or a frontage lane along the block's other side (the road audit, 2 Dec
+		# 2026: a corner pole stood in the Crown ramps' frontage lanes).
+		for m in isl.blvd.maps.get(cell, []):
+			var kerb: float = float(m[1]) - float(m[2]) * isl.blvd.kerb_of(m)
+			if (float(m[2]) > 0.0 and p[m[0]] > kerb - 0.4) or (float(m[2]) < 0.0 and p[m[0]] < kerb + 0.4):
+				ok = false
 		if ok:
 			return p
 	return Vector3(NAN, NAN, NAN)
@@ -252,6 +262,13 @@ func _mirror(cell: Vector2i) -> void:
 	var foot := c + Vector3(9.45, 0.06, 9.45)
 	for a: AABB in isl.gf._obstacles.get(cell, []):
 		if a.grow(0.4).has_point(Vector3(foot.x, 0.5, foot.z)):
+			return
+	var deck: float = w.roads.deck_height(Vector3(foot.x, 0.0, foot.z), 1.0)
+	if not is_nan(deck) and deck < 9.0:       # against a slip road's barrier
+		return
+	for m in isl.blvd.maps.get(cell, []):      # the corner is in a boulevard's or frontage lane's carriageway
+		var kerb: float = float(m[1]) - float(m[2]) * isl.blvd.kerb_of(m)
+		if (float(m[2]) > 0.0 and foot[m[0]] > kerb - 0.3) or (float(m[2]) < 0.0 and foot[m[0]] < kerb + 0.3):
 			return
 	Props.cyl(dd, "sk_orange", foot, 0.05, 3.0, 6, dd.NEAR, 0.0, 3.0, "sk_orange")
 	var look := Vector3(-0.7071, 0, 0.7071) if absi(hash(cell)) % 2 == 0 else Vector3(0.7071, 0, -0.7071)

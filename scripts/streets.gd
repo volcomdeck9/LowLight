@@ -115,7 +115,7 @@ func _city() -> void:
 	# The Crown's raised streets (upper.gd STREETS) carry the names of the street lines they stand over.
 	var up = isl.get("upper")
 	if up != null:
-		for st in up.STREETS:
+		for st in up.STREETS + up.LOOPS:   # LOOPS: the deck streets the road audit added (2 Dec)
 			var key := "city:%s:%d" % [st[0], int(st[1])]
 			var line: float = w.street(int(st[1]))
 			var c0: float = w.street(int(st[2]))

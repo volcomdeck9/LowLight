@@ -466,9 +466,21 @@ func _ground() -> void:
 				if poly[0].w >= 0.0 or poly[1].w >= 0.0 or poly[2].w >= 0.0:
 					poly = _split(poly, 3, 0.0)[0]
 				_surface(poly)
-			if edge(Vector2(x0 + (i + 0.5) * CELL, z0 + (j + 0.5) * CELL)) < 0.0:
-				_mark_solid(rows, x0 + (i + 0.5) * CELL, z0 + (j + 0.5) * CELL)
+			var mid := Vector2(x0 + (i + 0.5) * CELL, z0 + (j + 0.5) * CELL)
+			if edge(mid) < 0.0 or (edge(mid) < CELL * 1.5 and _low_deck(mid)):
+				_mark_solid(rows, mid.x, mid.y)
 	_ground_collision(rows)
+
+
+## True where a road deck at ground level (the kiln causeway's foot) passes over a cell on the seawall's line: the
+## ground's collision runs on under it to the wall's outer face, so the deck's first sections, which start where
+## the land ends at the deck's middle, leave no hole beside it where the wall crosses at a slant (the road audit,
+## 2 Dec 2026: the causeway's west lane dropped 0.7 m into one).
+func _low_deck(p: Vector2) -> bool:
+	if w.roads == null:
+		return false
+	var h: float = w.roads.deck_height(Vector3(p.x, 0.0, p.y), CELL)
+	return not is_nan(h) and h < 1.0
 
 
 ## Splits a convex polygon of Vector4(x, z, field, edge) at value t of component idx: [below, above, cut points].
