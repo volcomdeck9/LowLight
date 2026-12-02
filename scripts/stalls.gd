@@ -751,6 +751,11 @@ func _banner(side: float) -> void:
 	_b("stall_banner%d" % (rng.randi() % 4), side * 0.33, 2.02, 0, 0.55, 1.86, 0.03)
 
 
+## Set by kiln_ground.gd round its lantern strings: bulbs become small paper lanterns and only the red and amber papers
+## are used. Draws the same numbers either way.
+var paper_only := false
+
+
 ## A string of lanterns or bulbs between two points at the same height, along x or z.
 func _string(a: Vector3, b: Vector3) -> void:
 	var length := a.distance_to(b)
@@ -763,11 +768,16 @@ func _string(a: Vector3, b: Vector3) -> void:
 	var paper := rng.randi() % 3
 	for k in n:
 		var p := a + dir * (step * (k + 0.5)) + Vector3(0, -0.05, 0)
-		if bulbs:
+		if bulbs and paper_only:
+			# Kiln's Sump (detail round 3): small paper lanterns where the bulbs hung, red and amber by turns (no draws).
+			_lantern("stall_lantern%d" % ((paper + k) % 2), p + Vector3(0, -0.22, 0), 0.16, 0.2)
+		elif bulbs:
 			_small("lamp", p + Vector3(0, -0.06, 0), Vector3(0.09, 0.11, 0.09))
 		else:
-			var key := "stall_lantern%d" % ((paper + k) % 3 if rng.randf() < 0.4 else paper)
-			_lantern(key, p + Vector3(0, -0.30, 0), 0.22, 0.28)
+			var pick := (paper + k) % 3 if rng.randf() < 0.4 else paper
+			if paper_only and pick == 2:
+				pick = k % 2      # the warm white paper is outside the Sump's red and amber
+			_lantern("stall_lantern%d" % pick, p + Vector3(0, -0.30, 0), 0.22, 0.28)
 
 
 # --- clutter -------------------------------------------------------------------------
