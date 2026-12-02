@@ -61,10 +61,12 @@ static func routes() -> Array:
 		},
 		{
 			"name": "arterial south stub", "width": HW, "lanes": Plan.HW_LANES, "lane_w": 3.5, "median": 1.0,
-			"grade": true, "bank": 6.0, "flat_ends": [true, true],
+			"grade": true, "bank": 0.0, "flat_ends": [true, true],
 			"pylons": 30.0, "lamps": 30.0, "light": "cool", "neon": 1,
-			# Straight on from the bridge, a 75 m radius sweep to the south, then down to the street.
-			"points": [Vector3(620, L2, 79), Vector3(650, L2, 90), Vector3(670.2, NAN, 101), Vector3(685.9, NAN, 117.5),
+			# Straight on from the bridge, a 75 m radius sweep to the south, then down to the street. (2 Dec: the
+			# descent starts at the bridge's end (7.5%, was 8.6%) and the sweep is not banked (was 6 degrees): a bank
+			# fading in or out on the way down steepened the outer lanes to 12-13%. Steepest lane now 9.2%.)
+			"points": [Vector3(620, L2, 79), Vector3(650, NAN, 90), Vector3(670.2, NAN, 101), Vector3(685.9, NAN, 117.5),
 				Vector3(696, NAN, 138), Vector3(699.5, NAN, 160.5), Vector3(698, NAN, 200), Vector3(693, NAN, 240),
 				Vector3(south.x, FOOT, south.z - LANDING), Vector3(south.x, FOOT, south.z)],
 		},
@@ -205,7 +207,8 @@ static func _arc(c: Vector2, r: float, a0: float, a1: float, step: float) -> Arr
 	return out
 
 
-## The routes traffic runs along end to end (traffic.gd): the arterial through-line.
-const THROUGH := ["east bridge", "arterial south stub"]
+## The routes traffic runs along end to end (traffic.gd): the arterial through-line (since piece 3 on over the
+## "flats south" portal and the water to Southshore: south_routes.gd).
+const THROUGH := ["east bridge", "arterial south stub", "south arterial"]
 ## Piece 2's: each its own chain (both start in a diverge, so the first HIDE_START metres stay empty).
 const KILN_THROUGH := [["north bridge"], ["kiln link"]]

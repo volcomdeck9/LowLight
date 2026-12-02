@@ -25,13 +25,19 @@ const FLAVOURS := {
 		"vo": ["A", "O", "U", "Y", "O", "A"],
 		"co": ["K", "G", "T", "RN", "LT", "SH", "X", "", "CK", "D"],
 	},
+	"south": {
+		"on": ["W", "H", "P", "L", "C", "M", "SH", "ST", "R", "D", "G"],
+		"vo": ["E", "A", "O", "I", "EA", "OO"],
+		"co": ["L", "N", "M", "Y", "RD", "SE", "", "LL", "TH"],
+	},
 	"flats": {
 		"on": ["S", "SL", "M", "B", "P", "F", "W", "BR", "H", "N", "T"],
 		"vo": ["A", "E", "EE", "O", "AU", "I"],
 		"co": ["L", "N", "RT", "SK", "D", "", "LM", "NE", "W"],
 	},
 }
-const KEEP := {"kiln:kiln loop": "KILN LOOP", "flats:perimeter loop": "PERIMETER LOOP", "flats:flats straight": "FLATS STRAIGHT"}
+const KEEP := {"kiln:kiln loop": "KILN LOOP", "flats:perimeter loop": "PERIMETER LOOP", "flats:flats straight": "FLATS STRAIGHT",
+	"south:seafront loop": "SEAFRONT LOOP", "downs:road": "DOWNS ROAD"}
 
 var w
 var lines := {}               # key -> {"key", "name", "flavour", "kind" (street, deck, highway), "len"}
@@ -47,6 +53,7 @@ func build(world) -> void:
 	_district_roads()
 	_kiln_decks()
 	_highways()
+	_south()          # last, so piece 3's names never take one an older line already had
 	for i in segs.size():
 		var s: Array = segs[i]
 		var a: Vector2 = s[0]
@@ -176,6 +183,36 @@ func _kiln_decks() -> void:
 			_line(key, "kiln", "mid" if level == 1 else "sky", [Vector2(pa.x, pa.z), Vector2(pb.x, pb.z)], float(y_of.get(level, 14.0)), 8.0)
 
 
+## Piece 3: Southshore's streets (its `roads` polylines) and the Downs road (a ground route, at its own heights).
+func _south() -> void:
+	if w.get("outlands") == null or w.outlands == null:
+		return
+	for d in w.outlands.districts:
+		if not str(d.get_script().resource_path).ends_with("/southshore.gd"):
+			continue
+		for rd: Dictionary in d.roads:
+			var arr: Array = []
+			for q: Vector2 in rd["pts"]:
+				arr.append(q)
+			if bool(rd.get("closed", false)) and arr.size() > 1:
+				arr.append(arr[0])
+			_line("south:%s" % str(rd["name"]), "south", "loop" if bool(rd.get("closed", false)) else "road", arr, NAN, 7.0)
+	if w.roads == null:
+		return
+	var r: Dictionary = w.roads.route("downs road")
+	if r.is_empty():
+		return
+	var pos: PackedVector3Array = r["pos"]
+	_ensure("downs:road", "south", "road")
+	var k := 0
+	while k < pos.size() - 1:
+		var nk := mini(k + 2, pos.size() - 1)
+		# At its own height where it climbs (street_at matches within 3.5 m of it); street level near the town.
+		var y := (pos[k].y + pos[nk].y) / 2.0
+		_seg("downs:road", Vector2(pos[k].x, pos[k].z), Vector2(pos[nk].x, pos[nk].z), NAN if y < 3.0 else y, 6.0)
+		k = nk
+
+
 func _highways() -> void:
 	if w.roads == null:
 		return
@@ -283,6 +320,7 @@ static func _suffix(h: int, flavour: String, kind: String) -> String:
 	match flavour:
 		"kiln": return ["ROW", "CUT", "LANE", "STAIR"][pick]
 		"flats": return ["ROAD", "WAY", "ROAD", "DRIVE"][pick]
+		"south": return ["ROAD", "STREET", "TERRACE", "PARADE"][pick]
 	return ["ST", "AVE", "LANE", "ROW"][pick] if kind == "x" else ["ST", "ROW", "WAY", "LANE"][pick]
 
 

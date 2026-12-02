@@ -58,6 +58,7 @@ const STREET_PAD := 3.5      # and this far beyond a district street's carriagew
 const Heights := preload("res://scripts/heights.gd")
 const Highways := preload("res://scripts/expansion/highways.gd")
 const KilnRoutes := preload("res://scripts/expansion/kiln_routes.gd")
+const SouthRoutes := preload("res://scripts/expansion/south_routes.gd")
 const Plan := preload("res://scripts/expansion/plan.gd")
 
 # Made by rounding a polygon's corners (radii 115 to 260 m; the harbour bridge is the straight
@@ -144,6 +145,12 @@ const LEGACY_RING := {
 ##          flat floor; banks rise `rise` over `run` metres each side, topped by a RIM
 ##          coping in material `rim` (default "concrete"), banks in `bank` (default the
 ##          surface). Banks are solid; no barriers or markings. Lamps stand on the coping.
+## clear_of: [Vector2 (x, z), radius] pairs: no column stands within radius of a point (piece 3: the boats'
+##          loops on the south sea, so the bents there are left out and the deck spans over them).
+## terrain: which terrain grades this "ground" route: grade(terrain, key) takes only the routes whose
+##          `terrain` is key ("" by default: the Heights' routes).
+## open_ends: a "ground" route's graded runs are stamped with no round caps (terrain.gd `open_ends`), so
+##          the ground past a run's end, under the deck it carries on as, keeps its own (lower) level.
 static func all() -> Array:
 	return [
 		{
@@ -210,7 +217,7 @@ static func all() -> Array:
 		_legacy(Heights.road()),   # the causeway off the ring and the switchback up the Heights
 		Heights.channel(),    # the flood channel down the Heights' valley
 		Heights.dam_road(),   # across the top of the Heights' dam
-	] + Highways.routes() + Highways.kiln_routes() + KilnRoutes.routes()   # the east bridge, the Knot and their ramps, the north bridge, the kiln link and the causeway (expansion/highways.gd); Kiln's helix ramps (kiln_routes.gd)
+	] + Highways.routes() + Highways.kiln_routes() + KilnRoutes.routes() + SouthRoutes.routes()   # the east bridge, the Knot and their ramps, the north bridge, the kiln link and the causeway (expansion/highways.gd); Kiln's helix ramps (kiln_routes.gd); the south spur, the south arterial and the Downs road (south_routes.gd)
 
 
 static func _legacy(spec: Dictionary) -> Dictionary:
@@ -881,9 +888,9 @@ func _bare(r: Dictionary) -> void:
 
 ## Grades every "ground" route into `terrain` (terrain.gd) and marks the sections the
 ## ground now carries (`graded`). Runs after plan() and before the terrain is finished.
-func grade(terrain) -> void:
+func grade(terrain, key := "") -> void:
 	for r in routes:
-		if r["spec"].get("ground", false):
+		if r["spec"].get("ground", false) and str(r["spec"].get("terrain", "")) == key:
 			_grade_route(r, terrain)
 
 
@@ -945,7 +952,7 @@ func _stamp_run(r: Dictionary, terrain, a: int, b: int) -> void:
 		profile = PackedVector2Array([Vector2(0.0, 0.0), Vector2(4.0, 0.0), Vector2(bank.y, bank.x - 0.4),
 			Vector2(bank.y + 0.1, bank.x), Vector2(bank.y + RIM + 2.0, bank.x)])
 		hide = bank.y + RIM - 0.5
-	terrain.stamp(line, widths, profile, spec.get("shoulder", SHOULDER), hide)
+	terrain.stamp(line, widths, profile, spec.get("shoulder", SHOULDER), hide, false, spec.get("open_ends", false))
 
 
 # --- queries ------------------------------------------------------------------------
@@ -1507,8 +1514,20 @@ func _plan_pylons(i: int) -> void:
 				continue
 			legs = [left, right_leg]
 			straddle = true
+		if r["spec"].has("clear_of") and _near_any(r["spec"]["clear_of"], p, right[k], legs):
+			continue
 		out.append({"k": k, "legs": legs, "straddle": straddle})
 	r["pylons"] = out
+
+
+## True if a leg of a bent at p (offsets `legs` along `right`) stands within a `clear_of` circle.
+func _near_any(clear: Array, p: Vector3, right: Vector3, legs: Array) -> bool:
+	for o in legs:
+		var at: Vector3 = p + right * float(o)
+		for c in clear:
+			if Vector2(at.x, at.z).distance_to(c[0]) < float(c[1]):
+				return true
+	return false
 
 
 func _blocked(p: Vector3, top: float, skip: int) -> bool:

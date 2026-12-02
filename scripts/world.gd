@@ -165,7 +165,7 @@ func _ready() -> void:
 	var through_traffic := Traffic.new()     # the east bridge and the arterial on to the Saltflats
 	through_traffic.setup(self, Roads.Highways.THROUGH)
 	add_child(through_traffic)
-	for chain in Roads.Highways.KILN_THROUGH:   # the north bridge and the kiln link on to Kiln Stack
+	for chain in Roads.Highways.KILN_THROUGH + Roads.SouthRoutes.THROUGH:   # on to Kiln Stack; the south spur
 		var kiln_traffic := Traffic.new()
 		kiln_traffic.setup(self, chain)
 		add_child(kiln_traffic)

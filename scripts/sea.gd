@@ -39,7 +39,7 @@ const LAMP_RANGE := 260.0
 const SHORE_RANGE := 32.0       # metres the shore map measures out to
 const SHORE_CALM := 0.25        # share of the swell left right against the land
 const MAP_ORIGIN := Vector2(-820.0, -1100.0)
-const MAP_SIZE := 2048.0
+const MAP_SIZE := 2304.0      # (2048 until piece 3: the Downs reach z ~1150)
 const SHORE_N := 1024
 const LIGHT_N := 512
 const SNAP := 8.0
@@ -48,7 +48,8 @@ const WINDOW_GLOW := Vector3(0.62, 0.44, 0.24)   # a 50 m building's lit windows
 const CACHE := "user://texcache/sea/"
 const STAMP_FILES := ["sea.gd", "marina.gd", "island.gd", "world.gd", "heights.gd", "terrain.gd", "roads.gd",
 	"expansion/plan.gd", "expansion/highways.gd", "expansion/saltflats.gd", "expansion/flats_props.gd",
-	"expansion/kiln.gd", "expansion/kiln_routes.gd", "expansion/outlands.gd"]
+	"expansion/kiln.gd", "expansion/kiln_routes.gd", "expansion/outlands.gd", "expansion/south_routes.gd",
+	"expansion/southshore.gd", "expansion/southshore_props.gd", "expansion/downs.gd", "expansion/downs_props.gd"]
 
 var w: Node3D
 var time := 0.0
