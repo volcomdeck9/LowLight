@@ -590,7 +590,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     (`_flatten_town_side`): the town draws its own ground there and its collision stops a metre short of the edge.
     THE DOWNS ROAD (`road()`, static, listed by south_routes.gd `routes()`): a roads.gd "ground" route, `terrain`
     "downs" (graded by `roads.grade(terrain, "downs")` in `plan`), 12 m, two lanes of 3.6 m and a double centre line,
-    lamps every 52 m, no bank (the ground under a graded road is flat across). Barriers (0.9 m) only within CLIFF_NEAR
+    lane_w 3.75 with a 0.5 m median (edge lines 4 m out), roads.gd lamps every 30 m and the reflective barrier stripe
+    (neon 1) like the highways, no bank (the ground under a graded road is flat across). Barriers (0.9 m) only within CLIFF_NEAR
     (34 m) of the coast and over the combe; elsewhere `gaps` (every 8 m of the line) leave the verges open grass, and
     there is always a gap at the lookout track's mouth. Its line (`plan_points`: lines and arcs, ARC_STEP 9 m): out of
     the "downs west gate" (300, 925) south, a 120 m right-hand sweep, the WEST HAIRPIN (left, WEST_R 34), the ridge
@@ -620,7 +621,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     of three blades as its own mesh that turns; one left out within 34 m of the road), flint field walls (WALLS,
     broken at the road, the track and pads; solid), chevron boards on the outside of every bend under CHEVRON_R 75 m
     (back to back: the mirrored back points the other way into the bend), marker posts with amber reflectors every
-    POST_EVERY 48 m. Everything else keeps out of `keep` (pads, track, cottages, turbines).
+    POST_EVERY 48 m; roadside flint walls or post-and-rail fences VERGE (7 m) past the road's edge wherever it has no
+    barrier (solid walls; a five-bar gate now and then, by hash), cat's-eyes (amber centre, white edges, every 9 m),
+    sodium lamps (solid posts) round the outside of both hairpins, at the track's mouth and inside both gates, a power
+    line of lattice pylons with three sagging wires (POWER, POWER_STEP 96 m), the farm (FARM, a FARM_R pad: barn, silo,
+    lean-to, yard lamp, fence) and the roadhouse's 14 m pole sign. Everything else keeps out of `keep`.
+    `_look` takes the triangle's centroid (terrain.gd passes it to a `choose` with four arguments): shingle only where
+    the coast holds the ground down, so the low turf by the town is not beach.
   - streets.gd (`_south`, run last so no older line's name moves): Southshore's streets in a "south" flavour (SEAFRONT
     LOOP kept) and the Downs road as DOWNS ROAD (at its own height where it climbs).
   - sea.gd: MAP_SIZE 2304 (was 2048) so the shore map reaches the Downs' coast; downs.gd and downs_props.gd in STAMP_FILES.
@@ -630,7 +637,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   ring's SW corner down the spur, the seafront loop, the back road, up the arterial to the flats south portal), town
   (every cross street and the middle street, 90-degree turns), downs (the Downs road west to east, round the town, and
   back east to west), lookout (up the track, round the pad, down, on along the road), main (spur, loop, west gate, the
-  Downs road, the arterial); fails on leaving the floor, dropping under the road, a wall hit, straying 7 m off the line
+  Downs road, the arterial), lookout / lookdown (road to the lookout pad's middle by the track, and back down onto the
+  road); fails on leaving the floor, dropping under the road, a wall hit, straying 7 m off the line
   or stopping; LAND=1 then rays every carriageway of Southshore and every lane of the Downs road for anything solid
   or out of level, checks terrain_at / ground_at, five summons and the boats; DRIVE OK), probe.gd (route, terrain and
   ray heights along a lane, S0..S1), shots.gd (several pictures in one run: SHOTS="name|eye|at|fov;...", eye/at
