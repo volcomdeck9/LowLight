@@ -281,6 +281,39 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     "kiln ground east" (391.46, 0, -427.82). 286 m. (A single bend would be about 40 m radius: the portal street's
     line passes only 22 m north of the bridgehead.)
   - `KILN_THROUGH`: [["north bridge"], ["kiln link"]], one traffic chain each.
+- `scripts/gantries.gd` - (2 Dec, "feels real") sign gantries over the highways (`world.gantries`, built after
+  `roads.build()`, `light()` after the light pool is complete): on the ring, the east bridge and arterial, the north spur,
+  the north bridge and the kiln link, two before each exit (a route that `diverge`s from it or `merge`s into it; LEAD
+  170 m and twice that, else 0.55 / 1.5 times) and approach signs before the routes that end in a district (`ENDS`).
+  The traffic it speaks to is the one heading the way the exit leaves; the panel hangs over the half of the deck the
+  exit is on. A steel truss on two legs outside the barriers (solid; the truss and panels are not), the panel's
+  underside CLEAR 5.8 m over the deck, small lamps over it (island pool). Panels (512 x 256, painted with
+  sign_paint.gd, legend self-lit): arrow, exit numeral, the place name (`PLACES`: names the game uses), invented
+  script. A spot is skipped where another deck runs alongside (taper), a deck passes low overhead, a cable-stayed tower
+  is near or another gantry is within MIN_GAP; nudged between two lamps. Hashes only; traffic.gd untouched.
+  `LOWLIGHT_GANTRIES=off`, `LOWLIGHT_GANTRY_STATS=1` (each gantry, each skip and why). 19 gantries.
+- `scripts/streets.gd` - (2 Dec) street names (`world.streets`, made after the districts): every line (the city's
+  lattice per `x`/`z` index, the Crown's raised streets under the same names, avenues.gd's curves, the Saltflats' and
+  Kiln's ground `roads`, Kiln's deck streets per level from kiln_decks.gd `lanes`, the highways from roads.gd routes)
+  gets an invented name from a hash of its key and SEED: syllables in a house style per `FLAVOURS` (city, kiln, flats)
+  plus a suffix by kind (ST, AVE, LANE, ROW, WAY, BOULEVARD, CUT, STAIR, ROAD, DRIVE, WALK, PARADE, RING, BRIDGE,
+  LINK, ...); `KEEP` holds names the game already uses (KILN LOOP, PERIMETER LOOP, FLATS STRAIGHT). Segments in a
+  16 m grid; `line_at(p)` / `street_at(p)` (at p's level: street level under 6 m, a deck or highway within 3.5 m of
+  it), `number_at(p)` (every 5 m along the line, odd one side, even the other), `address_of(p)`, `map_lines()` (rank 0:
+  main streets). No RNG. `LOWLIGHT_STREETS_LIST=1` prints every name (99 lines).
+- `scripts/plates.gd` - (2 Dec) street name plates and door numbers (`world.plates`; waits for physics and for the
+  homes' doors): a pole with two plates (each along its own street; enamel lightbox, name in capitals over invented
+  script, colours per district in `LOOKS`) in one corner of every crossing of two named lines at the same level, the
+  corner by hash, proven floored and clear by the physics world; a number plate beside each groundfloor.gd door bay
+  (`gf.bays`, "gf_ward_bays"; not the bays a home's door took). Own batches per 128 m and atlas (512 px atlases of
+  names and numbers), lit from the island pool; nothing solid, no RNG. `LOWLIGHT_PLATES=off`, `LOWLIGHT_PLATES_STATS=1`
+  (about 315 poles, 729 numbers). homes.gd `_door_number` puts the number on each home's door (`_build_door`).
+  `scripts/sign_paint.gd` is the painting both use: a 5 x 7 capital font, digits, arrows, invented script, wear.
+  The HUD (main.gd `_street_tick`, `street_label`): the street he is on near the bottom, on foot or driving at street
+  level (a highway's name on a highway; nothing in the air or indoors): a new name holds STREET_SETTLE 0.6 s, fades in,
+  stays STREET_HOLD 4 s, fades out. The phone's MAP (`_street_names`): names along the main streets (rank 0; the rest
+  above STREET_ZOOM px a metre), on the longest straight on the map, never upside down, at most STREET_MAX, none crowding
+  another; under the chosen place its address (magenta once it is the waypoint).
 - `scripts/upper.gd` - the Crown's upper level: a second street level at y = 12 (`DECK`) between the
   downtown towers, the covered under-city beneath it, and landing pads on the towers. The plane is cut
   into 14 m tiles (crossings, streets, blocks; `tile_of`); the network is the raised tiles, from the
@@ -1022,8 +1055,28 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     TEST: OK), =old (a save without the key), =slots (three in a level, the fourth to Harbour Tower, the fifth refused,
     a sixth driven at the full door stays out), =tower (drive into Harbour Tower's garage, SUMMON from inside), =pad,
     =carport, =bench (workbench patches a hull and charges).
-  - `listings.gd` - the 18 homes: rooms (axis-aligned boxes; shared edges become doorways), windows, lights,
-    built-ins, price, the nightly service `fee` table, and the door's zone. Add a home here and give it a `MOOD_FOR`.
+  - `listings.gd` - the 23 homes: rooms (axis-aligned boxes; shared edges become doorways), windows, lights,
+    built-ins, the door's zone or kind, and `district`, `grade`, `floor`, `view` for the price (no price of its own). Add
+    a home here (append: interiors are laid out by index) and give it a `MOOD_FOR`, a fitout.gd STYLE (and plan or a
+    `SHARES` entry) and dressing (at least three readable notes: the self-test checks). An optional `vista` names the
+    window view (build.gd `vista_of`; else it follows the door and price). The five added on 2 Dec ("feels real") reuse
+    an older home's floor plan, fit-out spans and dressing spots: sumproom (Room 3, Ash Row: a Kiln Sump tenement room,
+    unit4c's plan), midflat (Flat 14-6: a Kiln Midline flat, onebed's), skyglass (Glasshouse 31: a Kiln Skyline glass
+    tower apartment, highrise's with a north window), shedloft (Shed 9 Loft: a Saltflats shed, dock's), workshop (Over
+    the Works: quarters over a Saltflats workshop, loft's). Their doors are kinds "kiln_sump", "kiln_mid", "kiln_sky"
+    (`at` a Kiln local (u, v)) and "flats" (`at` a world (x, z)); homes.gd `_kiln_sump_wall` (a Sump tenement bay from
+    kiln_ground.gd `people["fronts"]`, dark doorways first), `_kiln_deck_wall` (a bay of a Midline building's deck storey
+    or a Skyline tower's lobby, from kiln_decks.gd `buildings` and kiln_deck_build.gd `shopfront`'s bay rule) and
+    `_flats_wall` (a shed wall found by rays, facing a road) find them, each proven by `_wall_spot`; `_pavement_spot`
+    gives them nothing (the furniture stalls do not move). They have NO garage yet: garages.gd numbers its rooms in
+    `order` and puts Harbour Tower's street garage after them, so homes.gd leaves `NO_GARAGE` out of its pass.
+  - `pricing.gd` - (2 Dec) what a home costs: price = `DISTRICTS` rate per m2 (Kiln Sump 12, Saltflats 13, Tallow Ward
+    20, docks 22, Heights shore 28, mid blocks 30, Kiln Midline 36, downtown 62, Heights cliffs 95, Crown deck 120, Kiln
+    Skyline 130) x floor area (mezzanines 0.6, balconies 0.35) x the listing's `grade` x (1 + 0.02 per `floor`, at most
+    2) x 1.3 with a `view`, to 10 cr; the nightly fee = sqrt(price) x the district's factor. `apply` writes `price`,
+    `service`, `district_label`, `level_label` (the board shows both). Ownership is by id: a price change neither refunds
+    nor charges. The 18 older homes were tuned to keep their garage tier (garages.gd `_tier`) and comfort need
+    (`tier_need`); the highrise pins its old `vista`.
   - `build.gd` - builds a home's shell and each prop from its recipe. A home's materials are its own (own light
     list), so interiors do not spend the ward's 96 lights. Usable things are on collision layer 2: the player's
     ray finds them and the body walks through.
@@ -1691,7 +1744,8 @@ to -584 every 34 m between z = -315 and -200; causeway joins the ring's west sid
 lands at (-312, 5, -138); dam crest x = -600, z -160..-66 at 37 m; channel from (-580, 26.5, -112) to
 the apron (-313, 1.5, -103); village and terminal round (-318, 5, -240); radio mast (-462, 58, -62).
 Housing: `LOWLIGHT_HOME=<listing id>` starts inside that home (ids in listings.gd: capsule, unit4c, studio, onebed,
-family, loft, dock, corp, duplex, highrise, skyhold, den, vat, squat, hostel, houseboat, villa, mansion; add
+family, loft, dock, corp, duplex, highrise, skyhold, den, vat, squat, hostel, houseboat, villa, mansion, sumproom,
+midflat, skyglass, shedloft, workshop; add
 `LOWLIGHT_DECOR=1` to buy it and place a few pieces), `LOWLIGHT_BOARD=1` opens the listings board, `LOWLIGHT_CAT=1`
 buys the fifth listing and opens decorate mode, `LOWLIGHT_HOUSING_TEST=1` runs `homes._self_test`. The self-test
 buys, places and saves, and wipes the save file (`_wipe_save`): never run it against a save worth keeping.
