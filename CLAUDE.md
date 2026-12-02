@@ -669,7 +669,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   and a stencil plate in invented script, draft marks; the WARDEN's raked slash), `deck` (tread, grit, mat; 2 m a
   tile), `plate` (superstructure panels, screws, rain streaks, rust), `glass` (smoked; `lit` warm, self-lit). No RNG
   draws from shared generators (layout dump identical but for the boats). Triangles: SKIMMER ~4,000, BARGEHAND ~4,800,
-  NETWINCH ~5,100, WARDEN ~3,900, ZEPHRAN ~3,700. KINDS sizes, collision boxes, HANDLING, routes and berths unchanged;
+  NETWINCH ~4,900, WARDEN ~3,900, ZEPHRAN ~3,700. KINDS sizes, collision boxes, HANDLING, routes and berths unchanged;
   the BARGEHAND's sensor mast moved from z 16 to 15 (its head sits just behind the helm eye); the ZEPHRAN helm eye is
   2.1 (was 1.9, low over the dash); the NETWINCH wheelhouse floor is d + 1.75 (eye unchanged).
   - `tools/boatroom.gd` - pictures of boats.gd's boats on their own (no city): `OUT=/tmp/b.png BOATS=all
