@@ -1063,7 +1063,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     parking place, made by homes.gd once the doors are in (`homes.garages`). Bays: a roller door in the wall of the
     home's own door, a few metres along it (`_wall_ok` proves the wall, the ground, the approach, posts, other doors),
     else another ground-floor bay of the block; the room behind it stands in a row at INSIDE (out over the sea, inside
-    the airspace; own lamps, like a home's). Tiers by price: lockup (<1000), garage, level (4000+: three bays). Heights
+    the airspace; own lamps, like a home's), numbered by `ROOM_SLOT` (fixed per home id, so adding a home moves no
+    room or saved pose; homes not in it are found after Harbour Tower's garage and numbered after the largest slot, in
+    homes.order: since 2 Dec sumproom, midflat, skyglass (Kiln Sump, Midline, Skyline), shedloft, workshop). A recess in
+    Kiln's turned grid cuts boxes square to it in their own frame. `LOWLIGHT_GARAGE_ID=<id>` runs =park / =check on that bay. Tiers by price: lockup (<1000), garage, level (4000+: three bays). Heights
     homes get a carport, the penthouse its landing pad plus a street garage in Harbour Tower's own wall ("penthouse_street",
     ground vehicles; owned with the lease), the squat nothing. The street side (detail round 3, 1 Dec 2026; it was a box
     2.6 m out over the pavement) is a recess DEPTH (2.6 m) INTO the building: solid side walls, roof, lit floor and its

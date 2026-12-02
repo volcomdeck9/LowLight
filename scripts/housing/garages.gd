@@ -30,6 +30,11 @@ const SHUT_Z := -0.1                      # the shutter, just behind the wall fa
 const STREET_OUT := 3.8                   # `street_point`: this far out from the wall face
 const BACK := 0.42                        # the portal's dark back block (hides piers, sills, steps and fascia behind it)
 const CHEEK := 0.3                        # the portal's side walls
+## Each bay's room number in the INSIDE row, fixed (they were counted in homes.order until 2 Dec 2026; these are the
+## numbers that gave, so saved poses stay put). Homes not listed get numbers after the largest, in homes.order.
+const ROOM_SLOT := {"capsule": 0, "unit4c": 1, "studio": 2, "onebed": 3, "family": 4, "loft": 5, "dock": 6, "corp": 7,
+	"duplex": 8, "highrise": 9, "skyhold": 10, "vat": 11, "hostel": 12, "houseboat": 13, "mansion": 14,
+	"penthouse_street": 15, "den": -1, "villa": -1, "squat": -1}
 const TIER := {
 	# [door width, door height, room width, room depth, room height, label, inner door width]
 	"lockup": [3.0, 2.6, 5.8, 7.6, 3.0, "LOCK-UP", 3.0],
@@ -57,31 +62,15 @@ func setup(host) -> void:
 	w = host.w
 	_rng.seed = 7311
 	_textures()
-	var row := 0
+	# Rooms are numbered by ROOM_SLOT (not by place in homes.order), so adding homes moves no room and no saved pose:
+	# the homes there first, then Harbour Tower's street garage, then homes added later (2 Dec 2026 on), each pass
+	# in homes.order. A home whose garage finds no wall keeps its number unused.
+	var known: Array = []
+	var later: Array = []
 	for id in homes.order:
-		var home: Dictionary = homes.places[id]
-		var tier := _tier(home["spec"])
-		if tier == "":
-			continue
-		var g: Dictionary = {}
-		if tier == "carport":
-			g = _find_carport(home)
-		else:
-			g = _find_bay(home, tier)
-		if g.is_empty():
-			push_warning("Garages: no room for the garage of %s" % id)
-			continue
-		g["id"] = id
-		g["name"] = str(home["spec"]["name"])
-		g["tier"] = tier
-		g["trim"] = home["spec"]["look"]["trim"]
-		if g["kind"] == "bay":
-			g["room"] = INSIDE + Vector3(ROW * float(row), 0, 0)
-			row += 1
-			_build_bay(g)
-		else:
-			_build_carport(g)
-		_add(g)
+		(known if ROOM_SLOT.has(id) else later).append(id)
+	for id in known:
+		_home_garage(id, int(ROOM_SLOT[id]))
 	# The penthouse: a street-level garage in Harbour Tower's own walls (ground vehicles), and its landing pad (flyers).
 	if w.island != null:
 		var c: Vector3 = w.island._centre_of(w.island.HOME)
@@ -93,13 +82,18 @@ func setup(host) -> void:
 			g["name"] = "Harbour Tower"
 			g["tier"] = "garage"
 			g["trim"] = w.NEON[2]
-			g["room"] = INSIDE + Vector3(ROW * float(row), 0, 0)
-			row += 1
+			g["room"] = INSIDE + Vector3(ROW * float(ROOM_SLOT["penthouse_street"]), 0, 0)
 			_build_bay(g)
 			_add(g)
 			break
 		if not by_id.has("penthouse_street"):
 			push_warning("Garages: no room for Harbour Tower's street garage")
+	var next := 0
+	for v in ROOM_SLOT.values():
+		next = maxi(next, int(v) + 1)
+	for id in later:
+		_home_garage(id, next)
+		next += 1
 	var pad :={"id": "penthouse", "name": "Harbour Tower penthouse", "tier": "pad", "kind": "stall",
 		"centre": w.APT + Vector3(12.5, 0.0, 0.0), "yaw": 0.0, "half": Vector2(3.6, 4.6), "slots": [Vector3.ZERO]}
 	_add(pad)
@@ -122,6 +116,32 @@ func _cut() -> void:
 	var meshes := Cut.meshes(w, recesses, skip)
 	var solids: Array = Cut.solids(w.get_world_3d().direct_space_state, recesses)
 	cut_stats = [meshes, solids[0], solids[1], (Time.get_ticks_usec() - t0) / 1000.0]
+
+
+## One home's parking place: a bay (its room at slot `slot` of the INSIDE row) or a carport.
+func _home_garage(id: String, slot: int) -> void:
+	var home: Dictionary = homes.places[id]
+	var tier := _tier(home["spec"])
+	if tier == "":
+		return
+	var g: Dictionary = {}
+	if tier == "carport":
+		g = _find_carport(home)
+	else:
+		g = _find_bay(home, tier)
+	if g.is_empty():
+		push_warning("Garages: no room for the garage of %s" % id)
+		return
+	g["id"] = id
+	g["name"] = str(home["spec"]["name"])
+	g["tier"] = tier
+	g["trim"] = home["spec"]["look"]["trim"]
+	if g["kind"] == "bay":
+		g["room"] = INSIDE + Vector3(ROW * float(slot), 0, 0)
+		_build_bay(g)
+	else:
+		_build_carport(g)
+	_add(g)
 
 
 func _add(g: Dictionary) -> void:
@@ -1272,6 +1292,9 @@ func _run_test(kind: String) -> void:
 		if x["kind"] == "bay" and x["tier"] == "garage":
 			g = x
 			break
+	var pick := OS.get_environment("LOWLIGHT_GARAGE_ID")    # =park / =check on another bay (e.g. a Kiln one)
+	if pick != "" and by_id.has(pick) and by_id[pick]["kind"] == "bay":
+		g = by_id[pick]
 	if g.is_empty():
 		print("GARAGE TEST: FAIL no bay garage")
 		get_tree().quit()

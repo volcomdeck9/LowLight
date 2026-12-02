@@ -308,18 +308,28 @@ static func solids(space: PhysicsDirectSpaceState3D, recesses: Array) -> Array:
 				continue
 			var gx: Transform3D = (cs as CollisionShape3D).global_transform
 			var b := gx.basis.orthonormalized()
+			# The box must be square to the recess (world axes in the city, Kiln's turned grid there): every axis of
+			# the box along t, up or n.
 			var aligned := true
 			for axis in 3:
 				var v: Vector3 = b[axis]
-				if absf(v.x) < 0.999 and absf(v.y) < 0.999 and absf(v.z) < 0.999:
+				if absf(v.dot(t)) < 0.999 and absf(v.y) < 0.999 and absf(v.dot(n)) < 0.999:
 					aligned = false
 			if not aligned:
 				left += 1
 				push_warning("Garage cut: a turned box in the recess at %s was left" % str(o))
 				continue
-			var size: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size
-			var whole := (gx * AABB(-size / 2.0, size)).abs()
-			var parts := _minus(whole, cut)
+			# Work in the box's own frame: the recess's corners there make an axis-aligned box too.
+			var frame := Transform3D(b, gx.origin)
+			var inv := frame.affine_inverse()
+			var cut_l := AABB(inv * _corner(r, 0.0, 0.0, 0.0), Vector3.ZERO)
+			for cx in [0.0, 1.0]:
+				for cy in [0.0, 1.0]:
+					for cz in [0.0, 1.0]:
+						cut_l = cut_l.expand(inv * _corner(r, cx, cy, cz))
+			var size: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size * gx.basis.get_scale()
+			var whole := AABB(-size / 2.0, size)
+			var parts := _minus(whole, cut_l)
 			var parent: Node = (cs as CollisionShape3D).get_parent()
 			var pinv: Transform3D = (parent as Node3D).global_transform.affine_inverse()
 			for part: AABB in parts:
@@ -328,11 +338,18 @@ static func solids(space: PhysicsDirectSpaceState3D, recesses: Array) -> Array:
 				ps.size = part.size
 				piece.shape = ps
 				parent.add_child(piece)
-				piece.global_transform = Transform3D(Basis(), part.get_center())
-				piece.transform = pinv * Transform3D(Basis(), part.get_center())
+				piece.transform = pinv * Transform3D(b, frame * part.get_center())
 			(cs as CollisionShape3D).disabled = true
 			replaced += 1
 	return [replaced, left]
+
+
+## A corner of the collision cut of recess `r` (each of cx, cy, cz 0 or 1: side, height, depth).
+static func _corner(r: Dictionary, cx: float, cy: float, cz: float) -> Vector3:
+	var o: Vector3 = r["o"]
+	var y: float = lerpf(float(r["y0"]) - 0.06, float(r["y1"]), cy)
+	var d: float = lerpf(float(r["d0"]), float(r["d1"]), cz)
+	return o + (r["t"] as Vector3) * float(r["half"]) * (cx * 2.0 - 1.0) + (r["n"] as Vector3) * d + Vector3(0, y, 0)
 
 
 ## Box `a` minus box `b` (both axis-aligned, world space): up to six boxes.

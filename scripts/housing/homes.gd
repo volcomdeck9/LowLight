@@ -130,7 +130,6 @@ func _finish_setup() -> void:
 	# home added later would move that room. Until garages.gd numbers rooms stably, the homes added on 2 Dec
 	# (NO_GARAGE) are left out of its pass: they have no garage yet.
 	var every := order.duplicate()
-	order.assign(every.filter(func(id: String) -> bool: return not NO_GARAGE.has(id)))
 	garages.setup(self)
 	order.assign(every)
 	var shot := OS.get_environment("LOWLIGHT_HOME")
