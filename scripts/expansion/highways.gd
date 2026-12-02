@@ -48,6 +48,7 @@ static func routes() -> Array:
 	var south: Vector3 = Plan.portal("flats south")[1]
 	var loop: Array = [Vector3(590, L3, 110)]
 	loop.append_array(_arc(LOOP_C, LOOP_R, 0.0, 270.0, 11.25))
+	loop[1].y = L3          # level for its first 20 m, so the descent rounds in after the join with the spur, not on it
 	loop.append_array([Vector3(575, L1, 82), Vector3(640, NAN, 86),
 		Vector3(east.x - LANDING, FOOT, east.z), Vector3(east.x, FOOT, east.z)])
 	return [
