@@ -359,13 +359,24 @@ func _tidy() -> void:
 	await wait_for_garages(w)
 	var lanes := garage_lanes(w)
 	_round_portals(lanes)
+	await wait_for_plates(w)
+	var poles := pole_feet(w)
+	for i in nodes.size():
+		var c: Vector2i = w.cell_at(nodes[i])
+		nodes[i] = off_poles(nodes[i], Vector3(w.block_centre(c.x), nodes[i].y, w.block_centre(c.y)), poles)
+	for f: Vector3 in poles:
+		_block(f, POLE_R)
+	for a in nodes.size():
+		for l: Array in links[a].duplicate():
+			if l[1] and l[0] > a and not crossing_clear(w, nodes[a], nodes[l[0]]):
+				_unlink(a, l[0])
 	var uses: Array[Vector3] = []
 	for b in w.find_children("*", "StaticBody3D", true, false):
 		if b.has_meta("action") and absf(b.global_position.x) < w.HALF + 2.0 and absf(b.global_position.z) < w.HALF + 2.0:
 			uses.append(b.global_position)
 	for entry: Array in still.duplicate():
 		var npc: Node3D = entry[0]
-		if in_lane(lanes, npc.position):
+		if in_lane(lanes, npc.position) or near_pole(poles, npc.position):
 			still.erase(entry)
 			npc.queue_free()
 			continue
@@ -436,6 +447,88 @@ static func wait_for_garages(world) -> void:
 		if h != null and h.get("garages") != null:
 			return
 		await world.get_tree().process_frame
+
+
+## plates.gd's street name poles (2 Dec) are not solid, so the physics tests never see them, and one stands in a corner
+## of every crossing, 0.8 m off the carriageway: right on the walkers' corners. Wait for them (at most PLATE_WAIT
+## frames), then corners are pushed off them toward the block (`off_poles`), they go in the obstacles walkers step
+## round, and nobody stays put within POLE_STAND of one.
+const PLATE_WAIT := 600
+const POLE_CLEAR := 0.55    # a walkers' corner this far from a pole at least (pole 0.06, a body 0.25, room to spare)
+const POLE_R := 0.12        # the pole as an obstacle for `steer`
+const POLE_STAND := 0.7     # nobody stays put closer
+
+
+static func wait_for_plates(world) -> void:
+	for i in PLATE_WAIT:
+		var pl = world.get("plates")
+		if pl == null or pl.get("done") != false:
+			return
+		await world.get_tree().process_frame
+
+
+static func pole_feet(world) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var pl = world.get("plates")
+	if pl == null or pl.get("poles") == null:
+		return out
+	for e: Array in pl.poles:
+		out.append(e[0])
+	return out
+
+
+## p moved toward `inward` (the block's middle) until it is POLE_CLEAR from every pole at its level (at most 1 m).
+static func off_poles(p: Vector3, inward: Vector3, poles: Array[Vector3]) -> Vector3:
+	var dir := Vector3(inward.x - p.x, 0.0, inward.z - p.z)
+	if dir.length() < 0.01:
+		return p
+	dir = dir.normalized()
+	var q := p
+	for step in 20:
+		var hit := false
+		for f in poles:
+			if absf(f.y - q.y) < 2.0 and Vector2(f.x - q.x, f.z - q.z).length() < POLE_CLEAR:
+				hit = true
+				break
+		if not hit:
+			return q
+		q += dir * 0.05
+	return q
+
+
+static func near_pole(poles: Array[Vector3], p: Vector3, r := POLE_STAND) -> bool:
+	for f in poles:
+		if absf(f.y - p.y) < 2.0 and Vector2(f.x - p.x, f.z - p.z).length() < r:
+			return true
+	return false
+
+
+## Whether a crossing from a to b is free to walk: the road between the kerbs (`end_a` / `end_b` metres in from each
+## end, default CROSS_END: the pavement, where lamp posts, poles, bollards and corner rails stand) sampled every half metre at knee, waist and head height. A parked vehicle across
+## the zebra (the ward's LANCE at (-2, 21)) or a ramp coming down over it (the Crown west ramp at x = -33.5) blocks it.
+const CROSS_END := 1.2
+
+
+static func crossing_clear(world, a: Vector3, b: Vector3, end_a := CROSS_END, end_b := CROSS_END) -> bool:
+	var length := Vector2(b.x - a.x, b.z - a.z).length()
+	if length <= end_a + end_b:
+		return true
+	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.2
+	q.shape = ball
+	if world.get("player") != null and world.player is CollisionObject3D:
+		q.exclude = [world.player.get_rid()]
+	var s := end_a
+	while s <= length - end_b:
+		var p := a.lerp(b, s / length)
+		for h in [0.5, 1.0, 1.5]:
+			q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, minf(a.y, b.y) + h, p.z))
+			if not space.intersect_shape(q, 1).is_empty():
+				return false
+		s += 0.5
+	return true
 
 
 ## Each roller-door garage's drive-in path: [foot, out normal, half width, depth, half length along the wall].

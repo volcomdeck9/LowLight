@@ -307,7 +307,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   corner by hash, proven floored and clear by the physics world; a number plate beside each groundfloor.gd door bay
   (`gf.bays`, "gf_ward_bays"; not the bays a home's door took). Own batches per 128 m and atlas (512 px atlases of
   names and numbers), lit from the island pool; nothing solid, no RNG. `LOWLIGHT_PLATES=off`, `LOWLIGHT_PLATES_STATS=1`
-  (about 315 poles, 729 numbers). homes.gd `_door_number` puts the number on each home's door (`_build_door`).
+  (about 315 poles, 729 numbers). `poles` ([foot, line a, line b]) and `done` are read by the street people. homes.gd `_door_number` puts the number on each home's door (`_build_door`).
   `scripts/sign_paint.gd` is the painting both use: a 5 x 7 capital font, digits, arrows, invented script, wear.
   The HUD (main.gd `_street_tick`, `street_label`): the street he is on near the bottom, on foot or driving at street
   level (a highway's name on a highway; nothing in the air or indoors): a new name holds STREET_SETTLE 0.6 s, fades in,
@@ -1191,7 +1191,15 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   detail round 3; only its frame stands garages.gd FRAME_D 0.4 m out) to LANE_DEPTH 7 m past the frame, LANE_SIDE 0.8 m wider each side; `wait_for_garages` waits up to GARAGE_WAIT frames for housing/garages.gd, which comes a few frames late). Walkers go
   round a portal frame their line passes within PORTAL_CLEAR of (`detour`: off the line PORTAL_RAMP before it, PORTAL_CLEAR
   past the frame, then back; with the recessed portals this rarely triggers; from the corner itself when it stands by one): `_round_portals` splits the
-  ward's links once the garages are in, city_crowd.gd `_round_portal` each ring side as it is made (Kiln too). Own RNG
+  ward's links once the garages are in, city_crowd.gd `_round_portal` each ring side as it is made (Kiln too).
+  plates.gd's corner poles (not solid, so no physics test sees them; one at a corner of every crossing, right on the
+  walkers' corners): every crowd waits for `plates.done` (`wait_for_plates`, PLATE_WAIT frames), pushes walkers'
+  corners POLE_CLEAR (0.55 m) off them toward the block (`off_poles`), adds them to the obstacles `steer` dodges and
+  keeps anyone staying put POLE_STAND (0.7 m) away (`near_pole`). A crossing is linked only if its road part is clear
+  (`crossing_clear`: knee, waist and head height every 0.5 m between the kerbs; city_crowd.gd `_kerb_off` gives each
+  end's pavement): a parked car on the zebra (the ward's LANCE at (-2, 21), boulevard parking bays running into the
+  crossing) or a ramp coming down over it (the Crown west ramp at x = -33.5) drops that crossing (ward 46 of 48 kept,
+  old city about 235 of 266). Own RNG
   (world.PEOPLE_SEED): nothing else moves. `LOWLIGHT_CROWD_LIST=1` prints who stands where. `bay_spots` (static) turns
   groundfloor.gd bays into spots for city_crowd.gd too; `side_room` tells npc.gd how far a walker may step aside.
 - `scripts/city_crowd.gd` - (1 Dec 2026) the old city's street people, `world.city_crowd`: every boulevards.gd `lots`

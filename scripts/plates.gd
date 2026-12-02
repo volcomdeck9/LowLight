@@ -33,6 +33,7 @@ var w
 var streets
 var poles: Array = []          # [Vector3 foot, line key a, line key b]
 var numbers := 0
+var done := false              # set once the poles are placed (or none will be): the street people wait for it
 var _cells := {}               # "look|name" -> [atlas index, cell]
 var _atlases: Array = []       # [Image, look]
 var _num_atlas: Array = []     # Image per NUMS numbers
@@ -44,6 +45,7 @@ func build(world) -> void:
 	w = world
 	streets = w.get("streets")
 	if streets == null or OS.get_environment("LOWLIGHT_PLATES") == "off":
+		done = true
 		return
 	name = "Plates"
 	# Wait for the physics world to hold the city, and for the homes' doors (they take bays first).
@@ -58,6 +60,7 @@ func build(world) -> void:
 	_corners(housing)
 	_door_numbers(housing)
 	_commit()
+	done = true
 	if OS.get_environment("LOWLIGHT_PLATES_STATS") != "":
 		print("PLATES: %d poles, %d number plates, %d names in %d atlases" % [poles.size(), numbers, _cells.size(), _atlases.size()])
 
