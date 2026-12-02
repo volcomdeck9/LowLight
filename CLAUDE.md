@@ -307,7 +307,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   corner by hash, proven floored and clear by the physics world; a number plate beside each groundfloor.gd door bay
   (`gf.bays`, "gf_ward_bays"; not the bays a home's door took). Own batches per 128 m and atlas (512 px atlases of
   names and numbers), lit from the island pool; nothing solid, no RNG. `LOWLIGHT_PLATES=off`, `LOWLIGHT_PLATES_STATS=1`
-  (about 315 poles, 729 numbers). homes.gd `_door_number` puts the number on each home's door (`_build_door`).
+  (about 315 poles, 729 numbers). `poles` ([foot, line a, line b]) and `done` are read by the street people. homes.gd `_door_number` puts the number on each home's door (`_build_door`).
   `scripts/sign_paint.gd` is the painting both use: a 5 x 7 capital font, digits, arrows, invented script, wear.
   The HUD (main.gd `_street_tick`, `street_label`): the street he is on near the bottom, on foot or driving at street
   level (a highway's name on a highway; nothing in the air or indoors): a new name holds STREET_SETTLE 0.6 s, fades in,
@@ -1119,16 +1119,23 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     else another ground-floor bay of the block; the room behind it stands in a row at INSIDE (out over the sea, inside
     the airspace; own lamps, like a home's). Tiers by price: lockup (<1000), garage, level (4000+: three bays). Heights
     homes get a carport, the penthouse its landing pad plus a street garage in Harbour Tower's own wall ("penthouse_street",
-    ground vehicles; owned with the lease), the squat nothing. The street side is a portal built DEPTH (2.6 m) out from the
-    wall: solid side walls, roof, lit floor and its own lamp, a dark BACK block that hides the ground floor's piers,
-    sills, steps and fascia behind it, the shutter at the mouth (solid while shut, `_set_gate`). `_wall_ok` also refuses
-    a spot whose portal meets a gf.avoids box or a bay with an awning, canopy or pictogram (`_gf_clash`). A vehicle of
-    yours driven into an open portal is taken inside once its near end is within BACK + 0.6 m of the back (`_try_in`;
+    ground vehicles; owned with the lease), the squat nothing. The street side (detail round 3, 1 Dec 2026; it was a box
+    2.6 m out over the pavement) is a recess DEPTH (2.6 m) INTO the building: solid side walls, roof, lit floor and its
+    own lamp, a dark BACK block at the far end, a steel frame round the mouth standing FRAME_D (0.4 m) out (as deep as
+    the ground floor's piers and steps), the shutter SHUT_Z (0.1 m) behind the wall face (solid while shut, `_set_gate`).
+    `garage_cut.gd` opens the hole once every garage is placed (`_cut`): every static scenery mesh crossing a recess
+    (island batches, the ward's world.box walls (made into plain meshes), groundfloor.gd's dressing in front) has its
+    triangles clipped against the recess's planes, and every box collision shape there is replaced by its pieces
+    outside the recess (cut 6 cm under the floor so no lip catches a car; a hidden solid floor carries the car);
+    `LOWLIGHT_GARAGE_STATS=1` prints "GARAGE CUT" (about 66 meshes, 35 boxes, 300 ms). `_wall_ok` also proves the
+    building solid all through the recess and round its side walls, and refuses a spot whose old portal footprint meets a
+    gf.avoids box or a bay with an awning, canopy or pictogram (`_gf_clash`). A vehicle of yours driven into an open
+    recess is taken inside once its near end is within BACK + 0.6 m of the back (`_try_in`;
     lined up, straight in or backing in; it comes out straight too, `_try_out`); getting out inside keeps it there
     (`Game.garages`: name -> garage id, pose and `slot`, saved; old saves none, records without a slot get the nearest
     on load). One vehicle per slot (`slots`: three in a level, one elsewhere; `_free_slot`, `_held`): a full garage
     refuses at the door and PARK HOME skips it. `street_point(p)` (and homes.gd `street_point`, which adds a home's door)
-    is the street outside a garage room or home: world.gd `summon_vehicle` and the phone's GARAGE list and MAP use it. Side
+    is the street outside a garage room or home (STREET_OUT 3.8 m from the wall face): world.gd `summon_vehicle` and the phone's GARAGE list and MAP use it. Side
     door and shutter prompt walk you in and out; unowned shutters stay shut (red lamp) and offer the listing. Workbench:
     patches aircraft hulls for a fee. Phone GARAGE: where each one is (`where_label`), D-pad right / D: PARK HOME
     (`send_home`). Tips `garage`, `garage_park`. No random numbers from shared RNGs; the layout dump only gains its
@@ -1236,11 +1243,19 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   detail.gd's own shop/door spans (`gf_x` / `gf_z`); each must be clear of wall props ("ward_props"), lamp posts
   ("gf_ward_posts"), the ward's terminal, door, stall and drops, and SPACING from other groups. Once the world is complete
   `_tidy` removes anyone within reach of a usable thing (homes' street doors, cigarette machines) or standing in a
-  garage's drive-in path (`garage_lanes` / `in_lane`: the portal garages.gd builds DEPTH 2.6 m out from the wall and
-  LANE_DEPTH 7 m on past its mouth, LANE_SIDE 0.8 m wider each side; `wait_for_garages` waits up to GARAGE_WAIT frames for housing/garages.gd, which comes a few frames late). Walkers go
-  round a portal that stands on their pavement (`detour`: off the line PORTAL_RAMP before it, PORTAL_CLEAR past its mouth,
-  into the road where it pokes out, then back; from the corner itself when it stands by one): `_round_portals` splits the
-  ward's links once the garages are in, city_crowd.gd `_round_portal` each ring side as it is made (Kiln too). Own RNG
+  garage's drive-in path (`garage_lanes` / `in_lane`: from the wall face (the portal is recessed into the building since
+  detail round 3; only its frame stands garages.gd FRAME_D 0.4 m out) to LANE_DEPTH 7 m past the frame, LANE_SIDE 0.8 m wider each side; `wait_for_garages` waits up to GARAGE_WAIT frames for housing/garages.gd, which comes a few frames late). Walkers go
+  round a portal frame their line passes within PORTAL_CLEAR of (`detour`: off the line PORTAL_RAMP before it, PORTAL_CLEAR
+  past the frame, then back; with the recessed portals this rarely triggers; from the corner itself when it stands by one): `_round_portals` splits the
+  ward's links once the garages are in, city_crowd.gd `_round_portal` each ring side as it is made (Kiln too).
+  plates.gd's corner poles (not solid, so no physics test sees them; one at a corner of every crossing, right on the
+  walkers' corners): every crowd waits for `plates.done` (`wait_for_plates`, PLATE_WAIT frames), pushes walkers'
+  corners POLE_CLEAR (0.55 m) off them toward the block (`off_poles`), adds them to the obstacles `steer` dodges and
+  keeps anyone staying put POLE_STAND (0.7 m) away (`near_pole`). A crossing is linked only if its road part is clear
+  (`crossing_clear`: knee, waist and head height every 0.5 m between the kerbs; city_crowd.gd `_kerb_off` gives each
+  end's pavement): a parked car on the zebra (the ward's LANCE at (-2, 21), boulevard parking bays running into the
+  crossing) or a ramp coming down over it (the Crown west ramp at x = -33.5) drops that crossing (ward 46 of 48 kept,
+  old city about 235 of 266). Own RNG
   (world.PEOPLE_SEED): nothing else moves. `LOWLIGHT_CROWD_LIST=1` prints who stands where. `bay_spots` (static) turns
   groundfloor.gd bays into spots for city_crowd.gd too; `side_room` tells npc.gd how far a walker may step aside.
 - `scripts/city_crowd.gd` - (1 Dec 2026) the old city's street people, `world.city_crowd`: every boulevards.gd `lots`

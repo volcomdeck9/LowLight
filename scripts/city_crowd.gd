@@ -50,6 +50,8 @@ var _people_obs := {}             # bucket -> [Vector3], people who stay put
 var _uses: Array[Vector3] = []
 var _lanes: Array = []            # garages' drive-in paths (crowd.gd `garage_lanes`)
 var _cast_spots: Array[Vector3] = []   # every cast place's spot the story sites give (world.story)
+var _poles: Array[Vector3] = []   # plates.gd's street name poles (not solid: the physics tests miss them)
+var _poles_in := false
 var _queue: Array = []            # [cell, spec]
 var _clock := 0.0
 var _awake := false
@@ -89,6 +91,12 @@ func _wake() -> void:
 	await w.get_tree().process_frame
 	await Crowd.wait_for_garages(w)
 	_lanes = Crowd.garage_lanes(w)
+	await Crowd.wait_for_plates(w)
+	_poles = Crowd.pole_feet(w)
+	_poles_in = true
+	_clear_poles(0)
+	for f in _poles:
+		_add(_obstacles, f, Crowd.POLE_R)
 	for b in w.find_children("*", "StaticBody3D", true, false):
 		if b.has_meta("action"):
 			_uses.append(b.global_position)
@@ -275,7 +283,7 @@ func _room_for(spot: Dictionary, taken: Array[Vector3]) -> bool:
 	q.shape = ball
 	for one: Dictionary in spot["people"]:
 		var p: Vector3 = one["pos"]
-		if Crowd.in_lane(_lanes, p):
+		if Crowd.in_lane(_lanes, p) or Crowd.near_pole(_poles, p):
 			return false
 		for u in _uses:
 			if _flat(u, p) < CLEAR_USE:
@@ -357,7 +365,16 @@ func _ring_from(cell: Vector2i, corners: Array, sides: Array) -> Array:
 		_round_portal(a, b)
 		ring.append(a)
 	_rings[cell] = ring
+	if _poles_in:
+		_clear_poles(start)
 	return ring
+
+
+## Walkers' corners from node `from` on pushed off plates.gd's poles toward their block (crowd.gd `off_poles`).
+func _clear_poles(from: int) -> void:
+	for i in range(from, nodes.size()):
+		if _corner.has(i):
+			nodes[i] = Crowd.off_poles(nodes[i], _centre(_corner[i][0]), _poles)
 
 
 ## A garage portal standing on the side from a to b: the walkers' way round it (crowd.gd `detour`) replaces the link.
@@ -458,9 +475,24 @@ func _link_out(at: int) -> void:
 				var known := false
 				for l: Array in links[at]:
 					known = known or l[0] == n
-				if not known:
+				if not known and Crowd.crossing_clear(w, nodes[at], nodes[n], _kerb_off(at, nodes[n]), _kerb_off(n, nodes[at])):
 					links[at].append([n, true])
 					links[n].append([at, true])
+
+
+## How far a crossing from corner `at` toward `to` runs on its own pavement before the kerb: the half width of the
+## ring side whose wall lies along the crossing (`edge_room` keeps it less 0.25), plus 0.7 (bollards and lamp posts
+## stand on the kerb line beside the zebra; the walkers pass those as before).
+func _kerb_off(at: int, to: Vector3) -> float:
+	var dir := Vector3(to.x - nodes[at].x, 0.0, to.z - nodes[at].z).normalized()
+	var best := Crowd.CROSS_END
+	for l: Array in links[at]:
+		if l[1]:
+			continue
+		var room = edge_room.get(Vector2i(mini(at, l[0]), maxi(at, l[0])))
+		if room is Array and absf((room[2] as Vector3).dot(dir)) > 0.9:
+			best = maxf(best, float(room[1]) + 0.25 + 0.7)
+	return best
 
 
 func on_pavement(a: int, b: int) -> bool:

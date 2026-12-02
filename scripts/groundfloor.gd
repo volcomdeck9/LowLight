@@ -592,8 +592,11 @@ func _casing(o: Vector3, n: Vector3, t: Vector3, d0: float, d1: float, dh: float
 	var m: Rect2 = TRIM["metal"]
 	var deep := clampf(room - 0.02, OUT + 0.04, 0.16)
 	var head_top := minf(PAVE_Y + dh + 0.16, top_in)
+	# The inner jambs stop under the head where there is one (detail round 3: both ran to head_top at the same depth,
+	# so their faces fought over the head's ends).
+	var jamb_top := PAVE_Y + dh if head_top > PAVE_Y + dh + 0.02 else head_top
 	for e in [[d0 - 0.07, d0], [d1, d1 + 0.07]]:
-		_lbox("gf_kit", o, n, t, e[0], e[1], PAVE_Y, head_top, 0.0, deep * 0.6, m, m)
+		_lbox("gf_kit", o, n, t, e[0], e[1], PAVE_Y, jamb_top, 0.0, deep * 0.6, m, m)
 	_lbox("gf_kit", o, n, t, d0 - 0.15, d0 - 0.07, PAVE_Y, head_top, 0.0, deep, m, m)
 	_lbox("gf_kit", o, n, t, d1 + 0.07, d1 + 0.15, PAVE_Y, head_top, 0.0, deep, m, m)
 	if head_top > PAVE_Y + dh + 0.02:

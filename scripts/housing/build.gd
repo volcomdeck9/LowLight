@@ -1244,6 +1244,9 @@ static func _graff_tex(rng: RandomNumberGenerator) -> ImageTexture:
 	for i in 8:
 		var c := Color(rng.randf_range(0.2, 1.0), rng.randf_range(0.1, 0.6), rng.randf_range(0.3, 0.9), 1)
 		img.fill_rect(Rect2i(rng.randi_range(0, 40), rng.randi_range(4, 40), rng.randi_range(8, 28), rng.randi_range(4, 16)), c)
+	# Detail round 3: the 512 px wall (textures_hd.gd `graffiti`) takes over; the draws above stay (shared generator).
+	if Tex.Hd.size() > 0:
+		return Tex.Hd.cached("graffiti", [])
 	return ImageTexture.create_from_image(img)
 
 
@@ -1418,6 +1421,9 @@ static func _poster_tex(kind: String) -> ImageTexture:
 				var c := Color(rng.randf(), rng.randf() * 0.4, rng.randf() * 0.8, 0 if rng.randf() < 0.5 else 1)
 				img.fill_rect(Rect2i(x, y, rng.randi_range(2, 8), rng.randi_range(2, 6)), c)
 	var tex := ImageTexture.create_from_image(img)
+	# Detail round 3: the 512 px print (textures_hd.gd `poster`) takes over; the 64 px painter above still runs.
+	if Tex.Hd.size() > 0:
+		tex = Tex.Hd.cached("poster", [kind])
 	_art["p" + kind] = tex
 	return tex
 

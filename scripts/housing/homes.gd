@@ -520,7 +520,7 @@ func _door_number(spot: Dictionary, pivot: Node3D) -> void:
 	img.generate_mipmaps()
 	var m: ShaderMaterial = w.mat(ImageTexture.create_from_image(img), w.face_uv(1, 1))
 	m.set_shader_parameter("ambient", Vector3(0.5, 0.46, 0.55))
-	var plate: Node3D = w.box(Vector3(0.92, 1.95, 0.02), Vector3(0.3, 0.15, 0.03), m, false, pivot)
+	var plate: Node3D = w.box(Vector3(0.92, 1.95, 0.08), Vector3(0.3, 0.15, 0.03), m, false, pivot)
 	plate.name = "DoorNumber"
 
 

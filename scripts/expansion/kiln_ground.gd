@@ -694,7 +694,12 @@ func _lanterns(a: Vector2, b: Vector2, y: float) -> void:
 	var along := (b - a).normalized()
 	var front := Vector2(-along.y, along.x)
 	var half := a.distance_to(b) / 2.0
-	_kit(mid, front, func(s) -> void: s._string(s._p(-half, y, 0.0), s._p(half, y, 0.0)), 1.0)
+	# Paper lanterns only, in the Sump's red and amber (detail round 3: a third of the strings were bare bulb boxes and
+	# a third of the papers warm white). Same numbers drawn.
+	_kit(mid, front, func(s) -> void:
+		s.paper_only = true
+		s._string(s._p(-half, y, 0.0), s._p(half, y, 0.0))
+		s.paper_only = false, 1.0)
 
 
 # --- the night market -----------------------------------------------------------------------------
