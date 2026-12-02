@@ -11,9 +11,12 @@ extends RefCounted
 ## Both cross or pass boats.gd's loops: `clear_of` keeps every column out of a circle round each of the boats'
 ## own sample points (their `_clear_route` test, plus a column's radius and a metre), so no boat is left out; the
 ## decks span over the loops instead (the arterial is 14 m up where the BARGEHAND's 11 m mast passes under it).
+##   downs road     the Downs' road (downs.gd `road()`): a "ground" route graded into the Downs' terrain, from the
+##                  "downs west gate" round the downs to the "downs east gate".
 ## Heights: `grade` routes (a control point's y is a height to pass through, NAN: no say).
 
 const Plan := preload("res://scripts/expansion/plan.gd")
+const Downs := preload("res://scripts/expansion/downs.gd")
 
 const HW := Plan.HW_WIDTH
 const MID := Plan.MIDLINE
@@ -60,6 +63,7 @@ static func routes() -> Array:
 			"pylons": 30.0, "lamps": 30.0, "light": "cool", "neon": 1,
 			"points": art_pts, "widths": [END_W, END_W, HW, HW, END_W, END_W], "clear_of": boat_clearance(art_pts),
 		},
+		Downs.road(),
 	]
 
 

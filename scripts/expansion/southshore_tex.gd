@@ -7,12 +7,17 @@ extends RefCounted
 ##   render  pale render on block: patched, rain-streaked, salt-stained at the foot (villas, lighthouse, huts)
 ##   boards  painted weatherboard, sun-faded, flaking to grey timber (beach huts, harbour sheds)
 ##   turf    coarse downland grass, thin over chalk (the Downs' ground; 8 m)
+##   chalk   the Downs' sea cliffs and cuttings: white chalk in beds, bands of dark flint, rain runs, green stain
+##   shingle the Downs' coves: flint and chalk pebbles, darker and wet toward the water
+##   flint   knapped flint set in lime mortar with brick quoin courses (cottages, field walls)
+##   slate   a roof of grey-blue slates in courses, lichen spots, a few slipped or replaced
 
 const Hd := preload("res://scripts/textures_hd.gd")
 const Tex := preload("res://scripts/textures.gd")
 const CACHE := "user://texcache/south/"
 const PLAIN := {"sand": Color(0.30, 0.28, 0.24), "planks": Color(0.30, 0.29, 0.27), "render": Color(0.52, 0.50, 0.46),
-	"boards": Color(0.36, 0.38, 0.36), "turf": Color(0.15, 0.16, 0.11)}
+	"boards": Color(0.36, 0.38, 0.36), "turf": Color(0.15, 0.16, 0.11), "chalk": Color(0.66, 0.65, 0.6),
+	"shingle": Color(0.36, 0.35, 0.33), "flint": Color(0.3, 0.3, 0.3), "slate": Color(0.2, 0.22, 0.25)}
 
 static var _stamp := ""
 static var _memo := {}
@@ -49,6 +54,10 @@ static func get_tex(painter: String) -> Texture2D:
 				"planks": img = _planks(t)
 				"render": img = _render(t)
 				"boards": img = _boards(t)
+				"chalk": img = _chalk(t)
+				"shingle": img = _shingle(t)
+				"flint": img = _flint(t)
+				"slate": img = _slate(t)
 				_: img = _turf(t)
 			img.generate_mipmaps()
 			tex = ImageTexture.create_from_image(img)
@@ -204,4 +213,95 @@ static func _turf(t: int) -> Image:
 			Hd._p(img, x, y - i, Hd._shade(tone, -0.3 * (1.0 - float(i) / float(length))))
 	for n in 30:                                   # flints
 		Hd._rect(img, rng.randi() % t, rng.randi() % t, rng.randi_range(2, 4), rng.randi_range(1, 3), Color(0.42, 0.42, 0.4))
+	return img
+
+
+## Chalk: off-white beds with faint bedding lines, dark flint bands, rain runs and a green-grey stain low down.
+static func _chalk(t: int) -> Image:
+	var rng := Hd._rng("downs_chalk")
+	var img := _base(t, rng, Color(0.70, 0.69, 0.64), 0.12, 5)
+	var k := t / 64
+	for b in 7:                                   # bedding planes and a flint band in each
+		var y0 := (b * t) / 7 + rng.randi_range(-k, k)
+		for x in t:
+			var wob := int(sin(float(x) * 0.02 + b) * float(k))
+			Hd._dim(img, x, posmod(y0 + wob, t), 0.18)
+			if rng.randf() < 0.55:
+				var r := rng.randi_range(1, k)
+				Hd._rect(img, x, posmod(y0 + wob + 3 * k, t), 1, r, Hd._shade(Color(0.16, 0.16, 0.17), rng.randf_range(-0.1, 0.1)))
+	for n in 60:                                  # rain runs down the face
+		Hd._run(img, rng, rng.randi_range(0, t - 1), rng.randi_range(0, t / 2), rng.randi_range(40, 260), rng.randi_range(1, 4), -0.1)
+	for n in 12:
+		Hd._crack(img, rng, rng.randi_range(0, t - 1), rng.randi_range(0, t - 1), rng.randi_range(30, 140), -0.3)
+	for n in 40:                                  # green-grey algae patches
+		_blot(img, rng, rng.randi_range(0, t - 1), rng.randi_range(0, t - 1), rng.randf_range(4.0, 22.0), Color(0.36, 0.4, 0.32), 0.35)
+	return img
+
+
+## Shingle: rounded flints and chalk pebbles, packed, with dark gaps between.
+static func _shingle(t: int) -> Image:
+	var rng := Hd._rng("downs_shingle")
+	var img := _base(t, rng, Color(0.2, 0.2, 0.19), 0.1, 4)
+	for n in t * t / 60:
+		var cx := rng.randi() % t
+		var cy := rng.randi() % t
+		var r := rng.randf_range(2.0, 7.0)
+		var c := Color(0.42, 0.41, 0.38) if rng.randf() < 0.6 else (Color(0.6, 0.58, 0.53) if rng.randf() < 0.5 else Color(0.28, 0.26, 0.25))
+		c = Hd._shade(c, rng.randf_range(-0.12, 0.12))
+		for y in range(-int(r), int(r) + 1):
+			for x in range(-int(r * 1.3), int(r * 1.3) + 1):
+				var d := Vector2(float(x) / 1.3, float(y)).length() / r
+				if d < 1.0:
+					Hd._p(img, posmod(cx + x, t), posmod(cy + y, t), Hd._shade(c, 0.12 * (1.0 - d) - 0.18 * maxf(0.0, float(y) / r)))
+	return img
+
+
+## Flint walling: knapped flints (dark, glassy, a pale rim) in lime mortar, a brick lacing course every quarter.
+static func _flint(t: int) -> Image:
+	var rng := Hd._rng("downs_flint")
+	var img := _base(t, rng, Color(0.52, 0.5, 0.45), 0.1, 4)
+	var k := t / 64
+	for n in t * t / 110:
+		var cx := rng.randi() % t
+		var cy := rng.randi() % t
+		var rw := rng.randf_range(3.0, 7.0)
+		var rh := rng.randf_range(2.5, 5.0)
+		var c := Hd._shade(Color(0.16, 0.17, 0.19) if rng.randf() < 0.75 else Color(0.33, 0.3, 0.27), rng.randf_range(-0.1, 0.1))
+		for y in range(-int(rh), int(rh) + 1):
+			for x in range(-int(rw), int(rw) + 1):
+				var d := Vector2(float(x) / rw, float(y) / rh).length()
+				if d < 1.0:
+					Hd._p(img, posmod(cx + x, t), posmod(cy + y, t), Hd._shade(c, 0.25 if d > 0.82 else 0.05 * (1.0 - d)))
+	for b in 4:                                    # brick lacing courses
+		var y0 := b * t / 4
+		for row in 2:
+			var off := (row * 4 * k)
+			for x0 in range(0, t, 8 * k):
+				var bc := Hd._shade(Color(0.42, 0.22, 0.15), rng.randf_range(-0.12, 0.08))
+				Hd._slab(img, posmod(x0 + off, t), y0 + row * 3 * k, 8 * k - 2, 3 * k - 2, bc)
+	for n in 20:
+		Hd._run(img, rng, rng.randi_range(0, t - 1), rng.randi_range(0, t / 3), rng.randi_range(40, 200), rng.randi_range(2, 5), -0.12)
+	return img
+
+
+## Slate roof: courses of grey-blue slates, staggered, each with a dark lower edge; lichen and a few odd ones.
+static func _slate(t: int) -> Image:
+	var rng := Hd._rng("downs_slate")
+	var img := _base(t, rng, Color(0.21, 0.23, 0.27), 0.08, 4)
+	var k := t / 64
+	var rows := 16
+	var h := t / rows
+	for r in rows:
+		var w := 4 * k + rng.randi_range(0, k)
+		var off := (r % 2) * w / 2
+		for x0 in range(-w, t, w):
+			var c := Hd._shade(Color(0.21, 0.23, 0.27), rng.randf_range(-0.12, 0.1))
+			if rng.randf() < 0.04:
+				c = Color(0.3, 0.26, 0.24)
+			Hd._rect(img, posmod(x0 + off, t), r * h, w - 1, h - 2, c)
+			for x in range(x0 + off, x0 + off + w - 1):
+				Hd._dim(img, posmod(x, t), r * h + h - 2, 0.35)
+				Hd._dim(img, posmod(x, t), r * h + h - 1, 0.5)
+	for n in 50:
+		_blot(img, rng, rng.randi_range(0, t - 1), rng.randi_range(0, t - 1), rng.randf_range(2.0, 8.0), Color(0.55, 0.55, 0.38), 0.5)
 	return img

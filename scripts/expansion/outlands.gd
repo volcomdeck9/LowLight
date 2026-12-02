@@ -16,6 +16,7 @@ const Saltflats := preload("res://scripts/expansion/saltflats.gd")
 const Kiln := preload("res://scripts/expansion/kiln.gd")
 const KilnDecks := preload("res://scripts/expansion/kiln_decks.gd")
 const Southshore := preload("res://scripts/expansion/southshore.gd")
+const Downs := preload("res://scripts/expansion/downs.gd")
 
 var w
 var districts: Array = []
@@ -29,7 +30,7 @@ func plan(world) -> void:
 
 
 func _make() -> void:
-	for script in [Saltflats, Kiln, KilnDecks, Southshore]:
+	for script in [Saltflats, Kiln, KilnDecks, Southshore, Downs]:
 		var d: Node3D = script.new()
 		add_child(d)
 		districts.append(d)
