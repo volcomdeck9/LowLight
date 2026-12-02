@@ -424,7 +424,7 @@ func _unlink(a: int, b: int) -> void:
 ## Garages (housing/garages.gd) go into the walls a couple of physics frames after the world; wait for them (at
 ## most GARAGE_WAIT frames: a run without housing goes on without).
 const GARAGE_WAIT := 240
-const LANE_DEPTH := 7.0     # a shutter's drive-in path: this far out past the portal's mouth (garages.gd DEPTH)
+const LANE_DEPTH := 7.0     # a shutter's drive-in path: this far out past the portal's frame (garages.gd FRAME_D)
 const PORTAL_CLEAR := 0.65  # walkers pass a garage portal this far out past its mouth (in the road where it pokes out)
 const PORTAL_RAMP := 1.6    # and leave their line this far before it (and rejoin it this far after)
 const LANE_SIDE := 0.8      # and this much wider than the door each side
@@ -439,7 +439,8 @@ static func wait_for_garages(world) -> void:
 
 
 ## Each roller-door garage's drive-in path: [foot, out normal, half width, depth, half length along the wall].
-## Nobody stays put in one: the portal garages.gd builds DEPTH out from the wall and LANE_DEPTH on past its mouth (the
+## Nobody stays put in one: from the wall face (the portal is recessed; its frame stands FRAME_D out) to LANE_DEPTH past
+## the frame (the
 ## shutter's use point is its centre, so CLEAR_USE alone left room for someone at its edge, in the car's way).
 static func garage_lanes(world) -> Array:
 	var out: Array = []
@@ -450,7 +451,8 @@ static func garage_lanes(world) -> Array:
 	for g: Dictionary in h.garages.list:
 		if g.get("kind", "") == "bay" and g.has("foot") and g.has("n"):
 			var half := float(g.get("width", 3.0)) / 2.0
-			out.append([g["foot"], g["n"], half + LANE_SIDE, float(G.DEPTH) + LANE_DEPTH, half + float(G.CHEEK)])
+			# Since detail round 3 the portal is recessed into the building: only its frame stands FRAME_D (0.4 m) out.
+			out.append([g["foot"], g["n"], half + LANE_SIDE, float(G.FRAME_D) + LANE_DEPTH, half + 0.4])
 	return out
 
 
@@ -466,8 +468,8 @@ static func in_lane(lanes: Array, p: Vector3) -> bool:
 	return false
 
 
-## A garage portal stands up to 2.6 m out from the wall, across a ward or side-street pavement and sometimes into the
-## road. Walkers go round it: the points a pavement stretch from `a` to `b` must pass through instead of its straight
+## A garage portal's frame stands FRAME_D (0.4 m) out from the wall (the portal itself is recessed into the building
+## since detail round 3; it stood 2.6 m out, across the pavement). Walkers whose line passes that close go round it: the points a pavement stretch from `a` to `b` must pass through instead of its straight
 ## line (empty if no portal stands on it): off the line PORTAL_RAMP before the portal, out to PORTAL_CLEAR past its
 ## mouth, along, and back. A portal by a corner is gone round from the corner itself (a diagonal step out).
 static func detour(lanes: Array, a: Vector3, b: Vector3) -> Array:

@@ -1187,10 +1187,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   detail.gd's own shop/door spans (`gf_x` / `gf_z`); each must be clear of wall props ("ward_props"), lamp posts
   ("gf_ward_posts"), the ward's terminal, door, stall and drops, and SPACING from other groups. Once the world is complete
   `_tidy` removes anyone within reach of a usable thing (homes' street doors, cigarette machines) or standing in a
-  garage's drive-in path (`garage_lanes` / `in_lane`: the portal garages.gd builds DEPTH 2.6 m out from the wall and
-  LANE_DEPTH 7 m on past its mouth, LANE_SIDE 0.8 m wider each side; `wait_for_garages` waits up to GARAGE_WAIT frames for housing/garages.gd, which comes a few frames late). Walkers go
-  round a portal that stands on their pavement (`detour`: off the line PORTAL_RAMP before it, PORTAL_CLEAR past its mouth,
-  into the road where it pokes out, then back; from the corner itself when it stands by one): `_round_portals` splits the
+  garage's drive-in path (`garage_lanes` / `in_lane`: from the wall face (the portal is recessed into the building since
+  detail round 3; only its frame stands garages.gd FRAME_D 0.4 m out) to LANE_DEPTH 7 m past the frame, LANE_SIDE 0.8 m wider each side; `wait_for_garages` waits up to GARAGE_WAIT frames for housing/garages.gd, which comes a few frames late). Walkers go
+  round a portal frame their line passes within PORTAL_CLEAR of (`detour`: off the line PORTAL_RAMP before it, PORTAL_CLEAR
+  past the frame, then back; with the recessed portals this rarely triggers; from the corner itself when it stands by one): `_round_portals` splits the
   ward's links once the garages are in, city_crowd.gd `_round_portal` each ring side as it is made (Kiln too). Own RNG
   (world.PEOPLE_SEED): nothing else moves. `LOWLIGHT_CROWD_LIST=1` prints who stands where. `bay_spots` (static) turns
   groundfloor.gd bays into spots for city_crowd.gd too; `side_room` tells npc.gd how far a walker may step aside.
