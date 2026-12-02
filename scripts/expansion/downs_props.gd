@@ -13,6 +13,13 @@ extends RefCounted
 ##   chevrons     black and amber chevron boards on the outside of every bend tighter than CHEVRON_R, back to back,
 ##                so each way sees its arrows point into the bend
 ##   posts        white marker posts with amber reflectors every POST_EVERY metres both sides
+##   roadside     flint walls or post-and-rail fences VERGE past the road's open edges (none where it has barriers),
+##                field gates in them now and then, broken at the track, the forecourt and the cottages
+##   studs        cat's-eyes: amber on the centre line, white on the edge lines, every STUD_EVERY metres
+##   lamps        extra sodium lamps round the outside of both hairpins, at the lookout track's mouth and the gates
+##   power line   lattice pylons across the downs from POWER[0] to POWER[1] with three sagging wires
+##   farm         the farmyard at FARM: a timber barn, a feed silo, a lean-to with a tractor-ish box, a yard lamp, a fence
+##   pole sign    the roadhouse's tall lit sign on a mast, seen from the ridge and the town
 ## Everything takes its details from an RNG seeded from its position (`_own`); nothing draws on downs.gd's RNG.
 
 const Plan := preload("res://scripts/expansion/plan.gd")
@@ -26,8 +33,13 @@ const NEAR := 2
 ## [metres along the road, side (1 the road's right, -1 its left), setback from the edge to the house's front]
 const COTTAGES := [[70.0, 1.0, 9.0], [118.0, 1.0, 10.0], [150.0, -1.0, 11.0], [205.0, 1.0, 12.0],
 	[960.0, -1.0, 10.0], [1012.0, -1.0, 12.0], [1040.0, 1.0, 10.0], [1070.0, -1.0, 9.0]]
-const TURBINES := [Vector2(395.0, 1035.0), Vector2(445.0, 985.0), Vector2(570.0, 1015.0), Vector2(640.0, 1000.0),
-	Vector2(720.0, 1040.0)]
+const TURBINES := [Vector2(395.0, 1035.0), Vector2(445.0, 985.0), Vector2(570.0, 1015.0), Vector2(640.0, 1000.0)]
+const FARM := Vector2(718.0, 1046.0)        # the farmyard inside the east end's loop
+const FARM_R := 15.0
+const POWER := [Vector2(140.0, 975.0), Vector2(860.0, 1000.0)]   # the power line's two ends (pylons every POWER_STEP)
+const POWER_STEP := 96.0
+const VERGE := 7.0           # field walls and fences stand this far past the road's edge
+const STUD_EVERY := 9.0
 const WALLS := [
 	[Vector2(330, 940), Vector2(360, 1000), Vector2(420, 1060), Vector2(470, 1075)],
 	[Vector2(560, 960), Vector2(600, 1010), Vector2(660, 1050)],
@@ -82,6 +94,7 @@ func build(dn) -> void:
 	d = dn
 	keep.append([Vector2(d.lookout.x, d.lookout.z), d.PAD_R + 4.0])
 	keep.append([Vector2(d.forecourt.x, d.forecourt.z), d.FORECOURT + 4.0])
+	keep.append([FARM, FARM_R + 5.0])
 	for p in d.track_line:
 		keep.append([Vector2(p.x, p.z), 8.0])
 	_cottages()
@@ -91,6 +104,12 @@ func build(dn) -> void:
 	_walls()
 	_chevrons()
 	_posts()
+	_farm()
+	_pole_sign()
+	_roadside()
+	_studs()
+	_lamps()
+	_power_line()
 
 
 func _note(kind: String) -> void:
@@ -491,3 +510,228 @@ static func sign_tex() -> ImageTexture:
 	Paint.script_line(img, Vector2i(96, 156), 320, 20, "halfway", Color(0.4, 0.85, 1.0))
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+
+# --- the farm ---------------------------------------------------------------------------------------------
+
+func _farm() -> void:
+	var c: Vector3 = d.farm_pos()
+	var r := _own(FARM)
+	var yaw := 0.35
+	var ax := Vector3(cos(yaw), 0.0, -sin(yaw))     # the barn's long axis
+	var bx := Vector3(sin(yaw), 0.0, cos(yaw))
+	var barn: Vector3 = c - bx * 5.0
+	Props.box(d, "dn_boards", barn + Vector3(0.0, 2.6, 0.0), Vector3(16.0, 6.0, 9.0), yaw, FAR, true, 3.0)
+	_roof("dn_slate", "dn_boards", barn + Vector3(0.0, 5.6, 0.0), ax, 16.0, 9.0, 3.6, 0.5)
+	_face("dn_dark", barn + bx * 4.56 + Vector3(0.0, 2.2, 0.0), bx, 4.5, 4.4, MID)
+	Props.cyl(d, "dn_steel", c + ax * 9.0 + bx * 3.0 + Vector3(0.0, -0.3, 0.0), 2.6, 13.0, 12, FAR, 0.0, 4.0, "dn_steel", 1.4)
+	Props.box(d, "dn_timber", c + ax * -9.5 + bx * 2.0 + Vector3(0.0, 1.6, 0.0), Vector3(5.0, 0.2, 4.0), yaw, MID)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			Props.post(d, "dn_timber", c + ax * (-9.5 + sx * 2.3) + bx * (2.0 + sz * 1.8) - Vector3(0.0, 0.3, 0.0), 0.08, 1.9, 4, NEAR)
+	Props.box(d, "dn_red", c + ax * -9.5 + bx * 2.0 + Vector3(0.0, 0.7, 0.0), Vector3(2.4, 1.4, 1.6), yaw, NEAR, true)
+	d.light_at(c + bx * 1.0 + Vector3(0.0, 5.0, 0.0), Color(1.0, 0.7, 0.4), 0.9)
+	Props.post(d, "dn_steel", c + bx * 1.0, 0.1, 5.4, 6, MID)
+	Props.box(d, "dn_amber", c + bx * 1.0 + Vector3(0.0, 5.4, 0.0), Vector3(0.5, 0.2, 0.5), 0.0, MID)
+	# A post-and-rail fence round the yard, open toward the road (south-east).
+	var n := 28
+	for i in n:
+		var a0 := TAU * float(i) / float(n)
+		if absf(wrapf(a0 - 0.6, -PI, PI)) < 0.45:
+			continue
+		var a1 := TAU * float(i + 1) / float(n)
+		var p0 := c + Vector3(cos(a0), 0.0, sin(a0)) * (FARM_R + 1.5)
+		var p1 := c + Vector3(cos(a1), 0.0, sin(a1)) * (FARM_R + 1.5)
+		p0.y = d.ground_y(p0.x, p0.z)
+		p1.y = d.ground_y(p1.x, p1.z)
+		_fence(p0, p1)
+	_note("farm")
+	r = r
+
+
+# --- the roadhouse's pole sign -------------------------------------------------------------------------
+
+func _pole_sign() -> void:
+	var fc: Vector3 = d.forecourt
+	var at := fc + Vector3(-6.0, 0.0, 10.0)
+	at.y = d.ground_y(at.x, at.z)
+	Props.cyl(d, "dn_steel", at, 0.35, 14.0, 8, FAR, 0.0, 4.0)
+	var top := at + Vector3(0.0, 14.5, 0.0)
+	_face("dn_sign", top + Vector3(0.0, 0.0, 0.25), Vector3(0.0, 0.0, 1.0), 6.0, 2.2, FAR)
+	_face("dn_sign", top - Vector3(0.0, 0.0, 0.25), Vector3(0.0, 0.0, -1.0), 6.0, 2.2, FAR)
+	Props.box(d, "dn_dark", top, Vector3(6.3, 2.5, 0.45), 0.0, FAR)
+	Props.box(d, "dn_cyan", top + Vector3(0.0, 1.32, 0.0), Vector3(6.3, 0.14, 0.5), 0.0, FAR)
+	d.light_at(top + Vector3(0.0, -2.0, 1.5), Color(1.0, 0.65, 0.35), 0.8)
+	_note("pole_sign")
+
+
+# --- roadside walls, fences and gates -------------------------------------------------------------------
+
+func _fence(p0: Vector3, p1: Vector3) -> void:
+	Props.post(d, "dn_timber", p0 - Vector3(0.0, 0.2, 0.0), 0.07, 1.35, 4, NEAR)
+	for h in [0.55, 1.0]:
+		Props.beam(d, "dn_timber", p0 + Vector3(0.0, h, 0.0), p1 + Vector3(0.0, h, 0.0), 0.09, NEAR)
+
+
+func _roadside() -> void:
+	var r: Dictionary = d.road_r
+	if r.is_empty():
+		return
+	var pos: PackedVector3Array = r["pos"]
+	var right: PackedVector3Array = r["right"]
+	var half: PackedFloat32Array = r["half"]
+	var graded: PackedByteArray = r["graded"]
+	var bare: PackedByteArray = r["bare"]
+	var s: PackedFloat32Array = r["s"]
+	var n := pos.size()
+	for side in [1.0, -1.0]:
+		var bit := 1 << (0 if side > 0.0 else 1)
+		var k := 2
+		while k < n - 3:
+			var k2 := k + 2
+			if graded[k] == 0 or graded[k2] == 0 or (bare[k] & bit) == 0 or (bare[k2] & bit) == 0:
+				k = k2
+				continue
+			var p0: Vector3 = pos[k] + right[k] * side * (half[k] + VERGE)
+			var p1: Vector3 = pos[k2] + right[k2] * side * (half[k2] + VERGE)
+			var m2 := Vector2((p0.x + p1.x) / 2.0, (p0.z + p1.z) / 2.0)
+			var near: Array = d.road_near(m2)
+			if p0.z < Plan.SS_BACK + 12.0 or _kept(m2) or (not near.is_empty() and float(near[0]) - float(near[2]) < VERGE - 1.0) \
+					or d.coast_limit(m2) < pos[k].y + 3.0:
+				k = k2
+				continue
+			var stretch := int(s[k] / 60.0)
+			var h := hash(Vector3i(stretch, int(side), 7)) % 100
+			var gate := hash(Vector3i(int(s[k] / 6.0), int(side), 3)) % 29 == 0
+			p0.y = d.ground_y(p0.x, p0.z)
+			p1.y = d.ground_y(p1.x, p1.z)
+			if gate:
+				# A five-bar gate between two stone posts.
+				Props.post(d, "dn_flint", p0 - Vector3(0.0, 0.2, 0.0), 0.3, 1.5, 4, MID)
+				Props.post(d, "dn_flint", p1 - Vector3(0.0, 0.2, 0.0), 0.3, 1.5, 4, MID)
+				for b in 5:
+					Props.beam(d, "dn_white", p0.lerp(p1, 0.08) + Vector3(0.0, 0.3 + 0.2 * b, 0.0), p0.lerp(p1, 0.92) + Vector3(0.0, 0.3 + 0.2 * b, 0.0), 0.07, NEAR)
+				Props.beam(d, "dn_white", p0.lerp(p1, 0.08) + Vector3(0.0, 0.3, 0.0), p0.lerp(p1, 0.92) + Vector3(0.0, 1.1, 0.0), 0.07, NEAR)
+				_note("gate")
+			elif h < 62:
+				var g := minf(p0.y, p1.y)
+				var top := maxf(p0.y, p1.y) + 0.95
+				Props.box(d, "dn_flint", Vector3((p0.x + p1.x) / 2.0, (g - 0.4 + top) / 2.0, (p0.z + p1.z) / 2.0),
+					Vector3(Vector2(p1.x - p0.x, p1.z - p0.z).length() + 0.12, top - g + 0.4, 0.55),
+					atan2(p1.x - p0.x, p1.z - p0.z) + PI / 2.0, MID, true)
+				_note("roadside_wall")
+			else:
+				_fence(p0, p1)
+				_note("fence")
+			k = k2
+
+
+# --- cat's-eyes ----------------------------------------------------------------------------------------
+
+func _studs() -> void:
+	var r: Dictionary = d.road_r
+	if r.is_empty():
+		return
+	var pos: PackedVector3Array = r["pos"]
+	var right: PackedVector3Array = r["right"]
+	var every := maxi(1, int(STUD_EVERY / float(r["step"])))
+	var edge := 4.0      # the edge lines (lane_w 3.75 and half the 0.5 m median)
+	for k in range(2, pos.size() - 2, every):
+		for o in [-edge, 0.0, edge]:
+			var at: Vector3 = pos[k] + right[k] * float(o) + Vector3(0.0, 0.025, 0.0)
+			Props.box(d, "dn_amber" if o == 0.0 else "dn_white", at, Vector3(0.12, 0.05, 0.1), atan2(right[k].x, right[k].z), NEAR)
+			_note("stud")
+
+
+# --- extra lamps ---------------------------------------------------------------------------------------
+
+func _lamp(foot: Vector3, toward: Vector3) -> void:
+	var t := Vector3(toward.x, 0.0, toward.z).normalized()
+	Props.post(d, "dn_dark", foot - Vector3(0.0, 0.3, 0.0), 0.12, 8.3, 6, MID)
+	var top := foot + Vector3(0.0, 8.0, 0.0)
+	Props.beam(d, "dn_dark", top, top + t * 2.2, 0.12, MID)
+	Props.box(d, "dn_amber", top + t * 2.3 - Vector3(0.0, 0.1, 0.0), Vector3(0.55, 0.16, 0.8), atan2(t.x, t.z), MID)
+	d.light_at(top + t * 2.5 - Vector3(0.0, 0.8, 0.0), Color(1.0, 0.62, 0.3), 1.0)
+	d.solid(foot + Vector3(0.0, 2.0, 0.0), Basis(), Vector3(0.3, 4.0, 0.3))
+	_note("lamp")
+
+
+func _lamps() -> void:
+	var r: Dictionary = d.road_r
+	if r.is_empty():
+		return
+	# Round the outside of each hairpin, at angles on its arc (downs.gd `plan_points`), facing its centre.
+	for hp in [[d.west_hairpin(), d.WEST_R, [200.0, 150.0, 100.0]], [Vector2(800.0, 1088.0 - d.EAST_R), d.EAST_R, [55.0, 0.0, -55.0]]]:
+		var c: Vector2 = hp[0]
+		for a in hp[2]:
+			var q: Vector2 = c + Vector2.from_angle(deg_to_rad(float(a))) * (float(hp[1]) + 6.0 + 2.6)
+			var near: Array = d.road_near(q)
+			if not near.is_empty() and float(near[0]) < float(near[2]) + 2.0:
+				continue
+			var foot := Vector3(q.x, d.ground_y(q.x, q.y), q.y)
+			_lamp(foot, Vector3(c.x - q.x, 0.0, c.y - q.y))
+	# Beside the road at the lookout track's mouth and just inside both gates.
+	for sp in [d.TRACK_FROM + Vector2(10.0, 0.0), Vector2(300.0, 940.0), Vector2(690.0, 940.0)]:
+		var k: int = d.w.roads.nearest_section(r, Vector3(sp.x, 0.0, sp.y))
+		var p: Vector3 = r["pos"][k]
+		var rt: Vector3 = r["right"][k]
+		var side := -1.0 if sp == d.TRACK_FROM + Vector2(10.0, 0.0) and rt.z > 0.0 else 1.0
+		var q := p + rt * side * (float(r["half"][k]) + 2.6)
+		var near: Array = d.road_near(Vector2(q.x, q.z))
+		if not near.is_empty() and float(near[0]) < float(near[2]) + 2.0:
+			continue
+		q.y = d.ground_y(q.x, q.z)
+		_lamp(q, -rt * side)
+
+
+# --- the power line ------------------------------------------------------------------------------------
+
+func _power_line() -> void:
+	var a: Vector2 = POWER[0]
+	var b: Vector2 = POWER[1]
+	var n := ceili(a.distance_to(b) / POWER_STEP)
+	var dir := (b - a).normalized()
+	var side := Vector3(-dir.y, 0.0, dir.x)
+	var tops: Array = []
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / float(n))
+		# Step along the line off roads, pads and the rest.
+		for tries in 6:
+			var near: Array = d.road_near(p)
+			if not _kept(p) and (near.is_empty() or float(near[0]) - float(near[2]) > 10.0):
+				break
+			p += dir * 9.0
+		var g: float = d.ground_y(p.x, p.y)
+		if g < 2.0:
+			continue
+		var foot := Vector3(p.x, g - 0.5, p.y)
+		var H := 24.0
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				var base: Vector3 = foot + side * sx * 2.6 + Vector3(dir.x, 0.0, dir.y) * sz * 2.6
+				var head: Vector3 = foot + side * sx * 0.7 + Vector3(dir.x, 0.0, dir.y) * sz * 0.7 + Vector3(0.0, H, 0.0)
+				Props.beam(d, "dn_steel", base, head, 0.22, FAR)
+		for lv in [6.0, 12.0, 18.0]:
+			var w2 := lerpf(2.6, 0.7, lv / H)
+			for sz in [-1.0, 1.0]:
+				var o: Vector3 = Vector3(dir.x, 0.0, dir.y) * sz * w2
+				Props.beam(d, "dn_steel", foot + o - side * w2 + Vector3(0.0, lv, 0.0), foot + o + side * w2 + Vector3(0.0, lv, 0.0), 0.12, MID)
+		var arm := foot + Vector3(0.0, H - 2.0, 0.0)
+		Props.beam(d, "dn_steel", arm - side * 6.0, arm + side * 6.0, 0.3, FAR)
+		Props.box(d, "dn_red", foot + Vector3(0.0, H + 0.3, 0.0), Vector3(0.3, 0.3, 0.3), 0.0, FAR)
+		d.solid(foot + Vector3(0.0, 3.0, 0.0), Basis(), Vector3(5.2, 6.0, 5.2))
+		keep.append([p, 6.0])
+		tops.append(arm)
+		_note("pylon")
+	for i in tops.size() - 1:
+		for o in [-5.5, 0.0, 5.5]:
+			var p0: Vector3 = tops[i] + side * o - Vector3(0.0, 0.6, 0.0)
+			var p1: Vector3 = tops[i + 1] + side * o - Vector3(0.0, 0.6, 0.0)
+			var span := p0.distance_to(p1)
+			var segs := 8
+			for j in segs:
+				var t0 := float(j) / segs
+				var t1 := float(j + 1) / segs
+				var q0 := p0.lerp(p1, t0) - Vector3(0.0, 4.0 * span / 100.0 * 4.0 * t0 * (1.0 - t0), 0.0)
+				var q1 := p0.lerp(p1, t1) - Vector3(0.0, 4.0 * span / 100.0 * 4.0 * t1 * (1.0 - t1), 0.0)
+				Props.beam(d, "dn_dark", q0, q1, 0.05, MID)

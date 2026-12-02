@@ -34,7 +34,7 @@ const FAR := 0
 const MID := 1
 const NEAR := 2
 const RANGE := [0.0, 700.0, 380.0]
-const AMBIENT := Vector3(0.42, 0.39, 0.50)    # open land with few lamps: a touch brighter than the town
+const AMBIENT := Vector3(0.46, 0.42, 0.54)    # open land with few lamps: a touch brighter than the town
 const ROAD := "downs road"
 const ROAD_W := 12.0         # two lanes of 3.6 m, a double centre line, 2.2 m verges inside the edge lines
 const GRADE := 0.08          # the road's steepest grade (plan.MAX_GRADE is 0.10)
@@ -156,6 +156,12 @@ static func plan_points() -> Array:
 	return out
 
 
+## The west hairpin's centre (as `plan_points` lays it out).
+static func west_hairpin() -> Vector2:
+	var p := Vector2(180, 958) + Vector2.from_angle(deg_to_rad(45.0)) * 120.0 + Vector2.from_angle(deg_to_rad(135.0)) * 15.0
+	return p + Vector2(sin(deg_to_rad(135.0)), -cos(deg_to_rad(135.0))) * WEST_R
+
+
 ## Points round a circle (centre c, radius r) from angle a0 to a1 degrees (0 is +x, 90 is +z) every ARC_STEP
 ## metres; the first point is left out (it is already the last one in `out`) unless `with_first`.
 static func _arc_to(out: Array, c: Vector2, r: float, a0: float, a1: float, with_first := false) -> void:
@@ -195,8 +201,8 @@ static func road() -> Dictionary:
 			if coast > CLIFF_NEAR and combe_mask(q) < 0.02:
 				gaps.append([q, 10.0])
 	return {
-		"name": ROAD, "width": ROAD_W, "lanes": 2, "lane_w": 3.6, "median": 0.3, "ground": true, "terrain": "downs",
-		"fill": 3.0, "grade": true, "vcurve": 40.0, "pylons": 24.0, "lamps": 52.0, "light": "warm", "neon": 0,
+		"name": ROAD, "width": ROAD_W, "lanes": 2, "lane_w": 3.75, "median": 0.5, "ground": true, "terrain": "downs",
+		"fill": 3.0, "grade": true, "vcurve": 40.0, "pylons": 24.0, "lamps": 30.0, "light": "warm", "neon": 1,
 		"barrier_h": 0.9, "shoulder": 10.0, "open_ends": true, "gaps": gaps, "points": pts,
 	}
 
@@ -318,6 +324,12 @@ func _grade_places() -> void:
 	_pad(forecourt, FORECOURT, 9.0)
 	for c in DProps.cottage_spots(self):
 		_pad(c[0], c[1], 6.0)
+	_pad(farm_pos(), DProps.FARM_R, 10.0)
+
+
+## The farmyard's middle on the ground (its pad is cut to the hills' height there).
+func farm_pos() -> Vector3:
+	return Vector3(DProps.FARM.x, hills(DProps.FARM) - 0.3, DProps.FARM.y)
 
 
 func _pad(centre: Vector3, radius: float, shoulder: float) -> void:
@@ -484,10 +496,10 @@ func _process(delta: float) -> void:
 		(r[0] as Node3D).rotate_object_local(Vector3.FORWARD, float(r[1]) * delta)
 
 
-## Ground material per triangle: shingle at the waterline, chalk where it is steep, gravel on graded tracks and
-## pads, turf elsewhere.
-func _look(face: Vector3, mean_y: float, graded: bool) -> String:
-	if mean_y < 1.4 and face.y > 0.55:
+## Ground material per triangle: shingle at the waterline (only where the coast holds the ground down, so the low
+## turf by the town is not beach), chalk where it is steep, gravel on graded tracks and pads, turf elsewhere.
+func _look(face: Vector3, mean_y: float, graded: bool, at: Vector3) -> String:
+	if mean_y < 1.4 and face.y > 0.55 and coast_limit(Vector2(at.x, at.z)) < mean_y + 3.0:
 		return "dn_shingle"
 	if face.y < 0.74:
 		return "dn_chalk"

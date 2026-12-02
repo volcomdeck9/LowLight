@@ -209,7 +209,7 @@ func slope_at(p: Vector3) -> float:
 
 ## Builds the meshes and the collision. `looks` maps a material key to {"tex", "tint",
 ## and optionally "ambient", "affine"}; `choose` picks the key for one triangle from
-## (face normal, mean height, graded) and returns "" to leave it out.
+## (face normal, mean height, graded[, centroid]) and returns "" to leave it out.
 func build(world, looks: Dictionary, choose: Callable) -> void:
 	for cj in range(0, nz, CHUNK):
 		for ci in range(0, nx, CHUNK):
@@ -280,7 +280,10 @@ func _triangle(batches: Dictionary, tri: Array, choose: Callable) -> void:
 	if covered == 3 or low == 3:
 		return
 	var face := (pts[2] - pts[0]).cross(pts[1] - pts[0]).normalized()
-	var key: String = choose.call(face, (pts[0].y + pts[1].y + pts[2].y) / 3.0, graded)
+	var mean := (pts[0].y + pts[1].y + pts[2].y) / 3.0
+	# A `choose` that takes a fourth argument is also told where the triangle is (its centroid).
+	var key: String = choose.call(face, mean, graded) if choose.get_argument_count() < 4 \
+		else choose.call(face, mean, graded, (pts[0] + pts[1] + pts[2]) / 3.0)
 	if key == "":
 		return
 	if not batches.has(key):
