@@ -240,7 +240,7 @@ static func skin(grid: Array, uvs: Array, axis_y: float, cuts: Array = [], cut_m
 			var vn: Vector3 = acc[v.x][v.y]
 			ns.append(vn.normalized() if vn.length_squared() > 1e-12 else n)
 		var centre: Vector3 = (p[0] + p[1] + p[2]) / 3.0
-		if not opening.is_empty() and n.y > 0.6:
+		if not opening.is_empty() and n.y > 0.25:
 			_clipped(st, p, q, ns, n, [opening], true)
 		elif not cuts.is_empty() and absf(n.y) < 0.85 and absf(centre.x) > cut_min_x:
 			# Every panel the opening passes through, not only those facing out: a rounded fender curls over the
