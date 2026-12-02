@@ -1785,6 +1785,78 @@ func waypoint_hint(who: Node3D) -> String:
 	return "WAYPOINT > %s  %dm  %s" % [waypoint_name, int(to.length()), _arrow(waypoint)]
 
 
+## Street names along the main streets (streets.gd `map_lines`): on the longest straight stretch of each line that is
+## on the map, turned along it and never upside down, only where the name fits and does not crowd another; the
+## minor streets (rank 1) only when the map shows them large enough (STREET_ZOOM pixels a metre).
+const STREET_ZOOM := 0.55
+const STREET_MAX := 12
+var _street_lines: Array = []
+func _street_names(o: Vector2, k: float) -> void:
+	var st = world.get("streets")
+	if st == null:
+		return
+	if _street_lines.is_empty():
+		_street_lines = st.map_lines()
+		_street_lines.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if a["rank"] != b["rank"]:
+				return a["rank"] < b["rank"]
+			if a["len"] != b["len"]:
+				return a["len"] > b["len"]
+			return str(a["key"]) < str(b["key"]))
+	var placed: Array = []      # [centre, half length]
+	for rec: Dictionary in _street_lines:
+		if placed.size() >= STREET_MAX:
+			break
+		if int(rec["rank"]) > 0 and k < STREET_ZOOM:
+			continue
+		var text := str(rec["name"])
+		var tw := MONO.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		# The longest run of nearly straight segments on the map.
+		var best_a := Vector2.ZERO
+		var best_b := Vector2.ZERO
+		var best := 0.0
+		var run_a := Vector2.ZERO
+		var run_b := Vector2.ZERO
+		var run_dir := Vector2.ZERO
+		for sg: Array in rec["segs"]:
+			var a: Vector2 = _to_map(sg[0].x, sg[0].y) + o
+			var b: Vector2 = _to_map(sg[1].x, sg[1].y) + o
+			if not _map_rect.grow(-6.0).has_point(a) or not _map_rect.grow(-6.0).has_point(b) or a.distance_to(b) < 0.5:
+				run_dir = Vector2.ZERO
+				continue
+			var d := (b - a).normalized()
+			if run_dir != Vector2.ZERO and run_b.distance_to(a) < 1.5 and d.dot(run_dir) > 0.98:
+				run_b = b
+			else:
+				run_a = a
+				run_b = b
+				run_dir = d
+			if run_a.distance_to(run_b) > best:
+				best = run_a.distance_to(run_b)
+				best_a = run_a
+				best_b = run_b
+		if best < tw + 12.0:
+			continue
+		var mid := (best_a + best_b) / 2.0
+		var crowded := false
+		for p in placed:
+			if mid.distance_to(p[0]) < (tw / 2.0 + float(p[1])) * 0.7 + 10.0:
+				crowded = true
+				break
+		if crowded:
+			continue
+		placed.append([mid, tw / 2.0])
+		var ang := (best_b - best_a).angle()
+		if ang > PI / 2.0:
+			ang -= PI
+		elif ang < -PI / 2.0:
+			ang += PI
+		draw_set_transform(mid, ang, Vector2.ONE)
+		draw_string_outline(MONO, Vector2(-tw / 2.0, 3.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 3, Color(INK, 0.9))
+		draw_string(MONO, Vector2(-tw / 2.0, 3.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(FG, 0.85))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _draw_map() -> void:
 	if world == null or player == null:
 		return
@@ -1831,6 +1903,7 @@ func _draw_map() -> void:
 		var at: Vector2 = _to_map(l[0].x, l[0].y) + o
 		if _in_map(at, -20.0):
 			_t(MONO, at + Vector2(-40, 3), l[1], 9, l[2], HORIZONTAL_ALIGNMENT_CENTER, 80)
+	_street_names(o, k)
 
 	# Landmarks.
 	var home := _to_map(world.APT.x, world.APT.z) + o
@@ -1921,6 +1994,12 @@ func _draw_map() -> void:
 	_t(HEAD, Vector2(o.x + 14, y + 17), str(fd["name"]), 15, CYAN)
 	_t(MONO, Vector2(o.x, y + 16), "%d m  %s" % [int(to.length()), _bearing(fp)], 12, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, w - 14.0)
 	y += 26.0
+	# Its address (streets.gd): the waypoint's once it is set on this place.
+	var st = world.get("streets")
+	var addr: String = st.address_of(fp) if st != null else ""
+	if addr != "":
+		_t(MONO, Vector2(o.x + 14, y + 6), addr, 10, MAGENTA if has_waypoint and waypoint_name == str(fd["name"]) else MUTE, HORIZONTAL_ALIGNMENT_LEFT, w - 28.0)
+		y += 14.0
 	# The list scrolls to keep the chosen row in view, above the hint line.
 	var fit := maxi(1, int((SCREEN.end.y - 46.0 - y) / MAP_ROW))
 	var first := clampi(focus - fit + 2, 0, maxi(0, dests.size() - fit))

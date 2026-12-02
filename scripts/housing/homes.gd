@@ -18,6 +18,7 @@ const Trophies := preload("res://scripts/housing/trophies.gd")
 const Tex := preload("res://scripts/textures.gd")
 const Island := preload("res://scripts/island.gd")
 const Garages := preload("res://scripts/housing/garages.gd")
+const SignPaint := preload("res://scripts/sign_paint.gd")
 
 const CATS := ["seating", "beds", "tables", "desks", "storage", "kitchen", "tech", "lights", "signs", "plants", "decor", "small", "bath"]
 const LIGHT_CAP := 12
@@ -28,6 +29,7 @@ const MOOD_FOR := {
 	"duplex": "warm", "highrise": "neon", "skyhold": "party", "den": "blackout",
 	"vat": "neon", "squat": "blackout", "hostel": "neon", "houseboat": "warm",
 	"villa": "warm", "mansion": "party",
+	"sumproom": "warm", "midflat": "neon", "skyglass": "party", "shedloft": "warm", "workshop": "warm",
 }
 const TINTS := ["", "pink", "cyan", "amber", "wine", "ink", "sand", "chrome"]
 const SHOP_COMMON := {
@@ -35,6 +37,7 @@ const SHOP_COMMON := {
 	"crown": ["chaise_gold", "wine_wall", "marble_plinth", "rug_gold_edge", "curtain_heavy", "art_plinth_light", "floor_vase", "poster_dragon"],
 }
 const ORIGIN := Vector3(3600, 50, 3600)
+const NO_GARAGE := ["sumproom", "midflat", "skyglass", "shedloft", "workshop"]
 const STEP := 0.25
 
 var w
@@ -123,7 +126,13 @@ func _finish_setup() -> void:
 	garages = Garages.new()
 	garages.name = "Garages"
 	add_child(garages)
+	# garages.gd numbers its rooms in `order` and puts Harbour Tower's street garage after them, so a garage for a
+	# home added later would move that room. Until garages.gd numbers rooms stably, the homes added on 2 Dec
+	# (NO_GARAGE) are left out of its pass: they have no garage yet.
+	var every := order.duplicate()
+	order.assign(every.filter(func(id: String) -> bool: return not NO_GARAGE.has(id)))
 	garages.setup(self)
+	order.assign(every)
 	var shot := OS.get_environment("LOWLIGHT_HOME")
 	if shot != "" and places.has(shot):
 		_debug_enter(shot)
@@ -483,6 +492,7 @@ func _build_door(spec: Dictionary, spot: Dictionary) -> void:
 			var top := -rise * float(i)
 			var bottom := -lift - 0.3
 			w.box(Vector3(0, (top + bottom) / 2.0, deep / 2.0), Vector3(1.4, top - bottom, deep), metal, true, pivot)
+	_door_number(spot, pivot)
 	var id := str(spec["id"])
 	body.set_meta("tip", "home_door")
 	body.set_meta("prompt", func() -> String:
@@ -491,6 +501,27 @@ func _build_door(spec: Dictionary, spot: Dictionary) -> void:
 		return "E: View %s (%d cr)" % [str(spec["name"]), int(spec["price"])]
 	)
 	body.set_meta("action", func() -> void: enter(id))
+
+
+## The door's number on the street it fronts (streets.gd), on a small enamel plate on the wall beside the frame.
+func _door_number(spot: Dictionary, pivot: Node3D) -> void:
+	var st = w.get("streets")
+	if st == null:
+		return
+	var num: int = st.number_at(spot["stand"] + spot["n"] * 1.0)
+	if num <= 0:
+		return
+	var img := Image.create(64, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.13, 0.16, 0.2, 1.0))
+	img.fill_rect(Rect2i(1, 1, 62, 1), Color(0.5, 0.52, 0.5, 1.0))
+	img.fill_rect(Rect2i(1, 30, 62, 1), Color(0.5, 0.52, 0.5, 1.0))
+	var tw := SignPaint.text_width(str(num), 3)
+	SignPaint.text(img, Vector2i((64 - tw) / 2, 5), str(num), 3, Color(0.92, 0.92, 0.88, 0.0))
+	img.generate_mipmaps()
+	var m: ShaderMaterial = w.mat(ImageTexture.create_from_image(img), w.face_uv(1, 1))
+	m.set_shader_parameter("ambient", Vector3(0.5, 0.46, 0.55))
+	var plate: Node3D = w.box(Vector3(0.92, 1.95, 0.02), Vector3(0.3, 0.15, 0.03), m, false, pivot)
+	plate.name = "DoorNumber"
 
 
 ## Where a listing's door goes: into a wall of a building in its zone and block (the n-th block of the zone, the
@@ -504,6 +535,14 @@ func _wall_door(door: Dictionary) -> Dictionary:
 	if kind == "heights":
 		var hill := _heights_wall(int(door.get("n", 0)))
 		return hill if not hill.is_empty() else _bay_door({"zone": "ward", "n": 6, "face": "n", "along": float(door.get("n", 0))})
+	if kind == "kiln_sump":
+		return _kiln_sump_wall(door.get("at", Vector2.ZERO))
+	if kind == "kiln_mid":
+		return _kiln_deck_wall(1, door.get("at", Vector2.ZERO))
+	if kind == "kiln_sky":
+		return _kiln_deck_wall(2, door.get("at", Vector2.ZERO))
+	if kind == "flats":
+		return _flats_wall(door.get("at", Vector2.ZERO))
 	return _bay_door(door)
 
 
@@ -515,6 +554,8 @@ func _pavement_spot(door: Dictionary) -> Dictionary:
 		return _deck_spot()
 	if kind == "heights":
 		return _heights_spot(int(door.get("n", 0)))
+	if kind in ["kiln_sump", "kiln_mid", "kiln_sky", "flats"]:
+		return {}                     # these never stood on the pavement: they hold nothing for the stalls
 	return _zone_spot(door)
 
 
@@ -706,6 +747,142 @@ func _deck_wall() -> Dictionary:
 			if not spot.is_empty():
 				return spot
 	return {}
+
+
+## The outlands district whose script file ends with `file` (saltflats.gd, kiln.gd, kiln_decks.gd), or null.
+func _district(file: String):
+	if w.get("outlands") == null or w.outlands == null:
+		return null
+	for d in w.outlands.districts:
+		if str(d.get_script().resource_path).ends_with("/" + file):
+			return d
+	return null
+
+
+## Kiln Sump: a tenement's ground-floor bay from kiln_ground.gd's record (`people["fronts"]`: a point 0.55 m out from
+## the face at kerb height, the face's outward direction, the bay's kind, whether it is in the Sump), the dark doorways
+## and shutters first, nearest the listing's `at` (Kiln local u, v). Proven by `_wall_spot` like every other door.
+func _kiln_sump_wall(at: Vector2) -> Dictionary:
+	var kiln = _district("kiln.gd")
+	if kiln == null or kiln.ground == null:
+		return {}
+	var target: Vector3 = kiln.W(at.x, at.y, 0.0)
+	var ranked: Array = []
+	for f: Array in kiln.ground.people["fronts"]:
+		if not bool(f[3]):
+			continue
+		var rank: float = {"dark": 0.0, "shutter": 8.0, "glow": 20.0, "shop": 30.0}.get(str(f[2]), 30.0)
+		var p: Vector3 = f[0]
+		ranked.append([Vector2(p.x - target.x, p.z - target.z).length() + float(rank), p.x, p.z, f])
+	ranked.sort_custom(_by_cost)
+	for r in ranked.slice(0, 60):
+		var f: Array = r[3]
+		var n: Vector3 = f[1]
+		var wall: Vector3 = f[0] - n * 0.55
+		var spot := _wall_spot(Vector3(wall.x, kiln.Y_KERB, wall.z), n, 2.55, 1.9)
+		if not spot.is_empty() and not kiln.on_road(spot["stand"], 0.2):
+			return spot
+	return {}
+
+
+## Kiln's decks: a bay of a Midline building's deck storey (level 1) or of a Skyline tower's lobby (level 2), worked out
+## from kiln_decks.gd's `buildings` record with kiln_deck_build.gd `shopfront`'s bay rule (bays `bay` wide, awning bays
+## skipped), nearest the listing's `at` (local u, v); faces that look at another building are left out.
+func _kiln_deck_wall(level: int, at: Vector2) -> Dictionary:
+	var d = _district("kiln_decks.gd")
+	if d == null:
+		return {}
+	var bay := 3.4 if level == 1 else 4.4
+	var base: float = (14.0 if level == 1 else 30.0) + float(d.KERB_Y)
+	var feet: Array = []
+	for b in d.buildings:
+		if int(b["level"]) == level:
+			feet.append(b["rect"])
+	var ranked: Array = []
+	for r: Rect2 in feet:
+		var c := r.get_center()
+		for f in [[Vector2(0, -1), r.size.x], [Vector2(1, 0), r.size.y], [Vector2(0, 1), r.size.x], [Vector2(-1, 0), r.size.y]]:
+			var n: Vector2 = f[0]
+			var len: float = f[1]
+			var mid: Vector2 = c + n * ((r.size.y if n.y != 0 else r.size.x) / 2.0)
+			var facing := false
+			for o: Rect2 in feet:
+				if o != r and o.grow(0.1).has_point(mid + n * 2.5):
+					facing = true
+			if facing:
+				continue
+			var right := Vector2(n.y, -n.x)
+			var start := mid - right * len / 2.0
+			var nb := maxi(1, roundi(len / bay))
+			var bw := len / float(nb)
+			if bw < 2.3:
+				continue
+			for k in nb:
+				var h := absi(hash(Vector3i(roundi(start.x * 10.0), roundi(start.y * 10.0), k)))
+				if h % 5 == 0:
+					continue          # that bay has an awning
+				var q: Vector2 = start + right * (bw * (float(k) + 0.5))
+				ranked.append([q.distance_to(at), q.x, q.y, q, n])
+	ranked.sort_custom(_by_cost)
+	for r in ranked.slice(0, 80):
+		var q: Vector2 = r[3]
+		var n2: Vector2 = r[4]
+		var foot: Vector3 = d.wp(Vector3(q.x, base, q.y))
+		var n: Vector3 = d.wd(Vector3(n2.x, 0, n2.y)).normalized()
+		var spot := _wall_spot(foot, n, 2.55, 2.4)
+		if not spot.is_empty():
+			return spot
+	return {}
+
+
+## The Saltflats: a shed or workshop wall found by rays near `at` (world x, z), ring by ring outward, facing a road
+## (the player's spot within 14 m of a carriageway but not on one). Proven by `_wall_spot`.
+func _flats_wall(at: Vector2) -> Dictionary:
+	var flats = _district("saltflats.gd")
+	if flats == null:
+		return {}
+	var pts: Array = []
+	for dz in range(-60, 61, 4):
+		for dx in range(-60, 61, 4):
+			pts.append(Vector2(at.x + dx, at.y + dz))
+	pts.sort_custom(func(a: Vector2, b: Vector2) -> bool:
+		var da := a.distance_squared_to(at)
+		var db := b.distance_squared_to(at)
+		if da != db:
+			return da < db
+		return a.x < b.x if a.x != b.x else a.y < b.y)
+	for p: Vector2 in pts:
+		var from := Vector3(p.x, 1.4, p.y)
+		if not is_nan(flats.land_at(from)) and flats.on_road(from, 1.0):
+			continue
+		for dir in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+			var hit := _ray(from, from + dir * 4.0)
+			if hit.is_empty() or hit.normal.dot(-dir) < 0.98:
+				continue
+			var n: Vector3 = -dir
+			var probe: Vector3 = hit.position + n * 0.6
+			var down := _ray(probe + Vector3(0, 1.0, 0), probe + Vector3(0, -2.0, 0))
+			if down.is_empty():
+				continue
+			var spot := _wall_spot(Vector3(hit.position.x, down.position.y, hit.position.z), n, 2.55, 3.0)
+			if spot.is_empty() or flats.on_road(spot["stand"], 0.5):
+				continue
+			var near_road := false
+			for k in range(2, 15, 2):
+				if flats.on_road(spot["stand"] + n * float(k), 0.0):
+					near_road = true
+					break
+			if near_road:
+				return spot
+	return {}
+
+
+static func _by_cost(a: Array, b: Array) -> bool:
+	if a[0] != b[0]:
+		return a[0] < b[0]
+	if a[1] != b[1]:
+		return a[1] < b[1]
+	return a[2] < b[2]
 
 
 ## Off the deck's carriageways: ROAD either side of a raised street's line (both lines at a crossing).

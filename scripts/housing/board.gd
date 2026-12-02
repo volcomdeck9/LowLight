@@ -85,6 +85,7 @@ func _listings() -> void:
 			mark = "  OWNED"
 		_text(HEAD, r.position + Vector2(16, 27), str(spec["name"]) + mark, 18, INK if on else FG)
 		_text(MONO, r.position + Vector2(300, 26), "%d" % int(spec["price"]), 16, AMBER if not homes.owns(id) else GREEN)
+		_text(MONO, r.position + Vector2(380, 25), str(spec.get("level_label", "")), 12, INK if on else MUTE)
 	var id: String = list[homes.list_i]
 	var spec: Dictionary = homes.places[id]["spec"]
 	var box := Rect2(650, 176, 520, 560)
@@ -92,6 +93,7 @@ func _listings() -> void:
 	_text(MONO, box.position + Vector2(24, 36), "LISTING", 13, CYAN2)
 	_text(HEAD, box.position + Vector2(24, 78), str(spec["name"]), 28, FG)
 	_text(MONO, box.position + Vector2(24, 112), str(spec["where"]), 15, CYAN)
+	_text(MONO, box.position + Vector2(24, 134), "%s  //  %s" % [str(spec.get("district_label", "")), str(spec.get("level_label", ""))], 13, CYAN2)
 	_text(HEAD, box.position + Vector2(24, 160), "%d CR EMPTY" % int(spec["price"]), 26, AMBER if not homes.owns(id) else GREEN)
 	if not homes.owns(id):
 		_text(HEAD, box.position + Vector2(24, 196), "%d CR FURNISHED" % homes.ask_price(id, true), 22, CYAN)

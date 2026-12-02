@@ -1221,6 +1221,8 @@ static func _rain_tex() -> ImageTexture:
 
 
 static func vista_of(spec: Dictionary) -> String:
+	if spec.has("vista"):
+		return str(spec["vista"])     # a listing may name its view (listings.gd: Kiln, the Saltflats, the highrise)
 	var door: Dictionary = spec.get("door", {})
 	var kind := str(door.get("kind", "zone"))
 	var price := int(spec.get("price", 0))
