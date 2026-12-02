@@ -80,6 +80,9 @@ static func routes() -> Array:
 			"name": "knot loop", "width": 12.0, "lanes": 2, "grade": true, "bank": 8.0, "flat_ends": [true, true],
 			"pylons": 26.0, "lamps": 26.0, "light": "cool", "neon": 3,
 			"points": loop,
+			# Widens to the portal street's 14 m carriageway over its landing, so the street's outer lanes run on to the
+			# ramp instead of into its side (the road audit, 2 Dec 2026).
+			"widths": _loop_widths(loop.size()),
 		},
 		{
 			"name": "knot flyover", "width": 12.0, "lanes": 2, "grade": true, "bank": 6.0,
@@ -202,6 +205,14 @@ static func _arc(c: Vector2, r: float, a0: float, a1: float, step: float) -> Arr
 	for i in n + 1:
 		var t := deg_to_rad(lerpf(a0, a1, float(i) / float(n)))
 		out.append(Vector3(c.x + r * cos(t), NAN, c.y + r * sin(t)))
+	return out
+
+
+## The knot loop's widths: 12 m, then 14 m (the Saltflats' carriageway) at its last two points, the landing.
+static func _loop_widths(n: int) -> Array:
+	var out: Array = []
+	for i in n:
+		out.append(14.0 if i >= n - 2 else 12.0)
 	return out
 
 

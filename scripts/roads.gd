@@ -527,6 +527,17 @@ func _profile(spec: Dictionary, pts: Array[Vector3], heights: Array[float], line
 		for d in range(-m, m + 1):
 			sum += lin[clampi(k + d, 0, n - 1)]
 		pos[k].y = sum / float(2 * m + 1)
+	# The rounding must not move a free end off its own height: where a route starts or ends on a slope (the knot
+	# loop leaves the spur's end at 27 and drops at once) it would sit up to g * vcurve / 8 lower than the route it
+	# carries on from, a step (0.35 m there; the road audit, 2 Dec 2026). The error fades out over 2 VCURVE.
+	if div.is_empty() and absf(lin[0] - pos[0].y) > 0.005:
+		var err0 := lin[0] - pos[0].y
+		for k in n:
+			pos[k].y += err0 * maxf(0.0, 1.0 - (dist[k] - dist[0]) / (2.0 * VCURVE))
+	if mer.is_empty() and absf(lin[n - 1] - pos[n - 1].y) > 0.005:
+		var err1 := lin[n - 1] - pos[n - 1].y
+		for k in n:
+			pos[k].y += err1 * maxf(0.0, 1.0 - (dist[n - 1] - dist[k]) / (2.0 * VCURVE))
 	if not div.is_empty():
 		var end := 0
 		while end < n - 1 and dist[end + 1] <= at[own]:
