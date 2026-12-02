@@ -205,7 +205,8 @@ static func _arc(c: Vector2, r: float, a0: float, a1: float, step: float) -> Arr
 	return out
 
 
-## The routes traffic runs along end to end (traffic.gd): the arterial through-line.
-const THROUGH := ["east bridge", "arterial south stub"]
+## The routes traffic runs along end to end (traffic.gd): the arterial through-line (since piece 3 on over the
+## "flats south" portal and the water to Southshore: south_routes.gd).
+const THROUGH := ["east bridge", "arterial south stub", "south arterial"]
 ## Piece 2's: each its own chain (both start in a diverge, so the first HIDE_START metres stay empty).
 const KILN_THROUGH := [["north bridge"], ["kiln link"]]

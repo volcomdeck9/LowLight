@@ -83,11 +83,35 @@ const KILN_PORTALS := [
 	["kiln ground east", Vector3(391.46, 0.0, -427.82), 108.0], # ground street v = 48 at the east coast: the causeway from the Saltflats
 ]
 
-# --- later pieces (footprints only, so nothing lands on them) ------------------------------
-const SOUTH_STRIP := [Vector2(-300, 520), Vector2(-150, 500), Vector2(0, 490), Vector2(150, 500), Vector2(300, 515),
-	Vector2(450, 500), Vector2(600, 470), Vector2(760, 420)]  # piece 3, Southshore's spine (strip ~150 m wide)
-const DOWNS_CENTRE := Vector2(-520.0, 430.0)   # piece 3
-const DOWNS_R := 260.0
+# --- Southshore and the Downs (piece 3): a seaside town south of the city and the hills behind it ------------
+# The south sea carries four of boats.gd's loops (two SKIMMERs, the BARGEHAND, a WARDEN), which a route leaves out
+# when land or a column comes near it. So the town lies south of the BARGEHAND's loop (its north coast at z ~726),
+# the spur comes down the open water between the SKIMMER's and the WARDEN's loops (x = -200), the arterial crosses
+# the loops on spans with no columns near them, and the Downs rise behind the town (south), not west of it.
+# The town: flat ground at y = 0 inside SS_LAND (southshore.gd), a beach and a promenade on its north shore facing
+# the city, a fishing harbour on the east end. Its back edge at SS_BACK is where the Downs' ground takes over.
+const SS_LAND := [Vector2(-248, 612), Vector2(-232, 572), Vector2(-205, 554), Vector2(-172, 552), Vector2(-148, 566),
+	Vector2(-136, 600), Vector2(-134, 668), Vector2(-124, 706), Vector2(-100, 722), Vector2(-40, 726), Vector2(100, 728),
+	Vector2(300, 726), Vector2(500, 728), Vector2(700, 726), Vector2(835, 726), Vector2(858, 734), Vector2(872, 752),
+	Vector2(876, 800), Vector2(878, 870), Vector2(877, 925),
+	Vector2(120, 925),                                   # (876..120 along z = 925: the Downs, not a coast)
+	Vector2(108, 931), Vector2(60, 938), Vector2(0, 936), Vector2(-80, 931), Vector2(-160, 921), Vector2(-212, 902),
+	Vector2(-238, 862), Vector2(-251, 780), Vector2(-252, 690)]
+const SS_INLAND := [19, 20]                  # SS_LAND[19] -> SS_LAND[20] is the back edge against the Downs
+const SS_BACK := 925.0
+const SS_SHORE := 726.0                      # the north coast (the beach's waterline), roughly
+const SS_PROMENADE := 768.0                  # the promenade's centreline
+const SS_ROAD := 20.0                        # town streets: 2+2 lanes of 3.5 m and kerb strips, like the Saltflats'
+# The Downs: rolling hills on a terrain.gd heightfield (downs.gd) behind the town, x 118..880, z 925..~1140.
+const DOWNS_ORIGIN := Vector3(100.0, 0.0, 917.0)
+const DOWNS_SIZE := Vector2(800.0, 248.0)
+# Where piece 3's roads meet the town's streets (PORTALS' convention: the heading you drive OFF the route along).
+const SOUTH_PORTALS := [
+	["southshore west", Vector3(-200.0, 0.0, 640.0), 180.0],   # the south spur's foot, on the west headland
+	["southshore east", Vector3(690.0, 0.0, 885.0), 180.0],    # the south arterial's foot, at the back of the town
+	["downs west gate", Vector3(300.0, 0.0, 925.0), 0.0],      # the Downs road's two ends, at the town's back edge
+	["downs east gate", Vector3(690.0, 0.0, 925.0), 0.0],
+]
 const KILN_HALF := Vector2(280.0, 190.0)       # (old rough footprint, kept for anything that read it)
 
 
@@ -131,7 +155,7 @@ static func kiln_columns() -> Array:
 
 
 static func portal(name: String) -> Array:
-	for p in PORTALS + KILN_PORTALS:
+	for p in PORTALS + KILN_PORTALS + SOUTH_PORTALS:
 		if p[0] == name:
 			return p
 	push_error("plan.gd: no portal %s" % name)

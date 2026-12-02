@@ -48,7 +48,8 @@ const WINDOW_GLOW := Vector3(0.62, 0.44, 0.24)   # a 50 m building's lit windows
 const CACHE := "user://texcache/sea/"
 const STAMP_FILES := ["sea.gd", "marina.gd", "island.gd", "world.gd", "heights.gd", "terrain.gd", "roads.gd",
 	"expansion/plan.gd", "expansion/highways.gd", "expansion/saltflats.gd", "expansion/flats_props.gd",
-	"expansion/kiln.gd", "expansion/kiln_routes.gd", "expansion/outlands.gd"]
+	"expansion/kiln.gd", "expansion/kiln_routes.gd", "expansion/outlands.gd", "expansion/south_routes.gd",
+	"expansion/southshore.gd", "expansion/southshore_props.gd", "expansion/downs.gd"]
 
 var w: Node3D
 var time := 0.0

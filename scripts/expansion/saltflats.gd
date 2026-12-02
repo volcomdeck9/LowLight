@@ -55,7 +55,7 @@ const PORTAL_STREETS := [
 	["flats west", Vector2(470.0, 112.0), Vector2(470.0, 240.0)],       # from just past the ramp's touchdown (z 103; the deck runs under the street there), across z = 120, into the loop's south-west corner
 	["flats knot east", Vector2(700.0, 90.0), Vector2(986.0, 90.0)],    # on east to the loop
 	["flats north", Vector2(600.0, -306.0), Vector2(600.0, -345.0)],    # out through the seawall onto the kiln causeway (piece 2)
-	["flats south", Vector2(690.0, 306.0), Vector2(690.0, 330.0)],      # bridgehead stub (piece 3)
+	["flats south", Vector2(690.0, 306.0), Vector2(690.0, 347.0)],      # out through the seawall onto the south arterial (piece 3)
 ]
 
 var w                        # the world
@@ -729,11 +729,13 @@ func _lamp(foot: Vector3, over: Vector3, strength: float) -> void:
 	lamps.append(Vector2(foot.x, foot.z))
 
 
-## The south portal street stops at the seawall until piece 3 bridges on from it: a row of concrete barriers with
-## hazard bands across the end, and an amber lamp. (The north one runs on over the kiln causeway since piece 2.)
+## A portal street that stops at the seawall (none since piece 3: the north one runs on over the kiln causeway, the
+## south one over the south arterial) gets a row of concrete barriers with hazard bands across the end, and an amber
+## lamp. A street a road deck carries on from at its end is left open.
 func _bridgeheads() -> void:
 	for st in PORTAL_STREETS:
-		if st[0] != "flats south":     # (the north one carries on over the kiln causeway: highways.gd)
+		var end: Vector2 = st[2]
+		if st[0] != "flats south" or (w.roads != null and not is_nan(w.roads.deck_height(Vector3(end.x, 0.0, end.y), 1.0))):
 			continue
 		var a: Vector2 = st[1]
 		var b: Vector2 = st[2]

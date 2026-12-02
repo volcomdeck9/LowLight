@@ -526,6 +526,62 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   it). No pylons and no roads.gd lamps (they would stand on or poke into the turns); barrier gaps where a deck end
   meets a street (and along the first 8 m of a Skyline helix's foot, which lies on the Midline). Least gap between
   turns 6.45 m (headroom 5.65 with roads.gd's 0.8 m slab).
+- Piece 3 (1 Dec 2026): SOUTHSHORE, THE DOWNS, THE SOUTH ARTERIAL and THE SOUTH SPUR. Decisions: plan.gd's old
+  footprints (a strip at z ~490 and the Downs at (-520, 430)) lay on four of boats.gd's loops (both SKIMMERs, the
+  BARGEHAND, a WARDEN), which a route leaves out when land or a column comes near, so the town moved south of the
+  BARGEHAND's loop (north coast z ~726) and the Downs went behind it (south), not west; the highways keep every column
+  out of the loops (`clear_of`) and span them. All seven boats still run (land.gd prints "boats: 7 of 7").
+  - `scripts/expansion/south_routes.gd` - the routes (roads.gd `all()` appends `routes()` last):
+    "south spur" (3+3, 25 m) diverges from the ring's SW corner going south-east on its outer edge (the side the
+    anticlockwise lanes use, so right-hand traffic takes it; run 60 m ending at SPUR_START), a right sweep of about
+    141 m round to south, straight south on x = -200 at 14 (the corridor between the SKIMMER's west tip and the
+    WARDEN's east tip), down at 4.4% onto the west headland, narrowing to 16 m, to "southshore west" (-200, 0, 640).
+    "south arterial" (3+3, 25 m; 16 m at both ends) carries the arterial on from "flats south" (690, 0, 300): level
+    under the Saltflats' street and out through the seawall at z 340 (saltflats.gd's `_seawall` opens itself), up
+    (8.5%) to 14 by z 512, level to z 705 (the BARGEHAND's 11 m mast passes under at z ~687), down (8.9%) over the
+    town to "southshore east" (690, 0, 885) at its back edge. A cable-stayed tower at z 556 (`towers`) carries the
+    two 75 m spans over the SKIMMER's and the BARGEHAND's loops. `boat_clearance(points)` reads boats.gd ROUTES and
+    KINDS (load(), not edited) and returns a circle per boat sample point near the route (room + column + 1 m).
+    `THROUGH` [["south spur"]]: its own traffic chain (world.gd runs KILN_THROUGH + SouthRoutes.THROUGH); the
+    arterial joins highways.gd `THROUGH` (the east bridge, the stub and the south arterial: one chain end to end).
+  - roads.gd options added (old routes untouched): `clear_of` ([Vector2, radius]: a bent with a leg inside one is left
+    out), `terrain` (`grade(terrain, key)` grades only the "ground" routes whose `terrain` is key; the Heights call it
+    with "", the Downs with "downs").
+  - saltflats.gd: `PORTAL_STREETS` "flats south" now runs to z 347 through the seawall; `_bridgeheads` leaves a street
+    open when a road deck carries on from its end (so no barriers there now).
+  - `scripts/expansion/southshore.gd` - the town (outlands district): flat ground at y 0 in plan.SS_LAND (a polygon;
+    `edge` is metres outside it, exact within BOUND of the coast via a segment hash; `inland_edge` tells the back edge
+    against the Downs, which has no wall). Streets are centreline polylines cut out of one smoothed field like the
+    Saltflats': the SEAFRONT LOOP (closed: the PROMENADE along z = 768 facing the city, the harbour road x = 840, the
+    back road z = 905, the west road x = -200, corners of 40-60 m), the spur's street, the middle street z = 838 (x -200
+    to 600), cross streets at CROSS_X, the gate streets on x = 300 and 690 to the Downs' edge (z 927). Ground per 4 m
+    cell: road, paving kerb strip, `ss_lot`; on the beach side of the promenade (`beach`) a timber boardwalk (`ss_planks`,
+    0.3 up, WALK 6 m) and sand (`ss_sand`), whose coast has no wall but a sand apron down under the sea. Seawall with
+    parapet, a low quay edge east of HARBOUR_X, invisible 6 m wall everywhere but the back edge. Lamps: sodium every
+    42 m alternating sides; on the promenade cold white double lamps on the boardwalk every 28 m (`_prom_lamp`). Drops
+    HARBOUR STEPS and PROMENADE, terminal SOUTHSHORE TERMINAL (back road). Batches per 120 m square per tier (FAR, MID
+    700 m, NEAR 380 m), AMBIENT a little brighter than the city's. Own RNG (SEED 51207). Queries as the Saltflats'
+    (land_at, deck_at NAN, covers, safe_at, on_road, field, other, summon_spot, map_shapes, map_bounds, map_marks:
+    SOUTHSHORE PROMENADE, SOUTHSHORE HARBOUR, LIGHTHOUSE, SOUTHSHORE BACK ROAD). `LOWLIGHT_SOUTH_STATS=1` prints
+    build time, triangles, lamps and structures; `=2` also every plot left out and why.
+  - `scripts/expansion/southshore_props.gd` - its buildings, by block use (`_blocks` from the street lines): seafront
+    hotels (6-9 storeys, Hotel / Deco stone / Brutalist faces, canopy, blade sign, a lightbox on the roof facing the sea,
+    balconies) and arcades (lightbox band over a lit glass front, canopy); town tenements (fire escapes, AC units) and
+    small shops; the poor edge round the arterial's descent (low patchwork blocks, corrugated sheds, braziers);
+    harbour net sheds; cottages on the headland and the west strip. Ground floors are bays of groundfloor.gd's
+    "gf_fronts" atlas (`_fronts`; groundfloor.gd itself only dresses the island, and is not called). Beach huts in
+    rows of five, lifeguard towers, groynes; three finger piers on piles (PIERS, PIER_END); the lighthouse on its mole
+    (LIGHTHOUSE: banded tower, gallery, lit lantern, island-pool light). Per-structure RNG from position (`_own`);
+    `_ok` (off streets with the junction fillets, inside the coast, clear of columns, lamps, low decks).
+  - `scripts/expansion/southshore_tex.gd` - 512 px painters cached in user://texcache/south/: sand, planks, render,
+    boards, turf. (`ss_lot` and `ss_corrugated` reuse flats_tex.gd's yard and corrugated.)
+  Tests outside the repo (/home/claude/expansion-3-tests): check.gd (roads only: grade, crest launch at 60 m/s,
+  headroom to every other deck, portal feet, bents; CHECK OK), drive.gd (headless `--fixed-fps 60 -s`,
+  LOWLIGHT_DRIVE=1: car 1 from the ring's SW corner down the spur, the promenade, cross street 460, the back road, up
+  the arterial, the flats south portal and the stub to the Knot; traffic removed; DRIVE OK, prints the trip time and
+  lowest clearance), land.gd (terrain_at / ground_at / safe_ground, five summons, boats kept; LAND OK), shot.sh
+  (picture from EYE/AT), loadtime.gd. Pictures: promenade `EYE="150,1.7,771" AT="400,3,768"`; high oblique
+  `EYE="760,80,680" AT="450,0,830"`; arterial over the water `EYE="730,40,380" AT="690,8,640"`.
 - `scripts/story/west_shore.gd` - the start: Kiln's natural west shore round local (u -290, v 8), in its own frame (x along
   the shore, z to sea; `coast_z`). Nell Harrow's shack on blocks and stilts (cot, stove and pot (eat 4 cr), mending bench
   and stool (sit), shelves, radio (on/off), chalk board, hurricane lamp, a plank door that swings), the squat lean-to
