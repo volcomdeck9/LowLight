@@ -634,6 +634,8 @@ func _street_tick(delta: float) -> void:
 		street_label.text = street_shown
 		street_t = 0.0
 	street_t += delta
+	if OS.get_environment("LOWLIGHT_STREET_HOLD") != "" and street_shown != "":
+		street_t = 1.0                   # pictures: hold the name on screen
 	var a := clampf(street_t / 0.5, 0.0, 1.0) * clampf((STREET_HOLD + 1.0 - street_t) / 1.0, 0.0, 1.0)
 	if street_seen == "" and street_t < STREET_HOLD:
 		street_t = STREET_HOLD           # left the street (or took off): fade out now
