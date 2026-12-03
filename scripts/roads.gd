@@ -1447,19 +1447,41 @@ func _quad(seg: Dictionary, key: String, q: Array[Vector3], uv: Array[Vector2], 
 		seg["faces"].append_array(PackedVector3Array([q[0], q[1], q[2], q[0], q[2], q[3]]))
 
 
-## A level foot's road-surface collision (`foot_flat`): over the water never under the street's level (y 0), over the
-## land as drawn (under the street there: the ground carries; laying it flush with the ground made the car hop on the
-## seams). `buried`: the stretch is still under the street, so it is made only if part of it is over the water.
+## A level foot's road-surface collision (`foot_flat`): over the water never under the street's level (y 0), cut at
+## the coast, so at the seawall's line it meets the ground flush; over the land as drawn (a `buried` stretch, still
+## under the street, has none there: the ground carries it).
 func _street_solid(seg: Dictionary, q: Array, buried: bool) -> void:
-	var c: Array[Vector3] = []
+	var land: Array[bool] = []
 	var wet := false
 	for p: Vector3 in q:
-		var land := w != null and not is_nan(w.terrain_at(p))
-		wet = wet or not land
-		c.append(Vector3(p.x, p.y if land else maxf(p.y, 0.0), p.z))
-	if buried and not wet:
+		var on_land := w != null and not is_nan(w.terrain_at(p))
+		land.append(on_land)
+		wet = wet or not on_land
+	if not wet:
+		if not buried:
+			seg["faces"].append_array(PackedVector3Array([q[0], q[1], q[2], q[0], q[2], q[3]]))
 		return
-	seg["faces"].append_array(PackedVector3Array([c[0], c[1], c[2], c[0], c[2], c[3]]))
+	# The part over the water (the quad cut where its edges cross the coast), never under the street; the part over
+	# the land is left to the ground (raising it to the street made the car hop where the two met).
+	var poly := PackedVector3Array()
+	for i in q.size():
+		var a: Vector3 = q[i]
+		var b: Vector3 = q[(i + 1) % q.size()]
+		if not land[i]:
+			poly.append(Vector3(a.x, maxf(a.y, 0.0), a.z))
+		if land[i] != land[(i + 1) % q.size()]:
+			var lo := 0.0
+			var hi := 1.0
+			for n in 12:
+				var m := (lo + hi) / 2.0
+				if (not is_nan(w.terrain_at(a.lerp(b, m)))) == land[i]:
+					lo = m
+				else:
+					hi = m
+			var x := a.lerp(b, (lo + hi) / 2.0)
+			poly.append(Vector3(x.x, maxf(x.y, 0.0), x.z))
+	for n in range(1, poly.size() - 1):
+		seg["faces"].append_array(PackedVector3Array([poly[0], poly[n], poly[n + 1]]))
 
 
 ## One stretch of deck from cross-section k to nk: road surface, barriers or
@@ -1554,8 +1576,10 @@ func _deck(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
 				var e: int = ends[idx]
 				q_out.append(_at(r, e, offs[idx], y - pos[e].y))
 			var uv_out: Array[Vector2] = [Vector2(v[0], q_out[0].y / 2.0), Vector2(v[1], q_out[1].y / 2.0), Vector2(v[1], q_out[2].y / 2.0), Vector2(v[0], q_out[3].y / 2.0)]
-			# A bare edge the ground carries must not be solid, or it is a lip that stops a car.
-			_quad(seg, "concrete", q_out, uv_out, right[k] * s, barrier or not carried)
+			# A bare edge the ground carries must not be solid, or it is a lip that stops a car; nor a level foot's edge
+			# still about level with the street (round 4: its top edge at the street's level threw cars up).
+			var low_edge := level_foot and not barrier and maxf(tops[0], tops[1]) < 0.15
+			_quad(seg, "concrete", q_out, uv_out, right[k] * s, (barrier or not carried) and not low_edge)
 		outer[b] = offs
 
 	# Underside, where the deck stands clear of the ground.

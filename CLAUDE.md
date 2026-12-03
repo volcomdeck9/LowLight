@@ -131,10 +131,14 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `foot_flat`) until the seawall's line and climbs from there; island.gd `_coast_edges` leaves the seawall out under
   it (`LOW_FOOT`: a deck under 0.6 m over the wall, `_wall_pieces`) and leaves out a dock pier a deck under 1.6 m
   passes over (`_low_deck_over`; its numbers still drawn); the four ramps' barriers start where each edge leaves the
-  land (roads.gd `edge_land`). Check: /home/claude/roadtests3/drive3.gd (below). Round 4: the foot's collision is
-  never under the street (roads.gd `_solid_at_street` / `_foot_solid`: every road-surface collision vertex of a
-  `foot_flat` route is raised to y 0, and the stretches still under the street get collision at 0 too), so the 3-7 cm
-  drop at the seawall line (and the hole an outer lane crossed it by) are gone; the drawn deck is unchanged.
+  land (roads.gd `edge_land`). Check: /home/claude/roadtests3/drive3.gd (below). Round 4: over the water the foot's
+  collision is never under the street (roads.gd `_street_solid`: a `foot_flat` route's road-surface quads that reach
+  over the water are cut at the coast (`w.terrain_at`, bisected along their edges) and their water part kept at y 0 at
+  least, also for stretches still drawn under the street; land-only quads are as before), so the 3-7 cm drop at the
+  seawall line and the 0.7 m hole an outer lane crossed it by are gone (probe: worst step 0.011 m). Its side faces are
+  not solid while the foot is under 0.15 m (`low_edge`). Raising the land side to the street as well made cars hop
+  (coplanar with the ground's boxes): do not. The drawn deck is unchanged. A one-tick vertical spike of about 120 m/s2
+  driving down off the harbour and north ramps onto the waterfront is the same in the base build (not a lip).
   Round 4 (3 Dec 2026): the other kinds of block on the coast step back too (`wf_kind`: "plain", "core", "avenue",
   "market"; Harbour Tower, the Spire and the ziggurat stay): downtown blocks through `core_lots` (their towers squeezed
   like an avenue's: (7, 8), (8, 7), (9, 7), so Spire Avenue's T has two lanes each arm); avenues.gd's blocks ((7, -2),
