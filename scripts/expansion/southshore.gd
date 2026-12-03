@@ -496,6 +496,7 @@ func _ground() -> void:
 			if edge(mid) < 0.0:
 				_mark_solid(rows, mid.x, mid.y)
 	_ground_collision(rows)
+	_walk_collision()
 
 
 func _split(poly: Array, idx: int, t: float) -> Array:
@@ -541,10 +542,12 @@ func _surface(poly: Array) -> void:
 		_flat(poly, "road", 0.0, 4.0)
 		return
 	var outer: Array = poly
+	var kerb_cut: Array = []
 	if lo < KERB:
 		var s1 := _split(poly, 2, CARRIAGE)
 		_flat(s1[0], "road", 0.0, 4.0)
 		var s2 := _split(s1[1], 2, KERB)
+		kerb_cut = s2[2]
 		_flat(s2[0], "paving", Y_KERB, 4.0)
 		_kerb_face(s1[2], s1[0], 0.0, Y_KERB)
 		outer = s2[1]
@@ -557,8 +560,56 @@ func _surface(poly: Array) -> void:
 		_flat(s3[0], "ss_planks", Y_WALK, 4.0, true)
 		_flat(s3[1], "ss_sand", 0.0, 8.0)
 		_kerb_face(s3[2], s3[1], 0.0, Y_WALK, "ss_timber")
+		_walk_solid(s3[0], [s3[2], kerb_cut])
 	else:
 		_flat(outer, "ss_lot", Y_LOT, 8.0)
+
+
+## The boardwalk's collision (road audit round 4: the ground's boxes are flat at 0, so on foot he waded 0.3 m deep in
+## the planks): its top at Y_WALK, per area one trimesh (`walk_faces`, made in `_ground`), and along its edges (`cuts`:
+## the kerb strip's side and the sand's) a slope WALK_RAMP wide down to the ground, so he walks up onto it (a 0.3 m
+## step face stops a 0.35 m capsule). The cars' ground boxes are unchanged.
+const WALK_RAMP := 0.6
+var walk_faces := {}       # area id -> PackedVector3Array
+
+
+func _walk_solid(poly: Array, cuts: Array) -> void:
+	if poly.size() < 3:
+		return
+	var mid := _centre(poly)
+	var id := Vector2i(floori(mid.x / AREA), floori(mid.y / AREA))
+	var f: PackedVector3Array = walk_faces.get(id, PackedVector3Array())
+	var p0: Vector4 = poly[0]
+	for k in range(1, poly.size() - 1):
+		var p1: Vector4 = poly[k]
+		var p2: Vector4 = poly[k + 1]
+		f.append_array(PackedVector3Array([Vector3(p0.x, Y_WALK, p0.y), Vector3(p1.x, Y_WALK, p1.y), Vector3(p2.x, Y_WALK, p2.y)]))
+	for cut in cuts:
+		if (cut as Array).size() != 2:
+			continue
+		var a: Vector2 = cut[0]
+		var b: Vector2 = cut[1]
+		if a.distance_to(b) < 0.02:
+			continue
+		var n := Vector2(-(b - a).y, (b - a).x).normalized()
+		if n.dot(mid - a) > 0.0:
+			n = -n                     # out of the boardwalk
+		var a2 := a + n * WALK_RAMP
+		var b2 := b + n * WALK_RAMP
+		f.append_array(PackedVector3Array([Vector3(a.x, Y_WALK, a.y), Vector3(b.x, Y_WALK, b.y), Vector3(b2.x, 0.0, b2.y),
+			Vector3(a.x, Y_WALK, a.y), Vector3(b2.x, 0.0, b2.y), Vector3(a2.x, 0.0, a2.y)]))
+	walk_faces[id] = f
+
+
+func _walk_collision() -> void:
+	for id in walk_faces:
+		var shape := ConcavePolygonShape3D.new()
+		shape.backface_collision = true
+		shape.set_faces(walk_faces[id])
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		area(Vector3((id.x + 0.5) * AREA, 0.0, (id.y + 0.5) * AREA))["body"].add_child(cs)
+	walk_faces.clear()
 
 
 func _outer_y(poly: Array) -> float:

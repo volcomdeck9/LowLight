@@ -859,7 +859,62 @@ func _hand_truck(x: float, z: float) -> void:
 # --- night markets ----------------------------------------------------------------
 
 ## Builds the market in `cell` in place of the usual towers.
+## The waterfront building lines of the market being built (boulevards.gd `clip_lines`): pieces past them are left out.
+var clip: Array = []
+
+
 func market(cell: Vector2i) -> void:
+	var lines: Array = isl.blvd.clip_lines(cell) if isl.get("blvd") != null else []
+	if lines.is_empty():
+		_market(cell)
+		return
+	# A market on the waterfront (road audit round 4): built once the old way into scratch, so the random numbers
+	# after it come out as before, then again from the same numbers with the pieces past the waterfront's building
+	# line left out (and the usable noodle bar and sign tower kept to rows that stay).
+	var s0 := rng.state
+	var keep := counters.size()
+	isl._discard(_market.bind(cell))
+	for k in range(counters.size() - 1, keep - 1, -1):
+		counters[k].free()
+	counters.resize(keep)
+	var s1 := rng.state
+	rng.state = s0
+	clip = lines
+	_market(cell)
+	clip = []
+	rng.state = s1
+
+
+## True if the piece frame's rectangle x0..x1, z0..z1 (the current `_face`) reaches past a waterfront building line.
+func _clipped(x0: float, x1: float, z0: float, z1: float) -> bool:
+	for e in clip:
+		for q in [_p(x0, 0, z0), _p(x1, 0, z0), _p(x0, 0, z1), _p(x1, 0, z1)]:
+			if ((q as Vector3)[int(e[0])] - float(e[1])) * float(e[2]) > 0.05:
+				return true
+	return false
+
+
+## Runs `job` into scratch (the island's `_discard`), dropping any lights it queued.
+func _drop(job: Callable) -> void:
+	var n := pending.size()
+	isl._discard(job)
+	pending.resize(n)
+
+
+## Would the first piece of a row (`head` metres from its start u0, the whole depth) reach past a waterfront building
+## line? The usable noodle bar and the sign tower go first in their rows.
+func _head_clipped(c: Vector3, row: Dictionary, head: float) -> bool:
+	if clip.is_empty():
+		return false
+	var fwd := Vector3(0, 0, row["sign"]) if row["along_x"] else Vector3(row["sign"], 0, 0)
+	var u1: float = minf(float(row["u1"]), float(row["u0"]) + head)
+	var mid: float = (float(row["u0"]) + u1) / 2.0
+	_face(c + (Vector3(mid, 0, row["front"]) if row["along_x"] else Vector3(row["front"], 0, mid)), fwd)
+	var half: float = (u1 - float(row["u0"])) / 2.0
+	return _clipped(-half, half, -float(row["depth"]), 1.2)
+
+
+func _market(cell: Vector2i) -> void:
 	var c: Vector3 = isl._centre_of(cell)
 	var dock: bool = flavour[cell] == "dock"
 	var plan: Dictionary = LAYOUTS[layout[cell]]
@@ -881,13 +936,13 @@ func market(cell: Vector2i) -> void:
 	# for it; the sign tower (or tank) first in another row, on the street if
 	# one is long enough.
 	for row in rows:
-		if row["lane"] and row["u1"] - row["u0"] >= 3.6 and row["depth"] >= 2.6:
+		if row["lane"] and row["u1"] - row["u0"] >= 3.6 and row["depth"] >= 2.6 and not _head_clipped(c, row, 4.5):
 			row["forced"] = ["noodle"]
 			break
 	for street_only in [true, false]:
 		var placed := false
 		for row in rows:
-			if not row.has("forced") and row["u1"] - row["u0"] >= 4.0 and (not street_only or not row["lane"]):
+			if not row.has("forced") and row["u1"] - row["u0"] >= 4.0 and (not street_only or not row["lane"]) and not _head_clipped(c, row, 1.7):
 				row["forced"] = ["tower"]
 				placed = true
 				break
@@ -974,14 +1029,25 @@ func _fill(c: Vector3, row: Dictionary, dock: bool) -> void:
 		_face(c + (Vector3(mid, 0, front) if row["along_x"] else Vector3(front, 0, mid)), fwd)
 		var usable := name == "noodle" and serve
 		serve = serve and not usable
-		_piece(name, wd, dp, dock, usable)
-		if row["depth"] - dp > 0.7:
-			_backfill(wd, dp, row["depth"], dock)
+		var depth: float = row["depth"]
+		var build := func() -> void:
+			_piece(name, wd, dp, dock, usable)
+			if depth - dp > 0.7:
+				_backfill(wd, dp, depth, dock)
+		if not clip.is_empty() and _clipped(-wd / 2.0, wd / 2.0, -depth, 1.2):
+			_drop(build)
+		else:
+			build.call()
 		u += wd + 0.06
 	if end - u > 0.4:                    # a leftover nook: crates and a plant
 		_face(c + (Vector3((u + end) / 2.0, 0, row["front"]) if row["along_x"] else Vector3(row["front"], 0, (u + end) / 2.0)), fwd)
-		_crates(0, -row["depth"] + 0.3, 1, rng.randi_range(2, 4), dock)
-		_plant(0, -0.3)
+		var nook := func() -> void:
+			_crates(0, -row["depth"] + 0.3, 1, rng.randi_range(2, 4), dock)
+			_plant(0, -0.3)
+		if not clip.is_empty() and _clipped(-(end - u) / 2.0, (end - u) / 2.0, -float(row["depth"]), 0.3):
+			_drop(nook)
+		else:
+			nook.call()
 
 
 func _choose(room: float, depth: float, dock: bool, lane: bool) -> String:
@@ -1040,7 +1106,10 @@ func _lane(c: Vector3, lane: Array, crossing: Array, ns: bool, dock: bool) -> vo
 	var along := Vector3(0, 0, 1) if ns else Vector3(1, 0, 0)
 	for s in [-1.0, 1.0]:
 		_face(to_world.call(at, s * (LOT + 0.45)), along * s)
-		_gate(lw, dock)
+		if not clip.is_empty() and _clipped(-lw / 2.0 - 0.8, lw / 2.0 + 0.8, -0.3, 0.3):
+			_drop(_gate.bind(lw, dock))
+		else:
+			_gate(lw, dock)
 	var v := -LOT + 1.6
 	var k := 0
 	while v < LOT - 1.0:
@@ -1048,29 +1117,41 @@ func _lane(c: Vector3, lane: Array, crossing: Array, ns: bool, dock: bool) -> vo
 		for other in crossing:
 			if absf(v - float(other[0])) < float(other[1]) / 2.0 + 0.6:
 				clear = false
+		var step := _lane_step.bind(to_world, at, lw, v, k, along, clear, ns)
+		if not clip.is_empty():
+			_face(to_world.call(at, v), along)
+			if _clipped(-lw / 2.0, lw / 2.0, -0.6, 2.4):     # the poles and the mat after them
+				step = _drop.bind(step)
+		step.call()
 		if clear:
-			var h := rng.randf_range(3.5, 4.1)
-			var a: Vector3 = to_world.call(at - lw / 2.0 + 0.08, v)
-			var b: Vector3 = to_world.call(at + lw / 2.0 - 0.08, v)
-			_string(a + Vector3(0, h, 0), b + Vector3(0, h, 0))
-			var flag := 0.0                      # which pole carries a banner: every other string, sides alternating
-			if k % 2 == 0:
-				flag = 1.0 if k % 4 == 0 else -1.0
-			for end in [-1.0, 1.0]:
-				var foot: Vector3 = to_world.call(at + end * (lw / 2.0 - 0.08), v)
-				_face(foot, along)
-				if end == flag:
-					# The banner hangs into the lane: pick the sign of x that points there.
-					var into: Vector3 = to_world.call(at, v) - foot
-					_banner(signf(r.dot(into)))
-				else:
-					_b("metal", 0, 0, 0, 0.05, h, 0.05)
 			k += 1
-		if rng.randf() < 0.5:
-			var mat_key := "stall_mat%d" % (rng.randi() % 2)
-			var m: Vector3 = to_world.call(at + rng.randf_range(-0.4, 0.4), v + 1.6)
-			isl._box(mat_key, m + Vector3(0, 0.085, 0), Vector3(1.1, 0.01, 0.8) if ns else Vector3(0.8, 0.01, 1.1), 0.0)
 		v += 3.3
+
+
+## One stop along a lane (`_lane`): a lantern string on two poles (`clear`: no crossing lane there), a banner on
+## every other one, and now and then a mat on the floor.
+func _lane_step(to_world: Callable, at: float, lw: float, v: float, k: int, along: Vector3, clear: bool, ns: bool) -> void:
+	if clear:
+		var h := rng.randf_range(3.5, 4.1)
+		var a: Vector3 = to_world.call(at - lw / 2.0 + 0.08, v)
+		var b: Vector3 = to_world.call(at + lw / 2.0 - 0.08, v)
+		_string(a + Vector3(0, h, 0), b + Vector3(0, h, 0))
+		var flag := 0.0                      # which pole carries a banner: every other string, sides alternating
+		if k % 2 == 0:
+			flag = 1.0 if k % 4 == 0 else -1.0
+		for end in [-1.0, 1.0]:
+			var foot: Vector3 = to_world.call(at + end * (lw / 2.0 - 0.08), v)
+			_face(foot, along)
+			if end == flag:
+				# The banner hangs into the lane: pick the sign of x that points there.
+				var into: Vector3 = to_world.call(at, v) - foot
+				_banner(signf(r.dot(into)))
+			else:
+				_b("metal", 0, 0, 0, 0.05, h, 0.05)
+	if rng.randf() < 0.5:
+		var mat_key := "stall_mat%d" % (rng.randi() % 2)
+		var m: Vector3 = to_world.call(at + rng.randf_range(-0.4, 0.4), v + 1.6)
+		isl._box(mat_key, m + Vector3(0, 0.085, 0), Vector3(1.1, 0.01, 0.8) if ns else Vector3(0.8, 0.01, 1.1), 0.0)
 
 
 ## Adds the queued lights: forced ones first, then whichever is farthest from

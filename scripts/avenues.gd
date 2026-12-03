@@ -78,6 +78,11 @@ var line := PackedVector2Array()       # boulevard centreline, every SAMPLE metr
 var normal := PackedVector2Array()     # to the right of the direction of travel (x, z)
 var near := {}                 # Vector2i cell -> PackedInt32Array of centreline segments near it
 var drops: Array[Node3D] = []  # the courier drop points added here
+## The waterfront (road audit round 4): an owned block on the coast steps back from the sea like an ordinary block
+## (boulevards.gd `waterfront`): Vector2i cell -> [[axis 0 | 2, line, s (the sea's side), kerb from the line]]. Inside
+## those cells `open` counts the band out to the kerb as open, so pavement, kerbs and buildings keep clear of it.
+var wf := {}
+var wf_on := true              # off while build_cell replays a block the old way (its random numbers)
 
 
 # --- planning ---------------------------------------------------------------------
@@ -102,6 +107,23 @@ func plan(island) -> void:
 
 func owns(cell: Vector2i) -> bool:
 	return cells.has(cell)
+
+
+## boulevards.gd `plan`: cell's edge on the line (axis ax) faces the sea on side s; its kerb comes `kerb` in from it.
+func add_waterfront(cell: Vector2i, ax: int, line_at: float, s: float, kerb: float) -> void:
+	if not wf.has(cell):
+		wf[cell] = []
+	wf[cell].append([ax, line_at, s, kerb])
+
+
+## The waterfront band's signed distance at p (negative between the sea line and the kerb), INF outside such cells.
+func _wf(p: Vector2) -> float:
+	var v := INF
+	if wf_on and not wf.is_empty():
+		for e in wf.get(_cell_of(p), []):
+			var inward: float = ((p.x if int(e[0]) == 0 else p.y) - float(e[1])) * -float(e[2])
+			v = minf(v, inward - float(e[3]))
+	return v
 
 
 func _centreline() -> void:
@@ -278,7 +300,7 @@ func plaza(p: Vector2) -> float:
 
 ## Signed distance to anything open: carriageway, island, park or plaza.
 func open(p: Vector2) -> float:
-	return minf(minf(road(p), p.distance_to(_ring_c) - _isle), minf(park(p), plaza(p)))
+	return minf(minf(minf(road(p), p.distance_to(_ring_c) - _isle), minf(park(p), plaza(p))), _wf(p))
 
 
 ## True inside a block's pavement square (not in the streets round it), `inset` in from its edge.
@@ -307,12 +329,31 @@ func _place_at(p: Vector3) -> String:
 func build_cell(cell: Vector2i) -> void:
 	isl._street_surface(cell)
 	var thrown: Dictionary = isl._discard(isl._street_dressing.bind(cell))
-	if _lot_clear(cell):
+	if wf.has(cell):
+		_waterfront_block(cell)
+	elif _lot_clear(cell):
 		isl._block(cell)
 	else:
 		isl._discard(isl._block.bind(cell))
 		_with_own_rng(_stepped_block.bind(cell))
 	_ground(cell, thrown)
+
+
+## A block on the waterfront (round 4): its old buildings (the island's own or stepped ones) are built into scratch,
+## so the island and this script draw exactly the numbers they drew before, then it is built stepped, clear of the
+## waterfront band, from an RNG of its own (seeded from the cell).
+func _waterfront_block(cell: Vector2i) -> void:
+	wf_on = false
+	var was_clear := _lot_clear(cell)
+	isl._discard(isl._block.bind(cell))
+	if not was_clear:
+		isl._discard(_with_own_rng.bind(_stepped_block.bind(cell)))
+	wf_on = true
+	var keep := rng
+	rng = RandomNumberGenerator.new()
+	rng.seed = SEED + 7919 * cell.x + 104729 * cell.y
+	_with_own_rng(_stepped_block.bind(cell))
+	rng = keep
 
 
 ## Runs `job` with the island's helpers (_pick, _roof, _sign, _beacon) drawing from this
@@ -389,10 +430,12 @@ func _grid_lamps(c: Vector2, thrown: Dictionary) -> void:
 	for i in pos.size():
 		var light: Vector3 = pos[i]
 		var tint: Vector3 = col[i]
-		isl._light(light, Color(tint.x, tint.y, tint.z), 1.0)
 		var off := Vector2(light.x - c.x, light.z - c.y)
 		var out := Vector3(signf(off.x), 0, 0) if absf(off.x) > absf(off.y) else Vector3(0, 0, signf(off.y))
 		var foot := light - out * 1.6 - Vector3(0, 4.2, 0)
+		if _wf(Vector2(foot.x, foot.z)) < 0.6:
+			continue        # on the old pavement the waterfront took: boulevards.gd lights the new one
+		isl._light(light, Color(tint.x, tint.y, tint.z), 1.0)
 		var head := foot + out * 1.0
 		if w.roads.blocks_street(head) or open(Vector2(foot.x, foot.z)) < 0.6 or _at_mouth(Vector2(foot.x, foot.z)):
 			continue

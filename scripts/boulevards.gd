@@ -90,6 +90,9 @@ var lamps_moved := {}
 ## blocks they squeeze have their lots in `core_lots` (not `lots`, which the ordinary blocks' kits read).
 var downtown := Downtown.new()
 var core_lots := {}
+## Night-market cells on the coast (round 4): `fit` cuts their flat ground to the waterfront's kerb and drops anything
+## standing past its building line; stalls.gd leaves out whole pieces there (`clip_lines`).
+var clips := {}
 
 
 func plan(island) -> void:
@@ -140,11 +143,16 @@ func plan(island) -> void:
 		frontages.append([ax, X, w.block_centre(int(fr[2])), w.block_centre(int(fr[3])), cells])
 	# The waterfront: every ordinary block's edge on the sea steps back (after the boulevards and frontages, so a
 	# block's pocket park or car park is decided by those alone: `streets`).
+	# Round 4: the other kinds of block on the coast step back too, each its own way (`wf_kind`): downtown blocks
+	# through `core_lots` like the avenues' (their towers squeezed), avenues.gd's blocks through a term in its
+	# `open` (`avenues.wf`: pavement and stepped buildings keep clear of the band), the night markets by leaving out
+	# what stood in the band (`clips`; stalls.gd drops whole pieces). Harbour Tower stays (the penthouse is fixed).
 	var streets := maps.duplicate()
 	for i in range(isl.LO, isl.HI + 1):
 		for j in range(isl.LO, isl.HI + 1):
 			var cell := Vector2i(i, j)
-			if not _plain(cell):
+			var kind := wf_kind(cell)
+			if kind == "":
 				continue
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				if isl.land.has(cell + d):
@@ -153,6 +161,10 @@ func plan(island) -> void:
 				var X: float = w.block_centre(i if ax == 0 else j) + float(d.x + d.y) * w.PITCH / 2.0
 				_add_map(cell, ax, X, float(d.x + d.y), WF_FACE, WF_KERB)
 				waterfront.append([cell, d])
+				if kind == "avenue":
+					isl.avenues.add_waterfront(cell, ax, X, float(d.x + d.y), WF_KERB)
+				elif kind == "market":
+					clips[cell] = true
 	# Every ordinary block: its buildings step back SIDE_GAIN from each side street (a 3 m pavement), FACE from a
 	# boulevard; some blocks are given over to a pocket park or a coin car park instead (`open_lots`).
 	for i in range(isl.LO, isl.HI + 1):
@@ -192,6 +204,25 @@ func plan(island) -> void:
 				span.x = edge
 			lot[ax] = span
 		core_lots[cell] = lot
+
+
+## How a block steps back from the sea: "plain" (an ordinary block, `lots`), "core" (a downtown block, `core_lots`),
+## "avenue" (avenues.gd draws it), "market" (a night market: `clips`), or "" (stays: off the coast's list, a landmark).
+func wf_kind(cell: Vector2i) -> String:
+	if _plain(cell):
+		return "plain"
+	if not isl.land.has(cell) or cell in [isl.SPIRE, isl.ZIGGURAT, isl.HOME]:
+		return ""
+	var z: String = isl.zone[cell]
+	if z == "ward":
+		return ""
+	if isl.stalls.markets.has(cell):
+		return "market"
+	if isl.avenues.owns(cell):
+		return "avenue"
+	if z == "core" and not isl.upper.PLAZAS.has(cell):
+		return "core"
+	return ""
 
 
 func _plain(cell: Vector2i) -> bool:
@@ -251,31 +282,14 @@ func fit(pos: Vector3, size: Vector3, solid := false) -> Array:
 	var cell: Vector2i = w.cell_at(pos)
 	var lot: Dictionary = lot_of(cell)
 	if lot.is_empty():
+		if clips.has(cell):
+			return _clip(cell, pos, size, solid)
 		return [pos, size]
 	var top := pos.y + size.y / 2.0
 	if top <= 0.2:
 		if solid:
 			return [pos, size]                 # the ground's collision stays whole
-		# Flat on the ground: cut back to a boulevard's new kerb.
-		for m in maps.get(cell, []):
-			var ax: int = m[0]
-			var X: float = m[1]
-			var s: float = m[2]
-			var b0: float = pos[ax] - size[ax] / 2.0
-			var b1: float = pos[ax] + size[ax] / 2.0
-			var kerb := X - s * kerb_of(m)
-			if s > 0.0:
-				b1 = minf(b1, kerb)
-			else:
-				b0 = maxf(b0, kerb)
-			if b1 - b0 < 0.05:
-				stats["dropped"] += 1
-				return []
-			if not is_equal_approx(b1 - b0, size[ax]):
-				stats["cut"] += 1
-			pos[ax] = (b0 + b1) / 2.0
-			size[ax] = b1 - b0
-		return [pos, size]
+		return _cut_flat(cell, pos, size)
 	var c := Vector3(w.block_centre(cell.x), 0.0, w.block_centre(cell.y))
 	for ax in [0, 2]:
 		var b0: float = pos[ax] - size[ax] / 2.0
@@ -309,12 +323,64 @@ func fit(pos: Vector3, size: Vector3, solid := false) -> Array:
 	return [pos, size]
 
 
+## Flat ground of a stepped-back block, cut back to the new kerbs ([] if nothing is left).
+func _cut_flat(cell: Vector2i, pos: Vector3, size: Vector3) -> Array:
+	for m in maps.get(cell, []):
+		var ax: int = m[0]
+		var X: float = m[1]
+		var s: float = m[2]
+		var b0: float = pos[ax] - size[ax] / 2.0
+		var b1: float = pos[ax] + size[ax] / 2.0
+		var kerb := X - s * kerb_of(m)
+		if s > 0.0:
+			b1 = minf(b1, kerb)
+		else:
+			b0 = maxf(b0, kerb)
+		if b1 - b0 < 0.05:
+			stats["dropped"] += 1
+			return []
+		if not is_equal_approx(b1 - b0, size[ax]):
+			stats["cut"] += 1
+		pos[ax] = (b0 + b1) / 2.0
+		size[ax] = b1 - b0
+	return [pos, size]
+
+
+## A box in a night market on the coast (`clips`): flat ground cut to the kerb, anything else left out if it stands
+## past the waterfront's building line.
+func _clip(cell: Vector2i, pos: Vector3, size: Vector3, solid: bool) -> Array:
+	if pos.y + size.y / 2.0 <= 0.2:
+		return [pos, size] if solid else _cut_flat(cell, pos, size)
+	for m in maps.get(cell, []):
+		var ax: int = m[0]
+		var line := float(m[1]) - float(m[2]) * face_of(m)
+		var reach: float = pos[ax] + float(m[2]) * size[ax] / 2.0
+		if (reach - line) * float(m[2]) > 0.05:
+			stats["dropped"] += 1
+			return []
+	return [pos, size]
+
+
+## A night market's waterfront building lines: [[axis, line, s]] (s: the sea's side), [] for any other block.
+func clip_lines(cell: Vector2i) -> Array:
+	var out: Array = []
+	if clips.has(cell):
+		for m in maps.get(cell, []):
+			out.append([int(m[0]), float(m[1]) - float(m[2]) * face_of(m), float(m[2])])
+	return out
+
+
 ## A light of such a block: where it goes now, or NAN in x to leave it out.
 func fit_light(p: Vector3) -> Vector3:
 	if not on:
 		return p
 	var cell: Vector2i = w.cell_at(p)
 	if lot_of(cell).is_empty():
+		if clips.has(cell):
+			for m in maps[cell]:
+				if (p[m[0]] - (float(m[1]) - float(m[2]) * face_of(m))) * float(m[2]) > 0.0:
+					stats["lights_dropped"] += 1
+					return Vector3(NAN, NAN, NAN)
 		return p
 	var q := _fit_light(cell, p)
 	if is_equal_approx(p.y, 4.2) and q != p:
@@ -515,20 +581,18 @@ func _frontage(fr: Array) -> void:
 
 ## True if the block's edge toward d faces the sea and has been stepped back (island.gd `_coast` sets its cranes back).
 func on_waterfront(cell: Vector2i, d: Vector2i) -> bool:
-	return lots.has(cell) and not isl.land.has(cell + d)
+	return wf_kind(cell) != "" and not isl.land.has(cell + d)
 
 
 ## One block's waterfront edge: the new kerb's stripe, a dashed centre line down the two lanes and a lamp on the
 ## pavement. The island's own paving, kerb stripe, dashes and lamps on that side were cut back or dropped by `fit`.
 func _waterfront(cell: Vector2i, d: Vector2i) -> void:
-	if not lots.has(cell):
-		return
 	var ax: int = 0 if d.x != 0 else 2
 	var s := float(d.x + d.y)
 	var c: float = w.block_centre(cell.y if ax == 0 else cell.x)	   # along the line
 	var X: float = w.block_centre(cell.x if ax == 0 else cell.y) + s * w.PITCH / 2.0
 	var line := [ax, X]
-	var key: String = "road_stripe2" if isl.zone[cell] == "mid" else "road_stripe4"
+	var key: String = {"mid": "road_stripe2", "dock": "road_stripe4", "core": "road_stripe1"}[isl.zone[cell]]
 	# Where a downtown avenue comes down to the waterfront, the block's kerb stops at the avenue's (downtown.gd).
 	var room := Vector2(-INF, INF)
 	var along_ax := 2 if ax == 0 else 0
