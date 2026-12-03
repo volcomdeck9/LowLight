@@ -1715,6 +1715,9 @@ holds and this adds to it.
   ground (`wet`): darker, puddles from world-space noise that are darker still and flat (no bump), highlights from the
   per-pixel lights in their own colour, and the mirrored-light streaks as before. Roofed ground (`dry_mask` red below
   `dry_below`, green from there to `dry_below2`) keeps SHELTER_DAMP (0.4) of the wetness and no puddles.
+  Puddles (3 Dec 2026; the user: the puddle pattern "repeats the same literally everywhere": it was painted into
+  the road tile) come only from `puddle_at` (world space: a warped three-octave noise, and a slow `cover` field so some
+  stretches stand in water and others are only damp); textures_hd.gd `road` and `wet_road` paint no pools now.
 - Window lights over time (1 Dec 2026, the user): ps1_body.gdshaderinc `window_on` turns each room (5 m of face, one
   2.5 m storey, by world position) of a building face's lit windows on or off for 5-20 minutes at a time (WINDOW_MIN,
   WINDOW_SPAN), WINDOW_OFF (0.3) of them dark at any moment, each switch eased over half a second; an off room's window

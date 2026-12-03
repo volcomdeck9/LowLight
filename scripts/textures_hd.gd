@@ -1810,12 +1810,11 @@ static func road() -> ImageTexture:
 				c = c.lightened(0.24)      # stone showing through the tar
 			elif r < 0.075:
 				c = c.darkened(0.3)
+			# No standing water painted in: it repeated with the tile (the user, 3 Dec 2026: "the same literally
+			# everywhere"). Puddles are the shader's wet pass, laid in world space (ps1_body `puddle_at`).
 			var pool := big[i] * 0.75 + mid[i] * 0.25
-			if pool > 0.64:                # standing water, soft at the edge
-				var depth := minf(1.0, (pool - 0.64) * 8.0)
-				c = c.lerp(wet, depth)
-				if depth > 0.95 and (x + y * 2) % (7 * k) < k and rng.randf() < 0.7:
-					c = c.lightened(0.12)
+			if pool > 0.7:                 # only a faint damp tone in the lowest parts of the tile
+				c = c.lerp(wet, minf(1.0, (pool - 0.7) * 3.0) * 0.18)
 			img.set_pixel(x, y, c)
 	# Wheel wear: two faint polished bands along the lane.
 	for band in [14 * k, 46 * k]:
@@ -2454,10 +2453,7 @@ static func wet_road() -> ImageTexture:
 			var i := y * t + x
 			var c := img.get_pixel(x, y).darkened(0.22)
 			var p := pools[i] * 0.8 + fine[i] * 0.2
-			if p > 0.52:
-				var depth := minf(1.0, (p - 0.52) * 7.0)
-				c = c.lerp(water, depth * 0.9)
-				if depth > 0.15 and depth < 0.35:              # a dull oily rim round the pool
-					c = c.lerp(Color(0.12, 0.11, 0.09), 0.25)
+			if p > 0.6:                    # damp patches only: painted pools repeated with the tile
+				c = c.lerp(water, minf(1.0, (p - 0.6) * 4.0) * 0.25)
 			img.set_pixel(x, y, c)
 	return _finish(img)

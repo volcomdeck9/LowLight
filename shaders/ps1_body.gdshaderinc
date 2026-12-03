@@ -150,6 +150,17 @@ float value_noise(vec2 p) {
 		mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// Where water stands on wet ground (0..1), in world metres. Not a tiling pattern: the shape is warped by a slow
+// field and how much of the ground is under water changes from one stretch of street to the next.
+float puddle_at(vec2 p) {
+	vec2 w = vec2(value_noise(p * 0.06), value_noise(p * 0.06 + vec2(17.3, 5.1)));
+	vec2 q = p + (w - 0.5) * 10.0;
+	float n = value_noise(q * 0.21) * 0.6 + value_noise(q * 0.53 + 3.7) * 0.28 + value_noise(q * 1.7 + 9.1) * 0.12;
+	float cover = value_noise(p * 0.03 + vec2(41.0, 13.0));
+	float th = mix(0.68, 0.44, cover);
+	return smoothstep(th, th + 0.09, n);
+}
+
 float hash13(vec3 p3) {
 	p3 = fract(p3 * 0.1031);
 	p3 += dot(p3, p3.zyx + 31.32);
@@ -362,7 +373,7 @@ void fragment() {
 		// Under a deck no rain falls: the ground is only damp (grease and run-off), with no standing water.
 		amount *= 1.0 - (1.0 - SHELTER_DAMP) * roofed;
 		// Puddles are fixed to the ground (world space), so they do not crawl when the camera moves.
-		puddle = smoothstep(0.5, 0.72, value_noise(v_world.xz * 0.3)) * amount * (1.0 - roofed);
+		puddle = puddle_at(v_world.xz) * amount * (1.0 - roofed);
 	}
 
 	vec3 lit_px = vec3(0.0);
