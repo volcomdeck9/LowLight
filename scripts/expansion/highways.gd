@@ -62,7 +62,7 @@ static func routes() -> Array:
 		},
 		{
 			"name": "arterial south stub", "width": HW, "lanes": Plan.HW_LANES, "lane_w": 3.5, "median": 1.0,
-			"grade": true, "bank": 0.0, "flat_ends": [true, true],
+			"grade": true, "bank": 0.0, "flat_ends": [true, true], "lead_in": true, "vcurves": [26.0, 40.0],
 			"pylons": 30.0, "lamps": 30.0, "light": "cool", "neon": 1,
 			# Straight on from the bridge, a 75 m radius sweep to the south, then down to the street. (2 Dec: the
 			# descent starts at the bridge's end (7.5%, was 8.6%) and the sweep is not banked (was 6 degrees): a bank

@@ -255,6 +255,7 @@ func plan(world) -> void:
 	legacy = _plan_route(LEGACY_RING)
 	for spec in all():
 		routes.append(_splice(spec) if spec.get("legacy", false) else _plan_route(spec))
+	_join_ends()
 	for r in routes:
 		_bank(r)
 	for i in routes.size():
@@ -265,6 +266,34 @@ func plan(world) -> void:
 		_bare(r)
 	for i in routes.size():
 		_plan_pylons(i)
+
+
+## Where one route carries on end to end from another (the same point, the same width), both took a one-sided
+## heading for their end cross-sections, a few tenths of a degree apart: across a 25 m deck that left a crack of a few
+## centimetres on one side and the ends of the barriers poking into the lane on the other (road audit round 2, the
+## arterial stub's join to the east bridge). Both now use the heading through the join.
+func _join_ends() -> void:
+	for a in routes:
+		if a["closed"]:
+			continue
+		var pa: PackedVector3Array = a["pos"]
+		var na := pa.size()
+		for b in routes:
+			if b == a or b["closed"]:
+				continue
+			var pb: PackedVector3Array = b["pos"]
+			if pa[na - 1].distance_to(pb[0]) > 0.01 or absf(float(a["half"][na - 1]) - float(b["half"][0])) > 0.01:
+				continue
+			var t := Vector3(pb[1].x - pa[na - 2].x, 0.0, pb[1].z - pa[na - 2].z).normalized()
+			var rt := Vector3(-t.z, 0.0, t.x)
+			if rt.dot(a["right"][na - 1]) < 0.9:
+				continue
+			var ra: PackedVector3Array = a["right"]
+			var rb: PackedVector3Array = b["right"]
+			ra[na - 1] = rt
+			rb[0] = rt
+			a["right"] = ra
+			b["right"] = rb
 
 
 func route(route_name: String) -> Dictionary:
@@ -565,6 +594,15 @@ func _profile(spec: Dictionary, pts: Array[Vector3], heights: Array[float], line
 			a_y.append(y)
 			for k in range(lock, n):
 				hold[k] = 2
+	# `lead_in` (road audit round 2): the route carries straight on from another at its start. The profile turned its
+	# first corner right at the join, so the rounding began there and the grade broke by half the climb's grade at the
+	# join (the arterial stub: -4.5% against the bridge's level end, a launch at 25 m/s). It stays level for half the
+	# rounding length first, so the corner's rounding starts exactly at the join.
+	if spec.get("lead_in", false) and div.is_empty() and a_s.size() >= 2:
+		var lead := float(maxi(1, roundi(float(vc[0]) / 2.0 / step)) + 1) * step     # just past the moving average's reach
+		if a_s[1] > a_s[0] + lead:
+			a_s.insert(1, a_s[0] + lead)
+			a_y.insert(1, a_y[0])
 	var lin := PackedFloat32Array()
 	lin.resize(n)
 	var j := 0
@@ -595,7 +633,7 @@ func _profile(spec: Dictionary, pts: Array[Vector3], heights: Array[float], line
 	# The rounding must not move a free end off its own height: where a route starts or ends on a slope (the knot
 	# loop leaves the spur's end at 27 and drops at once) it would sit up to g * vcurve / 8 lower than the route it
 	# carries on from, a step (0.35 m there; the road audit, 2 Dec 2026). The error fades out over 2 VCURVE.
-	if div.is_empty() and absf(lin[0] - pos[0].y) > 0.005:
+	if div.is_empty() and not spec.get("lead_in", false) and absf(lin[0] - pos[0].y) > 0.005:
 		var err0 := lin[0] - pos[0].y
 		for k in n:
 			pos[k].y += err0 * maxf(0.0, 1.0 - (dist[k] - dist[0]) / (2.0 * VCURVE))
