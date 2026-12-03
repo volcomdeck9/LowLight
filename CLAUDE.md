@@ -125,6 +125,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   piers and cranes outside the squeeze (cranes stand back on the new pavement, `on_waterfront`). Coastal blocks are
   never pocket parks or car parks (fixed 17.6 m footprints). Where a slip road's foot crosses the waterfront (four
   places) each side ends at the ramp's side: no way past (LEGACY points are frozen).
+  tackle.gd keeps a kiosk behind any stepped-back kerb; the docks' kiosks stand on the waterfront pavement (setbacks
+  8.4 / 8.0 m), counter to the street where the pavement leaves no room inland.
   `LOWLIGHT_BLVD_STATS=1` prints counts, `LOWLIGHT_BLVD_DEBUG=1` what it drops past the lot. `people` records seats
   (park and bus-stop benches), stands (bus stop, car-park pay machine) and sidewalk trees for city_crowd.gd.
   Since batch 2 (1 Dec) it governs every ordinary block (`_plain`: mid or dock, not avenue, market, landmark, core or
