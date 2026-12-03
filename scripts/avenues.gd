@@ -116,11 +116,23 @@ func add_waterfront(cell: Vector2i, ax: int, line_at: float, s: float, kerb: flo
 	wf[cell].append([ax, line_at, s, kerb])
 
 
-## The waterfront band's signed distance at p (negative between the sea line and the kerb), INF outside such cells.
+## boulevards.gd `plan`: the sea lies diagonally past the corner `at` of cell (a notch in the coast); the waterfronts
+## either side meet round it, so the block keeps `kerb` clear of that corner.
+func add_corner(cell: Vector2i, at: Vector2, kerb: float) -> void:
+	if not wf.has(cell):
+		wf[cell] = []
+	wf[cell].append([-1, at, 0.0, kerb])
+
+
+## The waterfront band's signed distance at p (negative between the sea line and the kerb, or within the kerb's
+## radius of a notch's corner), INF outside such cells.
 func _wf(p: Vector2) -> float:
 	var v := INF
 	if wf_on and not wf.is_empty():
 		for e in wf.get(_cell_of(p), []):
+			if int(e[0]) < 0:
+				v = minf(v, p.distance_to(e[1]) - float(e[3]))
+				continue
 			var inward: float = ((p.x if int(e[0]) == 0 else p.y) - float(e[1])) * -float(e[2])
 			v = minf(v, inward - float(e[3]))
 	return v
@@ -402,6 +414,13 @@ func _ground(cell: Vector2i, thrown: Dictionary) -> void:
 		_kerb_run(kerb, Vector2(c.x + s * 10.1, c.y - 10.2), Vector2(0, 1), 20.4)
 		_kerb_run(kerb, Vector2(c.x - 10.0, c.y + s * 10.1), Vector2(1, 0), 20.0)
 	_grid_lamps(c, thrown)
+	# A notch's corner (round 4): the kerb round it on a quarter circle into the block.
+	for e in wf.get(cell, []):
+		if int(e[0]) < 0:
+			var at: Vector2 = e[1]
+			var mid := (c - at).angle()
+			var arc := _arc(at, float(e[3]) + 0.14, mid - PI / 4.0, mid + PI / 4.0, 12)
+			_kerb_line(arc[0], arc[1], 0.0, 1.0)
 
 
 ## The parts of a straight kerb line from `from` along `dir` that border pavement.

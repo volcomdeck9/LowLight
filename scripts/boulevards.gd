@@ -165,6 +165,14 @@ func plan(island) -> void:
 					isl.avenues.add_waterfront(cell, ax, X, float(d.x + d.y), WF_KERB)
 				elif kind == "market":
 					clips[cell] = true
+	# Where the coast turns into a notch (the sea on a block's diagonal, land on both sides), the two waterfronts meet
+	# only at the corner of the crossing: a block avenues.gd draws there gives up a quarter circle of kerb radius
+	# round that corner (round 4: the harbour waterfront's turns by the boulevard were a 3.5 m chicane).
+	for cell: Vector2i in isl.avenues.cells:
+		for diag in [Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			if not isl.land.has(cell + diag) and isl.land.has(cell + Vector2i(diag.x, 0)) and isl.land.has(cell + Vector2i(0, diag.y)):
+				var corner := Vector2(w.block_centre(cell.x), w.block_centre(cell.y)) + Vector2(diag) * w.PITCH / 2.0
+				isl.avenues.add_corner(cell, corner, WF_KERB)
 	# Every ordinary block: its buildings step back SIDE_GAIN from each side street (a 3 m pavement), FACE from a
 	# boulevard; some blocks are given over to a pocket park or a coin car park instead (`open_lots`).
 	for i in range(isl.LO, isl.HI + 1):
@@ -593,11 +601,13 @@ func _waterfront(cell: Vector2i, d: Vector2i) -> void:
 	var X: float = w.block_centre(cell.x if ax == 0 else cell.y) + s * w.PITCH / 2.0
 	var line := [ax, X]
 	var key: String = {"mid": "road_stripe2", "dock": "road_stripe4", "core": "road_stripe1"}[isl.zone[cell]]
-	# Where a downtown avenue comes down to the waterfront, the block's kerb stops at the avenue's (downtown.gd).
+	# Where a downtown avenue comes down to the waterfront, the block's kerb stops at the avenue's (downtown.gd); where
+	# the coast turns a corner round the block (round 4) it stops at the other waterfront's kerb, and so do the dashes.
 	var room := Vector2(-INF, INF)
 	var along_ax := 2 if ax == 0 else 0
 	for m in maps.get(cell, []):
-		if m[0] == along_ax and is_avenue(m):
+		var toward := Vector2i(int(m[2]), 0) if along_ax == 0 else Vector2i(0, int(m[2]))
+		if m[0] == along_ax and (is_avenue(m) or not isl.land.has(cell + toward)):
 			var kerb := float(m[1]) - float(m[2]) * kerb_of(m)
 			if float(m[2]) > 0.0:
 				room.y = minf(room.y, kerb)
@@ -606,7 +616,8 @@ func _waterfront(cell: Vector2i, d: Vector2i) -> void:
 	_clipped(line, key, c, room, -s * (WF_KERB + 0.1), 0.01, SPAN * 2.0 + 0.4, 0.2, 0.08, 0.0)
 	var mid := -s * (WF_WALL + (WF_KERB - WF_WALL) / 2.0)
 	for k in 5:
-		_bx(line, "marking", c - 11.2 + k * 5.6, mid, 0.002, 1.6, 0.12, 0.02, 1.0)
+		if _inside(c - 11.2 + k * 5.6 - 0.5, room) and _inside(c - 11.2 + k * 5.6 + 0.5, room):
+			_bx(line, "marking", c - 11.2 + k * 5.6, mid, 0.002, 1.6, 0.12, 0.02, 1.0)
 	if _inside(c + 4.0 * s, Vector2(room.x - 0.5, room.y + 0.5)):
 		_fr_lamp(line, c + 4.0 * s, -s)
 

@@ -131,7 +131,19 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `foot_flat`) until the seawall's line and climbs from there; island.gd `_coast_edges` leaves the seawall out under
   it (`LOW_FOOT`: a deck under 0.6 m over the wall, `_wall_pieces`) and leaves out a dock pier a deck under 1.6 m
   passes over (`_low_deck_over`; its numbers still drawn); the four ramps' barriers start where each edge leaves the
-  land (roads.gd `edge_land`). Check: /home/claude/roadtests3/drive3.gd (below).
+  land (roads.gd `edge_land`). Check: /home/claude/roadtests3/drive3.gd (below). Round 4: the foot's collision is
+  never under the street (roads.gd `_solid_at_street` / `_foot_solid`: every road-surface collision vertex of a
+  `foot_flat` route is raised to y 0, and the stretches still under the street get collision at 0 too), so the 3-7 cm
+  drop at the seawall line (and the hole an outer lane crossed it by) are gone; the drawn deck is unchanged.
+  Round 4 (3 Dec 2026): the other kinds of block on the coast step back too (`wf_kind`: "plain", "core", "avenue",
+  "market"; Harbour Tower, the Spire and the ziggurat stay): downtown blocks through `core_lots` (their towers squeezed
+  like an avenue's: (7, 8), (8, 7), (9, 7), so Spire Avenue's T has two lanes each arm); avenues.gd's blocks ((7, -2),
+  (7, -1), (8, 0), (9, 1): the waterfront past the harbour junction, round the coast to x = 224) through
+  `avenues.add_waterfront` (a term in its `open`); the night markets ((7, 9) past the south junction, (3, 9), (9, 4))
+  through `clips`: `fit` cuts their flat ground to the kerb and drops anything standing past the building line,
+  `fit_light` their lights there, and stalls.gd leaves out whole pieces (`clip_lines`). `_waterfront` dresses every
+  kind ("road_stripe1" kerb on core blocks). Layout dump: only those cells' chunks, bodies and plates change.
+  Check: /home/claude/roadtests4/wfall.gd (every coastal edge's clear width from the line, by rays).
   tackle.gd keeps a kiosk behind any stepped-back kerb; the docks' kiosks stand on the waterfront pavement (setbacks
   8.4 / 8.0 m), counter to the street where the pavement leaves no room inland.
   `LOWLIGHT_BLVD_STATS=1` prints counts, `LOWLIGHT_BLVD_DEBUG=1` what it drops past the lot. `people` records seats
@@ -190,8 +202,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   gaps). Spire Avenue's south end (`_spire_end`): turn arrows in the southbound lanes (`_arrow`: outer right, inner
   straight and left), a solid line along the seawall's face across the east half (the T's far kerb), a chevron board
   (downs_props.gd `chevron_tex`, "dt_chevron") on posts at the wall facing up the avenue, chevrons out both ways, and an
-  avenue lamp standard on the wall's corner; the two lanes along the wall (block (8, 7)'s and (7, 8)'s sea edges, 3.2 m
-  from the wall to the kerb: core blocks are not stepped back like boulevards.gd `waterfront`) are unchanged. Bronze:
+  avenue lamp standard on the wall's corner; the two lanes along the wall (block (8, 7)'s and (7, 8)'s sea edges) were
+  3.2 m from the wall to the kerb until round 4 of the road audit; now those blocks step back like any waterfront block
+  (boulevards.gd `wf_kind` "core": kerb 7.9 m from the line), so the stop lines and arrows sit further back. Bronze:
   "dt_bronze" is textures_hd.gd `bronze` (512: dark cast metal, rubbed gold edges and a hand-height band, muted
   verdigris blotches and runs, graded to saturation 0.34) and shines more (lighting.gd `GLOSS`: island keys -> gloss).
   island.gd `_core_cap`: the pencil ratio (on the narrow side) falls from CORE_PENCIL 10 where the footprint's wide side
@@ -466,6 +479,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   registers `roads.keep_clear` so vehicles are never summoned onto the island or into the park. To add another
   place: a table, its term in `road`/`open`, its markings in `finish`; `owns` picks up its cells. Stay out of the
   ward, the core, markets and ramp streets (`plan` reports a clash). The phone MAP draws `map_lines()`.
+  Waterfront (road audit round 4): boulevards.gd hands an owned block's sea edges to `add_waterfront` (`wf`); in those
+  cells `open` counts the band from the line to the kerb (7.9 m) as open (`_wf`), so pavement, kerbs, lamps and the
+  stepped buildings keep clear of it. Such a block is built in `_waterfront_block`: its old buildings (island's or
+  stepped) into scratch with the term off (`wf_on`), then stepped from an RNG seeded by the cell. (7, -1) is left with
+  no buildings (the boulevard and the waterfront leave no room deeper than PAVE): paving only.
 - `scripts/terrain.gd` - a reusable heightfield landform: `setup(origin, size, cell, height_fn)`
   bakes the natural ground once; `stamp(line, half, profile, shoulder, hide, graded)` grades a
   corridor or pad into it (stamps are collected and blended in `finish()`: a stamp's flat middle
@@ -688,6 +706,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     Ground collision (road audit round 2): runs of 4 m cells across the whole town, cut only at the 120 m area lines,
     rows with the same span stacked into one box (51 boxes, was 600 row strips whose seams snagged a car running
     along the back road); the ground covered is unchanged.
+    The boardwalk (road audit round 4): its own collision at Y_WALK (`_walk_solid`, `walk_faces`: one trimesh per
+    area from the same plank polygons, and along its kerb-strip and sand edges a slope WALK_RAMP 0.6 m wide down to
+    0, because a 0.35 m capsule cannot step 0.3 m); on foot he no longer stands in the planks. Ground boxes unchanged.
   - `scripts/expansion/southshore_props.gd` - its buildings, by block use (`_blocks` from the street lines): seafront
     hotels (6-9 storeys, Hotel / Deco stone / Brutalist faces, canopy, blade sign, a lightbox on the roof facing the sea,
     balconies) and arcades (lightbox band over a lit glass front, canopy); town tenements (fire escapes, AC units) and
@@ -877,7 +898,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   island's batches. `plan()` picks the night-market blocks (`markets`, `flavour`, `layout`,
   `lanes`); `market(cell)` fills one with lanes from `LAYOUTS` lined with pieces chosen by the
   weights in `PIECES` (add a piece there and in `_piece`); one noodle bar per market is a
-  usable food counter (`counters`). `dress()` puts props on the pavement of some ordinary
+  usable food counter (`counters`). A market on the waterfront (road audit round 4, boulevards.gd `clip_lines`) is
+  built twice from the same numbers: the old way into scratch (so the RNG after it is as before), then with every
+  piece, gate, lantern string or nook that reaches past the waterfront's building line run into scratch (`_drop`,
+  `_clipped`), the usable noodle bar and sign tower kept to rows whose first piece stays (`_head_clipped`).
+  `dress()` puts props on the pavement of some ordinary
   blocks (`dressed`). Own RNG; materials are keyed `stall_...`. `_lathe` (turned shapes, single-sided, capped) draws the
   paper lanterns (`_lantern`: six-sided barrels on strings, carts and gates; were cubes) and the bins (no new draws).
 - `scripts/groundfloor.gd` - ground floors: the street-facing bottom storey of every building (island.gd's mid towers and
@@ -2149,6 +2174,12 @@ junction along the waterfront, both lanes), on<J> / off<J> (waterfront onto the 
 waterfront; ON_SIDE=-1 the other way), J = N H S W; JCHECK=1 first scans both waterfront lanes and the middle through
 each junction for floor steps and solids), shots.env (SHOTS for roadtests/shots.gd: each junction's driver's eye and a
 high oblique). Pictures: /home/claude/out/roads3.
+Round 4 tools (/home/claude/roadtests4): wfall.gd (every coastal edge of the old city: clear width from the seawall line
+by rays at 0.5 and 1.2 m, what stops them, and the usable market counters), probe.gd (PART=feet,walk,gantry: each slip
+road's lanes across the seawall line every 0.1 m (worst floor step), Southshore's boardwalk floor against its drawn
+0.3 m, every gantry's nearest lamp and other deck), drive4.gd (drive3.gd plus trips chainH+/- (south from the harbour
+junction round the coast to x = 224) and chainS+/- (east from the south junction, north to Spire Avenue's T, east
+along z = 168)), suite.sh, shots.env. Pictures: /home/claude/out/roads4 (before/, after/, pair_*.png).
 The avenues (avenues.gd): the boulevard runs from (-56, -78) by (20, -100), (92, -100), (136, -82) and (157, -38)
 into the roundabout at (182, 14) (island radius 14, ring to 26); crescent round (14, 140) at radius 24 with the park
 inside; plaza octagon round (-112, 56). `LOWLIGHT_CAM="60,1.7,-99,0" LOWLIGHT_LOOK="120,-96"` looks down the boulevard.
