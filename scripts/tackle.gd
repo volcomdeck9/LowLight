@@ -96,14 +96,26 @@ func _site(site: Dictionary) -> void:
 				return
 
 
-## True if the shack would stand in a city street's carriageway (past a block's kerb, 10.1 m from its centre): on the
+## True if the shack would stand in a city street's carriageway (past a block's kerb, 10.1 m from its centre, or a
+## stepped-back side's own kerb): on the
 ## city's narrow waterfront lanes it blocked the lane (the road audit, 2 Dec 2026), so it goes back onto the pavement.
 func _in_street(c: Vector3, d: Vector3) -> bool:
 	var cell: Vector2i = w.cell_at(c)
 	if w.island == null or not w.island.land.has(cell):
 		return false
 	var half := (d.abs() * SIZE.z + Vector3(d.z, 0.0, d.x).abs() * SIZE.x) * 0.5
-	return absf(c.x - w.block_centre(cell.x)) + half.x > 10.1 or absf(c.z - w.block_centre(cell.y)) + half.z > 10.1
+	if absf(c.x - w.block_centre(cell.x)) + half.x > 10.1 or absf(c.z - w.block_centre(cell.y)) + half.z > 10.1:
+		return true
+	# A stepped-back side (a boulevard, a frontage lane, the waterfront since round 2) has its kerb nearer the block.
+	var blvd = w.island.get("blvd")
+	if blvd != null:
+		for m in blvd.maps.get(cell, []):
+			var ax: int = m[0]
+			var kerb: float = float(m[1]) - float(m[2]) * blvd.kerb_of(m)
+			var near: float = c[ax] + float(m[2]) * half[ax]       # the shack's side toward that street
+			if (near - kerb) * float(m[2]) > 0.0:
+				return true
+	return false
 
 
 ## Room for the shack and for someone to stand at its counter.

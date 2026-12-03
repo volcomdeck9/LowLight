@@ -43,6 +43,13 @@ const FRONTAGES := [
 ]
 const FR_KERB := 7.9       # the frontage lane's kerb from the line (the ramp and its barrier take 4.2)
 const FR_FACE := 10.4      # and the building line
+## The waterfront (road audit round 2): the old city's coastal streets lay on the seawall's line, so the street was one
+## 3 m lane between the blocks' kerb and the wall. Every ordinary block steps back from each edge that faces the water
+## like a frontage: kerb WF_KERB from the line, so the carriageway from the wall's face (0.8 m in) to the kerb is
+## 7.1 m, two lanes with a centre line; a 2.5 m pavement to the building line WF_FACE.
+const WF_KERB := 7.9
+const WF_FACE := 10.4
+const WF_WALL := 0.8       # the seawall's thickness, on the land side of the line
 
 const LANE := 3.2          # two lanes each way
 const PARK := 6.4          # the parking lane's inner edge (from the centre line)
@@ -67,6 +74,7 @@ var lots := {}             # Vector2i cell -> {0: Vector2 x span, 2: Vector2 z s
 var open_lots := {}        # Vector2i cell -> "park" | "parking": blocks with no buildings
 var segments: Array = []   # the segments kept by `plan`: [axis 0 | 2, X, along from, along to, cells]
 var frontages: Array = []  # the same for FRONTAGES
+var waterfront: Array = [] # [cell, Vector2i toward the water]: every ordinary block's edge that faces the sea
 var stats := {"squeezed": 0, "cut": 0, "dropped": 0, "lights_dropped": 0}
 var rng := RandomNumberGenerator.new()
 ## Street lamps' lights (y 4.2) as the island first placed them, where a boulevard moved or dropped them: stalls.gd
@@ -123,6 +131,21 @@ func plan(island) -> void:
 					push_warning("boulevards.gd: frontage %s: block %s is not an ordinary block" % [str(fr), str(pair[0])])
 			cells.append([a, b])
 		frontages.append([ax, X, w.block_centre(int(fr[2])), w.block_centre(int(fr[3])), cells])
+	# The waterfront: every ordinary block's edge on the sea steps back (after the boulevards and frontages, so a
+	# block's pocket park or car park is decided by those alone: `streets`).
+	var streets := maps.duplicate()
+	for i in range(isl.LO, isl.HI + 1):
+		for j in range(isl.LO, isl.HI + 1):
+			var cell := Vector2i(i, j)
+			if not _plain(cell):
+				continue
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if isl.land.has(cell + d):
+					continue
+				var ax: int = 0 if d.x != 0 else 2
+				var X: float = w.block_centre(i if ax == 0 else j) + float(d.x + d.y) * w.PITCH / 2.0
+				_add_map(cell, ax, X, float(d.x + d.y), WF_FACE, WF_KERB)
+				waterfront.append([cell, d])
 	# Every ordinary block: its buildings step back SIDE_GAIN from each side street (a 3 m pavement), FACE from a
 	# boulevard; some blocks are given over to a pocket park or a coin car park instead (`open_lots`).
 	for i in range(isl.LO, isl.HI + 1):
@@ -143,7 +166,7 @@ func plan(island) -> void:
 				lot[ax] = span
 			lots[cell] = lot
 			var h: int = isl._cell_hash(cell)
-			if not maps.has(cell) and h % LOT_ONE_IN == 3:
+			if not streets.has(cell) and not maps.has(cell) and h % LOT_ONE_IN == 3:
 				open_lots[cell] = "parking" if (isl.zone[cell] == "dock" or absi(hash(cell)) % 5 < 2) else "park"
 
 
@@ -341,6 +364,8 @@ func build() -> void:
 		_segment(seg)
 	for fr in frontages:
 		_frontage(fr)
+	for e in waterfront:
+		_waterfront(e[0], e[1])
 	for cell in open_lots:
 		if open_lots[cell] == "park":
 			_park(cell)
@@ -404,6 +429,29 @@ func _frontage(fr: Array) -> void:
 			_bx(fr, key, c, s * (FR_KERB + 0.1), 0.01, SPAN * 2.0 + 0.4, 0.2, 0.08, 0.0)
 			_bx(fr, "marking", c, s * 4.6, 0.002, w.PITCH, 0.12, 0.02, 1.0)
 			_fr_lamp(fr, c - 4.0 * s, s)
+
+
+## True if the block's edge toward d faces the sea and has been stepped back (island.gd `_coast` sets its cranes back).
+func on_waterfront(cell: Vector2i, d: Vector2i) -> bool:
+	return lots.has(cell) and not isl.land.has(cell + d)
+
+
+## One block's waterfront edge: the new kerb's stripe, a dashed centre line down the two lanes and a lamp on the
+## pavement. The island's own paving, kerb stripe, dashes and lamps on that side were cut back or dropped by `fit`.
+func _waterfront(cell: Vector2i, d: Vector2i) -> void:
+	if not lots.has(cell):
+		return
+	var ax: int = 0 if d.x != 0 else 2
+	var s := float(d.x + d.y)
+	var c: float = w.block_centre(cell.y if ax == 0 else cell.x)	   # along the line
+	var X: float = w.block_centre(cell.x if ax == 0 else cell.y) + s * w.PITCH / 2.0
+	var line := [ax, X]
+	var key: String = "road_stripe2" if isl.zone[cell] == "mid" else "road_stripe4"
+	_bx(line, key, c, -s * (WF_KERB + 0.1), 0.01, SPAN * 2.0 + 0.4, 0.2, 0.08, 0.0)
+	var mid := -s * (WF_WALL + (WF_KERB - WF_WALL) / 2.0)
+	for k in 5:
+		_bx(line, "marking", c - 11.2 + k * 5.6, mid, 0.002, 1.6, 0.12, 0.02, 1.0)
+	_fr_lamp(line, c + 4.0 * s, -s)
 
 
 func _fr_lamp(seg: Array, along: float, s: float) -> void:

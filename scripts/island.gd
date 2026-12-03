@@ -503,8 +503,17 @@ func _sea() -> void:
 	add_child(body)
 
 
-## Seawall along every edge of a land cell that faces water.
+## Seawall along every edge of a land cell that faces water. Built outside the boulevards' squeeze: an ordinary
+## block's sea edge is a waterfront street now (boulevards.gd `waterfront`), and the squeeze would drop the wall that
+## stands on its line; its dock cranes stand back on the new pavement (road audit round 2). No draws added or moved.
 func _coast(cell: Vector2i) -> void:
+	var was: bool = blvd.on
+	blvd.on = false
+	_coast_edges(cell)
+	blvd.on = was
+
+
+func _coast_edges(cell: Vector2i) -> void:
 	var c := _centre_of(cell)
 	var h: float = w.PITCH / 2.0
 	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -528,7 +537,7 @@ func _coast(cell: Vector2i) -> void:
 			_box("metal", head + Vector3(0, 0.65, 0), Vector3(0.32, 0.5, 0.32), 1.0)
 			_box("neon_dim4", head + Vector3(0, 1.0, 0), Vector3(0.18, 0.2, 0.18), 0.0)
 			if rng.randf() < 0.6:
-				_crane(c + Vector3(d.x, 0, d.y) * (h - 5.0), d)
+				_crane(c + Vector3(d.x, 0, d.y) * (h - (9.0 if blvd.on_waterfront(cell, d) else 5.0)), d)
 
 
 ## The seawall's collision: taller than it looks, so nothing on the ground goes
