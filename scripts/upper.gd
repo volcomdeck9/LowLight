@@ -798,7 +798,7 @@ func _booth(pos: Vector3, size: Vector3, m: ShaderMaterial, text: String, to: Ve
 	booth.set_meta("tip", "transit")
 	booth.set_meta("prompt", func() -> String: return text)
 	booth.set_meta("action", func() -> void: w.teleport(to, atan2(-facing.x, -facing.z)))
-	isl._box("neon1", pos + Vector3(0, size.y / 2.0 + 0.05, 0), size + Vector3(0.1, 0.1 - size.y, 0.1), 0.0)
+	isl._box("tube_white", pos + Vector3(0, size.y / 2.0 + 0.05, 0), size + Vector3(0.1, 0.1 - size.y, 0.1), 0.0)   # was a cyan neon cap (2 Dec 2026)
 
 
 # --- landing pads -----------------------------------------------------------------------------
@@ -887,8 +887,8 @@ func _pad(p: Dictionary) -> void:
 			isl._box("lamp", c + across * s * (PAD / 2.0 - 0.12) + d * k * (PAD / 2.0 - 0.12) + Vector3(0, 0.06, 0), Vector3(0.16, 0.12, 0.16), 0.0)
 	for k in 8:
 		var a := TAU * float(k) / 8.0
-		isl._box("neon1", c + Vector3(cos(a) * 2.6, 0.015, sin(a) * 2.6), Vector3(0.45, 0.03, 0.45), 0.0)
-	isl._light(c + Vector3(0, 1.4, 0), w.NEON[1], 0.8)
+		isl._box("tube_white", c + Vector3(cos(a) * 2.6, 0.015, sin(a) * 2.6), Vector3(0.45, 0.03, 0.45), 0.0)   # pad markers: cold white (were cyan neon)
+	isl._light(c + Vector3(0, 1.4, 0), Color(0.78, 0.84, 0.88), 0.6)
 	if p["lift"]:
 		_pad_lift(c, d, across)
 
@@ -922,7 +922,7 @@ func _plaza_dressing() -> void:
 		# The landing square: a ring of markers inside two glowing outlines.
 		for k in 8:
 			var a := TAU * float(k) / 8.0
-			isl._box("neon1", c + Vector3(cos(a) * 3.0, 0.03, sin(a) * 3.0), Vector3(0.5, 0.06, 0.5), 0.0)
+			isl._box("tube_white", c + Vector3(cos(a) * 3.0, 0.03, sin(a) * 3.0), Vector3(0.5, 0.06, 0.5), 0.0)
 		for r in [4.6, 5.2]:
 			for s in [-1.0, 1.0]:
 				var key := "road_stripe1" if r < 5.0 else "road_stripe0"   # painted outlines; the markers stay lit

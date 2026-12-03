@@ -119,11 +119,18 @@ static func box(dd, key: String, centre: Vector3, size: Vector3, yaw := 0.0, tie
 	part(dd, key, centre, Basis(Vector3.UP, yaw), size, tier, solid, tile, top, step, under)
 
 
+## The planning audit's hook (LOWLIGHT_PART_LOG=1; /home/claude/cityplan_tests/audit2.gd): every `part` and wide `cyl`.
+static var part_log: Array = []
+static var part_log_on := OS.get_environment("LOWLIGHT_PART_LOG") != ""
+
+
 ## A box in any orientation (`axes` columns are its local x, y, z), faces cut about every `step` metres. Side faces
 ## map the texture with v down from world height, so storeys line up with the ground; `tile` 0 stretches it over
 ## each face. `top` gives the top face its own material; the underside is drawn only with `under`.
 static func part(dd, key: String, centre: Vector3, axes: Basis, size: Vector3, tier := FAR, solid := false, tile := 2.0,
 		top := "", step := 2.5, under := false) -> void:
+	if part_log_on:
+		part_log.append([key, centre, axes, size, solid, dd])
 	for a in 3:
 		for sg in [-1.0, 1.0]:
 			if a == 1 and sg < 0.0 and not under:
@@ -170,6 +177,8 @@ static func cyl(dd, key: String, foot: Vector3, r: float, height: float, sides :
 		step_y := 4.0, lid := "", cone := 0.0, r_top := -1.0) -> void:
 	if r_top < 0.0:
 		r_top = r
+	if part_log_on and r >= 1.5:
+		part_log.append([key, foot + Vector3(0, height / 2.0, 0), Basis.IDENTITY, Vector3(r * 1.8, height, r * 1.8), false, dd, "cyl"])
 	var st: SurfaceTool = dd.batch(key, foot, tier)
 	var rows := maxi(1, ceili(height / step_y))
 	var circ := TAU * r

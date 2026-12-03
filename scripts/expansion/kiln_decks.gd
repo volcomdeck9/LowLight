@@ -582,11 +582,11 @@ func _materials() -> void:
 	island._def("kd_glass", Tex.noise(rng, Color(0.17, 0.2, 0.21), 0.04), 0.03)
 	island._def("kd_steel", G.call(Tex.noise(rng, Color(0.45, 0.46, 0.47), 0.05), "metal"))
 	island._def("kd_rust", G.call(Tex.noise(rng, Color(0.30, 0.19, 0.12), 0.12), "metal"))
-	island._def("kd_stain", Tex.noise(rng, Color(0.08, 0.07, 0.06), 0.1))
+	island._def("kd_stain", G.call(Tex.noise(rng, Color(0.08, 0.07, 0.06), 0.1), "ground"))
 	island._def("kd_warm", Tex.noise(rng, Color(1.0, 0.68, 0.38), 0.0), 1.0)
 	island._def("kd_white", Tex.noise(rng, Color(0.88, 0.93, 0.96), 0.0), 1.0)
 	island._def("kd_teal", Tex.noise(rng, Color(0.78, 0.92, 0.96), 0.0), 1.0)   # the name is old: a cold white now
-	island._def("kd_amber", Tex.noise(rng, Color(0.66, 0.54, 0.24), 0.06))
+	island._def("kd_amber", G.call(Tex.noise(rng, Color(0.66, 0.54, 0.24), 0.06), "paint"))
 	island._def("kd_mesh", G.call(Tex.noise(rng, Color(0.16, 0.16, 0.16), 0.1), "metal"))
 
 

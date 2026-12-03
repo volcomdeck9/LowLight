@@ -43,9 +43,9 @@ func build(island) -> void:
 	rng.seed = 120127
 	var G := func(tex: Texture2D, profile: String) -> Texture2D: return Tex.Hd.gritted(tex, profile) if Tex.Hd.size() > 0 else tex
 	isl._def("sk_pole", G.call(Tex.noise(rng, Color(0.47, 0.46, 0.44), 0.06), "wall"))
-	isl._def("sk_wire", Tex.noise(rng, Color(0.04, 0.04, 0.045), 0.02))
+	isl._def("sk_wire", G.call(Tex.noise(rng, Color(0.04, 0.04, 0.045), 0.02), "plastic"))
 	isl._def("sk_orange", G.call(Tex.noise(rng, Color(0.62, 0.32, 0.12), 0.05), "paint"))
-	isl._def("sk_tyre", Tex.noise(rng, Color(0.05, 0.05, 0.05), 0.03))
+	isl._def("sk_tyre", G.call(Tex.noise(rng, Color(0.05, 0.05, 0.05), 0.03), "plastic"))
 	isl._def("sk_pot", G.call(Tex.noise(rng, Color(0.38, 0.3, 0.24), 0.05), "plastic"))
 	isl._def("sk_mirror", Tex.noise(rng, Color(0.55, 0.6, 0.66), 0.08), 0.15)
 	for p: Vector3 in isl.lights_pos:

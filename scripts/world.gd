@@ -104,6 +104,7 @@ var drop_points: Array[Node3D] = []
 var crowd: Node = null                 # crowd.gd: the ward's street people
 var city_crowd: Node = null            # city_crowd.gd: the old city's, round the camera
 var kiln_crowd: Node = null            # kiln_crowd.gd: the Kiln Sump's, round the camera
+var south_crowd: Node = null           # south_crowd.gd: Southshore's and the Downs', round the camera
 var cast: Node3D = null                # cast_sim.gd: the named people (cast.gd) on Kiln Stack
 var target_drop: Node3D = null
 var marker: Node3D
@@ -364,12 +365,16 @@ func _build_blocks() -> void:
 					_build_tower(cx, cz, a, b, lot)
 
 
+const PENCIL := 8.0      # a ward tower is at most this many times its narrow side tall (2 Dec 2026, the planning audit)
+
+
 func _build_tower(cx: float, cz: float, a: float, b: float, lot: float) -> void:
 	var w := rng.randf_range(6.8, 8.4)
 	var d := rng.randf_range(6.8, 8.4)
 	var h := rng.randf_range(9.0, 34.0)
 	if rng.randf() < 0.12:
 		h = rng.randf_range(45.0, 62.0)
+	h = minf(h, PENCIL * minf(w, d))   # the city plan's slenderness rule (island.gd PENCIL): only ever lowers
 	# Outer faces sit on the building line; leftover space becomes back alleys.
 	var x := cx + a * (lot - w / 2.0)
 	var z := cz + b * (lot - d / 2.0)
@@ -404,7 +409,7 @@ func _build_tower(cx: float, cz: float, a: float, b: float, lot: float) -> void:
 
 
 func _build_cables() -> void:
-	var m := mat(Tex.noise(rng, Color(0.12, 0.12, 0.14)))
+	var m := mat(Tex.Hd.gritted(Tex.noise(rng, Color(0.12, 0.12, 0.14)), "plastic"))   # worn sheathing at 512 (2 Dec 2026; was 32 px)
 	for n in 12:
 		var k := rng.randi_range(1, GRID - 1)
 		var along := block_centre(rng.randi_range(0, GRID - 1)) + rng.randf_range(-6.0, 6.0)
@@ -598,6 +603,9 @@ func _spawn_npcs() -> void:
 	kiln_crowd = load("res://scripts/kiln_crowd.gd").new()   # the Kiln Sump's, round the camera
 	add_child(kiln_crowd)
 	kiln_crowd.setup(self)
+	south_crowd = load("res://scripts/south_crowd.gd").new()   # Southshore's and the Downs', round the camera
+	add_child(south_crowd)
+	south_crowd.setup(self)
 
 
 # --- courier job ----------------------------------------------------------

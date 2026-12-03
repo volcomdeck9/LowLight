@@ -579,8 +579,8 @@ func _summit() -> void:
 		_box("lamp", pad + Vector3(0.0, -0.03, z), Vector3(8.8, 0.04, 0.12), 0.0, false, 0.0)
 	for k in 8:
 		var a := TAU * float(k) / 8.0
-		_box("neon1", pad + Vector3(cos(a) * 3.0, -0.03, sin(a) * 3.0), Vector3(0.5, 0.04, 0.5), 0.0, false, 0.0)
-	island._light(pad + Vector3(0.0, 1.5, 0.0), w.NEON[1], 0.8)
+		_box("tube_white", pad + Vector3(cos(a) * 3.0, -0.03, sin(a) * 3.0), Vector3(0.5, 0.04, 0.5), 0.0, false, 0.0)   # was cyan neon
+	island._light(pad + Vector3(0.0, 1.5, 0.0), Color(0.78, 0.84, 0.88), 0.6)
 	var obs := SUMMIT + Vector3(-10.0, 0.0, 6.0)
 	_box("concrete", obs + Vector3(0.0, 2.0, 0.0), Vector3(8.0, 4.2, 8.0), 0.0, true)
 	_box("concrete", obs + Vector3(0.0, 2.0, 0.0), Vector3(8.0, 4.2, 8.0), PI / 4.0, true)
@@ -602,7 +602,7 @@ func _summit() -> void:
 		if k < 6:
 			var b := lerpf(-1.1, 1.1, float(k + 1) / 6.0)
 			var p2 := SUMMIT + Vector3(cos(b), 0.0, sin(b)) * (PAD_R - 0.5)
-			_beam("neon0", Vector3(p.x, p.y + 1.0, p.z), Vector3(p2.x, p2.y + 1.0, p2.z), 0.1)
+			_beam("road_stripe0", Vector3(p.x, p.y + 1.0, p.z), Vector3(p2.x, p2.y + 1.0, p2.z), 0.1)
 
 
 ## The dam: a wall across the valley under the crest road, upright on the water side and
@@ -685,7 +685,7 @@ func _village() -> void:
 		for b in [-1.0, 1.0]:
 			_box("metal", fore + Vector3(a * 4.5, 2.6, b * 3.0), Vector3(0.35, 5.2, 0.35), 0.0, true)
 	_box("concrete", fore + Vector3(0.0, 5.4, 0.0), Vector3(11.0, 0.5, 8.0))
-	_box("neon4", fore + Vector3(0.0, 5.4, 0.0), Vector3(11.2, 0.14, 8.2), 0.0, false, 0.0)
+	_box("tube_white", fore + Vector3(0.0, 5.4, 0.0), Vector3(11.2, 0.14, 8.2), 0.0, false, 0.0)   # the canopy's edge: a white tube (was green neon)
 	for z in [-1.5, 1.5]:
 		_box("lamp_cool", fore + Vector3(0.0, 5.12, z), Vector3(8.0, 0.06, 0.4), 0.0, false, 0.0)
 		_box("box1", fore + Vector3(0.0, 0.8, z * 1.4), Vector3(0.8, 1.6, 0.6), 0.0, true)     # chargers
@@ -753,7 +753,7 @@ func _channel_markers() -> void:
 	for k in range(8, pos.size() - 4, 20):
 		for s in [-1.0, 1.0]:
 			var p: Vector3 = pos[k] + right[k] * s * (half[k] + BANKS.y + 0.3) + Vector3(0.0, BANKS.x + 0.6, 0.0)
-			_box("neon4", p, Vector3(0.25, 1.2, 0.25), 0.0, false, 0.0)
+			_box("neon_dim4", p, Vector3(0.25, 1.2, 0.25), 0.0, false, 0.0)
 
 
 ## Two drop points (the summit, the dock) and a courier terminal at the village, made the
