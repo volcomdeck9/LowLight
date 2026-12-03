@@ -1561,7 +1561,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   column or outside the Sump; and the kerb strip in front of the scrap market (z = 111.5). No crossings.
   Check (outside the repo): /home/claude/crowdhud_tests/check.gd (headless `--fixed-fps 60 -s`: six downtown and six
   Saltflats sites; feet on the floor, nobody off the pavement unless on a crossing, no knee in a solid; PROBE="x,y,z;..."
-  lists the colliders there; CROWD CHECK: OK). About 15-28 people round a downtown block, 20-31 in the Knot Sump, 1-2 at
+  lists the colliders there; CITY=1 adds two boulevard blocks of city_crowd.gd, whose walkers brush a corner rail or
+  bollard for a tick or two, as before; CROWD CHECK: OK without CITY). About 15-28 people round a downtown block, 20-31 in the Knot Sump, 1-2 at
   the docks.
 - `scripts/kiln_crowd.gd` - (1 Dec 2026) `world.kiln_crowd`, extends city_crowd.gd for the Kiln Sump (finds Kiln among
   `outlands.districts` by its script, `outlands.Kiln`, not by a `ground` member: a district may name anything `ground`) (plan.mid_block
