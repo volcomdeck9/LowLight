@@ -1715,6 +1715,8 @@ func _build_map() -> void:
 	_cells.append([Rect2(park - Vector2(pr, pr), Vector2(pr * 2.0, pr)), Color("1d3b2a")])
 	for pts: PackedVector2Array in avenues.map_lines():
 		_roads.append([pts, false, MAGENTA, 2.0])
+	for av in world.island.blvd.downtown.map_lines():       # downtown's avenues (downtown.gd)
+		_roads.append([PackedVector2Array(av[1]), false, MAGENTA, 2.5])
 	if world.heights != null:
 		# The Heights, shaded by height: lighter higher up.
 		var step := 12.0

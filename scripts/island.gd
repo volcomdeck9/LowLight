@@ -488,6 +488,7 @@ func _commit() -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = c["batches"][key].commit()
 			mi.material_override = m
+			mi.set_meta("key", key)        # for layout dumps: which material a batch is
 			add_child(mi)
 			c["mats"].append(m)
 		_light_materials(c["mats"], c["centre"], w.PITCH * CHUNK * 0.71 + 20.0, w.MAX_LIGHTS)
@@ -765,11 +766,25 @@ func _mid_cap(cell: Vector2i, wd: float, dp: float) -> float:
 	return minf(cap, maxf(12.0, PENCIL * side))
 
 
+## A downtown tower beside one of downtown.gd's avenues is squeezed into a narrower lot; its height is held to
+## CORE_PENCIL times its narrow side as built (never under CORE_FLOOR), so it does not become a needle. Only lowered;
+## every number is still drawn. Other downtown blocks: no cap.
+const CORE_PENCIL := 10.0
+const CORE_FLOOR := 40.0
+
+
+func _core_cap(cell: Vector2i, wd: float, dp: float) -> float:
+	if not blvd.core_lots.has(cell):
+		return INF
+	var k := _squeeze(cell)
+	return maxf(CORE_FLOOR, CORE_PENCIL * minf(wd * k.x, dp * k.y))
+
+
 ## How much boulevards.gd squeezes a block's lot on each axis (x, z): 1 where it does not.
 func _squeeze(cell: Vector2i) -> Vector2:
-	if not blvd.lots.has(cell):
+	var lot: Dictionary = blvd.lot_of(cell)
+	if lot.is_empty():
 		return Vector2.ONE
-	var lot: Dictionary = blvd.lots[cell]
 	return Vector2((lot[0].y - lot[0].x) / (2.0 * blvd.LOT), (lot[2].y - lot[2].x) / (2.0 * blvd.LOT))
 
 
@@ -921,6 +936,12 @@ func _cell_hash(cell: Vector2i) -> int:
 ## "tier" and "slab" are the tower bodies (pads hang off their sides), "spire" the
 ## megatower's, "fixture" anything else on the walls (fins, screens, bands, decks).
 func _mark(kind: String, pos: Vector3, size: Vector3) -> void:
+	if blvd.on:
+		var fitted := blvd.fit(pos, size)      # a downtown avenue squeezed the block (downtown.gd): mark it as built
+		if fitted.is_empty():
+			return
+		pos = fitted[0]
+		size = fitted[1]
 	towers.append({"kind": kind, "box": AABB(pos - size / 2.0, size)})
 
 
@@ -975,6 +996,7 @@ func _core_tower(cell: Vector2i) -> void:
 	if rng.randf() < 0.62:
 		var h := rng.randf_range(70.0, 110.0) + near * 70.0
 		var base := rng.randf_range(15.0, 17.0)
+		h = minf(h, _core_cap(cell, base, base))
 		_stepped(c, base, h, _pick("core"), band, rng.randi_range(2, 3))
 		# A billboard of screens on one face, lighting the street below. Over a
 		# raised street it is lifted clear of the deck's traffic.
@@ -1007,8 +1029,8 @@ func _core_tower(cell: Vector2i) -> void:
 			_mark("fixture", fin, Vector3(0.3, h * 0.5, 0.3))
 	else:
 		# A pair of slab towers joined by a bridge.
-		var h1 := rng.randf_range(55.0, 95.0) + near * 30.0
-		var h2 := rng.randf_range(55.0, 95.0) + near * 30.0
+		var h1 := minf(rng.randf_range(55.0, 95.0) + near * 30.0, _core_cap(cell, 17.0, 6.6))
+		var h2 := minf(rng.randf_range(55.0, 95.0) + near * 30.0, _core_cap(cell, 17.0, 6.6))
 		var key := _pick("core")
 		_box(key, c + Vector3(0, h1 / 2.0, -5.2), Vector3(17.0, h1, 6.6), 5.0, true, "roof")
 		_box(key, c + Vector3(0, h2 / 2.0, 5.2), Vector3(17.0, h2, 6.6), 5.0, true, "roof")
@@ -1161,8 +1183,9 @@ func _container_row(cell: Vector2i, at: Vector3, ax: int, long_x: bool, count: i
 ## A block's lot as built on axis `ax` (0 x, 2 z): boulevards.gd's `lots` span, else the old one (8.5 m each side).
 func _lot_span(cell: Vector2i, ax: int) -> Vector2:
 	var c: float = w.block_centre(cell.x if ax == 0 else cell.y)
-	if blvd.lots.has(cell):
-		return blvd.lots[cell][ax]
+	var lot: Dictionary = blvd.lot_of(cell)
+	if not lot.is_empty():
+		return lot[ax]
 	return Vector2(c - blvd.LOT, c + blvd.LOT)
 
 

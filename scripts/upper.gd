@@ -74,7 +74,8 @@ const RAMPS := ["crown north ramp", "crown west ramp"]
 const LIFTS := [
 	[Vector2i(6, 7), Vector2i(-1, 0), 1.0],    # the plaza podium, south-west corner
 	[Vector2i(8, 7), Vector2i(1, 0), -1.0],    # the east spur's end
-	[Vector2i(5, 6), Vector2i(-1, 0), -1.0],   # the west spur's end
+	[Vector2i(5, 6), Vector2i(0, -1), 1.0],    # the west spur's end (on the block's north side since piece 4: Meridian
+	                                           # Avenue, downtown.gd, took the west side's pavement)
 ]
 ## Pads are hung off tower tiers near these heights (see `_pads`); the first two
 ## are over raised streets and have a lift down to the deck.
@@ -696,7 +697,8 @@ func _columns(t: Vector2i, c: Vector2, along_x: bool) -> void:
 			continue                              # the Spire's base comes right up to the street
 		for end in [-1.0, 1.0]:
 			var p := Vector3(c.x + end * 8.1, 0, c.y + s * KERB) if along_x else Vector3(c.x + s * KERB, 0, c.y + end * 8.1)
-			if not _covered(p.x, p.z) or not _clear(p, 0.9):
+			p = isl.blvd.downtown.column_spot(p, along_x)    # off a downtown avenue's carriageway (median or sidewalk)
+			if is_nan(p.x) or not _covered(p.x, p.z) or not _clear(p, 0.9):
 				continue
 			isl._box("under", p + Vector3(0, (DECK - SLAB) / 2.0, 0), Vector3(0.6, DECK - SLAB, 0.6), 2.0, true)
 			_hung("metal", p + Vector3(0, DECK - SLAB - 0.35, 0), Vector3(1.1, 0.7, 1.1))

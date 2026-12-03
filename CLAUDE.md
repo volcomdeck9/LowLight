@@ -139,6 +139,45 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   benches, short lamps, hedges and shrubs on the lawns (`_hedges`), and a swing frame, a public toilet or a small shrine) or a coin car park (`_coin_parking`:
   asphalt, bays with lock plates and wheel stops, parked cars, a lit P sign and pay machine, floodlights; docks are
   always car parks).
+- `scripts/downtown.gd` - (3 Dec 2026, expansion piece 4; the user: driving and drifting through the city is the point)
+  downtown's avenues, `blvd.downtown`: three lattice lines widened the boulevards' way (`AVENUES`, SEGMENTS' format):
+  CROWN AVENUE z = 84, x 28..196 (the Crown's north edge; the z = 84 boulevard carries on west of x = 0), MERIDIAN AVENUE
+  x = 84, z 28..224 (the Crown's west side, under the deck's x = 84 loop and the Crown west ramp, to the south
+  waterfront; the x = 84 boulevard runs north of z = 0), SPIRE AVENUE x = 168, z 56..168 (from the roundabout's cells
+  south past the deck's east loop to a T at z = 168, where the seawall cuts the crossing's south-east quarter). The 28 m
+  stretches between the avenues and those boulevards pass the night markets at (2, 5) and (4, 2), which cannot be
+  squeezed (stalls.gd draws into raw batches): one lane each way there. Section: a raised granite median (MEDIAN 1.2 m
+  each side of the line; not solid, its lamp is), two lanes of LANE 3.6 each way, kerb at blvd KERB 8.6, 4 m
+  sidewalks to FACE 12.6. Map entries carry a sixth field "avenue" (`blvd.is_avenue`); downtown (zone "core") blocks
+  beside an avenue get a lot in `blvd.core_lots` (`blvd.lot_of(cell)` reads either; `lots` stays the ordinary blocks',
+  which the kits and crowds read), and `fit` squeezes them like any boulevard block. island.gd `_mark` fits too (so
+  upper.gd decks up to the walls as built), and `_core_cap` holds a squeezed tower to CORE_PENCIL (10) x its narrow
+  side, never under CORE_FLOOR 40 (only lowered; every number drawn). Blocks an avenue touches are never pocket parks
+  ((3, 5) was one: now built). Dressing (`build`, called at the end of blvd.build; hashes only, own RNG SEED 30122026
+  for materials): per block side a road_stripe1 kerb stripe and a granite kerb edge, trees in bronze-edged grated pits
+  (boulevards.gd's tree), an art-deco lamp standard (granite plinth, fluted bronze shaft stepping in at a collar, stepped
+  crown, frosted lantern on an arm; LAMP_GLOW warm white), bronze bollards at the corners, a stone bench and a bronze bin,
+  one bus stop per avenue (blvd._bus_stop); per block the median (granite kerb with stepped noses, a planted bed of
+  clipped hedges, a double lamp in the middle; under the Crown's deck a stone cap and hazard noses instead, the deck's
+  columns standing in it), lane paint (solid lines by the median and kerb, dashes, a stop line on each approach) and
+  zebras across the whole avenue in every cross street's mouth. `TAPERS`: where an outer lane ends before the 28 m one-lane stretches by the
+  markets (Crown westbound before x = 28, Meridian northbound before z = 28, and the z = 84 / x = 84 boulevards before x = 0 /
+  z = 0) a painted taper closes it (diagonal edge line, gore hatching, a merge arrow). Two drop points (CROWN AVENUE, MERIDIAN AVENUE; listed
+  two frames late so older drops keep their index). Queries: `avenue_at(p, pad)`, `column_spot(p, along_x)` (upper.gd
+  `_columns`: a column under a deck street along an avenue goes into its median, one of a crossing street steps out to
+  the sidewalk), `lane_offset(mid)` (world.gd `summon_vehicle`: the inner lane on an avenue), `map_lines()` (the phone's
+  MAP draws them in magenta; streets.gd `_downtown` names them, appended last, and `_city` cuts their spans out of the
+  lattice lines, so no older name moves). upper.gd's third lift moved to block (5, 6)'s north side (its west side's
+  pavement is Meridian Avenue's carriageway). boulevards.gd `_waterfront` stops a block's kerb stripe and lamp at an
+  avenue's kerb. `LOWLIGHT_DOWNTOWN=off` builds no avenues (pictures), `LOWLIGHT_DOWNTOWN_STATS=1` prints counts.
+  Tests outside the repo: /home/claude/exp4tests (drive.gd: roadtests' autopilot plus TRIPS crownave, crownwest, meridian,
+  meridiannorth, spireave, spirenorth, circuit (five right-angle junction turns), merwest; ldump.gd: roadtests' layout
+  dump plus the island, stalls, upper, avenues, boulevards and world RNG states and each island batch's material key (island.gd
+  `_commit` tags every batch MeshInstance3D with meta "key"); celldiff.py before after: changed dump lines by lattice cell
+  and chunk, outside the avenue cells; plandump.gd: the lattice map with
+  zones, owners and decks over candidate lines; shots.sh OUTDIR "name|eye|at|fov;..."). Pictures: /home/claude/out/exp4.
+  Pictures: down Crown Avenue `EYE="40,1.6,80.5" AT="190,2,84"`; under the deck on Meridian Avenue `EYE="81,1.6,100"
+  AT="84,4,160"`; the Crown x Meridian junction `EYE="110,30,110" AT="84,0,84"`.
 - `scripts/deck_fronts.gd` - (1 Dec 2026) ground floors on the Crown's deck (y = 12): where a downtown tier or slab wall
   meets a raised street or plaza (points 0.7 m out are `upper.on_deck` and outside every tower part), groundfloor.gd's
   `_face` lays its bays at deck level. Its avoid and obstacle tests are fed the deck-level ones (moved down by DECK) and
@@ -422,7 +461,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `covers`, `safe_at`, which world.gd's `terrain_at`, `ground_at` and `safe_ground` consult after the city and the
   Heights. A new district is a script listed in `outlands._make()` with that interface and its own RNG.
   Pieces: 1 (30 Nov) the 3+3 ring, east bridge, the Knot and the Saltflats; 2 Kiln Stack (three tiers) and the north
-  spur on to it; 3 Southshore, the Downs, the arterial and the south spur; 4 wide avenues through downtown.
+  spur on to it; 3 Southshore, the Downs, the arterial and the south spur; 4 wide avenues through downtown (`scripts/downtown.gd`, above).
 - `scripts/expansion/saltflats.gd` - the Saltflats (expansion piece 1): flat reclaimed industrial land east of the
   harbour, ground at y = 0 inside plan.gd's squircle (centre (720, 0), half 300 x 340), ringed by a concrete seawall
   (parapet 1 m, a low quay edge with bollards on the east side, an invisible 6 m wall above it). Roads are centreline
