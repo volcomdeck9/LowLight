@@ -640,7 +640,8 @@ func farm_field(p: Vector2) -> float:
 	if not near.is_empty():
 		f = minf(f, float(near[0]) - float(near[2]) - FARM_VERGE)
 	f = minf(f, (0.22 - combe_mask(p)) * 60.0)
-	f = minf(f, Vector2((p.x - SUMMIT.x) * 0.72, p.y - SUMMIT.y).length() - 44.0)
+	var rel := Vector2((p.x - SUMMIT.x) * 0.72, p.y - SUMMIT.y)
+	f = minf(f, rel.length() - 44.0 - 9.0 * sin(rel.angle() * 3.0 + 0.7) - 5.0 * sin(rel.angle() * 7.0 + 2.1))
 	var land := hills(p, true)
 	f = minf(f, (coast_limit(p) - land - 9.0) * 0.6)
 	f = minf(f, (land - 1.2) * 4.0)

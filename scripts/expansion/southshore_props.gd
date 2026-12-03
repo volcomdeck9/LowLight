@@ -60,6 +60,7 @@ func build(district) -> void:
 	_beach()
 	_benches()
 	_harbour()
+	_quay()
 	_lighthouse()
 
 
@@ -626,7 +627,7 @@ func _benches() -> void:
 		if clear:
 			var y: float = d.Y_WALK
 			Props.box(d, "ss_timber", Vector3(x, y + 0.44, z), Vector3(2.0, 0.08, 0.5), 0.0, NEAR, true)
-			Props.box(d, "ss_timber", Vector3(x, y + 0.75, z - 0.24), Vector3(2.0, 0.42, 0.06), 0.0, NEAR)
+			Props.box(d, "ss_timber", Vector3(x, y + 0.75, z + 0.24), Vector3(2.0, 0.42, 0.06), 0.0, NEAR)
 			for sx: float in [-0.85, 0.85]:
 				Props.box(d, "metal", Vector3(x + sx, y + 0.22, z), Vector3(0.08, 0.44, 0.46), 0.0, NEAR)
 			if absi(hash(roundi(x))) % 3 == 0:
@@ -634,3 +635,55 @@ func _benches() -> void:
 			people.append({"kind": "seat", "pos": Vector3(x, y, z), "face": Vector3(0.0, 0.0, -1.0), "seat": y + 0.48})
 			_note("bench")
 		x += 31.0
+
+
+## The harbour quay between the harbour road and the quay edge: stacks of fish boxes and crates on pallets, net heaps,
+## drums, a mending rack, a skiff on blocks; kept off the piers' ramps and the road. Fishermen at a few.
+func _quay() -> void:
+	var quay: float = Plan.SS_LAND[18].x - 1.0
+	var x0: float = d.EAST_X + d.KERB + 1.5
+	var z := 786.0
+	while z < 916.0:
+		var r := _own(Vector2(quay, z), 7)
+		var near_pier := false
+		for pz: float in PIERS:
+			near_pier = near_pier or absf(z - pz) < 5.5
+		var x := r.randf_range(x0, quay - 4.5)
+		var p := Vector2(x, z)
+		if not near_pier and _ok(Rect2(p - Vector2(1.5, 1.5), Vector2(3.0, 3.0)), 3.0):
+			var y := _gy(p)
+			match r.randi() % 5:
+				0, 1:
+					Props.box(d, "ss_timber", Vector3(x, y + 0.07, z), Vector3(1.2, 0.14, 1.0), 0.0, NEAR, true)
+					for k in r.randi_range(2, 5):
+						Props.box(d, "stall_crate%d" % (k % 4) if d.island.defs.has("stall_crate0") else "ss_timber",
+							Vector3(x + r.randf_range(-0.1, 0.1), y + 0.14 + 0.3 + 0.6 * k, z + r.randf_range(-0.1, 0.1)),
+							Vector3(1.0, 0.6, 0.8), r.randf_range(-0.15, 0.15), NEAR, k == 0)
+				2:
+					for k in 3:
+						Props.cyl(d, "rust", Vector3(x + (k % 2) * 0.7, y, z + (k / 2) * 0.7), 0.3, 0.9, 8, NEAR, 0.0, 0.9, "metal")
+					d.solid(Vector3(x + 0.35, y + 0.45, z + 0.35), Basis.IDENTITY, Vector3(1.4, 0.9, 1.4))
+				3:
+					Props.box(d, "ss_boards", Vector3(x, y + 0.45, z), Vector3(1.8, 0.9, 1.4), r.randf_range(-0.6, 0.6), NEAR, true, 2.0, "ss_timber")
+					Props.box(d, "ss_boards", Vector3(x + 0.2, y + 1.1, z - 0.1), Vector3(1.2, 0.4, 1.0), r.randf_range(-0.6, 0.6), NEAR)
+				_:
+					for k in 2:
+						Props.post(d, "ss_timber", Vector3(x, y, z + (k * 2.0 - 1.0) * 1.4), 0.06, 1.8, 4, NEAR)
+					Props.beam(d, "ss_timber", Vector3(x, y + 1.7, z - 1.4), Vector3(x, y + 1.7, z + 1.4), 0.08, NEAR)
+					Props.sheet(d, "ss_boards", Vector3(x, y + 1.65, z - 1.3), Vector3(x, y + 1.65, z + 1.3), Vector3(x + 0.05, y + 0.4, z + 1.3),
+						Vector3(x + 0.05, y + 0.4, z - 1.3), NEAR)
+					people.append({"kind": "stand", "pos": Vector3(x - 0.9, y, z), "face": Vector3(1.0, 0.0, 0.0), "clips": ["idle_look", "idle_chill"]})
+			_note("quay heap")
+		z += r.randf_range(7.0, 12.0)
+	# A skiff hauled out on blocks, keel up, near the north pier.
+	var sk := Vector2(quay - 6.0, PIERS[0] - 11.0)
+	if _ok(Rect2(sk - Vector2(3.0, 1.5), Vector2(6.0, 3.0)), 2.0):
+		var y := _gy(sk)
+		for bx in [-1.6, 1.6]:
+			Props.box(d, "ss_timber", Vector3(sk.x + bx, y + 0.2, sk.y), Vector3(0.4, 0.4, 1.4), 0.0, NEAR)
+		Props.sheet(d, "ss_hut1", Vector3(sk.x - 2.8, y + 0.4, sk.y - 1.0), Vector3(sk.x + 2.8, y + 0.4, sk.y - 0.5),
+			Vector3(sk.x + 2.6, y + 1.2, sk.y), Vector3(sk.x - 2.6, y + 1.2, sk.y), NEAR, true, 0.0)
+		Props.sheet(d, "ss_hut1", Vector3(sk.x - 2.8, y + 0.4, sk.y + 1.0), Vector3(sk.x + 2.8, y + 0.4, sk.y + 0.5),
+			Vector3(sk.x + 2.6, y + 1.2, sk.y), Vector3(sk.x - 2.6, y + 1.2, sk.y), NEAR, true, 0.0)
+		d.solid(Vector3(sk.x, y + 0.6, sk.y), Basis.IDENTITY, Vector3(5.6, 1.2, 1.8))
+		_note("skiff")

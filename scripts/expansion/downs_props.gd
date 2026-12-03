@@ -916,6 +916,10 @@ func _hedge(p0: Vector3, p1: Vector3) -> void:
 	d.quad(st, [a[0], a[1], a[2], a[3]], [Vector2(0, 1), Vector2(0.8, 1), Vector2(0.6, 0), Vector2(0.2, 0)], -dir)
 	d.quad(st, [b[0], b[1], b[2], b[3]], [Vector2(0, 1), Vector2(0.8, 1), Vector2(0.6, 0), Vector2(0.2, 0)], dir)
 	d._count(MID, 10)
+	# A lumpy crown along the top, so the hedge's line is broken and leafy, not a box.
+	var hh := (_hedge_h(p0) + _hedge_h(p1)) / 2.0
+	var seed_v := roundi(mid.x * 7.0) * 31 + roundi(mid.z * 7.0)
+	_clump(mid + Vector3(0.0, hh - 0.15, 0.0) + dir * (_h01(seed_v, 1, 41) - 0.5) * 1.2, 0.95 + 0.35 * _h01(seed_v, 2, 41), seed_v, MID, WIND * 0.1, 0.75)
 	d.solid(mid + Vector3(0.0, 0.6, 0.0), Basis(Vector3.UP, atan2(dir.x, dir.z) + PI / 2.0), Vector3(p0.distance_to(p1), 1.6, 1.0))
 
 

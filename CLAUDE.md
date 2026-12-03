@@ -652,6 +652,47 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     lean-to, yard lamp, fence) and the roadhouse's 14 m pole sign. Everything else keeps out of `keep`.
     `_look` takes the triangle's centroid (terrain.gd passes it to a `choose` with four arguments): shingle only where
     the coast holds the ground down, so the low turf by the town is not beach.
+  - Round 2 (2 Dec 2026, branch downs-2; the user: the new area must not read empty, driving through it is the point):
+    terrain.gd `build(world, looks, choose, split)`: an opt-in `split` Callable (vertex indices, corners) -> [[key,
+    polygon], ...] cuts each grid triangle into convex pieces with their own material (`_pieces`; `Terrain.cut(poly,
+    values)` cuts a convex polygon by a field), so material edges follow smooth lines instead of the 4 m grid; a look
+    may carry `rot` (texture turned about the vertical) and `tile`. The Heights pass no `split` and do not change.
+    downs.gd `_split` (fields worked out once per vertex in `_ground_fields`): shingle (low ground the sea holds down),
+    chalk only where the coast cuts the land (`_inland` above `coast_limit`: the cliffs and banks; the combe's sides
+    and road cuttings are turf now), the yards (`pads`: [centre, radius, key]: dn_gravel lookout and cottages,
+    dn_yard concrete forecourt, dn_dirt farm, byre, Dutch barn) and the track, each with a worn rim (dn_worn, WORN
+    2.6 m), then FARMLAND (`farm_field(p)` > 0: off the road and FARM_VERGE, the combe, the summit's rough grass (a
+    wobbly ellipse), the cliff tops, the town strip, every pad and the track) cut on the FIELD lattice (FIELD_ROT,
+    rows FIELD_ROW, fields FIELD_COL, all hashes of FIELD_SEED: `field_rows`, `field_cols(row)`, `field_kind(row,
+    col)`, `field_uv` / `field_xz`) into dn_pasture, dn_plough, dn_crop, dn_stubble (FIELD_WEIGHTS; rows painted
+    along v and turned by `rot`); the rest is rough dn_turf. New 512 px painters in southshore_tex.gd: gravel, dirt,
+    worn, pasture, plough, crop, stubble, bunker, solar, rusty, pumpbrick. downs.gd's `rng` still draws round 1's
+    numbers (the old 64 px gravel is drawn and dropped); round 2's materials use `_own_rng`.
+    downs_props.gd round 2: field boundaries along every lattice line inside the farmland (`_field_edges`, EDGE_SEG 4 m
+    pieces; per 24-piece stretch by hash a hedge (a leaf bank with a clump crown, solid; now and then a hedgerow
+    tree), a flint wall, a post-and-rail fence or open; gaps by hash), copses (COPSES), wind-bent thorns and scrub on the
+    rough ground (`_scatter`, SCATTER 13 m, leaning WIND), round bales on stubble (`_bales`), and SITES (levelled yards
+    stamped by downs.gd where clear of the road): a Dutch barn with hay and a trailer, a ruined flint byre, the pump
+    house at the combe's head (brick, valves, tank, compound fence, cold lamp), the relay mast (46 m lattice, dishes,
+    red beacons at the top and half way, cabin), plus the BUNKER pillbox on the cliff top and the SOLAR field (45 tilted
+    tables, inverter, fence, lamp). The farm got a gable floodlight and a lit window. Lights that read from the air:
+    farm, barn, pump house, mast beacons, solar lamp. Cost (LOWLIGHT_DOWNS_STATS): ground ~29,400 triangles (round 1
+    ~24,800), props far 3,100 / mid ~36,000 / near ~18,000 (round 1: 2,654 / 11,092 / 8,754); build ~5 s warm.
+    THE HALFWAY HOUSE's serving hatch: a steel counter under a lit kitchen window and an invented menu board
+    (`menu_tex`, "dn_menu"), two stools; `counter` is a usable food counter (tip "food", `Game.buy_food`, prompt via
+    `Game.prompt_key("interact")`) appended to stalls.gd `counters`, so it gets steam and a cigarette machine.
+    STREET PEOPLE: `scripts/south_crowd.gd` (`world.south_crowd`, after kiln_crowd; finds Southshore and the Downs by
+    script in `outlands.districts`) extends city_crowd.gd: 48 m squares stream round the camera like the city's blocks;
+    spots are records the builders leave (`people` in southshore_props.gd and downs_props.gd: seat (boardwalk benches,
+    the Halfway House bench, the lookout's benches), brazier (poor edge), front (every shopfront bay: lit ones looked
+    into, dark ones loitered at), stand (hotel canopies, fish market tables, pier heads, quay heaps, the roadhouse's
+    pumps and sign, the lookout), rail (the lookout wall), eat (by the hatch)); walkers walk chains (`_plan_chains`:
+    the boardwalk, the promenade's town pavement, the middle street's and back road's north pavements crossing each
+    cross street at its mouth, the harbour road) and turn back at a chain's end (`next_node`).
+    southshore_props.gd round 2: boardwalk benches facing the sea every 31 m (`_benches`), harbour quay dressing between
+    the harbour road and the quay edge (`_quay`: crate stacks on pallets, drums, net heaps, mending racks, a skiff on
+    blocks), `people` records, `_gy`.
+    Pictures: /home/claude/out/downs2 (before_*, after*_*). Picture script: /tmp/d2/shots.sh (SET="name|eye|at|fov;...").
   - streets.gd (`_south`, run last so no older line's name moves): Southshore's streets in a "south" flavour (SEAFRONT
     LOOP kept) and the Downs road as DOWNS ROAD (at its own height where it climbs).
   - sea.gd: MAP_SIZE 2304 (was 2048) so the shore map reaches the Downs' coast; downs.gd and downs_props.gd in STAMP_FILES.
@@ -1360,7 +1401,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   wall at PARK_WALL), dodging what `_sample` found solid along the ring, boulevard trees and the people standing there.
   At a corner a walker crosses to the facing corner of the next `lots` block one time in three (CROSSING; that block's
   ring is made then, `_link_out`). `LOWLIGHT_CROWD_LIST=1` prints each one made. The old city outside `lots` (downtown,
-  markets, avenues, the Crown deck), Kiln's outer streets and decks, the Saltflats, Southshore and the Downs have no people yet.
+  markets, avenues, the Crown deck), Kiln's outer streets and decks and the Saltflats have no people yet (Southshore and the Downs: south_crowd.gd).
   Hooks a district's crowd overrides: `_is_block`, `_cell_of`, `_pitch`, `_centre`, `_spot_lists`, `_ring` (build it
   with `_ring_from(cell, corners, sides)`), `ground_y`, `_wanted_here`; `stay` sets how many stay put per block.
 - `scripts/kiln_crowd.gd` - (1 Dec 2026) `world.kiln_crowd`, extends city_crowd.gd for the Kiln Sump (finds Kiln among
