@@ -189,8 +189,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   from the wall to the kerb: core blocks are not stepped back like boulevards.gd `waterfront`) are unchanged. Bronze:
   "dt_bronze" is textures_hd.gd `bronze` (512: dark cast metal, rubbed gold edges and a hand-height band, muted
   verdigris blotches and runs, graded to saturation 0.34) and shines more (lighting.gd `GLOSS`: island keys -> gloss).
-  island.gd `_core_cap`: the pencil ratio falls from CORE_PENCIL 10 at a narrow side of SLIM_WIDE 14 m to SLIM_PENCIL 6 at
-  SLIM_NARROW 10 m (the ~10 m corner towers were 99 m, now about 60). `facades()` (island.gd calls it after facade_kit.gd):
+  island.gd `_core_cap`: the pencil ratio (on the narrow side) falls from CORE_PENCIL 10 where the footprint's wide side
+  is SLIM_WIDE 14 m or more to SLIM_PENCIL 6 where it is SLIM_NARROW 10 m or less: only towers small both ways (the
+  corners of two avenues, or an avenue and a boulevard) are held harder (~10 m square: 99 m before, about 60 now). `facades()` (island.gd calls it after facade_kit.gd):
   on downtown towers' faces that front an avenue, a stone string course with a bronze drip at 3.55, a mid course, a
   sill course at FIN_TOP 10 and stone mullion fins with bronze caps on the 2.5 m bay grid between, 0.35 m off the
   corners; pieces that meet gf.avoids or a tower fixture (screens, corner fins) are left out; `LOWLIGHT_FACADE=off` skips

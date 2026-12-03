@@ -771,8 +771,9 @@ func _mid_cap(cell: Vector2i, wd: float, dp: float) -> float:
 ## CORE_PENCIL times its narrow side as built (never under CORE_FLOOR), so it does not become a needle. Only lowered;
 ## every number is still drawn. Other downtown blocks: no cap.
 ## A small footprint is held harder (avenues-2, 3 Dec 2026: a corner block squeezed on both axes left a ~10 m square
-## tower 99 m tall that read as a spindle): the ratio falls from CORE_PENCIL at a narrow side of SLIM_WIDE or more to
-## SLIM_PENCIL at SLIM_NARROW or less.
+## tower 99 m tall that read as a spindle): the ratio falls from CORE_PENCIL where the footprint's WIDE side is SLIM_WIDE
+## or more to SLIM_PENCIL where it is SLIM_NARROW or less, so only towers small both ways (the corners) are held
+## harder; one squeezed on one axis keeps CORE_PENCIL.
 const CORE_PENCIL := 10.0
 const SLIM_PENCIL := 6.0
 const SLIM_NARROW := 10.0
@@ -785,7 +786,8 @@ func _core_cap(cell: Vector2i, wd: float, dp: float) -> float:
 		return INF
 	var k := _squeeze(cell)
 	var narrow := minf(wd * k.x, dp * k.y)
-	var ratio := lerpf(SLIM_PENCIL, CORE_PENCIL, clampf((narrow - SLIM_NARROW) / (SLIM_WIDE - SLIM_NARROW), 0.0, 1.0))
+	var wide := maxf(wd * k.x, dp * k.y)
+	var ratio := lerpf(SLIM_PENCIL, CORE_PENCIL, clampf((wide - SLIM_NARROW) / (SLIM_WIDE - SLIM_NARROW), 0.0, 1.0))
 	return maxf(CORE_FLOOR, ratio * narrow)
 
 

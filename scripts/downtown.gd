@@ -560,6 +560,8 @@ func facades() -> void:
 			if width < 4.0 or not _on_avenue(plane, n):
 				continue
 			_deco_face(plane, n, t, width, avoid)
+	if OS.get_environment("LOWLIGHT_DOWNTOWN_STATS") != "":
+		print("DOWNTOWN FACADES: ", stats.get("facades", 0), " faces, ", stats.get("fins", 0), " fins")
 
 
 ## True if the face fronts one of the avenues (its plane on the avenue's building line, facing it).
