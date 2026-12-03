@@ -878,8 +878,9 @@ func summon_vehicle(car) -> bool:
 			var line: float = block_centre(i) - PITCH / 2.0
 			for along in alongs:
 				var mid := Vector3(line, 0.0, along) if axis == 0 else Vector3(along, 0.0, line)
+				var lane: float = island.blvd.downtown.lane_offset(mid) if island != null else 2.0   # downtown's avenues: the inner lane
 				for side in [1.0, -1.0]:
-					var spot: Vector3 = mid + right * (2.0 * side)
+					var spot: Vector3 = mid + right * (lane * side)
 					if not _parkable(spot):
 						continue
 					var score: float = Vector2(spot.x - at.x, spot.z - at.z).length()

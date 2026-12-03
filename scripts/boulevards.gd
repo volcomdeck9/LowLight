@@ -21,6 +21,7 @@ extends RefCounted
 ## come down the line: `plan` checks and leaves out a segment that breaks the rule (and says so).
 
 const Props := preload("res://scripts/expansion/flats_props.gd")
+const Downtown := preload("res://scripts/downtown.gd")
 const Tex := preload("res://scripts/textures.gd")
 
 const SEGMENTS := [
@@ -85,6 +86,10 @@ var rng := RandomNumberGenerator.new()
 var people := {"seats": [], "stands": [], "trees": []}
 var lamps_dropped: Array[Vector3] = []
 var lamps_moved := {}
+## Downtown's avenues (downtown.gd, expansion piece 4): their map entries carry a sixth field, "avenue"; the downtown
+## blocks they squeeze have their lots in `core_lots` (not `lots`, which the ordinary blocks' kits read).
+var downtown := Downtown.new()
+var core_lots := {}
 
 
 func plan(island) -> void:
@@ -116,6 +121,8 @@ func plan(island) -> void:
 			_add_map(pair[0], ax, X, 1.0)
 			_add_map(pair[1], ax, X, -1.0)
 		segments.append([ax, X, w.block_centre(int(seg[2])), w.block_centre(int(seg[3])), cells])
+	# Downtown's avenues: before the frontages and the waterfront, so the blocks they touch are never pocket parks.
+	downtown.plan(self)
 	for fr in FRONTAGES:
 		var ax: int = 0 if fr[0] == "x" else 2
 		var k: int = fr[1]
@@ -168,6 +175,23 @@ func plan(island) -> void:
 			var h: int = isl._cell_hash(cell)
 			if not streets.has(cell) and not maps.has(cell) and h % LOT_ONE_IN == 3:
 				open_lots[cell] = "parking" if (isl.zone[cell] == "dock" or absi(hash(cell)) % 5 < 2) else "park"
+	# Downtown blocks an avenue runs beside: the old lot (8.5 m each way, no side streets' step back), its avenue sides
+	# moved to FACE.
+	for cell in maps:
+		if lots.has(cell) or not isl.land.has(cell) or isl.zone[cell] != "core":
+			continue
+		var c := Vector2(w.block_centre(cell.x), w.block_centre(cell.y))
+		var lot := {0: Vector2(c.x - LOT, c.x + LOT), 2: Vector2(c.y - LOT, c.y + LOT)}
+		for m in maps[cell]:
+			var ax: int = m[0]
+			var edge: float = float(m[1]) - float(m[2]) * face_of(m)
+			var span: Vector2 = lot[ax]
+			if float(m[2]) > 0.0:
+				span.y = edge
+			else:
+				span.x = edge
+			lot[ax] = span
+		core_lots[cell] = lot
 
 
 func _plain(cell: Vector2i) -> bool:
@@ -181,10 +205,26 @@ func _plain(cell: Vector2i) -> bool:
 	return not (cell in [isl.SPIRE, isl.ZIGGURAT, isl.HOME])
 
 
-func _add_map(cell: Vector2i, ax: int, X: float, s: float, face := FACE, kerb := KERB) -> void:
+func _add_map(cell: Vector2i, ax: int, X: float, s: float, face := FACE, kerb := KERB, kind := "") -> void:
 	if not maps.has(cell):
 		maps[cell] = []
-	maps[cell].append([ax, X, s, face, kerb])
+	if kind == "":
+		maps[cell].append([ax, X, s, face, kerb])
+	else:
+		maps[cell].append([ax, X, s, face, kerb, kind])
+
+
+## A block's lot as built ({0: x span, 2: z span}): an ordinary block's (`lots`), a downtown block an avenue squeezes
+## (`core_lots`), or {} for a block nothing squeezes.
+func lot_of(cell: Vector2i) -> Dictionary:
+	if lots.has(cell):
+		return lots[cell]
+	return core_lots.get(cell, {})
+
+
+## True if the map entry is one of downtown's avenues.
+static func is_avenue(m: Array) -> bool:
+	return m.size() > 5 and m[5] == "avenue"
 
 
 ## A map entry's building line and kerb, from its line (a boulevard's FACE and KERB, a frontage's FR_FACE, FR_KERB).
@@ -209,7 +249,8 @@ func fit(pos: Vector3, size: Vector3, solid := false) -> Array:
 	if not on:
 		return [pos, size]
 	var cell: Vector2i = w.cell_at(pos)
-	if not lots.has(cell):
+	var lot: Dictionary = lot_of(cell)
+	if lot.is_empty():
 		return [pos, size]
 	var top := pos.y + size.y / 2.0
 	if top <= 0.2:
@@ -236,7 +277,6 @@ func fit(pos: Vector3, size: Vector3, solid := false) -> Array:
 			size[ax] = b1 - b0
 		return [pos, size]
 	var c := Vector3(w.block_centre(cell.x), 0.0, w.block_centre(cell.y))
-	var lot: Dictionary = lots[cell]
 	for ax in [0, 2]:
 		var b0: float = pos[ax] - size[ax] / 2.0
 		var b1: float = pos[ax] + size[ax] / 2.0
@@ -274,7 +314,7 @@ func fit_light(p: Vector3) -> Vector3:
 	if not on:
 		return p
 	var cell: Vector2i = w.cell_at(p)
-	if not lots.has(cell):
+	if lot_of(cell).is_empty():
 		return p
 	var q := _fit_light(cell, p)
 	if is_equal_approx(p.y, 4.2) and q != p:
@@ -290,7 +330,7 @@ func _fit_light(cell: Vector2i, p: Vector3) -> Vector3:
 		var lo: float = c[ax] - LOT
 		var hi: float = c[ax] + LOT
 		if p[ax] >= lo - 0.6 and p[ax] <= hi + 0.6:
-			var span: Vector2 = lots[cell][ax]
+			var span: Vector2 = lot_of(cell)[ax]
 			p[ax] = span.x + (p[ax] - lo) * (span.y - span.x) / (hi - lo)
 			continue
 		for m in maps.get(cell, []):
@@ -371,6 +411,7 @@ func build() -> void:
 			_park(cell)
 		else:
 			_coin_parking(cell)
+	downtown.build()
 	if OS.get_environment("LOWLIGHT_BLVD_STATS") != "":
 		print("BOULEVARDS: ", segments.size(), " segments, ", stats)
 
@@ -488,11 +529,22 @@ func _waterfront(cell: Vector2i, d: Vector2i) -> void:
 	var X: float = w.block_centre(cell.x if ax == 0 else cell.y) + s * w.PITCH / 2.0
 	var line := [ax, X]
 	var key: String = "road_stripe2" if isl.zone[cell] == "mid" else "road_stripe4"
-	_bx(line, key, c, -s * (WF_KERB + 0.1), 0.01, SPAN * 2.0 + 0.4, 0.2, 0.08, 0.0)
+	# Where a downtown avenue comes down to the waterfront, the block's kerb stops at the avenue's (downtown.gd).
+	var room := Vector2(-INF, INF)
+	var along_ax := 2 if ax == 0 else 0
+	for m in maps.get(cell, []):
+		if m[0] == along_ax and is_avenue(m):
+			var kerb := float(m[1]) - float(m[2]) * kerb_of(m)
+			if float(m[2]) > 0.0:
+				room.y = minf(room.y, kerb)
+			else:
+				room.x = maxf(room.x, kerb)
+	_clipped(line, key, c, room, -s * (WF_KERB + 0.1), 0.01, SPAN * 2.0 + 0.4, 0.2, 0.08, 0.0)
 	var mid := -s * (WF_WALL + (WF_KERB - WF_WALL) / 2.0)
 	for k in 5:
 		_bx(line, "marking", c - 11.2 + k * 5.6, mid, 0.002, 1.6, 0.12, 0.02, 1.0)
-	_fr_lamp(line, c + 4.0 * s, -s)
+	if _inside(c + 4.0 * s, Vector2(room.x - 0.5, room.y + 0.5)):
+		_fr_lamp(line, c + 4.0 * s, -s)
 
 
 func _fr_lamp(seg: Array, along: float, s: float) -> void:

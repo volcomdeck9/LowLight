@@ -54,6 +54,7 @@ func build(world) -> void:
 	_kiln_decks()
 	_highways()
 	_south()          # last, so piece 3's names never take one an older line already had
+	_downtown()       # piece 4's avenues, after that
 	for i in segs.size():
 		var s: Array = segs[i]
 		var a: Vector2 = s[0]
@@ -104,12 +105,31 @@ func _city() -> void:
 					runs.append([run_from, j - 1])
 					run_from = 99999
 			var wide := blvd.has("%s:%d" % [axis, k])
+			# Downtown's avenues (downtown.gd) are lines of their own (`_downtown`): cut out of the lattice's runs.
+			var cuts: Array = []
+			if bl != null:
+				for av in bl.downtown.AVENUES:
+					if av[0] == axis and int(av[1]) + 1 == k:
+						cuts.append(Vector2(w.block_centre(int(av[2])) - 14.0, w.block_centre(int(av[3])) + 14.0))
 			for run in runs:
 				var c0: float = w.block_centre(run[0]) - 14.0
 				var c1: float = w.block_centre(run[1]) + 14.0
-				var p0 := Vector2(line, c0) if axis == "x" else Vector2(c0, line)
-				var p1 := Vector2(line, c1) if axis == "x" else Vector2(c1, line)
-				_line(key, "city", "blvd" if wide else axis, [p0, p1], NAN, 8.6 if wide else 4.0)
+				var pieces: Array = [Vector2(c0, c1)]
+				for cut: Vector2 in cuts:
+					var next: Array = []
+					for pc: Vector2 in pieces:
+						if cut.y <= pc.x or cut.x >= pc.y:
+							next.append(pc)
+							continue
+						if cut.x > pc.x:
+							next.append(Vector2(pc.x, cut.x))
+						if cut.y < pc.y:
+							next.append(Vector2(cut.y, pc.y))
+					pieces = next
+				for pc: Vector2 in pieces:
+					var p0 := Vector2(line, pc.x) if axis == "x" else Vector2(pc.x, line)
+					var p1 := Vector2(line, pc.y) if axis == "x" else Vector2(pc.y, line)
+					_line(key, "city", "blvd" if wide else axis, [p0, p1], NAN, 8.6 if wide else 4.0)
 
 
 	# The Crown's raised streets (upper.gd STREETS) carry the names of the street lines they stand over.
@@ -123,6 +143,20 @@ func _city() -> void:
 			var p0 := Vector2(line, c0) if st[0] == "x" else Vector2(c0, line)
 			var p1 := Vector2(line, c1) if st[0] == "x" else Vector2(c1, line)
 			_line(key, "city", str(st[0]), [p0, p1], float(up.DECK), 6.0)
+
+
+## Downtown's avenues (downtown.gd, expansion piece 4): their own names (NAMES), kept like KEEP's.
+func _downtown() -> void:
+	var bl = w.island.get("blvd") if w.island != null else null
+	if bl == null:
+		return
+	var ls: Array = bl.downtown.map_lines()
+	for i in ls.size():
+		var key := "city:downtown:%d" % i
+		if not lines.has(key):
+			lines[key] = {"key": key, "name": str(ls[i][0]), "flavour": "city", "kind": "avenue", "len": 0.0}
+			_names[str(ls[i][0])] = key
+		_line(key, "city", "avenue", ls[i][1], NAN, float(ls[i][2]))
 
 
 func _avenues() -> void:
