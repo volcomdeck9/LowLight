@@ -23,6 +23,15 @@ extends RefCounted
 ##   solar   a solar panel's face: dark blue-black cells in a grid, pale busbars, an aluminium frame, dust (one panel a tile)
 ##   rusty   corrugated sheet gone to rust, a few galvanised sheets left, bolt rows
 ##   pumpbrick  dark engineering brick in courses, soot and salt stains
+## Round 3 (3 Dec 2026: the 32 px stand-ins repainted; the old noise is still drawn by the callers for their RNG):
+##   timber     silvered timber: grain along u, checks, knots, rusted nail holes, lichen, damp foot (piers, groynes, benches, fences)
+##   railsteel  galvanised steel dulled by salt: zinc mottle, salt bloom, rust pits and runs (rails, lamp posts; the Downs' steel)
+##   iron       black-painted cast iron chipped to rust, rope wear, salt crust at the foot (bollards)
+##   glass      a dirty pane, stretched over the window: sheen, salt haze, grime at the edges, rain runs
+##   litpane    a lit window, self-lit and stretched: warm room light, net curtain, curtains to the sides
+##   whitepaint weathered white paint: streaks, seams weeping rust, flaking to primer (turbines, posts, rails)
+##   redpaint   salt-bleached oxide red on render, flaking (the lighthouse's bands, the lifeguard towers' roofs)
+##   bark       furrowed grey-brown bark with lichen;  hay  straw strands in flakes, weathered patches
 
 const Hd := preload("res://scripts/textures_hd.gd")
 const Tex := preload("res://scripts/textures.gd")
@@ -33,7 +42,10 @@ const PLAIN := {"sand": Color(0.30, 0.28, 0.24), "planks": Color(0.30, 0.29, 0.2
 	"gravel": Color(0.3, 0.29, 0.27), "dirt": Color(0.2, 0.17, 0.14), "worn": Color(0.19, 0.18, 0.13),
 	"pasture": Color(0.17, 0.19, 0.12), "plough": Color(0.15, 0.13, 0.11), "crop": Color(0.16, 0.18, 0.12),
 	"stubble": Color(0.3, 0.28, 0.21), "bunker": Color(0.33, 0.33, 0.31), "solar": Color(0.06, 0.07, 0.1),
-	"rusty": Color(0.3, 0.22, 0.17), "pumpbrick": Color(0.3, 0.2, 0.17)}
+	"rusty": Color(0.3, 0.22, 0.17), "pumpbrick": Color(0.3, 0.2, 0.17),
+	"timber": Color(0.3, 0.28, 0.25), "railsteel": Color(0.33, 0.35, 0.35), "iron": Color(0.12, 0.12, 0.13),
+	"glass": Color(0.08, 0.09, 0.1), "litpane": Color(0.95, 0.72, 0.45), "whitepaint": Color(0.66, 0.66, 0.63),
+	"redpaint": Color(0.45, 0.25, 0.2), "bark": Color(0.16, 0.14, 0.11), "hay": Color(0.38, 0.33, 0.21)}
 
 static var _stamp := ""
 static var _memo := {}
@@ -85,6 +97,15 @@ static func get_tex(painter: String) -> Texture2D:
 				"solar": img = _solar(t)
 				"rusty": img = _rusty(t)
 				"pumpbrick": img = _pumpbrick(t)
+				"timber": img = _timber(t)
+				"railsteel": img = _railsteel(t)
+				"iron": img = _iron(t)
+				"glass": img = _glass(t)
+				"litpane": img = _litpane(t)
+				"whitepaint": img = _whitepaint(t)
+				"redpaint": img = _redpaint(t)
+				"bark": img = _bark(t)
+				"hay": img = _hay(t)
 				_: img = _turf(t)
 			img.generate_mipmaps()
 			tex = ImageTexture.create_from_image(img)
@@ -566,4 +587,259 @@ static func _pumpbrick(t: int) -> Image:
 		Hd._run(img, rng, rng.randi() % t, rng.randi_range(0, t / 2), rng.randi_range(40, 220), rng.randi_range(2, 5), -0.12)
 	for n in 20:
 		_blot(img, rng, rng.randi() % t, t - 1 - rng.randi_range(0, t / 4), rng.randf_range(6.0, 16.0), Color(0.5, 0.5, 0.47), 0.25)
+	return img
+
+
+# --- round 3 (3 Dec 2026, south-tex): the stand-in materials repainted -----------------------------------------
+
+## Silvered timber: grey weathered wood, grain along u, checks and cracks, knots, rusted nail holes, lichen, a damp foot.
+static func _timber(t: int) -> Image:
+	var rng := Hd._rng("south_timber")
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var big := Hd._noise(rng, 4, t)
+	var streak := Hd._noise(rng, 6, t)
+	var fine := Hd._noise(rng, 40, t)
+	for y in t:
+		for x in t:
+			var b := big[y * t + x]
+			var g := 0.5 + 0.5 * sin(float(y) * 0.21 + float(x) * 0.003 + 9.0 * streak[y * t + x] + 2.0 * fine[y * t + x])
+			g = pow(g, 3.0)                          # thin dark latewood lines, not a sine wave
+			var c := Color(0.36, 0.35, 0.33).lerp(Color(0.25, 0.21, 0.17), clampf(b * 1.3 - 0.35, 0.0, 1.0))
+			c = Hd._shade(c, -g * 0.12 + (fine[y * t + x] - 0.5) * 0.08 + rng.randf_range(-0.04, 0.04))
+			c.a = 1.0
+			img.set_pixel(x, y, c)
+	for n in 14:                                   # checks: long dark splits along the grain
+		var x := rng.randi_range(0, t - 1)
+		var y := rng.randi_range(0, t - 1)
+		var ln := rng.randi_range(40, 220)
+		for i in ln:
+			var yy := y + int(2.0 * sin(float(i) * 0.04))
+			Hd._dim(img, x + i, yy, -0.4 * (1.0 - absf(float(i) / float(ln) - 0.5) * 1.6))
+			Hd._dim(img, x + i, yy + 1, 0.08)
+	for n in 5:                                    # knots, the grain swept round them
+		var cx := rng.randi_range(0, t - 1)
+		var cy := rng.randi_range(0, t - 1)
+		var r := rng.randf_range(5.0, 11.0)
+		for yy in range(-int(r * 2.0), int(r * 2.0) + 1):
+			for xx in range(-int(r * 3.0), int(r * 3.0) + 1):
+				var d := sqrt(float(xx * xx) / 9.0 + float(yy * yy)) / r
+				if d < 1.0:
+					Hd._dim(img, cx + xx, cy + yy, -0.06 * sin(d * 12.0) - (0.35 if d < 0.35 else 0.0))
+	for n in 12:                                   # nail holes weeping rust
+		var x := rng.randi_range(0, t - 1)
+		var y := rng.randi_range(0, t - 1)
+		Hd._rect(img, x, y, 3, 3, Color(0.1, 0.08, 0.07))
+		for i in rng.randi_range(10, 50):
+			Hd._mix(img, x + 1, y + 3 + i, Color(0.33, 0.19, 0.1), 0.4 * (1.0 - float(i) / 50.0))
+	for n in 18:                                   # lichen: pale grey-green and orange spots
+		var c := Color(0.42, 0.44, 0.36) if rng.randf() < 0.7 else Color(0.48, 0.34, 0.18)
+		_blot(img, rng, rng.randi() % t, rng.randi() % t, rng.randf_range(3.0, 9.0), c, 0.55)
+	for y in range(t * 4 / 5, t):                   # damp and green at the foot
+		var f := float(y - t * 4 / 5) / float(t / 5)
+		for x in t:
+			Hd._mix(img, x, y, Color(0.13, 0.15, 0.11), 0.4 * f * (0.7 + 0.3 * sin(float(x) * 0.05)))
+	return img
+
+
+## Galvanised steel gone dull by the sea: mottled grey zinc, white salt bloom, rust pits and weeping runs.
+static func _railsteel(t: int) -> Image:
+	var rng := Hd._rng("south_railsteel")
+	var img := _base(t, rng, Color(0.33, 0.35, 0.35), 0.16, 6)
+	for n in 30:                                   # zinc spangle: soft pale and dark patches
+		_blot(img, rng, rng.randi() % t, rng.randi() % t, rng.randf_range(8.0, 30.0),
+			Color(0.42, 0.43, 0.42) if rng.randf() < 0.5 else Color(0.26, 0.27, 0.27), 0.3)
+	for n in 40:                                   # salt bloom
+		_blot(img, rng, rng.randi() % t, rng.randi() % t, rng.randf_range(2.0, 7.0), Color(0.6, 0.6, 0.57), 0.45)
+	for n in 22:                                   # rust pits and their runs
+		var x := rng.randi() % t
+		var y := rng.randi() % t
+		_blot(img, rng, x, y, rng.randf_range(2.0, 6.0), Color(0.3, 0.17, 0.09), 0.8)
+		for i in rng.randi_range(15, 80):
+			Hd._mix(img, x + int(1.5 * sin(float(i) * 0.2)), y + i, Color(0.34, 0.2, 0.11), 0.38 * (1.0 - float(i) / 80.0))
+	for n in 30:
+		Hd._run(img, rng, rng.randi() % t, rng.randi() % t, rng.randi_range(30, 160), rng.randi_range(1, 3), -0.1)
+	for n in 60:                                   # scratches back to bright zinc
+		var x := rng.randi() % t
+		var y := rng.randi() % t
+		for i in rng.randi_range(6, 26):
+			Hd._dim(img, x + i, y + i / 5, 0.18)
+	return img
+
+
+## Cast iron in black paint: chips to rust, rope wear in a band, white salt crust rising from the foot.
+static func _iron(t: int) -> Image:
+	var rng := Hd._rng("south_iron")
+	var img := _base(t, rng, Color(0.11, 0.11, 0.12), 0.1, 5)
+	for y in t:                                    # rope wear: a scuffed band a third of the way up
+		var f := 1.0 - absf(float(y) / float(t) - 0.35) * 8.0
+		if f > 0.0:
+			for x in t:
+				if rng.randf() < 0.5 * f:
+					Hd._mix(img, x, y, Color(0.3, 0.25, 0.2), 0.35 * f)
+	for n in 45:                                   # chips: rust round a speck of bare iron
+		var x := rng.randi() % t
+		var y := rng.randi() % t
+		var r := rng.randf_range(2.0, 9.0)
+		_blot(img, rng, x, y, r * 1.6, Color(0.27, 0.15, 0.08), 0.6)
+		_blot(img, rng, x, y, r * 0.6, Color(0.2, 0.19, 0.18), 0.7)
+		for i in rng.randi_range(10, 60):
+			Hd._mix(img, x, y + i, Color(0.28, 0.16, 0.09), 0.3 * (1.0 - float(i) / 60.0))
+	for y in range(t * 2 / 3, t):                   # salt crust
+		var f := float(y - t * 2 / 3) / float(t / 3)
+		for x in t:
+			if rng.randf() < f * f * 0.7:
+				Hd._mix(img, x, y, Color(0.55, 0.55, 0.52), 0.5 * f)
+	for n in 20:                                   # a glint where the paint still holds
+		Hd._rect(img, rng.randi() % t, rng.randi() % t, rng.randi_range(6, 20), 1, Color(0.2, 0.2, 0.21))
+	return img
+
+
+## A pane of dirty glass (stretched over the window): near black, a soft diagonal sheen, salt haze and grime
+## gathered at the bottom and in the corners, rain runs.
+static func _glass(t: int) -> Image:
+	var rng := Hd._rng("south_glass")
+	var img := _base(t, rng, Color(0.075, 0.09, 0.1), 0.1, 3)
+	for y in t:
+		for x in t:
+			var s := float(x + y) / float(t)
+			var sheen := exp(-pow((s - 0.7) * 6.0, 2.0)) * 0.6 + exp(-pow((s - 0.95) * 14.0, 2.0)) * 0.35
+			var edge := minf(minf(x, t - 1 - x), minf(y, t - 1 - y)) / float(t)
+			var grime := clampf(0.12 - edge, 0.0, 0.12) / 0.12
+			var low := clampf(float(y) / float(t) - 0.6, 0.0, 0.4) / 0.4
+			var c := Hd._g(img, x, y)
+			c = c.lerp(Color(0.26, 0.29, 0.3), sheen * 0.55)
+			c = c.lerp(Color(0.24, 0.24, 0.22), grime * 0.55 + low * low * 0.4)
+			c.a = 1.0
+			img.set_pixel(x, y, c)
+	for n in 50:                                   # rain runs: pale tracks through the haze
+		Hd._run(img, rng, rng.randi() % t, rng.randi_range(0, t / 2), rng.randi_range(40, 300), rng.randi_range(1, 3), 0.1)
+	for n in 120:                                  # salt and dust spots
+		_blot(img, rng, rng.randi() % t, rng.randi() % t, rng.randf_range(1.0, 4.0), Color(0.38, 0.38, 0.36), 0.35)
+	return img
+
+
+## A lit window (self-lit, stretched over the pane): warm room light, brighter high in the middle, net curtain
+## weave, a curtain drawn to each side, condensation and dirt at the foot.
+static func _litpane(t: int) -> Image:
+	var rng := Hd._rng("south_litpane")
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var big := Hd._noise(rng, 4, t)
+	var side := t / 7
+	for y in t:
+		for x in t:
+			var cx := float(x) / float(t) - 0.5
+			var cy := float(y) / float(t) - 0.35
+			var glow := clampf(1.0 - (cx * cx * 1.6 + cy * cy * 1.4), 0.0, 1.0)
+			var c := Color(0.62, 0.42, 0.24).lerp(Color(1.0, 0.8, 0.55), glow)
+			c = Hd._shade(c, (big[y * t + x] - 0.5) * 0.12)
+			if (x % 6 == 0 or y % 6 == 0):            # net curtain weave
+				c = c.darkened(0.08)
+			if x < side or x >= t - side:           # the curtains, folds lit through
+				var fx := float(x if x < side else t - 1 - x) / float(side)
+				var fold := 0.5 + 0.5 * sin(float(x) * 0.45)
+				c = Color(0.36, 0.26, 0.2).lerp(Color(0.6, 0.45, 0.32), fold * 0.6 + fx * 0.3)
+			c.a = 1.0
+			img.set_pixel(x, y, c)
+	for y in range(t * 5 / 6, t):                  # condensation and grime on the sill
+		var f := float(y - t * 5 / 6) / float(t / 6)
+		for x in t:
+			Hd._mix(img, x, y, Color(0.45, 0.33, 0.22), 0.5 * f)
+	for n in 40:
+		Hd._run(img, rng, rng.randi() % t, rng.randi_range(t / 2, t - 1), rng.randi_range(20, 90), 2, -0.12)
+	return img
+
+
+## Weathered white paint (turbine towers, signal posts, marker posts, barge boards): off-white, rain streaks,
+## rust weeping from seams, flaking to grey primer.
+static func _whitepaint(t: int) -> Image:
+	var rng := Hd._rng("south_whitepaint")
+	var img := _base(t, rng, Color(0.66, 0.66, 0.63), 0.1, 4)
+	for n in 50:
+		Hd._run(img, rng, rng.randi() % t, rng.randi_range(0, t / 3), rng.randi_range(60, 320), rng.randi_range(2, 6), -0.1)
+	for n in 20:                                   # flaking to primer, in ragged patches
+		var x := rng.randi() % t
+		var y := rng.randi() % t
+		for k in rng.randi_range(3, 10):
+			_blot(img, rng, x + rng.randi_range(-12, 12), y + rng.randi_range(-6, 6), rng.randf_range(1.5, 4.5), Color(0.42, 0.42, 0.4), 0.75)
+	for seam in [t / 4, t * 3 / 4]:                # seams with rust weeping down
+		for x in t:
+			Hd._dim(img, x, seam, -0.2)
+			Hd._dim(img, x, seam + 1, 0.06)
+		for n in 10:
+			var x := rng.randi() % t
+			for i in rng.randi_range(20, 120):
+				Hd._mix(img, x + int(sin(float(i) * 0.15)), seam + 2 + i, Color(0.42, 0.26, 0.15), 0.35 * (1.0 - float(i) / 120.0))
+	for y in range(t * 4 / 5, t):
+		var f := float(y - t * 4 / 5) / float(t / 5)
+		for x in t:
+			Hd._mix(img, x, y, Color(0.3, 0.31, 0.27), 0.35 * f)
+	return img
+
+
+## Salt-bleached oxide red paint on render (the lighthouse's bands, the lifeguard towers' roofs): faded unevenly,
+## flaking to pale render, rain-washed paler under the drips.
+static func _redpaint(t: int) -> Image:
+	var rng := Hd._rng("south_redpaint")
+	var img := _base(t, rng, Color(0.44, 0.22, 0.17), 0.14, 4)
+	var fade := Hd._noise(rng, 3, t)
+	for y in t:
+		for x in t:
+			Hd._mix(img, x, y, Color(0.5, 0.4, 0.36), 0.45 * fade[y * t + x])
+	for n in 60:
+		Hd._run(img, rng, rng.randi() % t, rng.randi_range(0, t / 3), rng.randi_range(60, 300), rng.randi_range(2, 6), 0.06)
+	for n in 30:                                   # flaking to the render under it: ragged patches of small flakes
+		var x := rng.randi() % t
+		var y := rng.randi() % t
+		for k in rng.randi_range(4, 14):
+			_blot(img, rng, x + rng.randi_range(-14, 14), y + rng.randi_range(-8, 8), rng.randf_range(1.5, 5.0), Color(0.52, 0.5, 0.46), 0.8)
+	for n in 5:
+		Hd._crack(img, rng, rng.randi() % t, rng.randi() % t, rng.randi_range(30, 120), -0.25)
+	Hd.grade(img, 0.35)                            # the palette: small painted things at most 0.35 saturation
+	return img
+
+
+## Bark: dark grey-brown, deep vertical fissures, plates between them, grey-green lichen.
+static func _bark(t: int) -> Image:
+	var rng := Hd._rng("downs_bark")
+	var img := _base(t, rng, Color(0.17, 0.15, 0.12), 0.16, 5)
+	var wob := Hd._noise(rng, 6, t)
+	var wob2 := Hd._noise(rng, 32, t)
+	for y in t:
+		for x in t:
+			var u := float(x) / float(t) * 22.0 + wob[y * t + x] * 3.0 + wob2[y * t + x] * 0.8
+			var f := absf(sin(u * PI))
+			if f < 0.12:
+				Hd._dim(img, x, y, -0.45 * (1.0 - f / 0.12) * (0.6 + 0.4 * wob2[y * t + x]))
+			elif f > 0.9:
+				Hd._dim(img, x, y, 0.06)
+	for n in 40:                                   # plate edges across
+		var x := rng.randi() % t
+		var y := rng.randi() % t
+		for i in rng.randi_range(6, 20):
+			Hd._dim(img, x + i, y, -0.25)
+	for n in 22:
+		_blot(img, rng, rng.randi() % t, rng.randi() % t, rng.randf_range(4.0, 16.0), Color(0.3, 0.33, 0.26), 0.45)
+	return img
+
+
+## Straw: pale grey-gold strands in every direction, compressed flakes in bands, weathered grey patches.
+static func _hay(t: int) -> Image:
+	var rng := Hd._rng("downs_hay")
+	var img := _base(t, rng, Color(0.38, 0.33, 0.21), 0.14, 5)
+	for y in t:                                    # the flakes: faint bands
+		var f := sin(float(y) / float(t) * TAU * 8.0) * 0.05
+		for x in t:
+			Hd._dim(img, x, y, f)
+	for n in 2600:                                 # strands
+		var x := rng.randi() % t
+		var y := rng.randi() % t
+		var a := rng.randf_range(-0.6, 0.6) + (PI / 2.0 if rng.randf() < 0.3 else 0.0)
+		var ln := rng.randi_range(6, 26)
+		var s := rng.randf_range(-0.18, 0.2)
+		for i in ln:
+			Hd._dim(img, x + int(cos(a) * i), y + int(sin(a) * i), s)
+	for n in 12:                                   # weathered grey and damp patches
+		_blot(img, rng, rng.randi() % t, rng.randi() % t, rng.randf_range(14.0, 50.0), Color(0.3, 0.29, 0.25), 0.4)
+	for n in 6:
+		_blot(img, rng, rng.randi() % t, rng.randi() % t, rng.randf_range(8.0, 24.0), Color(0.18, 0.17, 0.13), 0.35)
 	return img

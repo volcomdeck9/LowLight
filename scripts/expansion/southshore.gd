@@ -23,6 +23,7 @@ extends Node3D
 const Plan := preload("res://scripts/expansion/plan.gd")
 const Tex := preload("res://scripts/textures.gd")
 const STex := preload("res://scripts/expansion/southshore_tex.gd")
+const Hd := preload("res://scripts/textures_hd.gd")
 const Props := preload("res://scripts/expansion/flats_props.gd")
 const SProps := preload("res://scripts/expansion/southshore_props.gd")
 
@@ -387,15 +388,21 @@ func _materials() -> void:
 	island._def("ss_planks", STex.get_tex("planks"))
 	island._def("ss_render", STex.get_tex("render"))
 	island._def("ss_boards", STex.get_tex("boards"))
-	island._def("ss_amber", Tex.noise(rng, Color(0.78, 0.6, 0.18), 0.06))
+	# The old 32 px noise is still painted from `rng` (and dropped where a 512 px painting replaced it, 3 Dec 2026), so
+	# this RNG's later draws do not move. The self-lit lamps stay flat.
+	island._def("ss_amber", Hd.gritted(Tex.noise(rng, Color(0.78, 0.6, 0.18), 0.06), "plastic"))
 	island._def("ss_sodium", Tex.noise(rng, Color(1.0, 0.66, 0.32), 0.0), 1.0)
 	island._def("ss_cold", Tex.noise(rng, Color(0.86, 0.92, 1.0), 0.0), 1.0)
-	island._def("ss_bollard", Tex.noise(rng, Color(0.12, 0.12, 0.13), 0.04))
-	island._def("ss_rail", Tex.noise(rng, Color(0.30, 0.33, 0.33), 0.05))
-	island._def("ss_timber", Tex.noise(rng, Color(0.20, 0.17, 0.14), 0.08))
-	island._def("ss_glass", Tex.noise(rng, Color(0.07, 0.09, 0.10), 0.03))
-	island._def("ss_paint_red", island.defs["concrete"]["tex"], 0.0, Color(0.95, 0.45, 0.36))
-	island._def("ss_paint_white", island.defs["concrete"]["tex"], 0.0, Color(1.35, 1.33, 1.27))
+	Tex.noise(rng, Color(0.12, 0.12, 0.13), 0.04)
+	island._def("ss_bollard", STex.get_tex("iron"))
+	Tex.noise(rng, Color(0.30, 0.33, 0.33), 0.05)
+	island._def("ss_rail", STex.get_tex("railsteel"))
+	Tex.noise(rng, Color(0.20, 0.17, 0.14), 0.08)
+	island._def("ss_timber", STex.get_tex("timber"))
+	Tex.noise(rng, Color(0.07, 0.09, 0.10), 0.03)
+	island._def("ss_glass", STex.get_tex("glass"))
+	island._def("ss_paint_red", STex.get_tex("redpaint"))
+	island._def("ss_paint_white", STex.get_tex("whitepaint"))
 	if not island.defs.has("hazard"):
 		island._def("hazard", Tex.hazard(rng))
 

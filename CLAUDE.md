@@ -668,6 +668,16 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     boards, turf, and for the Downs chalk (cliff faces and cuttings: beds, flint bands, rain runs), shingle, flint
     (knapped flint in lime mortar with brick lacing courses) and slate (roof courses). (`ss_lot` and `ss_corrugated`
     reuse flats_tex.gd's yard and corrugated.)
+    Round 3 (3 Dec 2026, south-tex: the last 32 px `Tex.noise` stand-ins on visible surfaces): timber (silvered, grain
+    along u, checks, knots, rusted nail holes, lichen: ss_timber, dn_timber), railsteel (salt-dulled galvanising, rust
+    pits: ss_rail, dn_steel), iron (black paint chipped to rust, rope wear, salt crust: ss_bollard), glass (a dirty pane
+    stretched over the window: ss_glass, dn_glass), litpane (self-lit, emission 1: warm room, net curtain, curtains:
+    dn_window), whitepaint (dn_white, ss_paint_white), redpaint (salt-bleached oxide red on render: ss_paint_red, the
+    lighthouse bands and lifeguard roofs), bark, hay (dn_bark, dn_hay). ss_amber and dn_dark are their old noise through
+    `Hd.gritted` (plastic / metal). The old noise is still painted from the district's `rng` and dropped, so no later
+    draw moves (layout dump identical but the bobbing marina boats). Still flat on purpose: the self-lit lamps and glows
+    (ss_sodium, ss_cold, ss_lens, ss_lit, dn_lit, dn_red, dn_amber, dn_cyan). Changing this script repaints all 29
+    painters once (the cache stamp is the whole file).
   - `scripts/expansion/downs.gd` - THE DOWNS (2 Dec 2026), outlands district after Southshore: rolling chalk downland
     between the town's back edge (plan.SS_BACK, z 925) and the south sea, x 118..879, on a terrain.gd heightfield over
     plan.DOWNS_ORIGIN / DOWNS_SIZE (4 m cells). Ground: `hills` (static: sums of sines, no noise, 0 at the town's edge
