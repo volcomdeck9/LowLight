@@ -198,7 +198,7 @@ func _speed_block(at: Vector2, status: Array) -> void:
 	var jet: bool = craft.jet.mode == "jet"
 	_tag(r.position + Vector2(0, -26.0 * k), status[0], status[2], 13.0)
 	_t(MONO, r.position + Vector2(14, 22) * k, "SPD", 12, MUTE)
-	_t(MONO, r.position + Vector2(r.size.x - 14 * k, 22 * k), "KM/H", 12, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, 0)
+	_t(MONO, r.position + Vector2(14 * k, 22 * k), "KM/H", 12, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 28 * k)
 	_t(HEAD, r.position + Vector2(14, 60) * k, str(craft.kmh()), 36, FG)
 	if jet:
 		var tone: Color = MAGENTA if craft.jet.boost_lock else (AMBER if craft.jet.boosting else CYAN)
@@ -214,7 +214,7 @@ func _alt_block(at: Vector2) -> void:
 	var r := Rect2(at, Vector2(170, 92) * k)
 	_module(r)
 	_t(MONO, r.position + Vector2(14, 22) * k, "ALT", 12, MUTE)
-	_t(MONO, r.position + Vector2(r.size.x - 14 * k, 22 * k), "M", 12, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, 0)
+	_t(MONO, r.position + Vector2(14 * k, 22 * k), "M", 12, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 28 * k)
 	_t(HEAD, r.position + Vector2(14, 60) * k, str(craft.altitude()), 36, FG)
 	var vs: float = craft.vy if craft.jet.mode != "jet" else craft.velocity.y
 	if absf(vs) > 0.6:   # climb or sink arrow
@@ -224,7 +224,7 @@ func _alt_block(at: Vector2) -> void:
 	var low: bool = clearance < SINK_WARN and vs < -3.0 and not craft.is_on_floor()
 	var gnd := "---" if clearance > 400.0 else str(int(clearance))
 	_t(MONO, r.position + Vector2(14, 81) * k, "GND %s" % gnd, 12, RED if low else MUTE)
-	_t(MONO, r.position + Vector2(r.size.x - 14 * k, 81 * k), "%+d M/S" % int(round(vs)), 12, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, 0)
+	_t(MONO, r.position + Vector2(14 * k, 81 * k), "%+d M/S" % int(round(vs)), 12, MUTE, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 28 * k)
 	if low and fmod(clock, BLINK) < BLINK * 0.6:
 		_brackets(r, RED)
 

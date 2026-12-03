@@ -89,6 +89,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if craft == null:
 		return
+	if part != "hud":
+		clearance = clearance_now
 	match part:
 		"hud":
 			u = size.y / 960.0
@@ -574,7 +576,7 @@ func _radar() -> void:
 		if absf(at.x - me.x) > reach * 1.1 or absf(at.y - me.z) > reach * 1.1:
 			continue
 		var top: float = b[1]
-		var tone := Color("1e3a46")
+		var tone := Color("27505e")
 		if top > me.y:
 			tone = Color(AMBER, 0.75)
 		elif top > me.y - 25.0:
