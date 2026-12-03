@@ -48,6 +48,20 @@ const WALLS := [
 	[Vector2(380, 940), Vector2(520, 955), Vector2(650, 945)],
 ]
 const CHEVRON_R := 75.0
+## Round 2 places with a levelled yard (downs.gd stamps it where the site is clear of the road): id -> [centre, yard
+## radius, ground key].
+const SITES := {
+	"pump": [Vector2(596.0, 978.0), 7.0, "dn_gravel"],
+	"mast": [Vector2(548.0, 1058.0), 8.0, "dn_gravel"],
+	"barn": [Vector2(402.0, 968.0), 11.0, "dn_dirt"],
+	"byre": [Vector2(196.0, 1006.0), 8.0, "dn_dirt"],
+}
+const BUNKER := Vector2(705.0, 1107.0)          # the pillbox, on the cliff top south of the ridge road
+const SOLAR := Rect2(538.0, 950.0, 44.0, 26.0)  # the solar field's tables
+const COPSES := [Vector2(352.0, 1040.0), Vector2(660.0, 962.0), Vector2(236.0, 962.0), Vector2(468.0, 944.0), Vector2(800.0, 968.0)]
+const WIND := Vector3(0.6, 0.0, -0.8)           # the way the sea wind leans things (from the south-west)
+const EDGE_SEG := 4.0                           # a field boundary is built in pieces this long
+const SCATTER := 13.0                           # the rough ground's thorns and scrub: one try per square this size
 const POST_EVERY := 48.0
 
 var d                        # downs.gd
@@ -55,6 +69,8 @@ var built := {}
 var drop_spot := Vector3.ZERO
 var terminal_spot := Vector3.ZERO
 var keep: Array = []         # [Vector2, radius]: walls and the rest stay out
+var people: Array = []       # records for south_crowd.gd (records only): {"kind", "pos", "face", ...}
+var counter: StaticBody3D    # the Halfway House's food counter
 
 
 static func _own(p: Vector2) -> RandomNumberGenerator:
@@ -101,7 +117,7 @@ func build(dn) -> void:
 	_roadhouse()
 	_lookout()
 	_turbines()
-	_walls()
+	_places()
 	_chevrons()
 	_posts()
 	_farm()
@@ -110,6 +126,9 @@ func build(dn) -> void:
 	_studs()
 	_lamps()
 	_power_line()
+	_field_edges()
+	_scatter()
+	_bales()
 
 
 func _note(kind: String) -> void:
@@ -264,7 +283,46 @@ func _roadhouse() -> void:
 	drop_spot = front + to_road * 3.2 + along * (L / 2.0 - 1.5) + Vector3(0.0, 0.6, 0.0)
 	terminal_spot = front + to_road * 3.2 - along * (L / 2.0 - 1.5) + Vector3(0.0, 0.8, 0.0)
 	Props.box(d, "dn_timber", front + to_road * 2.2 + along * 3.0 + Vector3(0.0, 0.45, 0.0), Vector3(1.8, 0.1, 0.5), yaw, NEAR)
+	for sx in [-0.75, 0.75]:
+		Props.box(d, "dn_steel", front + to_road * 2.2 + along * (3.0 + sx) + Vector3(0.0, 0.2, 0.0), Vector3(0.08, 0.4, 0.44), yaw, NEAR)
 	Props.box(d, "dn_dark", front + to_road * 2.2 - along * 3.0 + Vector3(0.0, 0.5, 0.0), Vector3(0.6, 1.0, 0.6), yaw, NEAR, true)
+	# The serving hatch in the diner's front: a steel counter under a lit kitchen window and a menu board, two
+	# stools. The usable food counter (it joins stalls.gd `counters`: steam and a cigarette machine come with it).
+	var hatch: Vector3 = front - along * 5.6
+	Props.box(d, "dn_dark", hatch + to_road * 0.22 + Vector3(0.0, 0.5, 0.0), Vector3(3.0, 1.0, 0.4), yaw, NEAR)
+	Props.box(d, "dn_steel", hatch + to_road * 0.34 + Vector3(0.0, 1.03, 0.0), Vector3(3.3, 0.08, 0.72), yaw, NEAR)
+	_face("dn_dark", hatch + to_road * 0.04 + Vector3(0.0, 1.85, 0.0), to_road, 3.2, 1.75, NEAR)
+	_face("dn_window", hatch + to_road * 0.06 + Vector3(0.0, 1.7, 0.0), to_road, 2.8, 1.2, NEAR)
+	_face("dn_menu", hatch + to_road * 0.07 + Vector3(0.0, 2.72, 0.0), to_road, 3.0, 0.62, MID)
+	for sx in [-0.9, 0.9]:
+		Props.post(d, "dn_steel", hatch + to_road * 1.05 + along * sx - Vector3(0.0, 0.08, 0.0), 0.05, 0.7, 6, NEAR)
+		Props.cyl(d, "dn_dark", hatch + to_road * 1.05 + along * sx + Vector3(0.0, 0.62, 0.0), 0.19, 0.08, 8, NEAR, 0.0, 0.08, "dn_dark")
+	d.light_at(hatch + to_road * 1.3 + Vector3(0.0, 2.4, 0.0), Color(1.0, 0.72, 0.42), 0.9)
+	var body := StaticBody3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(3.2, 2.0, 0.8)
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	body.transform = Transform3D(Basis(Vector3.UP, yaw), hatch + to_road * 0.36 + Vector3(0.0, 0.95, 0.0))
+	body.name = "HALFWAY HOUSE COUNTER"
+	body.set_meta("tip", "food")
+	body.set_meta("prompt", func() -> String: return "%s: Eat at the counter (%d cr)" % [Game.prompt_key("interact"), Game.FOOD_COST])
+	body.set_meta("action", func() -> void: Game.buy_food())
+	body.set_meta("gesture", "eat")
+	body.set_meta("gesture_time", 4.0)
+	d.add_child(body)
+	counter = body
+	if d.island.get("stalls") != null:
+		d.island.stalls.counters.append(body)
+	# People (south_crowd.gd): on the bench, eating beside the hatch, by the pumps, smoking under the sign.
+	var gy: float = fc.y - 0.08
+	var on := func(p: Vector3) -> Vector3: return Vector3(p.x, gy, p.z)
+	people.append({"kind": "seat", "pos": on.call(front + to_road * 2.2 + along * 3.0), "face": to_road, "seat": gy + 0.58})
+	people.append({"kind": "eat", "pos": on.call(hatch + to_road * 0.95 + along * 2.4), "face": -to_road})
+	people.append({"kind": "stand", "pos": on.call(cn + along * 0.4 + to_road * 1.6), "face": -to_road, "clips": ["idle_look", "phone", "idle_chill"]})
+	people.append({"kind": "stand", "pos": on.call(fc + to_road * (d.FORECOURT - 4.5) - along * 6.5), "face": -along, "clips": ["smoke", "phone"]})
+	people.append({"kind": "stand", "pos": on.call(front + to_road * 1.6 + along * 6.0), "face": to_road, "clips": ["smoke", "idle_chill", "phone"]})
 	keep.append([Vector2(fc.x, fc.z), d.FORECOURT + 6.0])
 	_note("roadhouse")
 
@@ -289,9 +347,13 @@ func _lookout() -> void:
 			atan2(p1.x - p0.x, p1.z - p0.z) + PI / 2.0, MID, true)
 		Props.box(d, "dn_white", m + Vector3(0.0, 1.05, 0.0), Vector3(p0.distance_to(p1) + 0.12, 0.1, 0.7),
 			atan2(p1.x - p0.x, p1.z - p0.z) + PI / 2.0, NEAR)
+	for a in [PI * 1.38, PI * 1.5, PI * 1.62]:
+		var out := Vector3(cos(a), 0.0, sin(a))
+		people.append({"kind": "rail", "pos": c + out * (R - 0.95), "face": out})
 	for a in [PI * 1.3, PI * 1.7]:
 		var b := c + Vector3(cos(a) * (R - 2.2), 0.0, sin(a) * (R - 2.2))
 		var yaw := atan2(cos(a), sin(a))
+		people.append({"kind": "seat", "pos": b, "face": Vector3(cos(a), 0.0, sin(a)), "seat": c.y + 0.5})
 		Props.box(d, "dn_timber", b + Vector3(0.0, 0.45, 0.0), Vector3(2.0, 0.1, 0.55), yaw + PI / 2.0, NEAR)
 		Props.box(d, "dn_steel", b + Vector3(0.0, 0.22, 0.0), Vector3(1.8, 0.44, 0.12), yaw + PI / 2.0, NEAR)
 	var scope := c + Vector3(0.0, 0.0, -(R - 2.0))
@@ -305,6 +367,8 @@ func _lookout() -> void:
 	Props.post(d, "dn_steel", board + Vector3(-0.6, 0.0, 0.0), 0.06, 1.4, 6, NEAR)
 	Props.post(d, "dn_steel", board + Vector3(0.6, 0.0, 0.0), 0.06, 1.4, 6, NEAR)
 	_face("dn_sign", board + Vector3(0.0, 1.3, 0.0), Vector3(0.0, 0.0, 1.0), 1.5, 0.55, NEAR, true)
+	people.append({"kind": "stand", "pos": board + Vector3(0.3, 0.0, 1.1), "face": Vector3(0.0, 0.0, -1.0), "clips": ["idle_look", "phone"]})
+	people.append({"kind": "stand", "pos": lamp + Vector3(-1.2, 0.0, 0.8), "face": Vector3(-1.0, 0.0, 0.0), "clips": ["smoke", "idle_chill"]})
 	_note("lookout")
 
 
@@ -492,6 +556,24 @@ static func chevron_tex() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## The hatch's menu board: rows of invented script, each with a price, on black; a warm rule under the top row.
+static func menu_tex() -> ImageTexture:
+	var img := Image.create(384, 80, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.03, 0.03, 0.035))
+	var warm := Color(1.0, 0.78, 0.45)
+	for col in 3:
+		var x0 := 10 + col * 126
+		Paint.script_line(img, Vector2i(x0, 8), 100, 12, "menu%d" % col, warm)
+		for row in 3:
+			var y := 30 + row * 16
+			Paint.script_line(img, Vector2i(x0, y), 70, 9, "dish%d%d" % [col, row], Color(0.8, 0.82, 0.8))
+			Paint.text(img, Vector2i(x0 + 82, y), str(8 + (col * 7 + row * 5) % 14), 1, warm)
+		for x in range(x0, x0 + 108):
+			img.set_pixel(x, 24, warm)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 ## The roadside sign: HALFWAY HOUSE in warm capitals over a line of invented script, on dark blue, a lit rim.
 static func sign_tex() -> ImageTexture:
 	var img := Image.create(512, 192, false, Image.FORMAT_RGBA8)
@@ -545,6 +627,10 @@ func _farm() -> void:
 		p0.y = d.ground_y(p0.x, p0.z)
 		p1.y = d.ground_y(p1.x, p1.z)
 		_fence(p0, p1)
+	# A floodlight on the barn's gable and a lit side window: the farm reads from the ridge road and the air.
+	Props.box(d, "dn_lit", barn + ax * 8.1 + Vector3(0.0, 5.2, 0.0), Vector3(0.25, 0.3, 0.6), yaw, FAR)
+	d.light_at(barn + ax * 9.5 + Vector3(0.0, 4.6, 0.0), Color(1.0, 0.82, 0.6), 0.9)
+	_face("dn_window", barn - bx * 4.56 + ax * 3.0 + Vector3(0.0, 2.6, 0.0), -bx, 1.4, 1.0, FAR)
 	_note("farm")
 	r = r
 
@@ -735,3 +821,498 @@ func _power_line() -> void:
 				var q0 := p0.lerp(p1, t0) - Vector3(0.0, 4.0 * span / 100.0 * 4.0 * t0 * (1.0 - t0), 0.0)
 				var q1 := p0.lerp(p1, t1) - Vector3(0.0, 4.0 * span / 100.0 * 4.0 * t1 * (1.0 - t1), 0.0)
 				Props.beam(d, "dn_dark", q0, q1, 0.05, MID)
+
+
+# =====================================================================================================================
+# Round 2 (2 Dec 2026): the Downs filled in. Field boundaries on downs.gd's field lattice (hedges with gaps and
+# hedgerow trees, flint walls, fences), copses, wind-bent thorns and scrub on the rough ground, round bales on the
+# stubble, and more places: a Dutch barn, a ruined byre, a pump house, a relay mast with red beacons, an old coast
+# bunker, a small solar field. Hashes only; nothing draws on a shared RNG.
+# =====================================================================================================================
+
+func _h01(a: int, b: int, c: int) -> float:
+	return float(absi(hash(Vector3i(a, b, c))) % 10000) / 9999.0
+
+
+func _g3(p: Vector2) -> Vector3:
+	return Vector3(p.x, d.ground_y(p.x, p.y), p.y)
+
+
+func _road_gap(p: Vector2) -> float:
+	var near: Array = d.road_near(p)
+	return INF if near.is_empty() else float(near[0]) - float(near[2])
+
+
+# --- field boundaries ----------------------------------------------------------------------------------
+
+func _field_edges() -> void:
+	var rows: PackedFloat32Array = d.field_rows()
+	for k in range(1, rows.size() - 1):
+		_edge_run(Vector2(250.0, rows[k]), Vector2(1150.0, rows[k]), k * 1000, 24)
+	for r in rows.size() - 1:
+		var cols: PackedFloat32Array = d.field_cols(r)
+		for m in range(1, cols.size() - 1):
+			_edge_run(Vector2(cols[m], rows[r]), Vector2(cols[m], rows[r + 1]), 500000 + r * 1000 + m, 1000)
+
+
+## One boundary line (in the field lattice's u, v), in EDGE_SEG pieces: each stretch of `stretch` pieces is a hedge,
+## a flint wall, a fence or open, by hash; hedges have gaps and now and then a tree.
+func _edge_run(a: Vector2, b: Vector2, salt: int, stretch: int) -> void:
+	var n := ceili(a.distance_to(b) / EDGE_SEG)
+	for i in n:
+		var q0: Vector2 = d.field_xz(a.lerp(b, float(i) / float(n)))
+		var q1: Vector2 = d.field_xz(a.lerp(b, float(i + 1) / float(n)))
+		var mid := (q0 + q1) / 2.0
+		if mid.x < d.BACK_X.x or mid.x > d.BACK_X.y or mid.y < Plan.SS_BACK or mid.y > 1140.0:
+			continue
+		if d.farm_field(mid) < 1.4 or d.farm_field(q0) < 0.4 or d.farm_field(q1) < 0.4 or _kept(mid):
+			continue
+		var kind := absi(hash(Vector3i(salt, i / stretch, 4))) % 100
+		if kind >= 92:
+			continue
+		if absi(hash(Vector3i(salt, i, 9))) % 17 == 0:
+			continue                                   # a gap: a gateway, a break
+		var p0 := _g3(q0)
+		var p1 := _g3(q1)
+		if kind < 56:
+			_hedge(p0, p1)
+			_note("hedge")
+			if absi(hash(Vector3i(salt, i, 5))) % 8 == 0:
+				_tree(mid, 1.25 + 0.6 * _h01(salt, i, 6))
+		elif kind < 76:
+			var g := minf(p0.y, p1.y)
+			var top := maxf(p0.y, p1.y) + 1.0
+			Props.box(d, "dn_flint", Vector3(mid.x, (g - 0.4 + top) / 2.0, mid.y), Vector3(q0.distance_to(q1) + 0.15, top - g + 0.4, 0.6),
+				atan2(q1.x - q0.x, q1.y - q0.y) + PI / 2.0, MID, true)
+			_note("wall")
+		else:
+			_fence(p0, p1)
+			_note("fence")
+
+
+func _hedge_h(p: Vector3) -> float:
+	return 1.35 + 0.9 * _h01(roundi(p.x * 10.0), roundi(p.z * 10.0), 3)
+
+
+## A hedge from p0 to p1 (on the ground): a lumpy bank of leaves, wider at the foot, its top height a hash of each
+## end (so pieces meet), ends closed. Solid.
+func _hedge(p0: Vector3, p1: Vector3) -> void:
+	var dir := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z).normalized()
+	var side := Vector3(-dir.z, 0.0, dir.x)
+	var mid := (p0 + p1) / 2.0
+	var st: SurfaceTool = d.batch("dn_leaf", mid, MID)
+	var ends: Array = []
+	for p: Vector3 in [p0, p1]:
+		var h := _hedge_h(p)
+		var lean := (_h01(roundi(p.x * 10.0), roundi(p.z * 10.0), 8) - 0.5) * 0.5
+		ends.append([p - side * 0.85 - Vector3(0, 0.2, 0), p + side * 0.85 - Vector3(0, 0.2, 0),
+			p + side * (0.42 + lean) + Vector3(0, h, 0), p - side * (0.42 - lean) + Vector3(0, h, 0)])
+	var a: Array = ends[0]
+	var b: Array = ends[1]
+	var l := p0.distance_to(p1) / 2.0
+	d.quad(st, [a[0], b[0], b[3], a[3]], [Vector2(0, 1), Vector2(l, 1), Vector2(l, 0), Vector2(0, 0)], -side + Vector3(0, 0.35, 0))
+	d.quad(st, [a[1], b[1], b[2], a[2]], [Vector2(0, 1), Vector2(l, 1), Vector2(l, 0), Vector2(0, 0)], side + Vector3(0, 0.35, 0))
+	d.quad(st, [a[3], b[3], b[2], a[2]], [Vector2(0, 0), Vector2(l, 0), Vector2(l, 0.4), Vector2(0, 0.4)], Vector3.UP)
+	d.quad(st, [a[0], a[1], a[2], a[3]], [Vector2(0, 1), Vector2(0.8, 1), Vector2(0.6, 0), Vector2(0.2, 0)], -dir)
+	d.quad(st, [b[0], b[1], b[2], b[3]], [Vector2(0, 1), Vector2(0.8, 1), Vector2(0.6, 0), Vector2(0.2, 0)], dir)
+	d._count(MID, 10)
+	d.solid(mid + Vector3(0.0, 0.6, 0.0), Basis(Vector3.UP, atan2(dir.x, dir.z) + PI / 2.0), Vector3(p0.distance_to(p1), 1.6, 1.0))
+
+
+# --- trees, thorns, scrub -------------------------------------------------------------------------------
+
+## One clump of leaves (kiln_sky.gd's lumpy ball: 7 sides, 3 rings, flat-shaded), `lean` pushing its top over.
+func _clump(c: Vector3, r: float, seed_v: int, tier: int, lean := Vector3.ZERO, squash := 0.85) -> void:
+	const SIDES := 7
+	const RINGS := 3
+	var st: SurfaceTool = d.batch("dn_leaf", c, tier)
+	var pts: Array = []
+	for j in RINGS + 2:
+		var lat := -PI / 2.0 + PI * float(j) / float(RINGS + 1)
+		var row: Array = []
+		for k in SIDES:
+			var lon := TAU * (float(k) + 0.5 * float(j % 2)) / float(SIDES)
+			var bump := 0.78 + 0.44 * float(absi(hash(Vector3i(seed_v, j, k))) % 100) / 100.0
+			var sq := 0.62 if lat < 0.0 else squash
+			var p := Vector3(cos(lat) * cos(lon), sin(lat) * sq, cos(lat) * sin(lon)) * r * bump
+			p += lean * maxf(0.0, p.y / r + 0.3)
+			row.append(c + p)
+			if j == 0 or j == RINGS + 1:
+				break
+		pts.append(row)
+	for j in RINGS + 1:
+		var lo: Array = pts[j]
+		var hi: Array = pts[j + 1]
+		var v0 := float(j) / float(RINGS + 1)
+		var v1 := float(j + 1) / float(RINGS + 1)
+		for k in SIDES:
+			var u0 := 2.0 * float(k) / float(SIDES)
+			var u1 := 2.0 * float(k + 1) / float(SIDES)
+			var a: Vector3 = lo[k % lo.size()]
+			var b: Vector3 = lo[(k + 1) % lo.size()]
+			var e: Vector3 = hi[k % hi.size()]
+			var g: Vector3 = hi[(k + 1) % hi.size()]
+			if lo.size() > 1:
+				d.tri(st, a, b, g, Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), (a + b + g) / 3.0 - c)
+				d._count(tier, 1)
+			if hi.size() > 1:
+				d.tri(st, a, g, e, Vector2(u0, v0), Vector2(u1, v1), Vector2(u0, v1), (a + g + e) / 3.0 - c)
+				d._count(tier, 1)
+
+
+## A hedgerow or copse tree: a trunk, two limbs and four clumps, leaning a little from the sea wind. Solid trunk.
+func _tree(at: Vector2, s: float) -> void:
+	var f := _g3(at) - Vector3(0.0, 0.3, 0.0)
+	var h := absi(hash(Vector3i(roundi(f.x * 10.0), roundi(f.z * 10.0), 77)))
+	var turn := float(h % 360) * PI / 180.0
+	var lean := WIND * 0.5 * s
+	Props.cyl(d, "dn_bark", f, 0.2 * s, 2.9 * s, 6, MID, 0.0, 3.0, "", 0.0, 0.11 * s)
+	for k in 2:
+		var a := turn + PI * float(k) + 0.5
+		var from := f + Vector3(0.0, 2.4 * s, 0.0)
+		Props.beam(d, "dn_bark", from, from + Vector3(cos(a) * 0.8 * s, 0.9 * s, sin(a) * 0.8 * s) + lean * 0.4, 0.09 * s, NEAR)
+	var clumps := [[Vector3(0.0, 3.7, 0.0), 1.35], [Vector3(0.9, 3.2, 0.15), 1.0], [Vector3(-0.8, 3.3, 0.4), 1.0], [Vector3(0.0, 3.25, -0.9), 0.95]]
+	for i in clumps.size():
+		var o: Vector3 = clumps[i][0]
+		var jx := float((h >> (i * 3)) % 7) / 7.0 - 0.5
+		var jz := float((h >> (i * 3 + 9)) % 7) / 7.0 - 0.5
+		o = Vector3(o.x + jx * 0.4, o.y + jz * 0.25, o.z + jz * 0.4).rotated(Vector3.UP, turn)
+		_clump(f + o * s + lean, float(clumps[i][1]) * s * (0.9 + 0.2 * float((h >> (i + 4)) % 5) / 4.0), h + i * 7919, MID, lean * 0.6)
+	d.solid(f + Vector3(0.0, 1.6, 0.0), Basis.IDENTITY, Vector3(0.5, 3.2, 0.5))
+	_note("tree")
+
+
+## A wind-bent thorn: a leaning trunk and two or three flattened clumps streaming downwind.
+func _thorn(at: Vector2) -> void:
+	var f := _g3(at) - Vector3(0.0, 0.2, 0.0)
+	var h := absi(hash(Vector3i(roundi(f.x * 10.0), roundi(f.z * 10.0), 78)))
+	var s := 0.8 + 0.5 * float(h % 100) / 100.0
+	var top := f + Vector3(0.0, 1.7 * s, 0.0) + WIND * 1.1 * s
+	Props.beam(d, "dn_bark", f, f + Vector3(0.0, 0.9 * s, 0.0) + WIND * 0.25 * s, 0.2 * s, NEAR)
+	Props.beam(d, "dn_bark", f + Vector3(0.0, 0.9 * s, 0.0) + WIND * 0.25 * s, top, 0.13 * s, NEAR)
+	for i in 2 + h % 2:
+		var c := top + WIND * (0.3 + 0.95 * float(i)) * s + Vector3(0.0, 0.25 - 0.22 * float(i), 0.0) * s
+		_clump(c, (1.15 - 0.2 * float(i)) * s, h + i * 131, MID, WIND * 0.7 * s, 0.6)
+	_note("thorn")
+
+
+func _scatter() -> void:
+	var gx := 122.0
+	while gx < 878.0:
+		var gz := 934.0
+		while gz < 1134.0:
+			var ix := roundi(gx)
+			var iz := roundi(gz)
+			var p := Vector2(gx + (_h01(ix, iz, 1) - 0.5) * 10.0, gz + (_h01(ix, iz, 2) - 0.5) * 10.0)
+			gz += SCATTER
+			var pick := _h01(ix, iz, 3)
+			if pick > 0.42:
+				continue
+			var y: float = d.ground_y(p.x, p.y)
+			if y < 2.0 or d.farm_field(p) > -2.0 or _road_gap(p) < 9.5 or _kept(p):
+				continue
+			if d._inland(p) - d.coast_limit(p) > -1.5:
+				continue                                # on the cliff face or its lip
+			if pick < 0.09:
+				_thorn(p)
+			else:
+				var r := 0.7 + 0.7 * _h01(ix, iz, 4)
+				_clump(Vector3(p.x, y + r * 0.25, p.y), r, ix * 31 + iz, NEAR, WIND * 0.25, 0.7)
+				if _h01(ix, iz, 5) < 0.5:
+					_clump(Vector3(p.x + r * 1.1, y + r * 0.15, p.y + r * 0.5), r * 0.75, ix * 37 + iz, NEAR, WIND * 0.2, 0.7)
+				_note("scrub")
+		gx += SCATTER
+	for c: Vector2 in COPSES:
+		for k in 9:
+			var o := Vector2(_h01(roundi(c.x), k, 11) - 0.5, _h01(roundi(c.y), k, 12) - 0.5) * 30.0
+			var p := c + o
+			if _kept(p) or _road_gap(p) < 10.0 or d.ground_y(p.x, p.y) < 2.0:
+				continue
+			_tree(p, 1.3 + 0.7 * _h01(roundi(c.x), k, 13))
+		keep.append([c, 14.0])
+
+
+# --- bales ----------------------------------------------------------------------------------------------
+
+func _disc(key: String, c: Vector3, axis: Vector3, r: float, tier: int) -> void:
+	var x := axis.cross(Vector3.UP).normalized()
+	var y := axis.cross(x).normalized()
+	var st: SurfaceTool = d.batch(key, c, tier)
+	for k in 8:
+		var a0 := TAU * float(k) / 8.0
+		var a1 := TAU * float(k + 1) / 8.0
+		d.tri(st, c, c + (x * cos(a0) + y * sin(a0)) * r, c + (x * cos(a1) + y * sin(a1)) * r,
+			Vector2(0.5, 0.5), Vector2(0.5 + cos(a0) * 0.5, 0.5 + sin(a0) * 0.5), Vector2(0.5 + cos(a1) * 0.5, 0.5 + sin(a1) * 0.5), axis)
+	d._count(tier, 8)
+
+
+func _bale(at: Vector2, yaw: float) -> void:
+	var c := _g3(at) + Vector3(0.0, 0.62, 0.0)
+	var ax := Vector3(cos(yaw), 0.0, sin(yaw))
+	Props.pipe(d, "dn_hay", c - ax * 0.6, c + ax * 0.6, 0.65, 8, NEAR)
+	_disc("dn_hay", c - ax * 0.6, -ax, 0.65, NEAR)
+	_disc("dn_hay", c + ax * 0.6, ax, 0.65, NEAR)
+	d.solid(c, Basis(Vector3.UP, -yaw), Vector3(1.2, 1.2, 1.2))
+	_note("bale")
+
+
+func _bales() -> void:
+	var rows: PackedFloat32Array = d.field_rows()
+	for r in rows.size() - 1:
+		var cols: PackedFloat32Array = d.field_cols(r)
+		for m in cols.size() - 1:
+			if d.FIELD_KEYS[d.field_kind(r, m)] != "dn_stubble":
+				continue
+			for k in 9:
+				var q := Vector2(lerpf(cols[m] + 5.0, cols[m + 1] - 5.0, _h01(r, m * 16 + k, 21)), lerpf(rows[r] + 5.0, rows[r + 1] - 5.0, _h01(r, m * 16 + k, 22)))
+				var p: Vector2 = d.field_xz(q)
+				if p.x < d.BACK_X.x or p.x > d.BACK_X.y or p.y < Plan.SS_BACK or d.farm_field(p) < 3.0 or _kept(p):
+					continue
+				_bale(p, d.FIELD_ROT + (PI / 2.0 if _h01(r, m, 23) < 0.5 else 0.0) + (_h01(r, k, 24) - 0.5) * 0.3)
+
+
+# --- the new places -----------------------------------------------------------------------------------
+
+## A chain-link compound fence round a circle (posts and two rails), open over `gate` radians round angle `gate_at`.
+func _ring_fence(c: Vector3, radius: float, gate_at: float, gate := 0.5) -> void:
+	var n := maxi(8, roundi(TAU * radius / 3.0))
+	for i in n:
+		var a0 := TAU * float(i) / float(n)
+		var a1 := TAU * float(i + 1) / float(n)
+		if absf(wrapf((a0 + a1) / 2.0 - gate_at, -PI, PI)) < gate:
+			continue
+		var p0 := _g3(Vector2(c.x + cos(a0) * radius, c.z + sin(a0) * radius))
+		var p1 := _g3(Vector2(c.x + cos(a1) * radius, c.z + sin(a1) * radius))
+		Props.post(d, "dn_steel", p0 - Vector3(0.0, 0.2, 0.0), 0.05, 2.3, 4, NEAR)
+		for h: float in [0.3, 1.15, 2.0]:
+			Props.beam(d, "dn_steel", p0 + Vector3(0.0, h, 0.0), p1 + Vector3(0.0, h, 0.0), 0.05, NEAR)
+
+
+## A yard lamp on a post: lit head (reads from far off) and a light in the pool.
+func _yard_lamp(foot: Vector3, tall: float, col: Color, strength: float, head := "dn_amber") -> void:
+	Props.post(d, "dn_steel", foot - Vector3(0.0, 0.2, 0.0), 0.09, tall + 0.2, 6, MID)
+	Props.box(d, head, foot + Vector3(0.0, tall, 0.0), Vector3(0.55, 0.2, 0.55), 0.0, FAR)
+	d.light_at(foot + Vector3(0.0, tall - 0.5, 0.0), col, strength)
+	d.solid(foot + Vector3(0.0, 1.5, 0.0), Basis.IDENTITY, Vector3(0.3, 3.0, 0.3))
+
+
+func _places() -> void:
+	for id: String in d.sites:
+		var c: Vector3 = d.sites[id]
+		match id:
+			"pump": _pump(c)
+			"mast": _mast(c)
+			"barn": _dutch_barn(c)
+			"byre": _byre(c)
+	_bunker()
+	_solar()
+
+
+## A Dutch barn: an open steel frame under a curved rusted roof, one side and the back sheeted, hay stacked inside,
+## a flat trailer, a yard lamp.
+func _dutch_barn(c: Vector3) -> void:
+	var yaw: float = d.FIELD_ROT
+	var ax := Vector3(cos(yaw), 0.0, sin(yaw))      # along the barn
+	var bx := Vector3(-sin(yaw), 0.0, cos(yaw))
+	var b := c - bx * 2.0
+	var L := 15.0
+	var W := 8.0
+	var eave := 5.4
+	for i in 4:
+		for s: float in [-1.0, 1.0]:
+			var foot: Vector3 = b + ax * lerpf(-L / 2.0, L / 2.0, float(i) / 3.0) + bx * s * W / 2.0
+			Props.box(d, "dn_rust", foot + Vector3(0.0, eave / 2.0 - 0.2, 0.0), Vector3(0.22, eave + 0.4, 0.22), -yaw, MID, true)
+	var R := 5.0
+	var a_max := asin(W / 2.0 / R)
+	var steps := 6
+	for k in steps:
+		var a0 := lerpf(-a_max, a_max, float(k) / float(steps))
+		var a1 := lerpf(-a_max, a_max, float(k + 1) / float(steps))
+		var o0 := bx * sin(a0) * R + Vector3(0.0, eave + (cos(a0) - cos(a_max)) * R, 0.0)
+		var o1 := bx * sin(a1) * R + Vector3(0.0, eave + (cos(a1) - cos(a_max)) * R, 0.0)
+		Props.sheet(d, "dn_rust", b - ax * (L / 2.0 + 0.4) + o0, b + ax * (L / 2.0 + 0.4) + o0, b + ax * (L / 2.0 + 0.4) + o1, b - ax * (L / 2.0 + 0.4) + o1, FAR, true, 2.0)
+	# The weather side (south-west) sheeted down to a metre off the ground, and the west gable.
+	Props.sheet(d, "dn_rust", b - ax * L / 2.0 + bx * W / 2.0 + Vector3(0, 1.0, 0), b + ax * L / 2.0 + bx * W / 2.0 + Vector3(0, 1.0, 0),
+		b + ax * L / 2.0 + bx * W / 2.0 + Vector3(0, eave, 0), b - ax * L / 2.0 + bx * W / 2.0 + Vector3(0, eave, 0), MID, true, 2.0)
+	Props.sheet(d, "dn_rust", b - ax * L / 2.0 - bx * W / 2.0 + Vector3(0, 1.6, 0), b - ax * L / 2.0 + bx * W / 2.0 + Vector3(0, 1.6, 0),
+		b - ax * L / 2.0 + bx * W / 2.0 + Vector3(0, eave, 0), b - ax * L / 2.0 - bx * W / 2.0 + Vector3(0, eave, 0), MID, true, 2.0)
+	# Hay: two bays stacked high, one half gone.
+	Props.box(d, "dn_hay", b - ax * 4.8 + Vector3(0.0, 2.0, 0.0), Vector3(4.6, 4.0, 6.6), -yaw, MID, true, 1.2)
+	Props.box(d, "dn_hay", b - ax * 0.2 + bx * 1.2 + Vector3(0.0, 1.2, 0.0), Vector3(4.4, 2.4, 4.2), -yaw, MID, true, 1.2)
+	Props.box(d, "dn_hay", b - ax * 0.4 + bx * 1.6 + Vector3(0.0, 2.9, 0.0), Vector3(2.4, 1.2, 2.4), -yaw + 0.2, NEAR, false, 1.2)
+	# A flat trailer in the yard with a couple of bales on it.
+	var t := c + bx * 6.0 + ax * 3.0
+	Props.box(d, "dn_timber", t + Vector3(0.0, 0.95, 0.0), Vector3(4.6, 0.16, 2.2), -yaw - 0.3, NEAR, true)
+	Props.box(d, "dn_dark", t + Vector3(0.0, 0.45, 0.0), Vector3(1.0, 0.8, 2.3), -yaw - 0.3, NEAR)
+	Props.box(d, "dn_hay", t + Vector3(0.3, 1.55, 0.0), Vector3(2.2, 1.0, 1.6), -yaw - 0.3, NEAR, false, 1.2)
+	_yard_lamp(c + bx * 3.4 - ax * 8.6, 6.0, Color(1.0, 0.68, 0.36), 1.0)
+	_face("dn_lit", b + ax * (L / 2.0 + 0.02) + Vector3(0.0, eave - 0.5, 0.0), ax, 0.9, 0.35, FAR)
+	d.light_at(b + ax * (L / 2.0 + 1.5) + Vector3(0.0, eave - 1.2, 0.0), Color(1.0, 0.8, 0.55), 0.7)
+	keep.append([Vector2(c.x, c.z), float(SITES["barn"][1]) + 4.0])
+	_note("dutch_barn")
+
+
+## A ruined flint byre: the back wall standing, the sides stepping down, bare rafters, rubble.
+func _byre(c: Vector3) -> void:
+	var yaw := 0.5
+	var ax := Vector3(cos(yaw), 0.0, sin(yaw))
+	var bx := Vector3(-sin(yaw), 0.0, cos(yaw))
+	var L := 10.0
+	var W := 5.2
+	Props.box(d, "dn_flint", c - bx * W / 2.0 + Vector3(0.0, 1.5, 0.0), Vector3(L, 3.4, 0.6), -yaw, MID, true)
+	for s: float in [-1.0, 1.0]:
+		for k in 3:
+			var hh := 3.0 - 0.9 * float(k) - (0.5 if s > 0.0 else 0.0)
+			var at: Vector3 = c + ax * s * (L / 2.0 - 0.3) + bx * (-W / 2.0 + 0.9 + 1.7 * float(k))
+			Props.box(d, "dn_flint", at + Vector3(0.0, hh / 2.0 - 0.2, 0.0), Vector3(0.6, hh + 0.4, 1.7), -yaw, MID, true)
+	Props.box(d, "dn_flint", c + bx * W / 2.0 - ax * 3.4 + Vector3(0.0, 0.5, 0.0), Vector3(2.6, 1.4, 0.6), -yaw, MID, true)
+	Props.box(d, "dn_flint", c + bx * W / 2.0 + ax * 3.8 + Vector3(0.0, 0.25, 0.0), Vector3(1.8, 0.9, 0.6), -yaw, MID, true)
+	for k in 3:
+		var at: Vector3 = c + ax * (-3.0 + 3.0 * float(k)) + Vector3(0.0, 3.0, 0.0)
+		Props.beam(d, "dn_timber", at - bx * W / 2.0, at + bx * 0.2 + Vector3(0.0, 1.5, 0.0), 0.16, NEAR)
+		if k != 1:
+			Props.beam(d, "dn_timber", at + bx * 0.2 + Vector3(0.0, 1.5, 0.0), at + bx * (W / 2.0 - 0.6) + Vector3(0.0, -1.6 - 0.6 * float(k), 0.0), 0.16, NEAR)
+	for k in 6:
+		var o := ax * (_h01(k, 1, 31) - 0.5) * 8.0 + bx * (_h01(k, 2, 31) * 3.0 + 0.5)
+		Props.box(d, "dn_flint", c + o + Vector3(0.0, 0.2, 0.0), Vector3(0.7, 0.5, 0.6), _h01(k, 3, 31) * 3.0, NEAR)
+	_thorn(Vector2(c.x, c.z) + Vector2(ax.x, ax.z) * 7.0)
+	keep.append([Vector2(c.x, c.z), float(SITES["byre"][1]) + 3.0])
+	_note("byre")
+
+
+## The pump house at the head of the combe: a brick box under a concrete slab, a steel door under a caged lamp,
+## mains rising out of the ground with valve wheels, a pressure tank, a compound fence.
+func _pump(c: Vector3) -> void:
+	var yaw := -0.15
+	var ax := Vector3(cos(yaw), 0.0, sin(yaw))
+	var bx := Vector3(-sin(yaw), 0.0, cos(yaw))
+	var b := c - ax * 1.2
+	Props.box(d, "dn_brick", b + Vector3(0.0, 1.7, 0.0), Vector3(5.6, 3.8, 4.4), -yaw, FAR, true, 2.0, "dn_concrete")
+	Props.box(d, "dn_concrete", b + Vector3(0.0, 3.72, 0.0), Vector3(6.3, 0.28, 5.1), -yaw, MID, false, 3.0, "", 2.5, true)
+	var front := b + bx * 2.22
+	_face("dn_rust", front + ax * 1.2 + Vector3(0.0, 1.05, 0.0), bx, 1.1, 2.1, NEAR)
+	_face("dn_dark", front - ax * 1.3 + Vector3(0.0, 2.4, 0.0), bx, 1.4, 0.7, NEAR)
+	Props.box(d, "dn_lit", front + ax * 1.2 + bx * 0.12 + Vector3(0.0, 2.5, 0.0), Vector3(0.3, 0.2, 0.2), -yaw, FAR)
+	d.light_at(front + ax * 1.2 + bx * 1.4 + Vector3(0.0, 2.3, 0.0), Color(0.82, 0.92, 1.0), 0.8)
+	for s: float in [-1.0, 1.0]:
+		var out := b + ax * 2.8 + bx * s * 1.0 + Vector3(0.0, 1.0, 0.0)
+		Props.pipe(d, "dn_steel", out, out + ax * 2.4, 0.26, 8, MID)
+		Props.pipe(d, "dn_steel", out + ax * 2.4, out + ax * 2.4 - Vector3(0.0, 1.5, 0.0), 0.26, 8, MID)
+		Props.cyl(d, "dn_red", out + ax * 1.2 + Vector3(0.0, 0.3, 0.0), 0.3, 0.06, 8, NEAR, 0.0, 0.06, "dn_red")
+		Props.post(d, "dn_steel", out + ax * 1.2 + Vector3(0.0, 0.2, 0.0), 0.05, 0.12, 4, NEAR)
+	Props.cyl(d, "dn_steel", c + ax * 3.4 - bx * 3.6 - Vector3(0.0, 0.3, 0.0), 1.5, 3.8, 12, MID, 4.0, 3.8, "dn_steel", 0.5)
+	d.solid(c + ax * 3.4 - bx * 3.6 + Vector3(0.0, 1.6, 0.0), Basis.IDENTITY, Vector3(2.6, 3.6, 2.6))
+	_ring_fence(c, float(SITES["pump"][1]) + 1.2, atan2(bx.z, bx.x), 0.4)
+	keep.append([Vector2(c.x, c.z), float(SITES["pump"][1]) + 4.0])
+	_note("pump_house")
+
+
+## The relay mast: a tapering lattice tower with dishes and whips, red beacons at the top and half way, an
+## equipment cabin and a compound fence.
+func _mast(c: Vector3) -> void:
+	var H := 46.0
+	var base := 3.0
+	var top := 0.55
+	var foot := c - Vector3(0.0, 0.3, 0.0)
+	var sections := 8
+	var corner := func(k: int, y: float) -> Vector3:
+		var hw := lerpf(base, top, y / H)
+		return foot + Vector3(hw if k == 0 or k == 1 else -hw, y, hw if k == 1 or k == 2 else -hw)
+	for sct in sections:
+		var y0 := H * float(sct) / float(sections)
+		var y1 := H * float(sct + 1) / float(sections)
+		for k in 4:
+			Props.beam(d, "dn_steel", corner.call(k, y0), corner.call(k, y1), 0.2, FAR)
+			Props.beam(d, "dn_steel", corner.call(k, y1), corner.call((k + 1) % 4, y1), 0.1, MID)
+			Props.beam(d, "dn_steel", corner.call(k, y0), corner.call((k + 1) % 4, y1), 0.09, MID)
+	for dish in [[30.0, 0.4, 1.1], [36.5, 2.4, 0.8], [40.0, 4.3, 0.9]]:
+		var a: float = dish[1]
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var at := foot + Vector3(0.0, float(dish[0]), 0.0) + out * (lerpf(base, top, float(dish[0]) / H) + 0.5)
+		Props.pipe(d, "dn_white", at, at + out * 0.5, float(dish[2]), 8, MID)
+		_disc("dn_white", at + out * 0.5, out, float(dish[2]), MID)
+		_disc("dn_steel", at, -out, float(dish[2]), MID)
+	Props.post(d, "dn_steel", foot + Vector3(0.0, H, 0.0), 0.05, 5.0, 4, MID)
+	Props.post(d, "dn_steel", foot + Vector3(0.4, H - 4.0, 0.3), 0.04, 6.0, 4, NEAR)
+	Props.box(d, "dn_red", foot + Vector3(0.0, H + 0.3, 0.0), Vector3(0.5, 0.5, 0.5), 0.0, FAR)
+	d.light_at(foot + Vector3(0.0, H, 0.0), Color(1.0, 0.15, 0.1), 0.9)
+	for k: int in [0, 2]:
+		Props.box(d, "dn_red", corner.call(k, H / 2.0), Vector3(0.4, 0.4, 0.4), 0.0, FAR)
+	d.light_at(foot + Vector3(0.0, H / 2.0, 0.0), Color(1.0, 0.15, 0.1), 0.6)
+	d.solid(foot + Vector3(0.0, 3.0, 0.0), Basis.IDENTITY, Vector3(5.0, 6.0, 5.0))
+	# The cabin and its lamp.
+	var cab := c + Vector3(5.2, 0.0, -1.0)
+	Props.box(d, "dn_steel", cab + Vector3(0.0, 1.2, 0.0), Vector3(2.6, 2.6, 3.4), 0.0, MID, true, 2.0, "dn_dark")
+	_face("dn_dark", cab + Vector3(-1.32, 1.0, 0.6), Vector3(-1, 0, 0), 0.9, 1.9, NEAR)
+	Props.box(d, "dn_lit", cab + Vector3(-1.36, 2.2, 0.6), Vector3(0.12, 0.16, 0.3), 0.0, FAR)
+	d.light_at(cab + Vector3(-2.4, 2.0, 0.6), Color(0.82, 0.92, 1.0), 0.6)
+	Props.box(d, "dn_steel", cab + Vector3(0.0, 2.75, -0.6), Vector3(1.4, 0.5, 1.2), 0.0, NEAR)
+	_ring_fence(c, float(SITES["mast"][1]) + 1.0, PI * 0.5, 0.35)
+	keep.append([Vector2(c.x, c.z), float(SITES["mast"][1]) + 4.0])
+	_note("mast")
+
+
+## An old coast-defence pillbox on the cliff top by the ridge road: a six-sided concrete drum under a thick slab,
+## firing slits to seaward, a blast wall at its door. Sunk into the turf; solid.
+func _bunker() -> void:
+	var p := BUNKER
+	if _road_gap(p) < 6.0 or d._inland(p) - d.coast_limit(p) > -2.5 or _kept(p):
+		return
+	var c := _g3(p)
+	var foot := c - Vector3(0.0, 1.0, 0.0)
+	Props.cyl(d, "dn_concrete", foot, 4.0, 3.3, 6, FAR, 4.0, 3.3, "")
+	Props.cyl(d, "dn_concrete", foot + Vector3(0.0, 3.3, 0.0), 4.6, 0.5, 6, FAR, 4.0, 0.5, "dn_concrete", 0.12)
+	for k in 6:
+		var a := TAU * (float(k) + 0.5) / 6.0
+		var out := Vector3(cos(a), 0.0, sin(a))
+		if out.z > -0.2:                                # seaward (south) and the flanks
+			_face("dn_dark", foot + out * (4.0 * cos(PI / 6.0) + 0.03) + Vector3(0.0, 2.55, 0.0), out, 1.7, 0.36, MID)
+		else:
+			_face("dn_rust", foot + out * (4.0 * cos(PI / 6.0) + 0.03) + Vector3(0.0, 1.95, 0.0), out, 0.9, 1.7, NEAR)
+			Props.box(d, "dn_concrete", c + out * 6.0 + Vector3(0.0, 0.7, 0.0), Vector3(3.2, 2.2, 0.5), -a + PI / 2.0, MID, true, 4.0)
+			break
+	Props.cyl(d, "dn_concrete", foot + Vector3(1.2, 3.8, 0.6), 0.7, 0.5, 8, NEAR, 4.0, 0.5, "dn_rust")
+	d.solid(foot + Vector3(0.0, 1.9, 0.0), Basis.IDENTITY, Vector3(6.6, 3.8, 6.6))
+	keep.append([p, 8.0])
+	_note("bunker")
+
+
+## A small solar field: rows of tilted tables facing south, an inverter cabinet under a cold lamp, a wire fence.
+func _solar() -> void:
+	var r := SOLAR
+	var z := r.position.y + 3.0
+	while z < r.end.y - 1.0:
+		var x := r.position.x + 2.6
+		while x < r.end.x - 2.0:
+			var p := Vector2(x, z)
+			if not _kept(p) and _road_gap(p) > 12.0:
+				var y: float = d.ground_y(x, z)
+				var lo := y + 0.8
+				var hi := y + 2.0
+				Props.sheet(d, "dn_panel", Vector3(x - 2.2, lo, z + 1.3), Vector3(x + 2.2, lo, z + 1.3), Vector3(x + 2.2, hi, z - 1.3),
+					Vector3(x - 2.2, hi, z - 1.3), MID, true, 1.1)
+				for s: float in [-1.4, 1.4]:
+					Props.post(d, "dn_steel", Vector3(x + s, y - 0.2, z), 0.06, 1.6, 4, NEAR)
+				_note("solar_table")
+			x += 4.8
+		z += 5.2
+	var inv := _g3(r.position + Vector2(-2.0, r.size.y / 2.0))
+	Props.box(d, "dn_steel", inv + Vector3(0.0, 0.9, 0.0), Vector3(1.4, 2.0, 2.6), 0.0, MID, true, 2.0, "dn_dark")
+	Props.box(d, "dn_lit", inv + Vector3(-0.72, 1.5, 0.0), Vector3(0.05, 0.12, 0.4), 0.0, MID)
+	_yard_lamp(inv + Vector3(0.0, 0.0, 2.4), 5.0, Color(0.82, 0.92, 1.0), 0.8, "dn_lit")
+	var g := r.grow(4.0)
+	var corners := [g.position, Vector2(g.end.x, g.position.y), g.end, Vector2(g.position.x, g.end.y)]
+	for i in 4:
+		var a: Vector2 = corners[i]
+		var b: Vector2 = corners[(i + 1) % 4]
+		var n := ceili(a.distance_to(b) / 3.5)
+		for k in n:
+			if i == 3 and k == n / 2:
+				continue                                # the gate, on the west side by the inverter
+			var p0 := _g3(a.lerp(b, float(k) / float(n)))
+			var p1 := _g3(a.lerp(b, float(k + 1) / float(n)))
+			Props.post(d, "dn_steel", p0 - Vector3(0.0, 0.2, 0.0), 0.05, 2.0, 4, NEAR)
+			for h: float in [0.4, 1.1, 1.75]:
+				Props.beam(d, "dn_steel", p0 + Vector3(0.0, h, 0.0), p1 + Vector3(0.0, h, 0.0), 0.04, NEAR)
+	keep.append([r.get_center(), 28.0])
+	_note("solar_field")
