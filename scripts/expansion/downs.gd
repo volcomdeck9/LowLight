@@ -169,6 +169,7 @@ var _f_yard := PackedFloat32Array()      # > 0 on a yard or the track (metres in
 var _f_chalk := PackedFloat32Array()     # > 0 where the coast cuts the ground (cliffs and banks),
 var _f_shingle := PackedFloat32Array()   # > 0 on the low flat ground the sea holds down
 var _yard_key := PackedByteArray()       # index into YARD_KEYS of the nearest yard
+var _field_id := PackedInt32Array()      # row * 1000 + column of the field over each vertex (the fast path in `_split`)
 
 
 # --- the land (static: the road's heights are worked out from it before any world exists) -------------
@@ -580,8 +581,11 @@ func build() -> void:
 		"dn_crop": {"tex": STex.get_tex("crop"), "ambient": AMBIENT, "affine": 0.2, "rot": FIELD_ROT},
 		"dn_stubble": {"tex": STex.get_tex("stubble"), "ambient": AMBIENT, "affine": 0.2, "rot": FIELD_ROT},
 	}
+	var tg := Time.get_ticks_msec()
 	_ground_fields()
+	stats["fields_ms"] = Time.get_ticks_msec() - tg
 	terrain.build(w, looks, _look, _split)
+	stats["ground_ms"] = Time.get_ticks_msec() - tg
 	stats["ground_tris"] = _ground_tris()
 	props = DProps.new()
 	props.build(self)
@@ -589,6 +593,7 @@ func build() -> void:
 	_commit()
 	stats["ms"] = Time.get_ticks_msec() - t0
 	if OS.get_environment("LOWLIGHT_DOWNS_STATS") != "":
+		print("DOWNS: ground fields %d ms, ground built %d ms" % [stats["fields_ms"], stats["ground_ms"]])
 		print("DOWNS: built in %d ms, ground triangles %d, props far %d mid %d near %d, areas %d, road %.0f m (%d raised sections from s %s), structures %s" % [
 			stats["ms"], stats["ground_tris"], counts.get(FAR, 0), counts.get(MID, 0), counts.get(NEAR, 0), parts.size(),
 			float(road_r.get("length", 0.0)), _raised(), str(stats.get("raised_from", [])), str(props.built)])
@@ -670,6 +675,7 @@ func _ground_fields() -> void:
 	_f_chalk.resize(count)
 	_f_shingle.resize(count)
 	_yard_key.resize(count)
+	_field_id.resize(count)
 	for j in nz + 1:
 		for i in nx + 1:
 			var v := j * (nx + 1) + i
@@ -688,6 +694,8 @@ func _ground_fields() -> void:
 					key = YARD_KEYS.find(pad[2])
 			_f_yard[v] = yard
 			_yard_key[v] = maxi(key, 0)
+			var fc := field_at(p)
+			_field_id[v] = fc.x * 1000 + fc.y
 
 
 ## One of the three corners' values at each point of a polygon lying on their triangle (barycentric), plus `bias`.
@@ -714,6 +722,16 @@ func _at(field: PackedFloat32Array, idx: PackedInt32Array, pts: PackedVector3Arr
 ## shingle, then chalk where the coast cuts the land, the yards and the track (their key, then a worn rim), then the
 ## farmland cut into its fields; what is left is rough downland turf.
 func _split(idx: PackedInt32Array, pts: PackedVector3Array) -> Array:
+	# Fast path: no shingle, chalk or yard near, and the three corners in the rough turf or in one field.
+	var ia := idx[0]
+	var ib := idx[1]
+	var ic := idx[2]
+	if _f_shingle[ia] <= 0.0 and _f_shingle[ib] <= 0.0 and _f_shingle[ic] <= 0.0 and _f_chalk[ia] <= 0.0 \
+			and _f_chalk[ib] <= 0.0 and _f_chalk[ic] <= 0.0 and maxf(_f_yard[ia], maxf(_f_yard[ib], _f_yard[ic])) <= -WORN:
+		if _f_farm[ia] <= 0.0 and _f_farm[ib] <= 0.0 and _f_farm[ic] <= 0.0:
+			return [["dn_turf", pts]]
+		if _f_farm[ia] > 0.0 and _f_farm[ib] > 0.0 and _f_farm[ic] > 0.0 and _field_id[ia] == _field_id[ib] and _field_id[ib] == _field_id[ic]:
+			return [[FIELD_KEYS[field_kind(_field_id[ia] / 1000, _field_id[ia] % 1000)], pts]]
 	var out: Array = []
 	var rest := pts
 	for layer in [["dn_shingle", _f_shingle], ["dn_chalk", _f_chalk]]:
