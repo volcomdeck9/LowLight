@@ -1,53 +1,60 @@
 extends Control
-## The pilot's view. Since 30 Nov 2026 the cockpit itself is 3D (cockpit3d.gd: panel, consoles, canopy frame) and this
-## script draws its flat parts, smooth and at full resolution, in the computer's fonts:
+## The pilot's view. The cockpit itself is 3D (cockpit3d.gd: panel, consoles, canopy frame); this script draws its
+## flat parts, smooth and at full resolution, in the computer's fonts:
 ## - part "hud": the green head-up display on the glass, over the whole view (flight_hud.gd hosts it 4:3 and centred);
 ## - part "radar", "centre", "status": one screen each, drawn into a SubViewport that cockpit3d.gd puts on the panel.
-## Layout is in the old 320 x 240 design space (every read-out stays where it was); a screen shows the rectangle
-## `VIEWS` gives it, scaled to its viewport. Text is drawn unscaled at its real size so it stays sharp.
+## Since 3 Dec 2026 (the clean redo) every part is laid out in its own pixels: the glass in units of `u` (one at
+## 960 tall), each screen in its viewport's pixels. The glass is conformal: the horizon, pitch ladder, gun cross,
+## nav point and targets are world directions put through the cockpit camera (`_project`), so they sit on what they
+## mark whatever the seat's tilt or the pilot's look. A screen shows about 0.4 of its pixels on the monitor, so its
+## type is big and its shapes simple.
+## `nav` (the parcel's drop or the phone's waypoint) and `clearance_now` are set by flight_hud.gd every frame.
 const HEAD := preload("res://fonts/ChakraPetch-SemiBold.ttf")
 const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
-const W := 320
-const H := 240
-const HULL := Color(0.06, 0.07, 0.10)
-const PANEL := Color(0.13, 0.14, 0.19)
-const PANEL_HI := Color(0.26, 0.28, 0.35)
-const PANEL_LO := Color(0.03, 0.03, 0.05)
-const FACE := Color(0.05, 0.06, 0.08)
-const AMBER := Color(0.96, 0.62, 0.12)
-const MAGENTA := Color(1.0, 0.24, 0.60)
-const CYAN := Color(0.31, 0.84, 0.91)
-const RED := Color(0.94, 0.26, 0.20)
-const YELLOW := Color(0.95, 0.85, 0.30)
-const CRT := Color(0.02, 0.09, 0.06)
-const GREEN := Color(0.35, 1.0, 0.58)
-const GREEN_DIM := Color(0.12, 0.42, 0.26)
-const SKY := Color(0.30, 0.62, 0.92)
-const EARTH := Color(0.50, 0.30, 0.12)
-const RADAR_RANGE := 320.0
-const COMBAT_RANGE := 1200.0       # the scope zooms out while machines are about
-const HOSTILE := Color(1.0, 0.3, 0.22)
-const LINE := 0.45                 # design units: a HUD stroke (about 1.8 px at 960 tall)
-const GLOW := 1.4                  # the soft halo under it
+const Plan := preload("res://scripts/expansion/plan.gd")
+# screens: the computer's palette on dark glass
+const BG := Color("04080d")
+const PANEL := Color("0b1020")
+const LINE := Color("1a2742")
+const LINE2 := Color("2c4268")
+const FG := Color("d6e5ef")
+const MUTE := Color("7f96a8")
+const CYAN := Color("4fd6e8")
+const AMBER := Color("f2b441")
+const MAGENTA := Color("ff3d9a")
+const RED := Color("ef6b5c")
+const SKY := Color("1f4a6e")
+const EARTH := Color("4a3420")
+# the glass
+const GREEN := Color(0.42, 1.0, 0.62)
+const GREEN_DIM := Color(0.42, 1.0, 0.62, 0.45)
+const HOSTILE := Color(1.0, 0.36, 0.26)
+const STROKE := 2.0                # glass line width at 960 tall
+const HALO := 6.0                  # and its faint halo
+# The glass's layout (u from the middle of the view). The glareshield's top sits about 65 u under the middle in
+# every aircraft, so everything lives above GLASS_LOW; the heading scale runs along the top under the canopy bow.
+const LADDER_X := 300.0            # pitch rungs show within this across...
+const LADDER_TOP := -235.0         # ...and between these heights
+const GLASS_LOW := 58.0
+const TAPE_X := 360.0              # speed (left) and altitude (right) tapes
+const TAPE_Y := -40.0
+const TAPE_HALF := 96.0
+const HDG_Y := -262.0
+const RADAR_RANGE := 320.0         # m: the scope in HOVER
+const JET_RANGE := 700.0           # ... in JET
+const COMBAT_RANGE := 1200.0       # ... while machines are about
+const SINK_WARN := 14.0
 
-const RADAR := Vector2(62, 200)
-const STATUS := Vector2(258, 200)
-const BALL := Vector2(160, 199)
-const GAUGES := [Vector2(124, 187), Vector2(124, 212), Vector2(196, 187), Vector2(196, 212)]
-
-const VIEWS := {   # what each screen shows of the design space
-	"radar": Rect2(23, 180, 78, 41),
-	"status": Rect2(219, 180, 78, 41),
-	"centre": Rect2(108, 161, 104, 78),
-}
+static var nav := {}               # {"pos": Vector3, "name": String} or empty (flight_hud.gd)
+static var clearance_now := 999.0
+static var _map := {}              # the radar's map, gathered once per world (`_gather`)
+static var _map_world: Object = null
 
 var part := "hud"
 var craft = null
 var clearance := 999.0
 var clock := 0.0
-var s := Vector2.ONE               # design units to pixels, set in _draw
-var origin := Vector2.ZERO         # the design point at this control's top-left
-var _boxes := {}                   # StyleBoxFlat per look, made once
+var u := 1.0                       # glass: pixels per unit (1 at 960 tall)
 
 
 func _ready() -> void:
@@ -79,68 +86,51 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## Back to drawing in design units.
-func _units() -> void:
-	draw_set_transform(-origin * s, 0.0, s)
+func _draw() -> void:
+	if craft == null:
+		return
+	match part:
+		"hud":
+			u = size.y / 960.0
+			_glass()
+			_combat_glass()
+		"radar":
+			_radar()
+		"status":
+			_status_screen()
+		"centre":
+			_centre_screen()
 
 
-# --- drawing helpers (design units) ----------------------------------------------------
+# --- shared helpers --------------------------------------------------------------------
 
-func _line(a: Vector2, b: Vector2, c: Color, width := LINE) -> void:
-	draw_line(a, b, c, width, true)
-
-
-## A HUD stroke: a faint wide halo, then the line.
-func _hud(a: Vector2, b: Vector2, c: Color) -> void:
-	draw_line(a, b, Color(c, 0.18), GLOW, true)
-	draw_line(a, b, c, LINE, true)
+func _t(font: Font, pos: Vector2, text: String, px: float, c: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	draw_string(font, pos, text, align, width, maxi(8, int(round(px))), c)
 
 
-func _hud_poly(points: Array, c: Color, closed := true) -> void:
-	for i in points.size() - (0 if closed else 1):
-		_hud(points[i], points[(i + 1) % points.size()], c)
+func _chamfer(r: Rect2, cut: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		r.position, Vector2(r.end.x - cut, r.position.y), Vector2(r.end.x, r.position.y + cut),
+		r.end, Vector2(r.position.x + cut, r.end.y), Vector2(r.position.x, r.end.y - cut)])
 
 
-func _px(x: float, y: float, c: Color) -> void:
-	draw_circle(Vector2(x, y), 0.55, c)
+func _module(r: Rect2, cut: float, fill: Color, border: Color, w := 2.0) -> void:
+	var pts := _chamfer(r, cut)
+	draw_colored_polygon(pts, fill)
+	pts.append(pts[0])
+	draw_polyline(pts, border, w, true)
 
 
-func _ring(c: Vector2, r: float, colour: Color, width := LINE) -> void:
-	draw_arc(c, r, 0.0, TAU, maxi(24, int(r * 4.0)), colour, width, true)
-
-
-func _box(name: String, rect: Rect2, bg: Color, radius := 1.5, border := Color(0, 0, 0, 0), bw := 0.0) -> void:
-	var key := "%s" % name
-	var sb: StyleBoxFlat = _boxes.get(key)
-	if sb == null:
-		sb = StyleBoxFlat.new()
-		sb.anti_aliasing = true
-		_boxes[key] = sb
-	sb.bg_color = bg
-	sb.set_corner_radius_all(int(maxf(radius, 0.0) * 8.0))   # radii are set in eighths and scaled below
-	sb.border_color = border
-	sb.set_border_width_all(int(bw * 8.0))
-	# StyleBoxFlat takes whole numbers, so draw it in eighths of a unit.
-	draw_set_transform(-origin * s, 0.0, s / 8.0)
-	draw_style_box(sb, Rect2(rect.position * 8.0, rect.size * 8.0))
-	_units()
-
-
-## Text at its real size (unscaled, so it stays sharp). `y` is the top of the capitals, as the old pixel font's was.
-func _text(x: float, y: float, text: String, c: Color, centred := false, px := 6.5, font: Font = MONO) -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var size_px := int(round(px * s.y))
-	var base := (Vector2(x, y) - origin) * s + Vector2(0.0, 0.72 * float(size_px))
-	if centred:
-		draw_string(font, base - Vector2(200.0, 0.0), text, HORIZONTAL_ALIGNMENT_CENTER, 400.0, size_px, c)
-	else:
-		draw_string(font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, c)
-	_units()
-
-
-## A filled shape with a colour per point (gradients).
-func _shade(points: Array, colours: Array) -> void:
-	draw_polygon(PackedVector2Array(points), PackedColorArray(colours))
+## Skewed segment meter (computer.gd's), `value` 0..1.
+func _meter(r: Rect2, value: float, colour: Color, segments: int) -> void:
+	var step := r.size.x / float(segments)
+	var lean := r.size.y * 0.35
+	var lit := int(round(clampf(value, 0.0, 1.0) * float(segments)))
+	for i in segments:
+		var x := r.position.x + step * float(i)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(x + lean, r.position.y), Vector2(x + step - 3.0 + lean, r.position.y),
+			Vector2(x + step - 3.0, r.end.y), Vector2(x, r.end.y)]), colour if i < lit else LINE)
 
 
 ## Degrees from the nose to a point: negative is to the left.
@@ -149,425 +139,668 @@ func _bearing_to(p: Vector3) -> float:
 	return wrapf(bearing - float(craft.heading()), -180.0, 180.0)
 
 
-## Where a world point lands in design units, or null behind the cockpit camera.
+func _flat_dist(p: Vector3) -> float:
+	return Vector2(p.x - craft.global_position.x, p.z - craft.global_position.z).length()
+
+
+static func _dist(m: float) -> String:
+	return "%.1fKM" % (m / 1000.0) if m >= 1000.0 else "%dM" % int(m)
+
+
+# --- the glass ---------------------------------------------------------------------------
+
+## A glass stroke: a faint wide halo, then the line.
+func _hud(a: Vector2, b: Vector2, c: Color, w := STROKE) -> void:
+	draw_line(a, b, Color(c, c.a * 0.16), HALO * u, true)
+	draw_line(a, b, c, w * u, true)
+
+
+func _hud_poly(points: Array, c: Color, closed := true) -> void:
+	for i in points.size() - (0 if closed else 1):
+		_hud(points[i], points[(i + 1) % points.size()], c)
+
+
+func _gt(pos: Vector2, text: String, px: float, c: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, font: Font = MONO) -> void:
+	draw_string(font, pos + Vector2(1, 1) * u, text, align, width * u if width > 0.0 else -1.0, int(round(px * u)), Color(0, 0, 0, 0.35))
+	draw_string(font, pos, text, align, width * u if width > 0.0 else -1.0, int(round(px * u)), c)
+
+
+## Where a world point lands on this layer, or null behind the cockpit camera.
 func _project(p: Vector3) -> Variant:
 	var eye: Camera3D = craft.cockpit_cam
 	if eye == null or eye.is_position_behind(p):
 		return null
 	var view := eye.get_viewport().get_visible_rect().size
 	var canvas := get_viewport_rect().size
-	var at := eye.unproject_position(p) / view * canvas   # on this control's canvas
-	return (at - global_position) / s
+	var at := eye.unproject_position(p) / view * canvas   # on the canvas
+	return at - global_position
 
 
-func _draw() -> void:
-	if craft == null:
-		return
-	if part == "hud":
-		origin = Vector2.ZERO
-		s = size / Vector2(W, H)
-		_units()
-		_glass()
-		_combat_glass()
-	else:
-		var view: Rect2 = VIEWS[part]
-		origin = view.position
-		s = size / view.size
-		_units()
-		match part:
-			"radar":
-				_screen_glass(view)
-				_radar()
-			"status":
-				_screen_glass(view)
-				_status_screen()
-			"centre":
-				_centre_face(view)
-				_lamps()
-				_ball()
-				_gauges()
-				_plate()
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-# --- screen backgrounds ----------------------------------------------------------------
-
-## A side screen's glass: dark green, lighter at the top, with a faint diagonal reflection.
-func _screen_glass(g: Rect2) -> void:
-	_shade([g.position, Vector2(g.end.x, g.position.y), g.end, Vector2(g.position.x, g.end.y)],
-		[CRT.lightened(0.07), CRT.lightened(0.07), CRT.darkened(0.4), CRT.darkened(0.4)])
-	_shade([g.position + Vector2(40, 0), g.position + Vector2(62, 0), g.position + Vector2(30, g.size.y), g.position + Vector2(8, g.size.y)],
-		[Color(1, 1, 1, 0.03), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.03)])
-
-
-## The centre screen's face: lamp row, the instrument bay with the ball and four gauges, the status plate.
-func _centre_face(v: Rect2) -> void:
-	draw_rect(v, PANEL.darkened(0.35))
-	for i in 6:
-		_box("sock", Rect2(133 + i * 11, 164, 10, 6), PANEL_LO, 1.4)
-	_box("bay", Rect2(109, 174, 102, 53), PANEL_LO, 3.0)
-	_box("bay_in", Rect2(110, 175, 100, 51), PANEL.darkened(0.3), 2.6)
-	for c in [Vector2(112, 177), Vector2(208, 177), Vector2(112, 224), Vector2(208, 224)]:
-		draw_circle(c, 0.8, PANEL_HI)                                   # screws
-	draw_circle(BALL, 25.0, PANEL_HI)
-	draw_circle(BALL, 23.6, PANEL_LO)
-	_box("index", Rect2(BALL.x - 2.5, BALL.y - 27, 5, 2.6), AMBER, 0.8)
-	var names := ["SPD", "V/S", "ALT", "GND"]
-	for i in GAUGES.size():
-		var g: Vector2 = GAUGES[i]
-		draw_circle(g, 11.0, PANEL_HI)
-		draw_circle(g, 9.6, FACE)
-		for t in 9:
-			var a := deg_to_rad(135.0 + 270.0 * float(t) / 8.0)
-			var dir := Vector2(cos(a), sin(a))
-			_line(g + dir * 7.0, g + dir * (8.6 if t % 2 == 0 else 8.0), PANEL_HI.lightened(0.2), 0.4)
-		_text(g.x, g.y + 4.2, names[i], PANEL_HI, true, 3.2)          # each gauge named in the gap at the bottom of its scale
-	_box("plate", Rect2(110, 230, 100, 8), PANEL_LO, 1.4)
-	_text(121, 164.8, str(craft.title), MAGENTA, true, 4.2, HEAD)
-
-
-# --- the moving parts --------------------------------------------------------------
-
-## Head-up display on the glass, all in one green.
-func _glass() -> void:
-	var c := Vector2(160, 120)
+## A direction from the eye (world), far out, on the glass; null behind.
+func _dir(d: Vector3) -> Variant:
 	var eye: Camera3D = craft.cockpit_cam
-	var per_degree := float(H) / (eye.fov if eye != null else 78.0)
-	var roll: float = -craft.bank()
-	var nose: float = rad_to_deg(craft.pitch())
-	var dir := Vector2(cos(roll), sin(roll))
-	var up := Vector2(sin(roll), -cos(roll))
-	var horizon := c + up * (nose * per_degree)
-	# Horizon and two ladder rungs either side of it.
-	for step in [-2, -1, 0, 1, 2]:
-		var mid: Vector2 = horizon + up * (float(step) * 10.0 * per_degree)
-		if (mid - c).length() > 60.0:
+	return _project(eye.global_position + d.normalized() * 2000.0)
+
+
+func _glass() -> void:
+	var eye: Camera3D = craft.cockpit_cam
+	if eye == null:
+		return
+	var mid := size / 2.0
+	_ladder(mid)
+	# Boresight: where the nose points, a small W.
+	var nose: Vector3 = craft.world.combat.player_nose() if craft.world.combat != null else craft.global_transform.basis.z
+	var bore: Variant = _dir(nose)
+	if bore != null:
+		var b: Vector2 = bore
+		_hud_poly([b + Vector2(-26, 0) * u, b + Vector2(-12, 0) * u, b + Vector2(-6, 8) * u, b + Vector2(0, 0), b + Vector2(6, 8) * u,
+			b + Vector2(12, 0) * u, b + Vector2(26, 0) * u], GREEN, false)
+	_tapes(mid)
+	_heading_scale(mid)
+	_nav_glass(mid)
+	# Mode, under the speed box.
+	var jet: bool = craft.jet.mode == "jet"
+	var mode := "JET" if jet else ("SYS DOWN" if craft.jet.mode == "down" else "HOVER")
+	var o := mid + Vector2(-470, -250) * u
+	_gt(o, mode, 22, GREEN if craft.jet.mode != "down" else HOSTILE, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD)
+	if jet:
+		var r := Rect2(o + Vector2(96, -12) * u, Vector2(90, 7) * u)
+		draw_rect(r, Color(GREEN, 0.12))
+		draw_rect(Rect2(r.position, Vector2(r.size.x * craft.jet.fuel, r.size.y)), MAGENTA if craft.jet.boost_lock else GREEN)
+		_gt(o + Vector2(194, -2) * u, "BST", 14, GREEN_DIM)
+	if craft.is_on_floor():
+		_gt(Vector2(0, mid.y + 30 * u), "%s  LIFT OFF" % Game.prompt_key("hover_up").to_upper(), 18, GREEN, HORIZONTAL_ALIGNMENT_CENTER, size.x / u)
+
+
+## Horizon and pitch rungs every 10 degrees, laid on the real horizon; numbers both ends; below it dashed.
+func _ladder(mid: Vector2) -> void:
+	var f: Vector3 = craft.global_transform.basis.z
+	var fwd := Vector3(f.x, 0.0, f.z).normalized()
+	var side := Vector3.UP.cross(fwd).normalized()
+	var a: Variant = _dir(fwd)
+	var b: Variant = _dir(fwd + side * 0.05)
+	if a == null or b == null:
+		return
+	var along: Vector2 = ((b as Vector2) - (a as Vector2)).normalized()
+	if along.x < 0.0:
+		along = -along
+	var up := Vector2(along.y, -along.x)
+	for deg in range(-90, 91, 10):
+		var d := fwd * cos(deg_to_rad(float(deg))) + Vector3.UP * sin(deg_to_rad(float(deg)))
+		var at: Variant = _dir(d)
+		if at == null:
 			continue
-		var inner := 14.0 if step == 0 else 6.0
-		var outer := 44.0 if step == 0 else 16.0
-		_hud(mid - dir * outer, mid - dir * inner, GREEN)
-		_hud(mid + dir * inner, mid + dir * outer, GREEN)
-		if step != 0:
-			var tick := up * (-2.0 if step > 0 else 2.0)
-			_hud(mid - dir * outer, mid - dir * outer + tick, GREEN)
-			_hud(mid + dir * outer, mid + dir * outer + tick, GREEN)
-	# Reticle: corner brackets and a cross.
-	for sx in [-1.0, 1.0]:
-		for sy in [-1.0, 1.0]:
-			_hud(c + Vector2(sx * 7, sy * 7), c + Vector2(sx * 7, sy * 4), GREEN)
-			_hud(c + Vector2(sx * 7, sy * 7), c + Vector2(sx * 4, sy * 7), GREEN)
-	_line(c + Vector2(-2, 0), c + Vector2(2, 0), Color.WHITE)
-	_line(c + Vector2(0, -2), c + Vector2(0, 2), Color.WHITE)
-
-	# Speed ladder on the left, altitude on the right: ticks slide past a pointer.
-	_ladder(104.0, float(craft.kmh()), true)
-	_ladder(216.0, float(craft.altitude()), false)
-
-	# Heading scale along the bottom of the glass.
-	var hdg: int = craft.heading()
-	_hud(Vector2(128, 150), Vector2(192, 150), GREEN)
-	for step in range(-4, 5):
-		var mark := int(round(float(hdg) / 10.0)) * 10 + step * 10
-		var x := 160.0 + float(mark - hdg) * 0.8
-		if x < 128.0 or x > 192.0:
+		var c: Vector2 = at
+		if absf(c.x - mid.x) > LADDER_X * u or c.y < mid.y + LADDER_TOP * u or c.y > mid.y + GLASS_LOW * u:
 			continue
-		_hud(Vector2(x, 150), Vector2(x, 147 if posmod(mark, 30) == 0 else 148), GREEN)
-	_text(160, 140, "%03d" % hdg, GREEN, true, 6.0)
-	_hud_poly([Vector2(160, 152), Vector2(158, 155), Vector2(162, 155)], GREEN)
+		var gap := (60.0 if deg == 0 else 44.0) * u
+		var reach := (260.0 if deg == 0 else 120.0) * u
+		var colour := GREEN if deg >= 0 else Color(GREEN, 0.8)
+		if deg >= 0:
+			_hud(c - along * reach, c - along * gap, colour)
+			_hud(c + along * gap, c + along * reach, colour)
+		else:   # dashed under the horizon
+			for sgn in [-1.0, 1.0]:
+				var x := gap
+				while x < reach:
+					_hud(c + along * sgn * x, c + along * sgn * minf(x + 12.0 * u, reach), colour)
+					x += 20.0 * u
+		if deg != 0:
+			var tick := up * (-10.0 if deg > 0 else 10.0) * u
+			_hud(c - along * reach, c - along * reach + tick, colour)
+			_hud(c + along * reach, c + along * reach + tick, colour)
+			var label := str(absi(deg))
+			_gt(c - along * (reach + 30 * u) + Vector2(-20, 6) * u, label, 15, colour, HORIZONTAL_ALIGNMENT_CENTER, 40)
+			_gt(c + along * (reach + 30 * u) + Vector2(-20, 6) * u, label, 15, colour, HORIZONTAL_ALIGNMENT_CENTER, 40)
 
-	# Delivery target: a diamond where it is, or an arrow at the edge of the glass.
-	var world = craft.world
-	if world != null and world.target_drop != null and Game.has_parcel:
-		var p: Vector3 = world.target_drop.global_position
-		var rel := _bearing_to(p)
-		var dist := Vector2(p.x - craft.global_position.x, p.z - craft.global_position.z).length()
-		var at := Vector2(160.0 + signf(rel) * 96.0, 96.0)
-		var seen: Variant = _project(p + Vector3(0, 1, 0)) if absf(rel) < 40.0 else null
-		if seen != null:
-			at = Vector2(clampf((seen as Vector2).x, 30.0, 290.0), clampf((seen as Vector2).y, 34.0, 132.0))
-			_hud_poly([at + Vector2(0, -5), at + Vector2(5, 0), at + Vector2(0, 5), at + Vector2(-5, 0)], AMBER)
-		else:
-			var d := signf(rel)
-			_hud_poly([at + Vector2(d * 5, 0), at + Vector2(-d * 3, -4), at + Vector2(-d * 3, 4)], AMBER)
-		_text(at.x, at.y + 7.0, "%dM" % int(dist), AMBER, true, 5.0)
+
+## Speed (km/h) on the left and altitude (m) on the right: a scale sliding past a boxed read-out.
+func _tapes(mid: Vector2) -> void:
+	_tape(mid + Vector2(-TAPE_X, TAPE_Y) * u, float(craft.kmh()), 20.0, 2.0, true)
+	_tape(mid + Vector2(TAPE_X, TAPE_Y) * u, float(craft.altitude()), 10.0, 2.0, false)
+	# Vertical speed and the air underneath, under the altitude box.
+	var vs: float = craft.vy if craft.jet.mode != "jet" else craft.velocity.y
+	var low: bool = clearance < SINK_WARN and vs < -3.0 and not craft.is_on_floor()
+	_gt(mid + Vector2(TAPE_X + 84, TAPE_Y - 4) * u, "%+d VS" % int(round(vs)), 15, GREEN)
+	if clearance < 200.0:
+		var tone := HOSTILE if low else GREEN
+		if not low or fmod(clock, 0.4) < 0.25:
+			_gt(mid + Vector2(TAPE_X + 84, TAPE_Y + 18) * u, "%d R" % int(clearance), 15, tone)
 
 
-## Combat on the glass: target box, lock diamond, lead pipper, an edge arrow to an off-screen
-## target, the weapons and armour line, warnings and the kill tick.
+func _tape(at: Vector2, value: float, step: float, px_per: float, left: bool) -> void:
+	var half := TAPE_HALF * u
+	var sgn := 1.0 if left else -1.0
+	var x0 := at.x + sgn * 30.0 * u          # the scale's spine, toward the middle
+	_hud(Vector2(x0, at.y - half), Vector2(x0, at.y + half), GREEN_DIM)
+	var mark := int(floor((value - half / (px_per * u)) / step)) * int(step)
+	while float(mark) <= value + half / (px_per * u):
+		var y := at.y - (float(mark) - value) * px_per * u
+		if mark >= 0 and absf(y - at.y) < half and absf(y - at.y) > 24.0 * u:
+			var major := mark % int(step * 5.0) == 0
+			_hud(Vector2(x0, y), Vector2(x0 - sgn * (14.0 if major else 7.0) * u, y), GREEN if major else GREEN_DIM)
+			if major:
+				var lx := x0 - 72.0 * u if left else x0 + 20.0 * u
+				_gt(Vector2(lx, y + 6.0 * u), str(mark), 14, GREEN_DIM,
+					HORIZONTAL_ALIGNMENT_RIGHT if left else HORIZONTAL_ALIGNMENT_LEFT, 52)
+		mark += int(step)
+	# The read-out box, its pointer on the spine.
+	var w := 84.0 * u
+	var box := Rect2(Vector2(at.x - 70.0 * u if left else at.x - 14.0 * u, at.y - 19.0 * u), Vector2(w, 38.0 * u))
+	var near_x := box.end.x if left else box.position.x
+	var far_x := box.position.x if left else box.end.x
+	draw_rect(box, Color(0, 0.05, 0.02, 0.45))
+	_hud_poly([Vector2(far_x, box.position.y), Vector2(near_x, box.position.y), Vector2(near_x, at.y - 8 * u), Vector2(x0, at.y),
+		Vector2(near_x, at.y + 8 * u), Vector2(near_x, box.end.y), Vector2(far_x, box.end.y)], GREEN)
+	_gt(Vector2(box.position.x, at.y + 9.0 * u), "%d" % int(value), 24, GREEN, HORIZONTAL_ALIGNMENT_CENTER, w / u, HEAD)
+	_gt(Vector2(box.position.x, at.y - half - 10.0 * u), "KM/H" if left else "ALT M", 13, GREEN_DIM, HORIZONTAL_ALIGNMENT_CENTER, w / u)
+
+
+## Heading along the bottom of the glass: ticks every 5 degrees, numbers every 10, the nav bug.
+func _heading_scale(mid: Vector2) -> void:
+	var y := mid.y + HDG_Y * u
+	var half := 200.0 * u
+	var per := 4.0 * u
+	var hdg := float(craft.heading())
+	var mark := int(floor((hdg - 50.0) / 5.0)) * 5
+	while mark <= int(hdg + 50.0):
+		var x := mid.x + (float(mark) - hdg) * per
+		if absf(x - mid.x) <= half:
+			var major := posmod(mark, 10) == 0
+			_hud(Vector2(x, y), Vector2(x, y - (12.0 if major else 6.0) * u), GREEN if major else GREEN_DIM)
+			if major and absf(x - mid.x) > 26.0 * u:
+				var deg := posmod(mark, 360)
+				var label := "%02d" % (deg / 10)
+				match deg:
+					0: label = "N"
+					90: label = "E"
+					180: label = "S"
+					270: label = "W"
+				_gt(Vector2(x - 20 * u, y - 18 * u), label, 14, GREEN_DIM, HORIZONTAL_ALIGNMENT_CENTER, 40)
+		mark += 5
+	_hud(Vector2(mid.x - half, y), Vector2(mid.x + half, y), GREEN_DIM)
+	var box := Rect2(Vector2(mid.x - 34 * u, y + 8 * u), Vector2(68, 30) * u)
+	_hud_poly([box.position, Vector2(mid.x - 6 * u, box.position.y), Vector2(mid.x, y + 1 * u), Vector2(mid.x + 6 * u, box.position.y),
+		Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)], GREEN)
+	_gt(Vector2(box.position.x, box.end.y - 7 * u), "%03d" % int(hdg), 20, GREEN, HORIZONTAL_ALIGNMENT_CENTER, 68, HEAD)
+	if not nav.is_empty():
+		var rel := _bearing_to(nav["pos"])
+		var bx := mid.x + clampf(rel * per, -half, half)
+		var pts := [Vector2(bx, y + 2 * u), Vector2(bx + 7 * u, y + 10 * u), Vector2(bx, y + 18 * u), Vector2(bx - 7 * u, y + 10 * u)]
+		draw_colored_polygon(PackedVector2Array(pts), AMBER)
+
+
+## The nav point: a diamond on it with name and distance, else a chevron on a ring round the middle.
+func _nav_glass(mid: Vector2) -> void:
+	if nav.is_empty():
+		return
+	var p: Vector3 = nav["pos"]
+	var label := "%s %s" % [nav["name"], _dist(_flat_dist(p))]
+	var seen: Variant = _project(p + Vector3(0, 2, 0))
+	if seen != null and _on_glass(seen, mid):
+		var q: Vector2 = seen
+		_hud_poly([q + Vector2(0, -12) * u, q + Vector2(12, 0) * u, q + Vector2(0, 12) * u, q + Vector2(-12, 0) * u], AMBER)
+		_gt(q + Vector2(-120, 34) * u, label, 15, AMBER, HORIZONTAL_ALIGNMENT_CENTER, 240)
+		return
+	var dir := _off_dir(p)
+	var tip := _ring_point(mid, dir, Vector2(250, 140))
+	var side := Vector2(-dir.y, dir.x)
+	_hud_poly([tip + dir * 12 * u, tip + side * 10 * u, tip - dir * 2 * u, tip - side * 10 * u], AMBER)
+	_gt(tip - dir * 30 * u + Vector2(-120, 6) * u, label, 15, AMBER, HORIZONTAL_ALIGNMENT_CENTER, 240)
+
+
+## Inside the glass's working area (above the glareshield, inside the canopy pillars).
+func _on_glass(p: Vector2, mid: Vector2) -> bool:
+	return absf(p.x - mid.x) < 430.0 * u and p.y > mid.y - 270.0 * u and p.y < mid.y + GLASS_LOW * u
+
+
+## A point on an ellipse round the glass's middle (lifted clear of the dash) in direction `dir`.
+func _ring_point(mid: Vector2, dir: Vector2, radii: Vector2) -> Vector2:
+	var c := mid + Vector2(0, -95) * u
+	var t := 1.0 / sqrt(pow(dir.x / radii.x, 2.0) + pow(dir.y / radii.y, 2.0))
+	return c + dir * t * u
+
+
+## Screen direction toward a world point, from the cockpit camera's frame.
+func _off_dir(p: Vector3) -> Vector2:
+	var eye: Camera3D = craft.cockpit_cam
+	var local: Vector3 = eye.global_transform.basis.inverse() * (p - eye.global_position)
+	var d := Vector2(local.x, -local.y)
+	if local.z > 0.0 and d.length() < 0.001:
+		d = Vector2(0, 1)
+	return d.normalized()
+
+
+## Combat on the glass: armour and weapons, warnings, the gun cross, target box, lock diamond, lead pipper,
+## carets on the other machines and an edge chevron to a target off the glass.
 func _combat_glass() -> void:
 	var fight = craft.world.combat
 	if fight == null or craft.is_on_floor():
 		return
 	var a = fight.airframe(craft)
 	var m = a.mount
+	var mid := size / 2.0
 	var blink := fmod(clock, 0.4) < 0.24
-	# Armour and weapons, top left of the glass; mode top right.
-	_text(56, 40, "HUL", GREEN_DIM, false, 5.0)
-	_pip_bar(72, 40, a.hull / a.hull_max, RED if a.hull < a.hull_max * 0.3 else GREEN)
-	_text(56, 47, "SHD", GREEN_DIM, false, 5.0)
-	_pip_bar(72, 47, a.shield / maxf(a.shield_max, 1.0), CYAN)
-	_text(56, 54, "GUN", RED if m.jammed else GREEN_DIM, false, 5.0)
-	_pip_bar(72, 54, m.heat, RED if m.jammed else AMBER)
-	_text(56, 61, "BST", GREEN_DIM, false, 5.0)
-	_pip_bar(72, 61, craft.jet.fuel, MAGENTA if craft.jet.boost_lock else GREEN)
-	_text(56, 68, "M%d  F%d" % [int(m.ammo.get("missile", 0)), int(m.ammo.get("flare", 0))], AMBER, false, 5.0)
-	_text(250, 40, "JET" if craft.jet.mode == "jet" else "HVR", GREEN, false, 5.5)
+	# Armour and weapons: a small block over the speed tape.
+	var o := mid + Vector2(-470, -222) * u
+	var rows := [["HULL", a.hull / a.hull_max, HOSTILE if a.hull < a.hull_max * 0.3 else GREEN],
+		["SHLD", a.shield / maxf(a.shield_max, 1.0), GREEN], ["HOT" if m.jammed else "GUN", m.heat, HOSTILE if m.jammed else GREEN]]
+	for i in rows.size():
+		var y: float = o.y + float(i) * 20.0 * u
+		_gt(Vector2(o.x, y + 6 * u), rows[i][0], 14, GREEN_DIM)
+		var r := Rect2(Vector2(o.x + 48 * u, y - 4 * u), Vector2(90, 7) * u)
+		draw_rect(r, Color(GREEN, 0.12))
+		draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(rows[i][1], 0.0, 1.0), r.size.y)), rows[i][2])
+	_gt(Vector2(o.x, o.y + 64 * u), "MSL %d   FLR %d" % [int(m.ammo.get("missile", 0)), int(m.ammo.get("flare", 0))], 15, GREEN)
 	if a.flash > 0.0:
-		_text(250, 47, "HIT", RED, false, 5.5)
+		_gt(o + Vector2(150, 6) * u, "HIT", 16, HOSTILE, HORIZONTAL_ALIGNMENT_LEFT, -1, HEAD)
 	var warn: Vector2 = fight.warnings()
-	if warn.x > 0 and blink:
-		_text(160, 75, "MISSILE", RED, true, 7.0, HEAD)
-	elif warn.x == 0 and warn.y > 0.5:
-		_text(160, 75, "LOCKED ON", AMBER, true, 6.5, HEAD)
+	if warn.x > 0:
+		if blink:
+			_gt(Vector2(0, mid.y - 190 * u), "MISSILE", 34, HOSTILE, HORIZONTAL_ALIGNMENT_CENTER, size.x / u, HEAD)
+		_gt(Vector2(0, mid.y - 164 * u), "%s FLARES" % Game.prompt_key("flares").to_upper(), 15, HOSTILE, HORIZONTAL_ALIGNMENT_CENTER, size.x / u)
+	elif warn.y > 0.5:
+		_gt(Vector2(0, mid.y - 190 * u), "LOCKED ON", 28, AMBER, HORIZONTAL_ALIGNMENT_CENTER, size.x / u, HEAD)
 	if fight.splash_clock > 0.0:
-		_text(160, 84, fight.splash, GREEN, true, 6.5, HEAD)
+		_gt(Vector2(0, mid.y - 130 * u), fight.splash, 24, GREEN, HORIZONTAL_ALIGNMENT_CENTER, size.x / u, HEAD)
+	# The gun cross 400 m out along the nose.
+	var cross: Variant = _project(craft.global_position + fight.player_nose() * 400.0)
+	if cross != null:
+		var c: Vector2 = cross
+		draw_arc(c, 14 * u, 0, TAU, 32, Color(GREEN, 0.16), HALO * u, true)
+		draw_arc(c, 14 * u, 0, TAU, 32, GREEN, STROKE * u, true)
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1)]:
+			_hud(c + d * 18 * u, c + d * 28 * u, GREEN)
 	for b in fight.bogeys:
 		if b == fight.target:
 			continue
 		var at: Variant = _project(b.global_position)
 		if at != null:
 			var q: Vector2 = at
-			_hud_poly([q + Vector2(-2.5, 2), q + Vector2(0, -2.5), q + Vector2(2.5, 2)], AMBER)
+			_hud_poly([q + Vector2(-8, 7) * u, q + Vector2(0, -8) * u, q + Vector2(8, 7) * u], HOSTILE)
 	var t = fight.target
 	if t == null or not is_instance_valid(t):
 		return
 	var dist: float = t.global_position.distance_to(craft.global_position)
+	var tone: Color = MAGENTA if fight.locked else HOSTILE
 	var seen: Variant = _project(t.global_position)
-	if seen == null or not Rect2(30, 30, 260, 128).has_point(seen):
-		var eye: Camera3D = craft.cockpit_cam
-		var local: Vector3 = eye.global_transform.basis.inverse() * (t.global_position - eye.global_position)
-		var d := Vector2(local.x, -local.y).normalized()
-		var tip := Vector2(160, 96) + Vector2(d.x * 96.0, d.y * 52.0)
-		var side := Vector2(-d.y, d.x)
-		draw_colored_polygon(PackedVector2Array([tip + d * 4.0, tip + side * 3.0, tip - side * 3.0]), MAGENTA)
-		_text(tip.x, tip.y + 5.0, "%d" % int(dist), MAGENTA, true, 5.0)
+	if seen == null or not _on_glass(seen, mid):
+		var dir := _off_dir(t.global_position)
+		var tip := _ring_point(mid, dir, Vector2(290, 150))
+		var side := Vector2(-dir.y, dir.x)
+		draw_colored_polygon(PackedVector2Array([tip + dir * 16 * u, tip + side * 12 * u, tip - side * 12 * u]), tone)
+		_gt(tip - dir * 30 * u + Vector2(-80, 6) * u, _dist(dist), 15, tone, HORIZONTAL_ALIGNMENT_CENTER, 160)
 		return
 	var p: Vector2 = seen
-	var tone: Color = MAGENTA if fight.locked else AMBER
-	var half := clampf(220.0 / maxf(dist, 1.0), 4.0, 14.0)
+	var half := clampf(900.0 / maxf(dist, 1.0), 16.0, 56.0) * u
 	for sx in [-1.0, 1.0]:
 		for sy in [-1.0, 1.0]:
 			var corner: Vector2 = p + Vector2(sx, sy) * half
 			_hud(corner, corner - Vector2(sx * half * 0.45, 0), tone)
 			_hud(corner, corner - Vector2(0, sy * half * 0.45), tone)
-	_text(p.x + half + 2.0, p.y - half, "%d" % int(dist), tone, false, 5.0)
-	_pip_bar(p.x - 6.0, p.y + half + 2.0, t.hp / float(t.spec["hp"]), tone, 3)
+	_gt(p + Vector2(half + 8 * u, -half + 12 * u), _dist(dist), 15, tone)
+	_gt(p + Vector2(half + 8 * u, -half + 30 * u), str(t.spec["label"]), 13, Color(tone, 0.8))
+	var hp := Rect2(p + Vector2(-half, half + 7 * u), Vector2(half * 2.0, 4 * u))
+	draw_rect(hp, Color(tone, 0.2))
+	draw_rect(Rect2(hp.position, Vector2(hp.size.x * clampf(t.hp / float(t.spec["hp"]), 0.0, 1.0), hp.size.y)), tone)
 	if fight.lock > 0.0:
 		var share: float = clampf(fight.lock / float(fight.weapons.WEAPONS["missile"]["lock_time"]), 0.0, 1.0)
-		var r := lerpf(half * 2.6, half * 1.4, share)
-		_hud_poly([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)], tone)
+		var r := lerpf(half * 2.6, half * 1.35, share)
+		_hud_poly([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)], tone, true)
 		if fight.locked:
-			_text(p.x, p.y + r + 2.0, "LOCK", MAGENTA, true, 5.5, HEAD)
+			_gt(p + Vector2(-40 * u, r + 24 * u), "LOCK", 17, MAGENTA, HORIZONTAL_ALIGNMENT_CENTER, 80, HEAD)
 	var lead: Vector3 = fight.lead_point()
 	if lead != Vector3.INF and dist < 900.0:
-		var q: Variant = _project(lead)
-		if q != null:
-			_ring(q, 3.0, GREEN)
-			draw_circle(q, 0.7, GREEN)
+		var q2: Variant = _project(lead)
+		if q2 != null:
+			draw_arc(q2, 8 * u, 0, TAU, 24, GREEN, STROKE * u, true)
+			draw_circle(q2, 2.2 * u, GREEN)
 
 
-## A bar of four pips (or `pips` of them), filled to `value`.
-func _pip_bar(x: float, y: float, value: float, c: Color, pips := 4) -> void:
-	var lit := int(ceil(clampf(value, 0.0, 1.0) * float(pips) - 0.01))
-	for i in pips:
-		_box("pip", Rect2(x + i * 4, y + 1, 3, 3), c if i < lit else GREEN_DIM.darkened(0.5), 0.6)
+# --- the radar screen (left) -------------------------------------------------------------
+
+## The map the scope draws, gathered once per world, in world metres (x, z): land cells, roads, building footprints
+## with their tops, the districts' land shapes and streets.
+static func _gather(world) -> Dictionary:
+	if _map_world == world and not _map.is_empty():
+		return _map
+	var land: Array = []
+	var half: float = world.PITCH / 2.0
+	for cell: Vector2i in world.island.land:
+		var at := Vector2(world.block_centre(cell.x), world.block_centre(cell.y))
+		land.append(Rect2(at - Vector2(half, half), Vector2(half, half) * 2.0))
+	var roads: Array = []
+	for r in world.roads.routes:
+		var line := PackedVector2Array()
+		var pos: PackedVector3Array = r["pos"]
+		for k in range(0, pos.size(), 2):
+			line.append(Vector2(pos[k].x, pos[k].z))
+		if r["closed"]:
+			line.append(line[0])
+		if line.size() > 1:
+			roads.append(line)
+	var streets: Array = []
+	for pts: PackedVector2Array in world.island.avenues.map_lines():
+		streets.append(pts)
+	var polys: Array = []
+	if world.outlands != null:
+		for d in world.outlands.districts:
+			if not d.has_method("map_shapes"):
+				continue
+			var shapes: Dictionary = d.map_shapes()
+			for p in shapes.get("polys", []):
+				if (p[0] as PackedVector2Array).size() >= 3:
+					polys.append(p[0])
+			for l in shapes.get("lines", []):
+				streets.append(l[0])
+	# Buildings: the island's (groundfloor.gd notes) and Kiln's deck buildings.
+	var blds: Array = []   # [PackedVector2Array corners, top]
+	for n in world.island.gf.notes:
+		var p: Vector3 = n["pos"]
+		var s: Vector3 = n["size"]
+		var r2 := Rect2(Vector2(p.x - s.x / 2.0, p.z - s.z / 2.0), Vector2(s.x, s.z))
+		blds.append([PackedVector2Array([r2.position, Vector2(r2.end.x, r2.position.y), r2.end, Vector2(r2.position.x, r2.end.y)]),
+			p.y + s.y / 2.0, Vector2(p.x, p.z)])
+	if world.outlands != null:
+		for d in world.outlands.districts:
+			var list = d.get("buildings")
+			if not (list is Array):
+				continue
+			for b in list:
+				if not (b is Dictionary) or not b.has("rect"):
+					continue
+				var rr: Rect2 = b["rect"]
+				var pts := PackedVector2Array()
+				for c in [rr.position, Vector2(rr.end.x, rr.position.y), rr.end, Vector2(rr.position.x, rr.end.y)]:
+					var w3 := Plan.kiln_world(c.x, c.y)
+					pts.append(Vector2(w3.x, w3.z))
+				var mid3 := Plan.kiln_world(rr.get_center().x, rr.get_center().y)
+				blds.append([pts, float(b.get("top", 30.0)), Vector2(mid3.x, mid3.z)])
+	# Land as one mesh (the districts' shapes triangulated once).
+	var verts := PackedVector2Array()
+	for r: Rect2 in land:
+		verts.append_array([r.position, Vector2(r.end.x, r.position.y), r.end, r.position, r.end, Vector2(r.position.x, r.end.y)])
+	for p: PackedVector2Array in polys:
+		var idx := Geometry2D.triangulate_polygon(p)
+		for i in idx:
+			verts.append(p[i])
+	var cols := PackedColorArray()
+	cols.resize(verts.size())
+	cols.fill(Color("0f2129"))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = cols
+	var ground := ArrayMesh.new()
+	ground.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_map = {"ground": ground, "land": land, "roads": roads, "streets": streets, "polys": polys, "blds": blds}
+	_map_world = world
+	return _map
 
 
-func _ladder(x: float, value: float, left: bool) -> void:
-	var sgn := -1.0 if left else 1.0
-	_hud(Vector2(x, 90), Vector2(x, 150), GREEN)
-	var mark := int(floor((value - 30.0) / 10.0)) * 10
-	while float(mark) <= value + 30.0:
-		var y := 120.0 - (float(mark) - value)
-		if mark >= 0 and y >= 90.0 and y <= 150.0:
-			_hud(Vector2(x, y), Vector2(x + sgn * (4.0 if mark % 50 == 0 else 2.0), y), GREEN)
-		mark += 10
-	# Pointer, and the number under the ladder, clear of the frame.
-	_hud_poly([Vector2(x - sgn * 2.0, 120), Vector2(x - sgn * 6.0, 117), Vector2(x - sgn * 6.0, 123)], GREEN)
-	_text(x, 153, "%d" % int(value), GREEN, true, 5.5)
+func _reach() -> float:
+	var fight = craft.world.combat
+	if fight != null and not fight.bogeys.is_empty():
+		return COMBAT_RANGE
+	return JET_RANGE if craft.jet.mode == "jet" else RADAR_RANGE
 
 
-func _lamps() -> void:
-	var sink: bool = clearance < 14.0 and craft.vy < -3.0 and not craft.is_on_floor()
+func _radar() -> void:
+	var H := size.y
+	draw_rect(Rect2(Vector2.ZERO, size), BG)
+	var c := Vector2(H * 0.5 + 6.0, H * 0.5)
+	var R := H * 0.5 - 14.0
+	var world = craft.world
+	var me: Vector3 = craft.global_position
+	var reach := _reach()
+	var k := R / reach                                # pixels a metre
+	var h := deg_to_rad(float(craft.heading()))
+	var f := Vector2(sin(h), -cos(h))                 # the nose, in (x, z)
+	var rt := Vector2(cos(h), sin(h))                 # its right
+	# World (x, z) -> scope, heading up.
+	var xf := Transform2D(Vector2(rt.x, -f.x) * k, Vector2(rt.y, -f.y) * k, Vector2.ZERO)
+	xf.origin = c - xf.basis_xform(Vector2(me.x, me.z))
+	var map := _gather(world)
+	draw_circle(c, R, Color("06121a"))
+	draw_set_transform_matrix(xf)
+	draw_mesh(map["ground"], null)
+	for l: PackedVector2Array in map["streets"]:
+		draw_polyline(l, Color("23404c"), 2.0 / k)
+	for l: PackedVector2Array in map["roads"]:
+		draw_polyline(l, Color(CYAN, 0.55), 3.0 / k)
+	# Buildings: tops over the craft in amber (what it could hit), within 25 m under it bright, the rest dim.
+	for b in map["blds"]:
+		var at: Vector2 = b[2]
+		if absf(at.x - me.x) > reach * 1.1 or absf(at.y - me.z) > reach * 1.1:
+			continue
+		var top: float = b[1]
+		var tone := Color("1e3a46")
+		if top > me.y:
+			tone = Color(AMBER, 0.75)
+		elif top > me.y - 25.0:
+			tone = Color("3f7c8c")
+		draw_colored_polygon(b[0], tone)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	# Mask outside the scope, then the rings.
+	draw_arc(c, R + 200.0, 0.0, TAU, 96, BG, 400.0)
+	for i in [1, 2]:
+		draw_arc(c, R * float(i) / 3.0, 0.0, TAU, 64, Color(CYAN, 0.18), 2.0, true)
+	draw_arc(c, R, 0.0, TAU, 96, LINE2, 3.0, true)
+	# The sweep.
+	var sweep := fmod(clock * 2.0, TAU)
+	for i in 8:
+		var a := sweep - float(i) * 0.05
+		draw_line(c, c + Vector2(cos(a), sin(a)) * R, Color(CYAN, 0.35 - float(i) * 0.04), 3.0, true)
+	# North, on the rim.
+	var north := xf.basis_xform(Vector2(0, -1)).normalized()
+	_t(HEAD, c + north * (R - 26.0) + Vector2(-20, 11), "N", 30, AMBER, HORIZONTAL_ALIGNMENT_CENTER, 40)
+	# Blips: the nav point (held on the rim when out of range) and machines.
+	if not nav.is_empty():
+		var q := _scope(nav["pos"], xf, c, R - 8.0)
+		var on := fmod(clock, 0.6) < 0.4
+		draw_colored_polygon(PackedVector2Array([q + Vector2(0, -12), q + Vector2(12, 0), q + Vector2(0, 12), q + Vector2(-12, 0)]), AMBER if on else Color(AMBER, 0.5))
+	var fight = world.combat
+	if fight != null:
+		for b in fight.bogeys:
+			var q2 := _scope(b.global_position, xf, c, R - 8.0)
+			var tone2: Color = FG if b == fight.target and fmod(clock, 0.5) < 0.25 else RED
+			draw_colored_polygon(PackedVector2Array([q2 + Vector2(0, -11), q2 + Vector2(10, 8), q2 + Vector2(-10, 8)]), tone2)
+	# The craft.
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -16), c + Vector2(11, 12), c + Vector2(0, 6), c + Vector2(-11, 12)]), FG)
+	# Read-outs on the right.
+	var x := c.x + R + 30.0
+	var w := size.x - x - 16.0
+	_label_value(Vector2(x, 26), w, "RANGE", _dist(reach), CYAN)
+	_label_value(Vector2(x, 118), w, "HDG", "%03d" % craft.heading(), FG)
+	if not nav.is_empty():
+		_label_value(Vector2(x, 210), w, str(nav["name"]).left(9), _dist(_flat_dist(nav["pos"])), AMBER)
+	elif fight != null and not fight.bogeys.is_empty():
+		_label_value(Vector2(x, 210), w, "CONTACTS", str(fight.bogeys.size()), RED)
+	if Game.has_parcel and Game.parcel_clock > 0.0:
+		_t(MONO, Vector2(x, size.y - 14.0), "XPR %d" % int(Game.parcel_clock), 26, AMBER)
+
+
+func _scope(p: Vector3, xf: Transform2D, c: Vector2, rim: float) -> Vector2:
+	var q := xf * Vector2(p.x, p.z)
+	var d := q - c
+	return c + d.limit_length(rim)
+
+
+func _label_value(pos: Vector2, w: float, label: String, value: String, tone: Color) -> void:
+	_t(MONO, pos + Vector2(0, 22), label, 24, MUTE)
+	_t(HEAD, pos + Vector2(0, 72), value, 46, tone)
+	draw_line(pos + Vector2(0, 86), pos + Vector2(w, 86), LINE, 2.0)
+
+
+# --- the status screen (right) -------------------------------------------------------------
+
+func _status_screen() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), BG)
+	var fight = craft.world.combat
+	var a = fight.airframe(craft) if fight != null else null
+	# The craft from above with its four pods: rings while they roll as wheels, filled while they lift.
+	var c := Vector2(120, size.y * 0.5 + 6.0)
+	var hull := [Vector2(0, -76), Vector2(26, -30), Vector2(30, 40), Vector2(16, 72), Vector2(-16, 72), Vector2(-30, 40), Vector2(-26, -30)]
+	var pts := PackedVector2Array()
+	for p in hull:
+		pts.append(c + p)
+	var tone := CYAN
+	if a != null and a.hull < a.hull_max * 0.3:
+		tone = RED
+	draw_colored_polygon(pts, Color(tone, 0.14))
+	pts.append(pts[0])
+	draw_polyline(pts, tone, 3.0, true)
+	draw_line(c + Vector2(-14, -34), c + Vector2(14, -34), Color(tone, 0.5), 2.0)
+	var lifting: bool = craft.fold < 0.5
+	for o in [Vector2(-54, -40), Vector2(54, -40), Vector2(-58, 46), Vector2(58, 46)]:
+		if lifting:
+			draw_circle(c + o, 15.0, Color(CYAN, 0.25))
+			draw_circle(c + o, 10.0, CYAN)
+		else:
+			draw_arc(c + o, 13.0, 0.0, TAU, 32, CYAN, 3.0, true)
+	var thrust: float = clampf(absf(craft.speed) / maxf(craft.max_speed, 1.0), 0.0, 1.0)
+	if craft.jet.mode == "jet":
+		thrust = clampf(craft.jet.speed / float(craft.jet.tune["max"]), 0.0, 1.0)
+	if thrust > 0.05:
+		var tail := c + Vector2(0, 74)
+		draw_polygon(PackedVector2Array([tail + Vector2(-12, 0), tail + Vector2(12, 0), tail + Vector2(0, 10 + thrust * 40)]),
+			PackedColorArray([AMBER, AMBER, Color(AMBER, 0.0)]))
+	# The numbers that matter, in rows.
+	var x := 250.0
+	var w := size.x - x - 20.0
+	var rows: Array = []
+	if a != null:
+		rows.append(["HULL", a.hull / a.hull_max, RED if a.hull < a.hull_max * 0.3 else CYAN])
+		if a.shield_max > 0.0:
+			rows.append(["SHLD", a.shield / a.shield_max, CYAN])
+	rows.append(["BOOST", craft.jet.fuel, MAGENTA if craft.jet.boost_lock else AMBER])
+	rows.append(["THR", thrust, CYAN])
+	var y := 20.0
+	for r in rows:
+		_t(MONO, Vector2(x, y + 26), r[0], 24, MUTE)
+		_t(HEAD, Vector2(x, y + 28), "%d" % int(round(clampf(r[1], 0.0, 1.0) * 100.0)), 30, FG, HORIZONTAL_ALIGNMENT_RIGHT, w)
+		_meter(Rect2(Vector2(x, y + 38), Vector2(w, 16)), r[1], r[2], 12)
+		y += 66.0
+	if a != null:
+		var m = a.mount
+		_t(MONO, Vector2(x, size.y - 16), "MSL", 24, MUTE)
+		_t(HEAD, Vector2(x + 62, size.y - 14), str(int(m.ammo.get("missile", 0))), 36, AMBER)
+		_t(MONO, Vector2(x + 140, size.y - 16), "FLR", 24, MUTE)
+		_t(HEAD, Vector2(x + 202, size.y - 14), str(int(m.ammo.get("flare", 0))), 36, AMBER)
+
+
+# --- the centre screen ---------------------------------------------------------------------
+
+func _centre_screen() -> void:
+	var W := size.x
+	var H := size.y
+	draw_rect(Rect2(Vector2.ZERO, size), BG)
+	# Top band: the craft's name and its mode.
+	draw_rect(Rect2(0, 0, W, 62), PANEL)
+	draw_line(Vector2(0, 62), Vector2(W, 62), LINE2, 2.0)
+	_t(HEAD, Vector2(22, 46), str(craft.title), 36, MAGENTA)
+	var mode := "JET" if craft.jet.mode == "jet" else "HOVER"
+	var tone := CYAN
+	if craft.jet.mode == "down":
+		mode = "DOWN"
+		tone = RED
+	var tw := MONO.get_string_size(mode, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 30.0
+	draw_colored_polygon(PackedVector2Array([Vector2(W - 20 - tw, 12), Vector2(W - 20, 12), Vector2(W - 28, 50), Vector2(W - 20 - tw, 50)]), tone)
+	_t(MONO, Vector2(W - 20 - tw + 13, 42), mode, 30, BG)
+	# Attitude in the middle, speed on the left, height on the right.
+	_attitude(Vector2(W / 2.0, 222), 128.0)
+	var vs: float = craft.vy if craft.jet.mode != "jet" else craft.velocity.y
+	_side_value(Vector2(18, 96), "KM/H", str(craft.kmh()), FG)
+	_side_value(Vector2(18, 226), "V/S", "%+d" % int(round(vs)), GREEN if vs >= 0.0 else AMBER)
+	_side_value(Vector2(W - 158, 96), "ALT", str(craft.altitude()), FG)
+	var low: bool = clearance < SINK_WARN and vs < -3.0 and not craft.is_on_floor()
+	_side_value(Vector2(W - 158, 226), "GND", "---" if clearance > 400.0 else str(int(clearance)), RED if low else FG)
+	# Annunciators: labelled lamps.
 	var isle = craft.world.island
 	var edge := Vector2(craft.global_position.x - isle.centre.x, craft.global_position.z - isle.centre.z).length()
 	var blink := fmod(clock, 0.5) < 0.3
-	var lamps := [
-		[sink and blink, RED],
-		[craft.global_position.y >= craft.CEILING - 12.0 and blink, MAGENTA],
-		[edge > isle.AIRSPACE - 80.0 and blink, AMBER],
-		[craft.fold < 0.5, CYAN],                                    # pods in flight position
-		[Game.has_parcel and Game.parcel_clock > 0.0, GREEN],        # express clock running
-	]
 	var fight = craft.world.combat
-	lamps.append([fight != null and fight.warnings().x > 0 and blink, RED])   # missile warning
+	var lamps := [
+		["SINK", low, RED],
+		["CEIL", craft.global_position.y >= craft.CEILING - 12.0, MAGENTA],
+		["EDGE", edge > isle.AIRSPACE - 80.0, AMBER],
+		["LIFT", craft.fold < 0.5, CYAN],
+		["XPR", Game.has_parcel and Game.parcel_clock > 0.0, GREEN],
+		["MSL", fight != null and fight.warnings().x > 0, RED],
+	]
+	var lw := (W - 40.0 - 5.0 * 8.0) / 6.0
 	for i in lamps.size():
-		var tone: Color = lamps[i][1]
-		var r := Rect2(134 + i * 11, 165, 8, 4)
-		if lamps[i][0]:
-			_box("lamp_glow", r.grow(1.2), Color(tone, 0.25), 2.0)
-		_box("lamp_on", r, tone if lamps[i][0] else tone.darkened(0.78), 1.2)
+		var r := Rect2(Vector2(20.0 + float(i) * (lw + 8.0), 362), Vector2(lw, 44))
+		var on: bool = lamps[i][1]
+		var flashing: bool = on and i in [0, 1, 2, 5]
+		var lit: bool = on and (blink or not flashing)
+		var c: Color = lamps[i][2]
+		draw_rect(r, Color(c, 0.85) if lit else Color(c, 0.08))
+		draw_rect(r, Color(c, 0.6 if on else 0.25), false, 2.0)
+		_t(MONO, Vector2(r.position.x, r.end.y - 12), lamps[i][0], 24, BG if lit else Color(c, 0.55), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	# Status plate.
+	var status := _status()
+	draw_rect(Rect2(0, H - 58, W, 58), PANEL)
+	draw_line(Vector2(0, H - 58), Vector2(W, H - 58), LINE2, 2.0)
+	_t(MONO, Vector2(0, H - 18), status[0], 28, status[1], HORIZONTAL_ALIGNMENT_CENTER, W)
 
 
-## Left screen: the scope. The craft at the centre, nose up; home, the Spire and
-## the delivery target as blips, held on the rim when out of range.
-func _radar() -> void:
-	var c := RADAR
-	for r in [6.0, 12.0, 18.0]:
-		_ring(c, r, GREEN_DIM, 0.35)
-	_line(c - Vector2(18, 0), c + Vector2(18, 0), GREEN_DIM, 0.3)
-	_line(c - Vector2(0, 18), c + Vector2(0, 18), GREEN_DIM, 0.3)
-	var sweep := clock * 2.4
-	for k in 6:   # the sweep and its fading trail
-		var a := sweep - float(k) * 0.07
-		_line(c, c + Vector2(cos(a), sin(a)) * 18.0, Color(GREEN, 0.9 - float(k) * 0.15), 0.5)
-	var north := deg_to_rad(-90.0 - float(craft.heading()))
-	_text(c.x + cos(north) * 15.0, c.y + sin(north) * 15.0 - 2.2, "N", AMBER, true, 4.5)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2.2), c + Vector2(1.8, 2), c + Vector2(-1.8, 2)]), Color.WHITE)
-
-	var world = craft.world
-	var fight = world.combat
-	var reach := COMBAT_RANGE if fight != null and not fight.bogeys.is_empty() else RADAR_RANGE
-	var blips: Array = [[world.APT + Vector3(12.5, 0, 0), CYAN, "home"], [Vector3(126, 0, 126), MAGENTA, "spire"]]
-	if world.target_drop != null and Game.has_parcel:
-		blips.append([world.target_drop.global_position, AMBER, "drop"])
-	if fight != null:
-		for b in fight.bogeys:
-			blips.append([b.global_position, Color.WHITE if b == fight.target and fmod(clock, 0.5) < 0.25 else HOSTILE, "hostile"])
-	for b in blips:
-		var p: Vector3 = b[0]
-		var dist := Vector2(p.x - craft.global_position.x, p.z - craft.global_position.z).length()
-		var a := deg_to_rad(_bearing_to(p) - 90.0)
-		var at := c + Vector2(cos(a), sin(a)) * minf(dist / reach, 1.0) * 17.0
-		var tone: Color = b[1]
-		if b[2] == "drop" and fmod(clock, 0.5) < 0.25:
-			tone = Color.WHITE
-		if b[2] == "hostile":
-			_line(at - Vector2(1.4, 0), at + Vector2(1.4, 0), tone, 0.5)
-			_line(at - Vector2(0, 1.4), at + Vector2(0, 1.4), tone, 0.5)
-		else:
-			draw_circle(at, 1.6, Color(tone, 0.3))
-			draw_circle(at, 1.0, tone)
-	# Read-outs down the sides of the screen.
-	_text(26, 183, "RNG", GREEN_DIM, false, 4.5)
-	_text(26, 190, "%d" % int(reach), GREEN, false, 5.0)
-	_text(84, 183, "HDG", GREEN_DIM, false, 4.5)
-	_text(84, 190, "%03d" % craft.heading(), GREEN, false, 5.0)
-	if world.target_drop != null and Game.has_parcel:
-		var t: Vector3 = world.target_drop.global_position
-		_text(26, 208, "TGT", GREEN_DIM, false, 4.5)
-		_text(26, 214, "%d" % int(Vector2(t.x - craft.global_position.x, t.z - craft.global_position.z).length()), AMBER, false, 5.0)
-		_text(84, 208, "XPR", GREEN_DIM, false, 4.5)
-		_text(84, 214, "%d" % int(Game.parcel_clock), GREEN if Game.parcel_clock > 0.0 else GREEN_DIM, false, 5.0)
+func _side_value(pos: Vector2, label: String, value: String, tone: Color) -> void:
+	_t(MONO, pos + Vector2(0, 26), label, 24, MUTE)
+	_t(HEAD, pos + Vector2(0, 80), value, 50, tone)
 
 
-## Right screen: the craft from above with its pods, and the numbers that matter.
-func _status_screen() -> void:
-	var c := STATUS + Vector2(-8, 1)
-	# Hull outline: a dart.
-	var hull := [Vector2(0, -15), Vector2(5, -6), Vector2(6, 8), Vector2(3, 14), Vector2(-3, 14), Vector2(-6, 8), Vector2(-5, -6)]
-	var pts: Array = []
-	for h in hull:
-		pts.append(c + h)
-	draw_colored_polygon(PackedVector2Array(pts), Color(GREEN, 0.08))
-	_hud_poly(pts, GREEN)
-	_line(c + Vector2(-2, -7), c + Vector2(2, -7), GREEN_DIM, 0.35)
-	_line(c + Vector2(-3, 0), c + Vector2(3, 0), GREEN_DIM, 0.35)
-	# Four pods: hollow when rolling as wheels, solid when lifting.
-	var lifting: bool = craft.fold < 0.5
-	for o in [Vector2(-10, -8), Vector2(10, -8), Vector2(-11, 9), Vector2(11, 9)]:
-		var p: Vector2 = c + o
-		if lifting:
-			draw_circle(p, 2.4, GREEN if fmod(clock, 0.3) < 0.2 else GREEN_DIM)
-		else:
-			_ring(p, 2.2, GREEN)
-	# Engine glow behind when under thrust.
-	var thrust: float = clampf(absf(craft.speed) / craft.max_speed, 0.0, 1.0)
-	if thrust > 0.05:
-		var tail := c + Vector2(0, 15)
-		_shade([tail + Vector2(-2.5, 0), tail + Vector2(2.5, 0), tail + Vector2(0, 2.0 + thrust * 6.0)],
-			[Color(YELLOW, 0.9), Color(YELLOW, 0.9), Color(AMBER, 0.0)])
-
-	_text(222, 183, "ALT", GREEN_DIM, false, 4.5)
-	_text(222, 190, "%d" % craft.altitude(), GREEN, false, 5.0)
-	_text(222, 208, "SPD", GREEN_DIM, false, 4.5)
-	_text(222, 214, "%d" % craft.kmh(), GREEN, false, 5.0)
-	# Two bars on the right: thrust and height against the ceiling.
-	_bar(278, thrust, "T")
-	_bar(288, clampf(craft.global_position.y / craft.CEILING, 0.0, 1.0), "C")
+func _status() -> Array:
+	if craft.jet.mode == "down":
+		return ["SYSTEMS DOWN", RED]
+	if craft.can_exit():
+		return ["LANDED  %s OUT" % Game.prompt_key("interact").to_upper(), GREEN]
+	if craft.global_position.y >= craft.CEILING - 1.0:
+		return ["CEILING", MAGENTA]
+	if craft.is_on_floor():
+		return ["%s LIFT OFF" % Game.prompt_key("hover_up").to_upper(), CYAN]
+	if craft.jet.mode == "jet":
+		return ["%s HOVER" % Game.prompt_key("fly_mode").to_upper(), GREEN]
+	return ["%s JET" % Game.prompt_key("fly_mode").to_upper(), CYAN]
 
 
-func _bar(x: float, value: float, label: String) -> void:
-	var lit := int(round(value * 12.0))
-	for i in 12:
-		_box("seg", Rect2(x, 216 - i * 3, 6, 2), GREEN if i < lit else GREEN_DIM.darkened(0.5), 0.5)
-	_text(x + 3, 182, label, GREEN_DIM, true, 4.5)
-
-
-## Attitude ball: sky over ground, turning with bank and sliding with pitch.
-func _ball() -> void:
-	var r := 21.5
+## The attitude ball: sky over ground, turning with bank and sliding with pitch; a bank scale over it.
+func _attitude(c: Vector2, r: float) -> void:
 	var roll: float = -craft.bank()
-	var shift: float = rad_to_deg(craft.pitch()) * 0.9           # units the horizon moves
-	var n := Vector2(sin(roll), -cos(roll))                        # points to the sky side
+	var shift: float = rad_to_deg(craft.pitch()) * r / 45.0    # 45 degrees of pitch to the rim
+	var n := Vector2(sin(roll), -cos(roll))                    # toward the sky side
 	var d := Vector2(cos(roll), sin(roll))
 	var disc := PackedVector2Array()
-	for i in 64:
-		var a := TAU * float(i) / 64.0
-		disc.append(BALL + Vector2(cos(a), sin(a)) * r)
+	for i in 72:
+		var a := TAU * float(i) / 72.0
+		disc.append(c + Vector2(cos(a), sin(a)) * r)
 	draw_colored_polygon(disc, SKY)
-	var o := BALL + n * shift
-	var ground := PackedVector2Array([o + d * 80.0, o - d * 80.0, o - d * 80.0 - n * 80.0, o + d * 80.0 - n * 80.0])
+	var o := c + n * shift
+	var ground := PackedVector2Array([o + d * 400.0, o - d * 400.0, o - d * 400.0 - n * 400.0, o + d * 400.0 - n * 400.0])
 	for piece in Geometry2D.intersect_polygons(disc, ground):
 		draw_colored_polygon(piece, EARTH)
-	# Pitch lines and the horizon.
-	for k in [-2, -1, 1, 2]:
-		var q := o + n * float(k) * 9.0
-		var reach := 4.0 if absi(k) == 1 else 6.0
-		if (q - BALL).length() < r - 2.0:
-			_line(q - d * reach, q + d * reach, Color(1, 1, 1, 0.6), 0.3)
+	for step in [-2, -1, 1, 2]:
+		var q := o + n * float(step) * r * 10.0 / 45.0
+		var reach := 26.0 if absi(step) == 1 else 40.0
+		if (q - c).length() < r - 12.0:
+			draw_line(q - d * reach, q + d * reach, Color(1, 1, 1, 0.55), 2.0, true)
 	if absf(shift) < r:
 		var half := sqrt(r * r - shift * shift)
-		_line(o - d * half, o + d * half, Color.WHITE, 0.5)
-	# A gloss over the glass, and the fixed wings mark.
-	draw_circle(BALL + Vector2(-6, -8), 9.0, Color(1, 1, 1, 0.05))
-	_line(BALL + Vector2(-11, 0), BALL + Vector2(-4, 0), AMBER, 0.9)
-	_line(BALL + Vector2(4, 0), BALL + Vector2(11, 0), AMBER, 0.9)
-	draw_circle(BALL, 1.3, AMBER)
-
-
-func _gauges() -> void:
-	var values := [
-		clampf(float(craft.kmh()) / (craft.max_speed * 3.6), 0.0, 1.0),
-		clampf(0.5 + craft.vy / craft.climb * 0.5, 0.0, 1.0),
-		clampf(craft.global_position.y / craft.CEILING, 0.0, 1.0),
-		clampf(clearance / 100.0, 0.0, 1.0),
-	]
-	for i in GAUGES.size():
-		var c: Vector2 = GAUGES[i]
-		var a := deg_to_rad(135.0 + 270.0 * float(values[i]))
-		var tone := AMBER if i != 3 or clearance > 14.0 else RED
-		_line(c - Vector2(cos(a), sin(a)) * 1.5, c + Vector2(cos(a), sin(a)) * 7.2, tone, 0.6)
-		draw_circle(c, 1.1, PANEL_HI)
-		draw_circle(c, 0.5, Color.WHITE)
-
-
-## The plate along the bottom: the craft's name and what it is doing.
-func _plate() -> void:
-	var status := "JET" if craft.jet.mode == "jet" else "FLIGHT"
-	var tone := GREEN if craft.jet.mode == "jet" else CYAN
-	if craft.jet.mode == "down":
-		status = "SYSTEMS DOWN"
-		tone = RED
-	elif craft.can_exit():
-		status = "LANDED - %s OUT" % Game.prompt_key("interact").to_upper()
-		tone = GREEN
-	elif craft.global_position.y >= craft.CEILING - 1.0:
-		status = "CEILING"
-		tone = MAGENTA
-	elif craft.is_on_floor():
-		status = "%s - LIFT OFF" % Game.prompt_key("hover_up").to_upper()
-	elif absf(craft.speed) < 3.0 and craft.jet.mode == "hover":
-		status = "HOVER"
-		tone = AMBER
-	_text(160, 231.6, status, tone, true, 5.0)
+		draw_line(o - d * half, o + d * half, Color.WHITE, 3.0, true)
+	draw_arc(c, r, 0.0, TAU, 96, LINE2, 4.0, true)
+	# Bank scale: ticks at 0, 10, 20, 30, 45, 60 each side over the top; the pointer turns with the roll.
+	for deg in [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]:
+		var a2 := deg_to_rad(float(deg) - 90.0)
+		var long: bool = deg % 30 == 0
+		draw_line(c + Vector2(cos(a2), sin(a2)) * (r + 4.0), c + Vector2(cos(a2), sin(a2)) * (r + (18.0 if long else 11.0)), FG, 2.0, true)
+	var pa := roll - PI / 2.0
+	var tip := c + Vector2(cos(pa), sin(pa)) * (r - 2.0)
+	var side := Vector2(-sin(pa), cos(pa))
+	var back := tip - Vector2(cos(pa), sin(pa)) * 16.0
+	draw_colored_polygon(PackedVector2Array([tip, back + side * 9.0, back - side * 9.0]), AMBER)
+	# The fixed wings mark.
+	draw_line(c + Vector2(-58, 0), c + Vector2(-20, 0), AMBER, 5.0)
+	draw_line(c + Vector2(-20, 0), c + Vector2(-20, 10), AMBER, 5.0)
+	draw_line(c + Vector2(20, 0), c + Vector2(58, 0), AMBER, 5.0)
+	draw_line(c + Vector2(20, 0), c + Vector2(20, 10), AMBER, 5.0)
+	draw_circle(c, 5.0, AMBER)

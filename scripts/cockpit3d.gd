@@ -64,14 +64,13 @@ static func build(car, w, eye: Vector3, glow: Color) -> Node3D:
 		Vector2(tz - 0.03, top + 0.005)], -0.21, 0.21)
 	for sd in [-1.0, 1.0]:
 		Cabin._cbox(S, Cabin._xf(Vector3(0.215 * sd, top - 0.01, tz + 0.03)), Vector3(0.026, 0.09, 0.13), 0.01)
-	Cabin._plate(DC, Vector3(0.0, top + 0.02, tz - 0.039), Vector3(0, 0.25, -1), Vector3.UP, Vector2(0.4, 0.02), "carbon")
 	Cabin._obox(G, Transform3D(face_basis, t_pt - up * 0.012 + n * 0.004), Vector3(0.36, 0.004, 0.003))   # lit seam
 
 	# The sections: [pivot, yaw, u from, u to, screen part, screen u, screen v, screen size, pixels].
 	var sections := [
 		[c, 0.0, -0.2, 0.2, "centre", 0.0, -0.02, Vector2(0.31, 0.235), Vector2i(640, 480)],
-		[c + Vector3(0.2, 0, 0), deg_to_rad(15.0), 0.0, 0.6, "radar", 0.21, 0.0, Vector2(0.28, 0.15), Vector2i(640, 336)],
-		[c + Vector3(-0.2, 0, 0), deg_to_rad(-15.0), -0.6, 0.0, "status", -0.21, 0.0, Vector2(0.28, 0.15), Vector2i(640, 336)],
+		[c + Vector3(0.2, 0, 0), deg_to_rad(15.0), 0.0, 0.6, "radar", 0.17, 0.0, Vector2(0.25, 0.14), Vector2i(640, 358)],
+		[c + Vector3(-0.2, 0, 0), deg_to_rad(-15.0), -0.6, 0.0, "status", -0.17, 0.0, Vector2(0.25, 0.14), Vector2i(640, 358)],
 	]
 	var centre_panel: Control = null
 	for sec in sections:
