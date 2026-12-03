@@ -31,7 +31,7 @@ const SHORES := [
 	{"name": "RESERVOIR", "at": Vector3(-646.0, 34.0, -112.0), "dir": Vector3(1, 0, 0)},
 ]
 const ALONG := [0.0, 4.0, -4.0, 8.0, -8.0, 13.0, -13.0, 19.0, -19.0, 26.0, -26.0]
-const SETBACK := [1.7, 2.4, 3.2, 4.2]
+const SETBACK := [1.7, 2.4, 3.2, 4.2, 8.4, 8.0]   # the last two: on a waterfront street's pavement (round 2)
 
 var w
 var fishing
@@ -93,6 +93,10 @@ func _site(site: Dictionary) -> void:
 				continue
 			if _clear(Vector3(c.x, g, c.z), yaw, d):
 				_build(Vector3(c.x, g, c.z), yaw, -d, str(site["name"]))
+				return
+			# On a waterfront street's narrow pavement (road audit round 2) the counter may face the street and the sea.
+			if back > 5.0 and _clear(Vector3(c.x, g, c.z), yaw + PI, -d):
+				_build(Vector3(c.x, g, c.z), yaw + PI, d, str(site["name"]))
 				return
 
 
