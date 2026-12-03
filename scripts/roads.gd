@@ -54,6 +54,10 @@ const RIM := 1.5             # width of the coping along the top of a banked cha
 const VCURVE := 40.0         # a "grade" route rounds each change of grade over this length
 const SPLICE_MARGIN := 3.0   # an old slip road keeps its line until its edge comes this close to the new ring's
 const SPLICE_LEAD := 6       # sections handed back before that, so the redrawn tail has room to bend
+const SPLICE_CREST := 62.0   # m/s: a spliced tail's crest is gentle enough to hold a car at this speed
+const RUN_CREST := 58.0      # m/s: `round_runs` crests between two runs hold a car at this speed (_bridge_runs)
+const RUN_SAG := 30.0
+const SPLICE_SHIFT := 14     # the merge run may start up to this many sections further along the ring for that
 const BENT_HALF := 7.0       # decks wider than twice this stand on two columns, not one
 const PIER := 1.8            # column size
 const STRADDLE_REACH := 22.0 # how far out a straddling bent may set its legs beyond the deck's edge
@@ -364,7 +368,7 @@ func _finish(spec: Dictionary, pos: PackedVector3Array, width: PackedFloat32Arra
 
 ## Replaces the last control point with a run of points alongside the route
 ## being joined, tapering to nothing. Returns the index where the merge starts.
-func _add_merge(spec: Dictionary, pts: Array[Vector3], widths: Array[float], target := {}) -> int:
+func _add_merge(spec: Dictionary, pts: Array[Vector3], widths: Array[float], target := {}, shift := 0) -> int:
 	if target.is_empty():
 		target = route(spec["merge"])
 	var tpos: PackedVector3Array = target["pos"]
@@ -381,6 +385,7 @@ func _add_merge(spec: Dictionary, pts: Array[Vector3], widths: Array[float], tar
 		heading = Vector3(last.x - pts[pts.size() - 2].x, 0.0, last.z - pts[pts.size() - 2].z)
 	var along := Vector3(tright[k].z, 0.0, -tright[k].x)
 	var step := 1 if heading.dot(along) > 0.0 else -1
+	k = _wrap(target, k + step * shift)      # `shift`: the run starts this many sections further along (_splice)
 	pts.pop_back()
 	widths.pop_back()
 	var top := pts.size()
@@ -515,6 +520,51 @@ func _profile(spec: Dictionary, pts: Array[Vector3], heights: Array[float], line
 			k -= 1
 		if k >= 0 and k < n - 1:
 			_insert_anchor(a_s, a_y, dist[k + 1], _height_on(mer, pos[k + 1]))
+	# `round_runs` (road audit round 2): the profile used to turn its corner AT the end of a run beside another
+	# route, so the rounding straddled it and the run (which takes that route's height exactly) cut it in half: a
+	# kink in the grade there (4.6% on the knot flyover, where it launched a car at 35 m/s; 7.1% where the kiln link
+	# leaves the spur). Now the run's own grade carries on past its end as a tangent for half the rounding length,
+	# and the corner sits there: the rounding is complete where the run begins, in height and in grade.
+	var step := dist[1] - dist[0]
+	var vc: Array = spec.get("vcurves", [spec.get("vcurve", VCURVE), spec.get("vcurve", VCURVE)])
+	var s_lo := -INF                     # the corners' places along the route
+	var s_hi := INF
+	if spec.get("round_runs", false) and not div.is_empty() and not mer.is_empty():
+		_bridge_runs(spec, pos, dist, at, own, top, hold, div, mer)
+		return
+	if spec.get("round_runs", false):
+		if not div.is_empty():
+			var lock := 0
+			while lock < n - 1 and (dist[lock + 1] <= at[own] or hold[lock + 1] == 1):
+				lock += 1
+			var y := _height_on(div, pos[lock])
+			var g := (y - _height_on(div, pos[lock - 2])) / (dist[lock] - dist[lock - 2])
+			s_lo = dist[lock] + float(vc[0]) / 2.0 + step
+			while not a_s.is_empty() and a_s[0] <= s_lo:
+				a_s.pop_front()
+				a_y.pop_front()
+			a_s.push_front(s_lo)
+			a_y.push_front(y + g * (s_lo - dist[lock]))
+			a_s.push_front(dist[lock])
+			a_y.push_front(y)
+			for k in lock + 1:
+				hold[k] = 1
+		if not mer.is_empty():
+			var lock := n - 1
+			while lock > 0 and (dist[lock - 1] >= at[top] or hold[lock - 1] == 2):
+				lock -= 1
+			var y := _height_on(mer, pos[lock])
+			var g := (_height_on(mer, pos[lock + 2]) - y) / (dist[lock + 2] - dist[lock])
+			s_hi = dist[lock] - float(vc[1]) / 2.0 - step
+			while not a_s.is_empty() and a_s[a_s.size() - 1] >= s_hi:
+				a_s.pop_back()
+				a_y.pop_back()
+			a_s.append(s_hi)
+			a_y.append(y - g * (dist[lock] - s_hi))
+			a_s.append(dist[lock])
+			a_y.append(y)
+			for k in range(lock, n):
+				hold[k] = 2
 	var lin := PackedFloat32Array()
 	lin.resize(n)
 	var j := 0
@@ -531,9 +581,13 @@ func _profile(spec: Dictionary, pts: Array[Vector3], heights: Array[float], line
 	for k in n:
 		if hold[k] != 0:
 			lin[k] = _height_on(div if hold[k] == 1 else mer, pos[k])
-	var step := dist[1] - dist[0]
-	var m := maxi(1, roundi(float(spec.get("vcurve", VCURVE)) / 2.0 / step))
+	# `vcurves` [first, last]: two rounding lengths, the first up to a point between the two corners where the
+	# profile is straight under both windows (a moving average leaves a straight line alone, whatever its length).
+	var s_split := INF
+	if vc[0] != vc[1]:
+		s_split = (maxf(s_lo, dist[0]) + float(vc[1]) / 2.0 + minf(s_hi, dist[n - 1]) - float(vc[0]) / 2.0) / 2.0
 	for k in n:
+		var m := maxi(1, roundi(float(vc[0] if dist[k] < s_split else vc[1]) / 2.0 / step))
 		var sum := 0.0
 		for d in range(-m, m + 1):
 			sum += lin[clampi(k + d, 0, n - 1)]
@@ -569,6 +623,67 @@ func _profile(spec: Dictionary, pts: Array[Vector3], heights: Array[float], line
 		var err := pos[start].y - smooth
 		for k in start:
 			pos[k].y += err * maxf(0.0, 1.0 - (dist[start] - dist[k]) / (2.0 * VCURVE))
+
+
+## A `round_runs` route with a run at both ends (the knot flyover: off the bridge's edge, into the spur's): between
+## where it last runs beside the one and first runs beside the other, a profile laid out directly to meet both in
+## height and grade: a sag, a straight, a crest, the crest at RUN_CREST (a car at that speed stays on the road; a
+## sag only presses the tyres down, so it may be tighter, RUN_SAG). The straight's grade is solved for.
+func _bridge_runs(spec: Dictionary, pos: PackedVector3Array, dist: PackedFloat32Array, at: PackedFloat32Array, own: int, top: int, hold: PackedByteArray, div: Dictionary, mer: Dictionary) -> void:
+	var n := pos.size()
+	var lo := 0
+	while lo < n - 1 and (dist[lo + 1] <= at[own] or hold[lo + 1] == 1):
+		lo += 1
+	# The far end is where the merge run itself starts: the stretch before it that only runs within a metre of the
+	# spur is left to the profile (holding it to the spur's height there leaves too little room for the crest).
+	var hi := n - 1
+	while hi > 0 and dist[hi - 1] >= at[top]:
+		hi -= 1
+	for k in lo + 1:
+		pos[k].y = _height_on(div, pos[k])
+	for k in range(hi, n):
+		pos[k].y = _height_on(mer, pos[k])
+	var y0 := pos[lo].y
+	var g0 := (y0 - pos[lo - 2].y) / (dist[lo] - dist[lo - 2])
+	var y1 := pos[hi].y
+	var g1 := (pos[hi + 2].y - y1) / (dist[hi + 2] - dist[hi])
+	var span := dist[hi] - dist[lo]
+	var kc := 9.8 / (RUN_CREST * RUN_CREST)
+	var ks := 9.8 / (RUN_SAG * RUN_SAG)
+	# Height gained by the shape for a straight's grade gm (bends of curvature ks or kc, by sign of the change).
+	var shape := func(gm: float) -> Array:
+		var ka := ks if gm > g0 else kc
+		var kb := kc if gm > g1 else ks
+		var a := absf(gm - g0) / ka
+		var c := absf(gm - g1) / kb
+		var m := span - a - c
+		return [a, m, c, (g0 + gm) / 2.0 * a + gm * m + (gm + g1) / 2.0 * c]
+	var lo_g := minf(g0, g1) - 0.2
+	var hi_g := maxf(g0, g1) + 0.2
+	for i in 60:
+		var mid := (lo_g + hi_g) / 2.0
+		if float(shape.call(mid)[3]) < y1 - y0:
+			lo_g = mid
+		else:
+			hi_g = mid
+	var gm := (lo_g + hi_g) / 2.0
+	var parts: Array = shape.call(gm)
+	if float(parts[1]) < 0.0:
+		push_warning("roads: %s: runs too close for its crest (%.1f m short)" % [spec["name"], -float(parts[1])])
+	var a: float = parts[0]
+	var m: float = maxf(0.0, parts[1])
+	for k in range(lo + 1, hi):
+		var u := dist[k] - dist[lo]
+		var y := y0
+		if u <= a:
+			y += g0 * u + (gm - g0) * u * u / (2.0 * maxf(a, 0.001))
+		elif u <= a + m:
+			y += (g0 + gm) / 2.0 * a + gm * (u - a)
+		else:
+			var v := dist[hi] - dist[k]           # from the far end, back along the second bend
+			var c: float = parts[2]
+			y = y1 - g1 * v - (gm - g1) * v * v / (2.0 * maxf(c, 0.001))
+		pos[k].y = y
 
 
 func _insert_anchor(a_s: Array[float], a_y: Array[float], s: float, y: float) -> void:
@@ -623,21 +738,45 @@ func _splice(spec: Dictionary) -> Dictionary:
 			cut = k
 			break
 	cut = clampi(cut - SPLICE_LEAD, 9, top)
-	# The new tail: three old sections to set its direction, then the merge run beside the new ring.
-	var pts: Array[Vector3] = [pos[cut - 8], pos[cut - 4], pos[cut]]
-	var widths: Array[float] = [half[cut - 8] * 2.0, half[cut - 4] * 2.0, half[cut] * 2.0]
 	var raw: Array = spec["points"]
-	var spec2 := spec.duplicate()
-	var own: Array[Vector3] = [pos[cut], raw[raw.size() - 1]]
-	var own_w: Array[float] = [half[cut] * 2.0, spec["width"]]
-	spec2["width"] = spec["width"]
-	var mtop := _add_merge(spec2, own, own_w, ring)
-	for i in range(mtop, own.size()):
-		pts.append(own[i])
-		widths.append(own_w[i])
-	for i in pts.size():
-		pts[i].y = 0.0
-	var line := _spline(pts, widths, false)
+	# The tail's crest (road audit round 2): it sheds the climb's whole grade g0 before the merge run, and a car
+	# leaves the road where that happens faster than its speed allows (the tails launched at 41-49 m/s). A parabola
+	# that sheds g0 at the curvature a SPLICE_CREST m/s car still holds is g0 / kc long and rises g0 * that / 2: the
+	# cut moves back down the climb until that much rise is left ...
+	var kc := 9.8 / (SPLICE_CREST * SPLICE_CREST)
+	var y_ring := _height_on(ring, raw[raw.size() - 1])
+	while cut > 9:
+		var gc := (pos[cut].y - pos[cut - 1].y) / Vector2(pos[cut].x - pos[cut - 1].x, pos[cut].z - pos[cut - 1].z).length()
+		if gc <= 0.0 or y_ring - pos[cut].y >= gc * gc / (2.0 * kc):
+			break
+		cut -= 1
+	# ... and the merge run starts further along the ring (`shift` sections), until the tail is as long as the
+	# parabola from the cut's height and grade (2 * rise / grade), so the cubic below comes out as that parabola.
+	var g_cut := (pos[cut].y - pos[cut - 1].y) / Vector2(pos[cut].x - pos[cut - 1].x, pos[cut].z - pos[cut - 1].z).length()
+	var want := 2.0 * (y_ring - pos[cut].y) / maxf(g_cut, 0.001)
+	var pts: Array[Vector3] = []
+	var widths: Array[float] = []
+	var line := {}
+	for shift in SPLICE_SHIFT + 1:
+		# The new tail: three old sections to set its direction, then the merge run beside the new ring.
+		pts = [pos[cut - 8], pos[cut - 4], pos[cut]]
+		widths = [half[cut - 8] * 2.0, half[cut - 4] * 2.0, half[cut] * 2.0]
+		var spec2 := spec.duplicate()
+		var own: Array[Vector3] = [pos[cut], raw[raw.size() - 1]]
+		var own_w: Array[float] = [half[cut] * 2.0, spec["width"]]
+		spec2["width"] = spec["width"]
+		var flat_was: PackedByteArray = (ring["flat"] as PackedByteArray).duplicate()
+		var mtop := _add_merge(spec2, own, own_w, ring, shift)
+		for i in range(mtop, own.size()):
+			pts.append(own[i])
+			widths.append(own_w[i])
+		for i in pts.size():
+			pts[i].y = 0.0
+		line = _spline(pts, widths, false)
+		var tail: float = (line["at"] as PackedFloat32Array)[3] - (line["at"] as PackedFloat32Array)[2]
+		if tail >= want or g_cut <= 0.0 or shift == SPLICE_SHIFT:
+			break
+		ring["flat"] = flat_was      # this try's flat marks on the ring are taken back
 	var lpos: PackedVector3Array = line["pos"]
 	var lw: PackedFloat32Array = line["width"]
 	var ls: PackedFloat32Array = line["s"]

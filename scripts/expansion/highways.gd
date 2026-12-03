@@ -90,6 +90,10 @@ static func routes() -> Array:
 		{
 			"name": "knot flyover", "width": 12.0, "lanes": 2, "grade": true, "bank": 6.0,
 			"diverge": "east bridge", "merge": "north spur stub", "taper": 51.0,
+			# It climbs off the bridge and must meet the spur going down at 9%: a crest that sheds 18% of grade. Laid out
+			# between the two runs as one sag, straight and crest (roads.gd `_bridge_runs`), the crest at RUN_CREST; it
+			# launched a car at 35 m/s where the old rounding was cut off by the merge run.
+			"round_runs": true,
 			"pylons": 26.0, "lamps": 26.0, "light": "cool", "neon": 3,
 			# A left-hand sweep of FLY_R from the bridge's heading round to north, then the merge.
 			"points": [Vector3(500, 0, 7.5)] + _arc(FLY_C, FLY_R, FLY_A0, 0.0, 7.13).slice(1) + [Vector3(573, 0, -58)],
@@ -103,7 +107,7 @@ static func routes() -> Array:
 			# south beside the Loop, and down; it touches the ground north of the street on z = 120
 			# (TOUCHDOWN) and runs on at street level (under the district's road surface) to the portal.
 			# The portal is 9 m east of the Loop's carriageway, so that last turn cannot be wider.
-			"vcurve": 24.0,
+			"vcurve": 24.0, "round_runs": true,
 			"points": [Vector3(357.4, 0, 35.4)] + _arc(WEST_C, 60.0, 236.0, 290.0, 13.5) + [Vector3(438, NAN, 29.3),
 				Vector3(455, WEST_OVER, 35.5), Vector3(465.3, NAN, 41.5), Vector3(472.8, NAN, 50.5), Vector3(476.9, NAN, 61.6),
 				Vector3(477.2, NAN, 70), Vector3(475.5, NAN, 85), Vector3(west.x + 1.0, FOOT, TOUCHDOWN),
@@ -159,6 +163,7 @@ static func kiln_routes() -> Array:
 		{
 			"name": "kiln link", "width": HW, "lanes": Plan.HW_LANES, "lane_w": 3.5, "median": 1.0,
 			"diverge": "north spur stub", "taper": 45.0, "grade": true, "bank": 6.0, "flat_ends": [false, true],
+			"round_runs": true,
 			"pylons": 30.0, "lamps": 30.0, "light": "cool", "neon": 3,
 			# Off the spur's west side going north (just past where the knot flyover joins it), straight on north-north-
 			# west over the Saltflats' north-west corner, then a long left bend of 240 m over the water and the
