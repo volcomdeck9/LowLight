@@ -31,6 +31,8 @@ var h := PackedFloat32Array()        # final heights, after the stamps
 var normals := PackedVector3Array()
 var hidden := PackedByteArray()      # 1: a road surface covers this vertex, its triangles are not drawn
 var paint := PackedByteArray()       # 1: graded ground (tracks and pads): its own material
+var _split := Callable()             # build()'s optional `split` (see build)
+var _looks := {}
 var _weight := PackedFloat32Array()  # per vertex, summed over stamps until finish(): weight^4,
 var _target := PackedFloat32Array()  # weight^4 * target,
 var _open := PackedFloat32Array()    # and the product of (1 - weight): how much natural ground still shows
@@ -220,7 +222,14 @@ func slope_at(p: Vector3) -> float:
 ## Builds the meshes and the collision. `looks` maps a material key to {"tex", "tint",
 ## and optionally "ambient", "affine"}; `choose` picks the key for one triangle from
 ## (face normal, mean height, graded[, centroid]) and returns "" to leave it out.
-func build(world, looks: Dictionary, choose: Callable) -> void:
+## Opt-in (the Downs; the Heights pass none and are built exactly as before): `split`, a Callable
+## (vertex indices: PackedInt32Array, corners: PackedVector3Array) -> [[key, PackedVector3Array], ...], cuts one grid
+## triangle into convex pieces lying on it, each with its own material, wound like the corners. Material edges then
+## follow whatever lines the caller cuts along instead of stepping along the grid; the ground's shape does not change.
+## A look may then carry "rot" (radians: the texture is turned about the vertical) and "tile" (metres per repeat).
+func build(world, looks: Dictionary, choose: Callable, split := Callable()) -> void:
+	_split = split
+	_looks = looks
 	for cj in range(0, nz, CHUNK):
 		for ci in range(0, nx, CHUNK):
 			_build_chunk(world, looks, choose, ci, cj)
@@ -289,6 +298,9 @@ func _triangle(batches: Dictionary, tri: Array, choose: Callable) -> void:
 			low += 1
 	if covered == 3 or low == 3:
 		return
+	if _split.is_valid():
+		_pieces(batches, idx, pts)
+		return
 	var face := (pts[2] - pts[0]).cross(pts[1] - pts[0]).normalized()
 	var mean := (pts[0].y + pts[1].y + pts[2].y) / 3.0
 	# A `choose` that takes a fourth argument is also told where the triangle is (its centroid).
@@ -313,6 +325,81 @@ func _triangle(batches: Dictionary, tri: Array, choose: Callable) -> void:
 		st.set_normal(normals[idx[n]])
 		st.set_uv(uv)
 		st.add_vertex(p)
+
+
+## A `split` build: the pieces the caller cut this triangle into, fanned; normals from the corners' (barycentric).
+func _pieces(batches: Dictionary, idx: Array[int], pts: Array[Vector3]) -> void:
+	var face := (pts[2] - pts[0]).cross(pts[1] - pts[0]).normalized()
+	var side := absf(face.y) < STEEP
+	var along_x := absf(face.z) > absf(face.x)
+	var a := Vector2(pts[0].x, pts[0].z)
+	var e1 := Vector2(pts[1].x, pts[1].z) - a
+	var e2 := Vector2(pts[2].x, pts[2].z) - a
+	var det := e1.x * e2.y - e1.y * e2.x
+	var n0 := normals[idx[0]]
+	var n1 := normals[idx[1]]
+	var n2 := normals[idx[2]]
+	for piece: Array in _split.call(PackedInt32Array(idx), PackedVector3Array(pts)):
+		var key: String = piece[0]
+		var poly: PackedVector3Array = piece[1]
+		if key == "" or poly.size() < 3:
+			continue
+		if not batches.has(key):
+			var nst := SurfaceTool.new()
+			nst.begin(Mesh.PRIMITIVE_TRIANGLES)
+			batches[key] = nst
+		var st: SurfaceTool = batches[key]
+		var look: Dictionary = _looks[key]
+		var tile: float = look.get("tile", TILE)
+		var rot: float = look.get("rot", 0.0)
+		var cr := cos(rot)
+		var sr := sin(rot)
+		for f in range(1, poly.size() - 1):
+			var t0 := poly[0]
+			var t1 := poly[f]
+			var t2 := poly[f + 1]
+			if (t1 - t0).cross(t2 - t0).length_squared() < 1e-8:
+				continue
+			for p: Vector3 in [t0, t1, t2]:
+				var q := Vector2(p.x, p.z) - a
+				var b1 := (q.x * e2.y - q.y * e2.x) / det
+				var b2 := (e1.x * q.y - e1.y * q.x) / det
+				var uv := Vector2(p.x * cr + p.z * sr, -p.x * sr + p.z * cr) / tile
+				if side:
+					uv = Vector2(p.x if along_x else p.z, -p.y) / tile
+				st.set_normal((n0 * (1.0 - b1 - b2) + n1 * b1 + n2 * b2).normalized())
+				st.set_uv(uv)
+				st.add_vertex(p)
+
+
+## Cuts a convex polygon by a field given at its points: [the part where the field is positive, the rest] (either may
+## be empty). For `split` callers; the new points lie on the polygon's edges where the field crosses zero.
+static func cut(poly: PackedVector3Array, vals: PackedFloat32Array) -> Array:
+	var pos := PackedVector3Array()
+	var neg := PackedVector3Array()
+	var n := poly.size()
+	var any_pos := false
+	var any_neg := false
+	for i in n:
+		any_pos = any_pos or vals[i] > 0.0
+		any_neg = any_neg or vals[i] <= 0.0
+	if not any_neg:
+		return [poly, neg]
+	if not any_pos:
+		return [pos, poly]
+	for i in n:
+		var j := (i + 1) % n
+		var vi := vals[i]
+		var vj := vals[j]
+		if vi > 0.0:
+			pos.append(poly[i])
+		else:
+			neg.append(poly[i])
+		if (vi > 0.0) != (vj > 0.0):
+			var m := poly[i].lerp(poly[j], vi / (vi - vj))
+			pos.append(m)
+			neg.append(m)
+	return [pos, neg]
 
 
 ## Gives each chunk the lights nearest it from the island's pool.

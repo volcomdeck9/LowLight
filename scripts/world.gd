@@ -104,6 +104,7 @@ var drop_points: Array[Node3D] = []
 var crowd: Node = null                 # crowd.gd: the ward's street people
 var city_crowd: Node = null            # city_crowd.gd: the old city's, round the camera
 var kiln_crowd: Node = null            # kiln_crowd.gd: the Kiln Sump's, round the camera
+var south_crowd: Node = null           # south_crowd.gd: Southshore's and the Downs', round the camera
 var cast: Node3D = null                # cast_sim.gd: the named people (cast.gd) on Kiln Stack
 var target_drop: Node3D = null
 var marker: Node3D
@@ -602,6 +603,9 @@ func _spawn_npcs() -> void:
 	kiln_crowd = load("res://scripts/kiln_crowd.gd").new()   # the Kiln Sump's, round the camera
 	add_child(kiln_crowd)
 	kiln_crowd.setup(self)
+	south_crowd = load("res://scripts/south_crowd.gd").new()   # Southshore's and the Downs', round the camera
+	add_child(south_crowd)
+	south_crowd.setup(self)
 
 
 # --- courier job ----------------------------------------------------------

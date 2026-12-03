@@ -25,6 +25,7 @@ const Terrain := preload("res://scripts/terrain.gd")
 const Tex := preload("res://scripts/textures.gd")
 const STex := preload("res://scripts/expansion/southshore_tex.gd")
 const DProps := preload("res://scripts/expansion/downs_props.gd")
+const Hd := preload("res://scripts/textures_hd.gd")
 
 const SEED := 61873
 const CELL := 4.0
@@ -50,6 +51,88 @@ const COMBE_X := 612.0       # the combe's floor runs south along about this lin
 const TRACK_FROM := Vector2(486.0, 1100.0)   # where the lookout track leaves the road (nearest section)
 const HOUSE_AT := Vector2(300.0, 992.0)      # the roadhouse's forecourt is beside the road nearest here, east side
 const FORECOURT := 17.0      # its radius
+
+## Fields (round 2): the farmland is cut into fields on a lattice turned FIELD_ROT from the world's axes: rows
+## FIELD_ROW apart in v (jittered per row by hash), each row cut into fields FIELD_COL long in u. `field_rows`,
+## `field_cols(row)` and `field_kind(row, col)` are static (hashes of FIELD_SEED), so the ground's materials
+## (`_split`) and the hedges, walls and bales (downs_props.gd) agree. No random numbers.
+const FIELD_ROT := 0.21
+const FIELD_ROW := Vector2(44.0, 62.0)
+const FIELD_COL := Vector2(64.0, 118.0)
+const FIELD_SEED := 7411
+const FIELD_KEYS := ["dn_pasture", "dn_plough", "dn_crop", "dn_stubble"]
+const FIELD_WEIGHTS := [38, 20, 22, 20]      # of 100: pasture, ploughed, crop rows, stubble
+const WORN := 2.6            # a yard's worn rim: this far past its gravel
+const FARM_VERGE := 7.3      # farmland starts this far past the road's edge (the roadside walls stand at VERGE 7)
+const YARD_KEYS := ["dn_gravel", "dn_yard", "dn_dirt"]
+
+static var _rows := PackedFloat32Array()
+static var _cols := {}
+
+
+static func field_uv(p: Vector2) -> Vector2:
+	var c := cos(FIELD_ROT)
+	var s := sin(FIELD_ROT)
+	return Vector2(p.x * c + p.y * s, -p.x * s + p.y * c)
+
+
+static func field_xz(q: Vector2) -> Vector2:
+	var c := cos(FIELD_ROT)
+	var s := sin(FIELD_ROT)
+	return Vector2(q.x * c - q.y * s, q.x * s + q.y * c)
+
+
+## The rows' edges in v, ascending (the first is north of all the land, the last south of it).
+static func field_rows() -> PackedFloat32Array:
+	if _rows.is_empty():
+		var v := 690.0
+		var k := 0
+		while v < 1120.0:
+			_rows.append(v)
+			v += lerpf(FIELD_ROW.x, FIELD_ROW.y, float(absi(hash(Vector2i(k, FIELD_SEED))) % 1000) / 999.0)
+			k += 1
+		_rows.append(v)
+	return _rows
+
+
+## Row `row`'s field edges in u, ascending.
+static func field_cols(row: int) -> PackedFloat32Array:
+	if not _cols.has(row):
+		var out := PackedFloat32Array()
+		var u := 250.0 + float(absi(hash(Vector3i(row, 1, FIELD_SEED))) % 60)
+		var k := 0
+		while u < 1140.0:
+			out.append(u)
+			u += lerpf(FIELD_COL.x, FIELD_COL.y, float(absi(hash(Vector3i(row, k + 2, FIELD_SEED))) % 1000) / 999.0)
+			k += 1
+		out.append(u)
+		_cols[row] = out
+	return _cols[row]
+
+
+## What grows in a field: an index into FIELD_KEYS.
+static func field_kind(row: int, col: int) -> int:
+	var h := absi(hash(Vector3i(row, col, FIELD_SEED + 5))) % 100
+	for i in FIELD_WEIGHTS.size():
+		h -= FIELD_WEIGHTS[i]
+		if h < 0:
+			return i
+	return 0
+
+
+## [row, column] of the field over p.
+static func field_at(p: Vector2) -> Vector2i:
+	var q := field_uv(p)
+	var rows := field_rows()
+	var r := 0
+	while r < rows.size() - 2 and rows[r + 1] <= q.y:
+		r += 1
+	var cols := field_cols(r)
+	var c := 0
+	while c < cols.size() - 2 and cols[c + 1] <= q.x:
+		c += 1
+	return Vector2i(r, c)
+
 
 ## The road's line, from the west gate round to the east gate, as lines and arcs (`plan_points`): south out of
 ## the gate, a 120 m right-hand sweep, the west hairpin (left, WEST_R), the ridge (RIDGE: gentle bends through
@@ -79,6 +162,14 @@ var forecourt := Vector3.ZERO
 var track_line := PackedVector3Array()
 var drop_names: Array = []
 var rotors: Array = []       # [Node3D, speed]: the wind turbines' rotors turn
+var pads: Array = []         # [Vector2 centre, radius, ground key]: the levelled yards (gravel, concrete, dirt)
+var sites := {}              # downs_props.gd SITES id -> the levelled yard's middle on the ground (only those stamped)
+var _f_farm := PackedFloat32Array()      # per terrain vertex, for `_split`: > 0 farmland (metres inside its edge),
+var _f_yard := PackedFloat32Array()      # > 0 on a yard or the track (metres inside), its worn rim down to -WORN,
+var _f_chalk := PackedFloat32Array()     # > 0 where the coast cuts the ground (cliffs and banks),
+var _f_shingle := PackedFloat32Array()   # > 0 on the low flat ground the sea holds down
+var _yard_key := PackedByteArray()       # index into YARD_KEYS of the nearest yard
+var _field_id := PackedInt32Array()      # row * 1000 + column of the field over each vertex (the fast path in `_split`)
 
 
 # --- the land (static: the road's heights are worked out from it before any world exists) -------------
@@ -274,6 +365,11 @@ func road_near(p: Vector2, reach := NEAR_R) -> Array:
 func _natural(p: Vector2) -> float:
 	if p.y <= Plan.SS_BACK + 0.01:
 		return 0.0 if p.x >= BACK_X.x - 4.0 and p.x <= BACK_X.y + 4.0 else DEPTH
+	return maxf(minf(_inland(p), coast_limit(p)), DEPTH)
+
+
+## The same before the coast cuts it (where this stands over `coast_limit`, the ground is a cliff or a bank: chalk).
+func _inland(p: Vector2) -> float:
 	var land := hills(p, true)
 	var near := road_near(p)
 	if not near.is_empty():
@@ -284,7 +380,7 @@ func _natural(p: Vector2) -> float:
 		land = lerpf(land, target, wgt)
 		if out < FLAT + 4.0:
 			land = minf(land, target)        # never above the road beside it (nor under its deck)
-	return maxf(minf(land, coast_limit(p)), DEPTH)
+	return land
 
 
 ## The lookout track and pad, the roadhouse forecourt, and a flat for each cottage (downs_props.gd `cottage_spots`).
@@ -316,15 +412,29 @@ func _grade_places() -> void:
 	var flat := PackedVector2Array([Vector2(0.0, 0.0), Vector2(1.5, 0.0)])
 	terrain.stamp(track_line, half_w, flat, 9.0, -100.0, true)
 	_pad(lookout, PAD_R, 10.0)
+	pads.append([SUMMIT, PAD_R, "dn_gravel"])
 	# The roadhouse forecourt: a round pad at the road's level beside its east edge, its rim a metre off it (a pad
 	# laid over the sloping road would pull the road's own ground out of true).
 	var kh: int = w.roads.nearest_section(road_r, Vector3(HOUSE_AT.x, 0.0, HOUSE_AT.y))
 	var east := 1.0 if right[kh].x > 0.0 else -1.0
 	forecourt = pos[kh] + right[kh] * east * (half[kh] + FORECOURT + 1.0) - Vector3(0.0, sink, 0.0)
 	_pad(forecourt, FORECOURT, 9.0)
+	pads.append([Vector2(forecourt.x, forecourt.z), FORECOURT, "dn_yard"])
 	for c in DProps.cottage_spots(self):
 		_pad(c[0], c[1], 6.0)
+		pads.append([Vector2((c[0] as Vector3).x, (c[0] as Vector3).z), float(c[1]) - 1.5, "dn_gravel"])
 	_pad(farm_pos(), DProps.FARM_R, 10.0)
+	pads.append([DProps.FARM, DProps.FARM_R, "dn_dirt"])
+	# The round-2 places (downs_props.gd SITES): a small levelled yard each, where the site is clear of the road.
+	for id: String in DProps.SITES:
+		var site: Array = DProps.SITES[id]
+		var at: Vector2 = site[0]
+		var near := road_near(at)
+		if float(site[1]) <= 0.0 or (not near.is_empty() and float(near[0]) - float(near[2]) < float(site[1]) + 9.0):
+			continue
+		_pad(Vector3(at.x, hills(at) - 0.2, at.y), float(site[1]), 7.0)
+		pads.append([at, float(site[1]), site[2]])
+		sites[id] = Vector3(at.x, hills(at) - 0.2, at.y)
 
 
 ## The farmyard's middle on the ground (its pad is cut to the hills' height there).
@@ -457,21 +567,35 @@ func build() -> void:
 	island = w.island
 	var t0 := Time.get_ticks_msec()
 	_materials()
+	var worn: Texture2D = STex.get_tex("worn")
 	var looks := {
 		"dn_turf": {"tex": STex.get_tex("turf"), "ambient": AMBIENT, "affine": 0.2},
 		"dn_chalk": {"tex": STex.get_tex("chalk"), "ambient": AMBIENT * 0.92, "affine": 0.15},
 		"dn_shingle": {"tex": STex.get_tex("shingle"), "ambient": AMBIENT, "affine": 0.2},
-		"dn_gravel": {"tex": island.defs["dn_gravel"]["tex"], "ambient": AMBIENT, "affine": 0.2},
+		"dn_gravel": {"tex": STex.get_tex("gravel"), "ambient": AMBIENT, "affine": 0.2},
+		"dn_yard": {"tex": island.defs["ss_lot"]["tex"] if island.defs.has("ss_lot") else STex.get_tex("gravel"), "ambient": AMBIENT, "affine": 0.2, "tile": 8.0},
+		"dn_dirt": {"tex": STex.get_tex("dirt"), "ambient": AMBIENT, "affine": 0.2},
+		"dn_worn": {"tex": worn, "ambient": AMBIENT, "affine": 0.2},
+		"dn_pasture": {"tex": STex.get_tex("pasture"), "ambient": AMBIENT, "affine": 0.2, "rot": FIELD_ROT},
+		"dn_plough": {"tex": STex.get_tex("plough"), "ambient": AMBIENT, "affine": 0.2, "rot": FIELD_ROT},
+		"dn_crop": {"tex": STex.get_tex("crop"), "ambient": AMBIENT, "affine": 0.2, "rot": FIELD_ROT},
+		"dn_stubble": {"tex": STex.get_tex("stubble"), "ambient": AMBIENT, "affine": 0.2, "rot": FIELD_ROT},
 	}
-	terrain.build(w, looks, _look)
+	var tg := Time.get_ticks_msec()
+	_ground_fields()
+	stats["fields_ms"] = Time.get_ticks_msec() - tg
+	terrain.build(w, looks, _look, _split)
+	stats["ground_ms"] = Time.get_ticks_msec() - tg
+	stats["ground_tris"] = _ground_tris()
 	props = DProps.new()
 	props.build(self)
 	_courier_points()
 	_commit()
 	stats["ms"] = Time.get_ticks_msec() - t0
 	if OS.get_environment("LOWLIGHT_DOWNS_STATS") != "":
-		print("DOWNS: built in %d ms, triangles far %d mid %d near %d, areas %d, road %.0f m (%d raised sections from s %s), structures %s" % [
-			stats["ms"], counts.get(FAR, 0), counts.get(MID, 0), counts.get(NEAR, 0), parts.size(),
+		print("DOWNS: ground fields %d ms, ground built %d ms" % [stats["fields_ms"], stats["ground_ms"]])
+		print("DOWNS: built in %d ms, ground triangles %d, props far %d mid %d near %d, areas %d, road %.0f m (%d raised sections from s %s), structures %s" % [
+			stats["ms"], stats["ground_tris"], counts.get(FAR, 0), counts.get(MID, 0), counts.get(NEAR, 0), parts.size(),
 			float(road_r.get("length", 0.0)), _raised(), str(stats.get("raised_from", [])), str(props.built)])
 
 
@@ -496,8 +620,7 @@ func _process(delta: float) -> void:
 		(r[0] as Node3D).rotate_object_local(Vector3.FORWARD, float(r[1]) * delta)
 
 
-## Ground material per triangle: shingle at the waterline (only where the coast holds the ground down, so the low
-## turf by the town is not beach), chalk where it is steep, gravel on graded tracks and pads, turf elsewhere.
+## Unused by the `_split` build (terrain.gd calls `_split` instead); kept as the plain per-triangle rule.
 func _look(face: Vector3, mean_y: float, graded: bool, at: Vector3) -> String:
 	if mean_y < 1.4 and face.y > 0.55 and coast_limit(Vector2(at.x, at.z)) < mean_y + 3.0:
 		return "dn_shingle"
@@ -506,8 +629,194 @@ func _look(face: Vector3, mean_y: float, graded: bool, at: Vector3) -> String:
 	return "dn_gravel" if graded else "dn_turf"
 
 
+func _ground_tris() -> int:
+	var n := 0
+	for c in terrain.get_children():
+		if c is MeshInstance3D:
+			n += (c as MeshInstance3D).mesh.get_faces().size() / 3
+	return n
+
+
+## How far p is inside the farmland (metres, roughly; <= 0 outside): off the road and its verges, the track, the
+## yards, the summit's rough grass, the combe, the cliff tops and the strip behind the town.
+func farm_field(p: Vector2) -> float:
+	var f := p.y - (Plan.SS_BACK + 9.0)
+	var near := road_near(p)
+	if not near.is_empty():
+		f = minf(f, float(near[0]) - float(near[2]) - FARM_VERGE)
+	f = minf(f, (0.22 - combe_mask(p)) * 60.0)
+	var rel := Vector2((p.x - SUMMIT.x) * 0.72, p.y - SUMMIT.y)
+	f = minf(f, rel.length() - 44.0 - 9.0 * sin(rel.angle() * 3.0 + 0.7) - 5.0 * sin(rel.angle() * 7.0 + 2.1))
+	var land := hills(p, true)
+	f = minf(f, (coast_limit(p) - land - 9.0) * 0.6)
+	f = minf(f, (land - 1.2) * 4.0)
+	for pad: Array in pads:
+		f = minf(f, p.distance_to(pad[0]) - float(pad[1]) - 5.0)
+	f = minf(f, _track_dist(p) - 8.0)
+	return f
+
+
+func _track_dist(p: Vector2) -> float:
+	var best := INF
+	for i in track_line.size() - 1:
+		var a := Vector2(track_line[i].x, track_line[i].z)
+		var b := Vector2(track_line[i + 1].x, track_line[i + 1].z)
+		best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)))
+	return best
+
+
+## The fields `_split` cuts the ground by, worked out once per terrain vertex.
+func _ground_fields() -> void:
+	var nx: int = terrain.nx
+	var nz: int = terrain.nz
+	var count := (nx + 1) * (nz + 1)
+	_f_farm.resize(count)
+	_f_yard.resize(count)
+	_f_chalk.resize(count)
+	_f_shingle.resize(count)
+	_yard_key.resize(count)
+	_field_id.resize(count)
+	for j in nz + 1:
+		for i in nx + 1:
+			var v := j * (nx + 1) + i
+			var p := Vector2(Plan.DOWNS_ORIGIN.x + i * CELL, Plan.DOWNS_ORIGIN.z + j * CELL)
+			var y: float = terrain.h[v]
+			var limit := coast_limit(p)
+			_f_chalk[v] = _inland(p) - limit - 0.6
+			_f_shingle[v] = minf(1.4 - y, minf(y + 3.0 - limit, ((terrain.normals[v] as Vector3).y - 0.55) * 10.0))
+			_f_farm[v] = farm_field(p)
+			var yard := 3.3 - _track_dist(p)
+			var key := 0
+			for pad: Array in pads:
+				var f := float(pad[1]) + 0.6 - p.distance_to(pad[0])
+				if f > yard:
+					yard = f
+					key = YARD_KEYS.find(pad[2])
+			_f_yard[v] = yard
+			_yard_key[v] = maxi(key, 0)
+			var fc := field_at(p)
+			_field_id[v] = fc.x * 1000 + fc.y
+
+
+## One of the three corners' values at each point of a polygon lying on their triangle (barycentric), plus `bias`.
+func _at(field: PackedFloat32Array, idx: PackedInt32Array, pts: PackedVector3Array, poly: PackedVector3Array, bias := 0.0) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var f0 := field[idx[0]]
+	var f1 := field[idx[1]]
+	var f2 := field[idx[2]]
+	if poly.size() == 3 and poly[0] == pts[0] and poly[1] == pts[1] and poly[2] == pts[2]:
+		return PackedFloat32Array([f0 + bias, f1 + bias, f2 + bias])
+	var a := Vector2(pts[0].x, pts[0].z)
+	var e1 := Vector2(pts[1].x, pts[1].z) - a
+	var e2 := Vector2(pts[2].x, pts[2].z) - a
+	var det := e1.x * e2.y - e1.y * e2.x
+	for p in poly:
+		var q := Vector2(p.x, p.z) - a
+		var b1 := (q.x * e2.y - q.y * e2.x) / det
+		var b2 := (e1.x * q.y - e1.y * q.x) / det
+		out.append(f0 + (f1 - f0) * b1 + (f2 - f0) * b2 + bias)
+	return out
+
+
+## terrain.gd's `split`: one grid triangle cut into its materials along smooth lines instead of along the grid:
+## shingle, then chalk where the coast cuts the land, the yards and the track (their key, then a worn rim), then the
+## farmland cut into its fields; what is left is rough downland turf.
+func _split(idx: PackedInt32Array, pts: PackedVector3Array) -> Array:
+	# Fast path: no shingle, chalk or yard near, and the three corners in the rough turf or in one field.
+	var ia := idx[0]
+	var ib := idx[1]
+	var ic := idx[2]
+	if _f_shingle[ia] <= 0.0 and _f_shingle[ib] <= 0.0 and _f_shingle[ic] <= 0.0 and _f_chalk[ia] <= 0.0 \
+			and _f_chalk[ib] <= 0.0 and _f_chalk[ic] <= 0.0 and maxf(_f_yard[ia], maxf(_f_yard[ib], _f_yard[ic])) <= -WORN:
+		if _f_farm[ia] <= 0.0 and _f_farm[ib] <= 0.0 and _f_farm[ic] <= 0.0:
+			return [["dn_turf", pts]]
+		if _f_farm[ia] > 0.0 and _f_farm[ib] > 0.0 and _f_farm[ic] > 0.0 and _field_id[ia] == _field_id[ib] and _field_id[ib] == _field_id[ic]:
+			return [[FIELD_KEYS[field_kind(_field_id[ia] / 1000, _field_id[ia] % 1000)], pts]]
+	var out: Array = []
+	var rest := pts
+	for layer in [["dn_shingle", _f_shingle], ["dn_chalk", _f_chalk]]:
+		var c: Array = Terrain.cut(rest, _at(layer[1], idx, pts, rest))
+		if (c[0] as PackedVector3Array).size() >= 3:
+			out.append([layer[0], c[0]])
+		rest = c[1]
+		if rest.size() < 3:
+			return out
+	if maxf(_f_yard[idx[0]], maxf(_f_yard[idx[1]], _f_yard[idx[2]])) > -WORN:
+		var best := idx[0]
+		for v in idx:
+			if _f_yard[v] > _f_yard[best]:
+				best = v
+		var c: Array = Terrain.cut(rest, _at(_f_yard, idx, pts, rest))
+		if (c[0] as PackedVector3Array).size() >= 3:
+			out.append([YARD_KEYS[_yard_key[best]], c[0]])
+		rest = c[1]
+		if rest.size() >= 3:
+			c = Terrain.cut(rest, _at(_f_yard, idx, pts, rest, WORN))
+			if (c[0] as PackedVector3Array).size() >= 3:
+				out.append(["dn_worn", c[0]])
+			rest = c[1]
+		if rest.size() < 3:
+			return out
+	var c2: Array = Terrain.cut(rest, _at(_f_farm, idx, pts, rest))
+	if (c2[1] as PackedVector3Array).size() >= 3:
+		out.append(["dn_turf", c2[1]])
+	if (c2[0] as PackedVector3Array).size() >= 3:
+		_cut_fields(c2[0], out)
+	return out
+
+
+## A piece of farmland cut along the field lattice: rows in v, then each row's fields in u.
+func _cut_fields(poly: PackedVector3Array, out: Array) -> void:
+	var rows := field_rows()
+	var rest := poly
+	var lo := INF
+	for p in poly:
+		lo = minf(lo, field_uv(Vector2(p.x, p.z)).y)
+	var r := 0
+	while r < rows.size() - 2 and rows[r + 1] <= lo:
+		r += 1
+	while rest.size() >= 3 and r < rows.size() - 1:
+		var vals := PackedFloat32Array()
+		for p in rest:
+			vals.append(rows[r + 1] - field_uv(Vector2(p.x, p.z)).y)
+		var c: Array = Terrain.cut(rest, vals)
+		if (c[0] as PackedVector3Array).size() >= 3:
+			_cut_row(c[0], r, out)
+		rest = c[1]
+		r += 1
+
+
+func _cut_row(poly: PackedVector3Array, row: int, out: Array) -> void:
+	var cols := field_cols(row)
+	var rest := poly
+	var lo := INF
+	for p in poly:
+		lo = minf(lo, field_uv(Vector2(p.x, p.z)).x)
+	var k := 0
+	while k < cols.size() - 2 and cols[k + 1] <= lo:
+		k += 1
+	while rest.size() >= 3 and k < cols.size() - 1:
+		var vals := PackedFloat32Array()
+		for p in rest:
+			vals.append(cols[k + 1] - field_uv(Vector2(p.x, p.z)).x)
+		var c: Array = Terrain.cut(rest, vals)
+		if (c[0] as PackedVector3Array).size() >= 3:
+			out.append([FIELD_KEYS[field_kind(row, k)], c[0]])
+		rest = c[1]
+		k += 1
+
+
 func _materials() -> void:
-	island._def("dn_gravel", Tex.gravel(rng))
+	Tex.gravel(rng)              # (round 1's 64 px gravel: still drawn, so this RNG's later draws do not move)
+	island._def("dn_gravel", STex.get_tex("gravel"))
+	island._def("dn_leaf", Hd.cached("foliage") if Hd.size() > 0 else Tex.noise(RandomNumberGenerator.new(), Color(0.1, 0.13, 0.08), 0.1))
+	island._def("dn_bark", Tex.noise(_own_rng(1), Color(0.13, 0.11, 0.09), 0.1))
+	island._def("dn_concrete", STex.get_tex("bunker"))
+	island._def("dn_panel", STex.get_tex("solar"))
+	island._def("dn_rust", STex.get_tex("rusty"))
+	island._def("dn_hay", Tex.noise(_own_rng(2), Color(0.42, 0.36, 0.2), 0.1))
+	island._def("dn_brick", STex.get_tex("pumpbrick"))
+	island._def("dn_lit", Tex.noise(_own_rng(3), Color(1.0, 0.8, 0.55), 0.0), 0.9)
 	island._def("dn_flint", STex.get_tex("flint"))
 	island._def("dn_slate", STex.get_tex("slate"))
 	island._def("dn_render", STex.get_tex("render"))
@@ -524,8 +833,16 @@ func _materials() -> void:
 	island._def("dn_cyan", Tex.noise(rng, Color(0.3, 0.9, 1.0), 0.0), 1.0)
 	island._def("dn_chevron", DProps.chevron_tex(), 0.35)
 	island._def("dn_sign", DProps.sign_tex(), 1.0)
+	island._def("dn_menu", DProps.menu_tex(), 0.9)
 	if not island.defs.has("hazard"):
 		island._def("hazard", Tex.hazard(rng))
+
+
+## An RNG of this district's own that is not `rng` (round 2's materials: `rng`'s draws stay as round 1 left them).
+func _own_rng(salt: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = SEED * 31 + salt
+	return r
 
 
 func batch(key: String, p: Vector3, tier := FAR) -> SurfaceTool:
