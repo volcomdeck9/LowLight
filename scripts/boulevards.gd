@@ -396,23 +396,64 @@ func _segment(seg: Array) -> void:
 	var kerb_key: String = "road_stripe2" if isl.zone[cells[0][0]] == "mid" else "road_stripe4"
 	for n in cells.size():
 		var c: float = a0 + n * w.PITCH
+		var both := Vector2(-INF, INF)
 		for s in [-1.0, 1.0]:
+			# Where the block meets the waterfront (round 2) its side stops at that street's kerb (`_room`).
+			var room := _room(seg, c, s)
+			both = Vector2(maxf(both.x, room.x), minf(both.y, room.y))
 			# Kerb stripe at the new kerb, the length of the block's paving.
-			_bx(seg, kerb_key, c, s * (KERB + 0.1), 0.01, SPAN * 2.0 + 0.4, 0.2, 0.08, 0.0)
+			_clipped(seg, kerb_key, c, room, s * (KERB + 0.1), 0.01, SPAN * 2.0 + 0.4, 0.2, 0.08, 0.0)
 			# Parking lane: its edge line and a tick at every bay (6 m bays).
-			_bx(seg, "marking", c, s * PARK, 0.002, SPAN * 2.0, 0.12, 0.02, 1.0)
+			_clipped(seg, "marking", c, room, s * PARK, 0.002, SPAN * 2.0, 0.12, 0.02, 1.0)
 			for k in [-9.0, -3.0, 3.0, 9.0]:
-				_bx(seg, "marking", c + k, s * (PARK + 0.55), 0.002, 0.12, 1.1, 0.02, 1.0)
+				if _inside(c + k, room):
+					_bx(seg, "marking", c + k, s * (PARK + 0.55), 0.002, 0.12, 1.1, 0.02, 1.0)
 			# Lane dashes between the two lanes of this side.
 			for k in 4:
-				_bx(seg, "marking", c - 8.25 + k * 5.5, s * LANE, 0.002, 2.6, 0.12, 0.02, 1.0)
-			_side(seg, c, s, n == mid_block and s > 0.0)
+				if _inside(c - 8.25 + k * 5.5, room):
+					_bx(seg, "marking", c - 8.25 + k * 5.5, s * LANE, 0.002, 2.6, 0.12, 0.02, 1.0)
+			_side(seg, c, s, n == mid_block and s > 0.0, room)
 		# Double centre line, broken at the crossings.
 		for side in [-1.0, 1.0]:
-			_bx(seg, "marking", c, side * 0.16, 0.002, SPAN * 2.0, 0.12, 0.02, 1.0)
+			_clipped(seg, "marking", c, both, side * 0.16, 0.002, SPAN * 2.0, 0.12, 0.02, 1.0)
 		# Zebra crossings over the boulevard at each end of the block, in the cross street's mouth.
 		for e in [-1.0, 1.0]:
-			_zebra(seg, c + e * (SPAN + 1.9))
+			if _inside(c + e * (SPAN + 1.9), both):
+				_zebra(seg, c + e * (SPAN + 1.9))
+
+
+## The stretch along a boulevard (or frontage) line, round block centre c on side s, that the block's own sidewalk
+## and paint may take: all of it, unless the block faces the sea at that end, where it stops at the waterfront's
+## kerb (the corner trees, rails and parked cars stood in the new waterfront carriageway).
+func _room(seg: Array, c: float, s: float) -> Vector2:
+	var room := Vector2(-INF, INF)
+	var cell: Vector2i = w.cell_at(_p(seg, c, s * 10.0))
+	var along_ax := 2 if seg[0] == 0 else 0
+	for m in maps.get(cell, []):
+		if m[0] != along_ax:
+			continue
+		var toward := Vector2i(int(m[2]), 0) if along_ax == 0 else Vector2i(0, int(m[2]))
+		if isl.land.has(cell + toward):
+			continue                  # not the sea: a boulevard or frontage line
+		var kerb := float(m[1]) - float(m[2]) * WF_KERB
+		if float(m[2]) > 0.0:
+			room.y = minf(room.y, kerb)
+		else:
+			room.x = maxf(room.x, kerb)
+	return room
+
+
+func _inside(along: float, room: Vector2) -> bool:
+	return along > room.x + 0.3 and along < room.y - 0.3
+
+
+## A `_bx` centred on c, `length` long, cut back to `room`.
+func _clipped(seg: Array, key: String, c: float, room: Vector2, u: float, y: float, length: float, width: float,
+		height: float, tile := 2.0) -> void:
+	var a := maxf(c - length / 2.0, room.x)
+	var b := minf(c + length / 2.0, room.y)
+	if b - a > 0.1:
+		_bx(seg, key, (a + b) / 2.0, u, y, b - a, width, height, tile)
 
 
 ## A frontage lane's paint and lamps, per block side that was stepped back.
@@ -470,22 +511,29 @@ func _fr_lamp(seg: Array, along: float, s: float) -> void:
 
 ## One sidewalk of one block: trees in pits, a tall lamp, a bin, bollards at the corners, and on one block of the
 ## segment a bus stop.
-func _side(seg: Array, c: float, s: float, stop: bool) -> void:
+func _side(seg: Array, c: float, s: float, stop: bool, room := Vector2(-INF, INF)) -> void:
 	var lamp_at := -4.0 * s
 	for along in [-8.0, 0.0, 8.0]:
 		if stop and along == 0.0:
 			continue
-		_tree(seg, c + along, s * 10.4)
-	_lamp(seg, c + lamp_at, s)
-	_bin(seg, c + lamp_at + 0.9, s * (KERB + 0.55))
+		if _inside(c + along, room):
+			_tree(seg, c + along, s * 10.4)
+	if _inside(c + lamp_at, room):
+		_lamp(seg, c + lamp_at, s)
+	if _inside(c + lamp_at + 0.9, room):
+		_bin(seg, c + lamp_at + 0.9, s * (KERB + 0.55))
 	for e in [-1.0, 1.0]:
-		_rail(seg, c + e * (SPAN - 2.4), s * (KERB + 0.3), 4.2)
-		_bollard(seg, c + e * (SPAN - 0.3), s * (KERB + 0.3))
+		if _inside(c + e * (SPAN - 2.4) - 2.1, room) and _inside(c + e * (SPAN - 2.4) + 2.1, room):
+			_rail(seg, c + e * (SPAN - 2.4), s * (KERB + 0.3), 4.2)
+		if _inside(c + e * (SPAN - 0.3), room):
+			_bollard(seg, c + e * (SPAN - 0.3), s * (KERB + 0.3))
 	if stop:
 		_bus_stop(seg, c, s)
 	# Parked cars in the three bays, about two in three taken (none in front of the bus stop).
 	for bay in [-6.0, 0.0, 6.0]:
 		if stop and bay == 0.0:
+			continue
+		if not (_inside(c + bay - 2.5, room) and _inside(c + bay + 2.5, room)):
 			continue
 		var at := _p(seg, c + bay, s * (PARK + 1.1))
 		var h := absi(hash(Vector3i(roundi(at.x * 4.0), 31, roundi(at.z * 4.0))))

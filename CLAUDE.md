@@ -119,6 +119,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   back like a boulevard's (FR_KERB 7.9, FR_FACE 10.4: map entries carry their own face and kerb, `face_of` / `kerb_of`)
   and a frontage lane runs beside the ramp, so the cross streets its foot cuts turn onto it; avenue-owned blocks keep
   their buildings (then that side has no lane there). street_kit.gd keeps poles and mirrors off any such carriageway.
+  `waterfront` (road audit round 2): every ordinary block's edge on the sea steps back the same way (WF_KERB 7.9,
+  WF_FACE 10.4 from the line, which is the seawall's), so the coastal street is 7.1 m and two lanes from the wall's
+  face to the kerb, with a centre line and a lamp per block side (`_waterfront`); island.gd `_coast` builds the wall,
+  piers and cranes outside the squeeze (cranes stand back on the new pavement, `on_waterfront`). Coastal blocks are
+  never pocket parks or car parks (fixed 17.6 m footprints). Where a slip road's foot crosses the waterfront (four
+  places) each side ends at the ramp's side: no way past (LEGACY points are frozen).
   `LOWLIGHT_BLVD_STATS=1` prints counts, `LOWLIGHT_BLVD_DEBUG=1` what it drops past the lot. `people` records seats
   (park and bus-stop benches), stands (bus stop, car-park pay machine) and sidewalk trees for city_crowd.gd.
   Since batch 2 (1 Dec) it governs every ordinary block (`_plain`: mid or dock, not avenue, market, landmark, core or
@@ -255,6 +261,16 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   rises and falls fast enough to launch a car under 55 m/s (it was 44-46 on the ring). A `grade` route's free ends keep
   their own heights (the rounding used to sink a sloped end: the knot loop sat 0.35 m under the spur it carries on).
   Graded runs stamp the terrain `firm` (terrain.gd): their flat middle is never averaged with another stamp's shoulder.
+  Road audit round 2 (2 Dec 2026): a spliced slip-road tail sheds its climb's grade as a parabola that holds a car at
+  SPLICE_CREST (62 m/s): the cut moves back down the climb and the merge run starts up to SPLICE_SHIFT sections further
+  along the ring (they launched cars at 41-49 m/s). `round_runs` (grade routes): the profile's corners are complete
+  before a merge/diverge run (the run used to cut the rounding in half: a grade kink); with a run at both ends
+  (`_bridge_runs`, the knot flyover) the profile between them is laid out as sag, straight and crest (RUN_CREST 58).
+  `lead_in`: a route that carries straight on from another stays level for its first rounding's reach (`vcurves`
+  [first, last] rounding lengths). `_join_ends`: routes joined end to end share the heading at the join (no crack, no
+  barrier ends in the lane). `sample`: a route's section spacing (the Kiln helices 1.5 m: coarse sections twisted their
+  sloping deck quads into creases the car felt as one-tick bumps). Check: /home/claude/roadtests/crest.gd (roads only,
+  every lane's crest launch speed, lane grade, grade kinks; CREST OK below 55 m/s fails).
 - `scripts/expansion/highways.gd` - the new highways, plain roads.gd route entries (`routes()`):
   - "east bridge" (3+3, 25 m): diverges from the ring's east side going north (taper 90 m, z 190 to
     100), an 80 m quarter turn out over the water at 14 m (plan.MIDLINE), lands on the Saltflats near
@@ -550,6 +566,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   it). No pylons and no roads.gd lamps (they would stand on or poke into the turns); barrier gaps where a deck end
   meets a street (and along the first 8 m of a Skyline helix's foot, which lies on the Midline). Least gap between
   turns 6.45 m (headroom 5.65 with roads.gd's 0.8 m slab).
+  Sections every 1.5 m (`sample`; since round 2 of the road audit), so the deck's quads on the 8 m corners are not
+  twisted into creases; the inner lane on a corner climbs about 15% (the corner's own geometry, unchanged).
 - Piece 3 (1 Dec 2026): SOUTHSHORE, THE DOWNS, THE SOUTH ARTERIAL and THE SOUTH SPUR. Decisions: plan.gd's old
   footprints (a strip at z ~490 and the Downs at (-520, 430)) lay on four of boats.gd's loops (both SKIMMERs, the
   BARGEHAND, a WARDEN), which a route leaves out when land or a column comes near, so the town moved south of the
@@ -591,6 +609,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     (land_at, deck_at NAN, covers, safe_at, on_road, field, other, summon_spot, map_shapes, map_bounds, map_marks:
     SOUTHSHORE PROMENADE, SOUTHSHORE HARBOUR, LIGHTHOUSE, SOUTHSHORE BACK ROAD). `LOWLIGHT_SOUTH_STATS=1` prints
     build time, triangles, lamps and structures; `=2` also every plot left out and why.
+    Ground collision (road audit round 2): runs of 4 m cells across the whole town, cut only at the 120 m area lines,
+    rows with the same span stacked into one box (51 boxes, was 600 row strips whose seams snagged a car running
+    along the back road); the ground covered is unchanged.
   - `scripts/expansion/southshore_props.gd` - its buildings, by block use (`_blocks` from the street lines): seafront
     hotels (6-9 storeys, Hotel / Deco stone / Brutalist faces, canopy, blade sign, a lightbox on the roof facing the sea,
     balconies) and arcades (lightbox band over a lit glass front, canopy); town tenements (fire escapes, AC units) and
@@ -1943,6 +1964,10 @@ with two `idle`); ldump.gd is layout_dump.gd with node paths named by script and
 the roommate differ every run). Rules it enforces: nothing solid past a city block's kerb (10.1 m from its centre:
 dock containers, tackle kiosks, shop kiosks go on the pavement or are left out), no column in a crossing, no open
 space under a ramp foot. Findings and what is still open: /home/claude/out/roads/findings.md.
+Round 2 tools (same place): crest.gd (roads only, see roads.gd), drive.gd trips joinN15|joinN40|joinS15|joinS40 (the
+arterial stub / east bridge join at speed, flying start; JOIN_ACROSS lane), JOLT_TRACE=<m/s2> prints every tick over
+that with the floor under each wheel; traffic is removed unless KEEP_TRAFFIC. /home/claude/roadtests2/seams.gd
+(Southshore ground boxes and floor steps round AT="x,z"). Pictures: /home/claude/out/roads2.
 The avenues (avenues.gd): the boulevard runs from (-56, -78) by (20, -100), (92, -100), (136, -82) and (157, -38)
 into the roundabout at (182, 14) (island radius 14, ring to 26); crescent round (14, 140) at radius 24 with the park
 inside; plaza octagon round (-112, 56). `LOWLIGHT_CAM="60,1.7,-99,0" LOWLIGHT_LOOK="120,-96"` looks down the boulevard.
