@@ -160,7 +160,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   one bus stop per avenue (blvd._bus_stop); per block the median (granite kerb with stepped noses, a planted bed of
   clipped hedges, a double lamp in the middle; under the Crown's deck a stone cap and hazard noses instead, the deck's
   columns standing in it), lane paint (solid lines by the median and kerb, dashes, a stop line on each approach) and
-  zebras across the whole avenue in every cross street's mouth. Two drop points (CROWN AVENUE, MERIDIAN AVENUE; listed
+  zebras across the whole avenue in every cross street's mouth. `TAPERS`: where an outer lane ends before the 28 m one-lane stretches by the
+  markets (Crown westbound before x = 28, Meridian northbound before z = 28, and the z = 84 / x = 84 boulevards before x = 0 /
+  z = 0) a painted taper closes it (diagonal edge line, gore hatching, a merge arrow). Two drop points (CROWN AVENUE, MERIDIAN AVENUE; listed
   two frames late so older drops keep their index). Queries: `avenue_at(p, pad)`, `column_spot(p, along_x)` (upper.gd
   `_columns`: a column under a deck street along an avenue goes into its median, one of a crossing street steps out to
   the sidewalk), `lane_offset(mid)` (world.gd `summon_vehicle`: the inner lane on an avenue), `map_lines()` (the phone's

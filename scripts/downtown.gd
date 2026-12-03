@@ -143,6 +143,7 @@ func build() -> void:
 	_materials()
 	for seg in segments:
 		_avenue(seg)
+	_tapers()
 	_drops()
 	if OS.get_environment("LOWLIGHT_DOWNTOWN_STATS") != "":
 		print("DOWNTOWN: ", segments.size(), " avenues, ", stats)
@@ -351,6 +352,56 @@ func _lamp(foot: Vector3, out: Vector3, double: bool) -> void:
 		isl._box("dt_bronze", lantern - Vector3(0, 0.31, 0), Vector3(0.24, 0.06, 0.24), 1.0)
 		isl._light(lantern - Vector3(0, 1.2, 0), LAMP_GLOW, 1.0)
 		stats["lamps"] += 1
+
+
+## Where an outer lane ends before one of the 28 m stretches by the night markets (one lane each way: the blocks at
+## (2, 5) and (4, 2) are markets and cannot be squeezed): [axis 0 | 2, line X, along where the taper starts, along of
+## the end (the stop line), side s, lane divider |u|, outer edge |u|]. Painted only: a diagonal edge line that closes
+## the outer lane into the inner, hatching in the gore, and a merge arrow. Two on the avenues, two on the boulevards
+## that carry on beyond the markets (boulevards.gd's z = 84 and x = 84 segments, at their x = 0 / z = 0 ends).
+const TAPERS := [
+	[2, 84.0, 50.5, 35.6, -1.0, MEDIAN + LANE, 8.25],    # Crown Avenue westbound, before x = 28
+	[0, 84.0, 50.5, 35.6, 1.0, MEDIAN + LANE, 8.25],     # Meridian Avenue northbound, before z = 28
+	[2, 84.0, -22.0, -4.2, 1.0, 3.2, 6.3],               # the z = 84 boulevard eastbound, before x = 0
+	[0, 84.0, -22.0, -4.2, -1.0, 3.2, 6.3],              # the x = 84 boulevard southbound, before z = 0
+]
+
+
+func _tapers() -> void:
+	for tp in TAPERS:
+		var seg := [int(tp[0]), float(tp[1])]
+		var a0: float = tp[2]
+		var a1: float = tp[3]
+		var sd: float = tp[4]
+		var u_in: float = sd * float(tp[5])
+		var u_out: float = sd * float(tp[6])
+		_paint_line(seg, a0, u_out, a1, u_in, 0.15)
+		# Hatching in the gore: strips from the outer edge to the diagonal, slanted.
+		var n := 5
+		for k in n:
+			var f := (float(k) + 0.6) / float(n)
+			var a := lerpf(a0, a1, f)
+			var u_diag := lerpf(u_out, u_in, f)
+			_paint_line(seg, a - (a1 - a0) * 0.06, u_out, a, u_diag, 0.22)
+		# A merge arrow in the closing lane: a shaft along the lane bending toward the inner lane.
+		var am := lerpf(a0, a1, 0.25)
+		var um := (u_in + u_out) / 2.0
+		var dir := signf(a1 - a0)
+		_paint_line(seg, am - dir * 3.0, um, am, um, 0.18)
+		_paint_line(seg, am, um, am + dir * 2.2, um - sd * 1.3, 0.18)
+		_paint_line(seg, am + dir * 2.2, um - sd * 1.3, am + dir * 1.2, um - sd * 1.3, 0.18)
+		_paint_line(seg, am + dir * 2.2, um - sd * 1.3, am + dir * 2.0, um - sd * 0.3, 0.18)
+
+
+## A strip of road paint from (along a, u) to (along b, v), `width` wide, flat on the road.
+func _paint_line(seg: Array, a: float, u: float, b: float, v: float, width: float) -> void:
+	var p := _p(seg, a, u, 0.004)
+	var q := _p(seg, b, v, 0.004)
+	var d := Vector3(q.x - p.x, 0.0, q.z - p.z)
+	if d.length() < 0.05:
+		return
+	var yaw := atan2(d.x, d.z)
+	Props.part(blvd, "marking", (p + q) / 2.0 + Vector3(0, 0.01, 0), Basis(Vector3.UP, yaw), Vector3(width, 0.02, d.length()), blvd.FAR, false, 1.0)
 
 
 ## Courier drop points on the sidewalks (made the way avenues.gd makes its own): [avenue index, block n, side].
