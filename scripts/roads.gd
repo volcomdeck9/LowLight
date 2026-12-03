@@ -116,6 +116,11 @@ const LEGACY_RING := {
 ##          where the merge starts) into one even grade, eased in and out; other points'
 ##          y are ignored. Put the first point just under the ground (-0.08) so the
 ##          foot meets the street flush.
+## foot_flat: (a climb) metres the deck stays at the foot's height before the climb starts (the slip roads: the
+##          waterfront crosses their feet at street level).
+## eases:   (a climb) [foot, top] rounding lengths instead of EASE at both ends (`_ease2`).
+## vsmooth: {len, from, to}: heights between those control points become their running mean over len metres.
+## edge_land: a side's barrier starts only where that edge has left the land, not the middle.
 ## merge:   name of an earlier route this one runs into. The last point is moved beside
 ##          that route's nearest edge, then the deck runs alongside it and tapers to
 ##          nothing over MERGE_LENGTH (or `taper`); the barriers between the two are left out.

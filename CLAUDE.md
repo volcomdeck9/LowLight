@@ -129,7 +129,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   places: north ramp x = 56, harbour ramp z = -112, south ramp x ~ 138, west ramp z ~ -55) the junction is at street
   level and runs through both ways (road audit round 3): the ramp's deck is held under the street (roads.gd
   `foot_flat`) until the seawall's line and climbs from there; island.gd `_coast_edges` leaves the seawall out under
-  it (`LOW_FOOT`: a deck under 0.6 m over the wall, `_wall_pieces`).
+  it (`LOW_FOOT`: a deck under 0.6 m over the wall, `_wall_pieces`) and leaves out a dock pier a deck under 1.6 m
+  passes over (`_low_deck_over`; its numbers still drawn); the four ramps' barriers start where each edge leaves the
+  land (roads.gd `edge_land`). Check: /home/claude/roadtests3/drive3.gd (below).
   tackle.gd keeps a kiosk behind any stepped-back kerb; the docks' kiosks stand on the waterfront pavement (setbacks
   8.4 / 8.0 m), counter to the street where the pavement leaves no room inland.
   `LOWLIGHT_BLVD_STATS=1` prints counts, `LOWLIGHT_BLVD_DEBUG=1` what it drops past the lot. `people` records seats
@@ -201,7 +203,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   a lot's street faces (solid; a cold light by some), an orange traffic mirror on some corners, rows of city bicycles
   (`_bike`, ~150 triangles, step-through frame, basket now and then) in front of a third of the mid shutter bays (one solid
   box a row; never door bays, so homes' doors do not move), and potted shrubs beside lit shop doors (not solid). No random numbers
-  (hashes). `LOWLIGHT_STREETKIT=off` / `LOWLIGHT_STREETKIT_STATS=1` (about 356 poles, 286 spans, 175 drops, 342 machines).
+  (hashes). No pole within a metre of a road deck lower than DECK_CLEAR 11 m (pole 9.4 m and the slab; was 9).
+  `LOWLIGHT_STREETKIT=off` / `LOWLIGHT_STREETKIT_STATS=1` (about 356 poles, 286 spans, 175 drops, 342 machines).
 - `scripts/roof_kit.gd` - (1 Dec 2026) Tokyo rooftops on the ordinary blocks' mid buildings (boulevards.gd `lots`), after
   deco_kit.gd: a stair hut in the first free corner (door, caged lamp, slab), a steel guard rail round the parapet on most,
   a panel water tank on a stand (on the hut's roof or in another corner) with a ladder, a row of condensers, now and then
