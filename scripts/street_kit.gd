@@ -20,6 +20,8 @@ const POLE_U := 9.55       # pole line from the block's centre (the kerb is at 1
 const POLE_AT := 7.6       # poles stand this far either way along the block side from its middle
 const WIRE_Y := 8.6
 const ARM := 0.7           # half the crossarm
+const DECK_CLEAR := 11.0   # no pole within a metre of a road deck lower than this (a 9.4 m pole and the 0.8 m slab;
+                           # it was 9: round 3's Crown ramp profile put a pole's crossarm into the north ramp's underside)
 
 var isl
 var w
@@ -121,7 +123,7 @@ func _clear(cell: Vector2i, foot: Vector3, along: Vector3) -> Vector3:
 				ok = false
 		# Not against a slip road's barrier where its foot runs down the street (the road audit: poles touched them).
 		var deck: float = w.roads.deck_height(Vector3(p.x, 0.0, p.z), 1.0)
-		if not is_nan(deck) and deck < 9.0:
+		if not is_nan(deck) and deck < DECK_CLEAR:
 			ok = false
 		# Not past the kerb of a boulevard or a frontage lane along the block's other side (the road audit, 2 Dec
 		# 2026: a corner pole stood in the Crown ramps' frontage lanes).
@@ -264,7 +266,7 @@ func _mirror(cell: Vector2i) -> void:
 		if a.grow(0.4).has_point(Vector3(foot.x, 0.5, foot.z)):
 			return
 	var deck: float = w.roads.deck_height(Vector3(foot.x, 0.0, foot.z), 1.0)
-	if not is_nan(deck) and deck < 9.0:       # against a slip road's barrier
+	if not is_nan(deck) and deck < DECK_CLEAR:       # against a slip road's barrier, or into a deck's underside
 		return
 	for m in isl.blvd.maps.get(cell, []):      # the corner is in a boulevard's or frontage lane's carriageway
 		var kerb: float = float(m[1]) - float(m[2]) * isl.blvd.kerb_of(m)

@@ -116,6 +116,11 @@ const LEGACY_RING := {
 ##          where the merge starts) into one even grade, eased in and out; other points'
 ##          y are ignored. Put the first point just under the ground (-0.08) so the
 ##          foot meets the street flush.
+## foot_flat: (a climb) metres the deck stays at the foot's height before the climb starts (the slip roads: the
+##          waterfront crosses their feet at street level).
+## eases:   (a climb) [foot, top] rounding lengths instead of EASE at both ends (`_ease2`).
+## vsmooth: {len, from, to}: heights between those control points become their running mean over len metres.
+## edge_land: a side's barrier starts only where that edge has left the land, not the middle.
 ## merge:   name of an earlier route this one runs into. The last point is moved beside
 ##          that route's nearest edge, then the deck runs alongside it and tapers to
 ##          nothing over MERGE_LENGTH (or `taper`); the barriers between the two are left out.
@@ -174,7 +179,7 @@ static func all() -> Array:
 		},
 		{
 			# Up the street at x = 56, out over the water, west along the north shore.
-			"name": "north ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring",
+			"name": "north ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring", "foot_flat": 16.7, "edge_land": true,
 			"pylons": 25.0, "lamps": 24.0, "light": "warm", "neon": 2,
 			"points": [
 				Vector3(56, -0.08, -146), Vector3(56, 0, -168), Vector3(54, 0, -188), Vector3(44, 0, -203),
@@ -183,7 +188,7 @@ static func all() -> Array:
 		},
 		{
 			# Out of the street at z = -112 across the harbour, joining south of the bridge.
-			"name": "harbour ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring",
+			"name": "harbour ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring", "foot_flat": 18.1, "edge_land": true,
 			"pylons": 25.0, "lamps": 24.0, "light": "warm", "neon": 2,
 			"points": [
 				Vector3(144, -0.08, -112), Vector3(172, 0, -112), Vector3(196, 0, -108), Vector3(212, 0, -96),
@@ -193,7 +198,7 @@ static func all() -> Array:
 		},
 		{
 			# Down the street at x = 140, then west along the south shore.
-			"name": "south ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring",
+			"name": "south ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring", "foot_flat": 23.4, "edge_land": true,
 			"pylons": 25.0, "lamps": 24.0, "light": "warm", "neon": 2,
 			"points": [
 				Vector3(140, -0.08, 198), Vector3(140, 0, 206), Vector3(140, 0, 216), Vector3(138.5, 0, 223.7),
@@ -203,7 +208,7 @@ static func all() -> Array:
 		},
 		{
 			# Out of the street at z = -56, then south along the west shore.
-			"name": "west ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring",
+			"name": "west ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring", "foot_flat": 20.2, "edge_land": true,
 			"pylons": 25.0, "lamps": 24.0, "light": "warm", "neon": 2,
 			"points": [
 				Vector3(-172, -0.08, -56), Vector3(-190, 0, -56), Vector3(-202, 0, -52), Vector3(-210, 0, -42),
@@ -214,14 +219,14 @@ static func all() -> Array:
 		{
 			# The Crown's upper level (upper.gd): up the street at x = 112 from the north,
 			# onto the deck's crossing at z = 84 (its north edge is at z = 77). 9% at most.
-			"name": "crown north ramp", "width": 7.4, "lanes": 2, "climb": true,
+			"name": "crown north ramp", "width": 7.4, "lanes": 2, "climb": true, "eases": [14.0, 34.0],
 			# Supports mid-block (z = -14, 14, 42, 70), never in a crossing under the ramp.
 			"pylons": 28.0, "pylon_phase": 5.0, "lamps": 24.0, "light": "cool", "neon": 1,
 			"points": [Vector3(112, -0.08, -75), Vector3(112, 12, 77)],
 		},
 		{
 			# Up the street at z = 168 from the west, onto the deck's crossing at x = 112.
-			"name": "crown west ramp", "width": 7.4, "lanes": 2, "climb": true,
+			"name": "crown west ramp", "width": 7.4, "lanes": 2, "climb": true, "eases": [14.0, 34.0],
 			# Supports mid-block (x = 14, 42, 70, 98), never in a crossing under the ramp.
 			"pylons": 28.0, "pylon_phase": 5.0, "lamps": 24.0, "light": "cool", "neon": 1,
 			"points": [Vector3(-47, -0.08, 168), Vector3(105, 12, 168)],
@@ -348,9 +353,19 @@ func _plan_route(spec: Dictionary, target := {}) -> Dictionary:
 	var dist: PackedFloat32Array = line["s"]
 	if climb:
 		var s_top: float = (line["at"] as PackedFloat32Array)[top]
+		# `foot_flat` (road audit round 3): the whole climb starts that many metres later, the deck held at the
+		# foot's height (under the street) until then. `eases` [foot, top]: the two roundings' lengths.
+		var flat: float = spec.get("foot_flat", 0.0)
+		var eases: Array = spec.get("eases", [])
 		for k in pos.size():
 			if dist[k] <= s_top:
-				pos[k].y = y0 + (y1 - y0) * _ease(dist[k] / s_top, minf(EASE / s_top, 0.5))
+				var u := maxf(dist[k] - flat, 0.0) / s_top
+				if eases.is_empty():
+					pos[k].y = y0 + (y1 - y0) * _ease(u, minf(EASE / s_top, 0.5))
+				else:
+					pos[k].y = y0 + (y1 - y0) * _ease2(u, minf(float(eases[0]) / s_top, 0.45), minf(float(eases[1]) / s_top, 0.45))
+	if spec.has("vsmooth"):
+		_vsmooth(pos, dist, spec["vsmooth"], line["at"])
 	if graded:
 		_profile(spec, pts, heights, line, own, top if spec.has("merge") else -1)
 	var r := _finish(spec, pos, line["width"], dist, closed)
@@ -984,6 +999,49 @@ func _ease(u: float, b: float) -> float:
 	return m * (u - b / 2.0)
 
 
+## `_ease` with a rounding of its own length at each end: `b0` (the foot, a sag) and `b1` (the top, a crest), as
+## fractions. The Crown ramps round their top over twice the foot's length, so the crest holds a fast car.
+func _ease2(u: float, b0: float, b1: float) -> float:
+	var g := 1.0 / (1.0 - b0 / 2.0 - b1 / 2.0)     # the straight's grade (rise 1 over length 1)
+	if u < b0:
+		return g * u * u / (2.0 * b0)
+	if u > 1.0 - b1:
+		return 1.0 - g * (1.0 - u) * (1.0 - u) / (2.0 * b1)
+	return g * (u - b0 / 2.0)
+
+
+## `vsmooth` {len, from, to} (road audit round 3): heights between control points `from` and `to` become their
+## running mean over `len` metres (the window shrinks toward the two ends, which keep their heights), so each change
+## of grade is rounded over `len`: the Heights' switchback, whose legs and hairpins climb at different grades.
+func _vsmooth(pos: PackedVector3Array, dist: PackedFloat32Array, opt: Dictionary, at: PackedFloat32Array) -> void:
+	var s0: float = at[int(opt.get("from", 0))]
+	var s1: float = at[int(opt.get("to", at.size() - 1))]
+	var half_len: float = float(opt["len"]) / 2.0
+	var ys := PackedFloat32Array()
+	for p in pos:
+		ys.append(p.y)
+	var height := func(s: float) -> float:
+		var j := dist.bsearch(s)
+		if j <= 0:
+			return ys[0]
+		if j >= dist.size():
+			return ys[ys.size() - 1]
+		var f := (s - dist[j - 1]) / maxf(dist[j] - dist[j - 1], 0.0001)
+		return lerpf(ys[j - 1], ys[j], f)
+	for k in pos.size():
+		var s := dist[k]
+		if s <= s0 or s >= s1:
+			continue
+		var h := minf(half_len, minf(s - s0, s1 - s))
+		if h < 0.5:
+			continue
+		var n := maxi(4, ceili(h * 4.0))
+		var sum := 0.0
+		for i in n + 1:
+			sum += height.call(s - h + 2.0 * h * float(i) / float(n)) * (0.5 if i == 0 or i == n else 1.0)
+		pos[k].y = sum / float(n)
+
+
 ## Centripetal Catmull-Rom through the points, resampled every SAMPLE metres (a route's `sample` may cut it finer:
 ## the Kiln helices, whose 8 m corners turned 21 degrees a section, so each sloping deck quad was twisted and its two
 ## triangles met at a crease the car felt as a one-tick bump; road audit round 2).
@@ -1430,6 +1488,13 @@ func _deck(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
 		var is_open := (open[k] & (1 << b)) != 0 or (open[nk] & (1 << b)) != 0
 		var is_bare := (bare[k] & (1 << b)) != 0 or (bare[nk] & (1 << b)) != 0
 		var raised := pos[k].y > ground[k] + 0.15 and pos[nk].y > ground[nk] + 0.15
+		if raised and spec.get("edge_land", false):
+			# `edge_land` (road audit round 3, the slip roads' level feet): a side's barrier starts only where that
+			# edge has left the land, not the middle (an angled foot's barrier stood a metre into the waterfront).
+			for e in ends:
+				var land: float = w.terrain_at(_at(r, e, s * half[e]))
+				if not is_nan(land) and pos[e].y < land + 0.15:
+					raised = false
 		var barrier := not is_open and not is_bare and raised
 		var tops: Array[float] = []
 		var offs: Array[float] = []

@@ -30,6 +30,7 @@ const TrafficMesh := preload("res://scripts/traffic_mesh.gd")
 
 const LO := -6               # first and last lattice cell on each axis
 const HI := 11
+const LOW_FOOT := 0.6        # a road deck lower than this over the seawall is a slip road's level foot (`_coast_edges`)
 const CHUNK := 3             # cells per chunk side
 const CORE := Vector2(6.4, 6.0)     # lattice position of the downtown core
 const SPIRE := Vector2i(6, 6)       # the megatower's block
@@ -534,29 +535,56 @@ func _coast_edges(cell: Vector2i) -> void:
 			continue
 		var mid := c + Vector3(d.x, 0, d.y) * (h - 0.4)
 		var size := Vector3(0.8, 2.4, w.PITCH) if d.x != 0 else Vector3(w.PITCH, 2.4, 0.8)
-		_box("concrete", mid + Vector3(0, -0.3, 0), size, 2.0)
-		# A dull reflective stripe along the top (a glowing line until 30 Nov).
-		_box("road_stripe1", mid + Vector3(0, 0.94, 0), Vector3(0.3, 0.08, w.PITCH) if d.x != 0 else Vector3(w.PITCH, 0.08, 0.3), 0.0)
-		_wall_solid(mid, size)
+		# Where a slip road's foot runs out level with the street (roads.gd `foot_flat`, road audit round 3) the wall
+		# is left out under it: the waterfront crosses the foot at street level and the deck starts at the line.
+		var low: Vector2 = w.roads.wall_gap(mid, size, LOW_FOOT) if w.roads != null else Vector2.ZERO
+		var along := Vector3(0, 0, 1) if d.x != 0 else Vector3(1, 0, 0)
+		for piece in _wall_pieces(low):
+			var at: Vector3 = mid + along * (piece.x + piece.y) / 2.0
+			var span: float = piece.y - piece.x
+			_box("concrete", at + Vector3(0, -0.3, 0), Vector3(0.8, 2.4, span) if d.x != 0 else Vector3(span, 2.4, 0.8), 2.0)
+			# A dull reflective stripe along the top (a glowing line until 30 Nov).
+			_box("road_stripe1", at + Vector3(0, 0.94, 0), Vector3(0.3, 0.08, span) if d.x != 0 else Vector3(span, 0.08, 0.3), 0.0)
+		_wall_solid(mid, size, low)
 		for s in [-9.0, 0.0, 9.0]:
+			if low.y > low.x and s > low.x - 0.3 and s < low.y + 0.3:
+				continue
 			var p := mid + (Vector3(0, 1.05, s) if d.x != 0 else Vector3(s, 1.05, 0))
 			_box("lamp" if s == 0.0 else "metal", p, Vector3(0.3, 0.3, 0.3), 0.0)   # one small sodium lamp per cell edge
 		if zone[cell] == "dock" and rng.randf() < 0.7:
 			var out := c + Vector3(d.x, 0, d.y) * (h + 11.0)
 			out += Vector3(0, 0, rng.randf_range(-7.0, 7.0)) if d.x != 0 else Vector3(rng.randf_range(-7.0, 7.0), 0, 0)
-			_box("concrete", out + Vector3(0, -0.1, 0), Vector3(22.0, 1.0, 4.0) if d.x != 0 else Vector3(4.0, 1.0, 22.0), 2.0, true)
-			# A pier-head bollard with a small green harbour light on it (it was a glowing green post).
-			var head := out + Vector3(d.x, 0, d.y) * 10.5
-			_box("metal", head + Vector3(0, 0.65, 0), Vector3(0.32, 0.5, 0.32), 1.0)
-			_box("neon_dim4", head + Vector3(0, 1.0, 0), Vector3(0.18, 0.2, 0.18), 0.0)
+			# No pier under a slip road's level foot (round 3: the deck runs out a few cm over the water there, and
+			# the pier's top stood through it); its numbers are drawn all the same.
+			if not _low_deck_over(out, Vector3(d.x, 0, d.y)):
+				_box("concrete", out + Vector3(0, -0.1, 0), Vector3(22.0, 1.0, 4.0) if d.x != 0 else Vector3(4.0, 1.0, 22.0), 2.0, true)
+				# A pier-head bollard with a small green harbour light on it (it was a glowing green post).
+				var head := out + Vector3(d.x, 0, d.y) * 10.5
+				_box("metal", head + Vector3(0, 0.65, 0), Vector3(0.32, 0.5, 0.32), 1.0)
+				_box("neon_dim4", head + Vector3(0, 1.0, 0), Vector3(0.18, 0.2, 0.18), 0.0)
 			if rng.randf() < 0.6:
 				_crane(c + Vector3(d.x, 0, d.y) * (h - (9.0 if blvd.on_waterfront(cell, d) else 5.0)), d)
+
+
+## True if a road deck lower than 1.6 m (its underside would meet the pier's top) passes over a pier centred at
+## `out`, running 11 m either way along `d` and 2 m across.
+func _low_deck_over(out: Vector3, d: Vector3) -> bool:
+	if w.roads == null:
+		return false
+	var side := Vector3(d.z, 0, d.x)
+	for i in 12:
+		for j in [-1.0, 0.0, 1.0]:
+			var p: Vector3 = out + d * (-11.0 + 2.0 * float(i)) + side * 2.0 * float(j)
+			var y: float = w.roads.deck_height(p, 0.5)
+			if not is_nan(y) and y < 1.6:
+				return true
+	return false
 
 
 ## The seawall's collision: taller than it looks, so nothing on the ground goes
 ## over the edge, except where a slip road (roads.gd) climbs out over it. There
 ## the wall is solid only as high as it is drawn, under the road deck.
-func _wall_solid(mid: Vector3, size: Vector3) -> void:
+func _wall_solid(mid: Vector3, size: Vector3, low := Vector2.ZERO) -> void:
 	var gap := Vector2.ZERO
 	if w.roads != null:
 		gap = w.roads.wall_gap(mid, size, 6.5)
@@ -571,7 +599,24 @@ func _wall_solid(mid: Vector3, size: Vector3) -> void:
 			var span: float = piece.y - piece.x
 			var centre: Vector3 = mid + along * (piece.x + piece.y) / 2.0 + Vector3(0, 2.0, 0)
 			_solid(centre, along * span + Vector3(thick, 6.0, thick) - along * thick)
-	_solid(mid + along * (gap.x + gap.y) / 2.0 + Vector3(0, -0.3, 0), along * (gap.y - gap.x) + Vector3(thick, 2.4, thick) - along * thick)
+	# Under the deck the wall is solid as high as it is drawn; where a level foot crosses (`low`) not at all.
+	for piece in _wall_pieces(low, gap):
+		var span: float = piece.y - piece.x
+		_solid(mid + along * (piece.x + piece.y) / 2.0 + Vector3(0, -0.3, 0), along * span + Vector3(thick, 2.4, thick) - along * thick)
+
+
+## The stretches of a seawall edge (offsets along it from its middle, within `span`) outside `gap`.
+func _wall_pieces(gap: Vector2, span := Vector2(-INF, INF)) -> Array:
+	var half: float = w.PITCH / 2.0
+	var a := maxf(-half, span.x)
+	var b := minf(half, span.y)
+	if gap.y <= gap.x:
+		return [Vector2(a, b)] if b - a > 0.05 else []
+	var out := []
+	for piece in [Vector2(a, minf(b, gap.x)), Vector2(maxf(a, gap.y), b)]:
+		if piece.y - piece.x > 0.05:
+			out.append(piece)
+	return out
 
 
 func _crane(at: Vector3, d: Vector2i) -> void:
