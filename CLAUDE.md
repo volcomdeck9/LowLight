@@ -1360,10 +1360,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   wall at PARK_WALL), dodging what `_sample` found solid along the ring, boulevard trees and the people standing there.
   At a corner a walker crosses to the facing corner of the next `lots` block one time in three (CROSSING; that block's
   ring is made then, `_link_out`). `LOWLIGHT_CROWD_LIST=1` prints each one made. The old city outside `lots` (downtown,
-  markets, avenues, the Crown deck), Kiln's outer streets and decks, and the Saltflats have no people yet.
+  markets, avenues, the Crown deck), Kiln's outer streets and decks, the Saltflats, Southshore and the Downs have no people yet.
   Hooks a district's crowd overrides: `_is_block`, `_cell_of`, `_pitch`, `_centre`, `_spot_lists`, `_ring` (build it
   with `_ring_from(cell, corners, sides)`), `ground_y`, `_wanted_here`; `stay` sets how many stay put per block.
-- `scripts/kiln_crowd.gd` - (1 Dec 2026) `world.kiln_crowd`, extends city_crowd.gd for the Kiln Sump (plan.mid_block
+- `scripts/kiln_crowd.gd` - (1 Dec 2026) `world.kiln_crowd`, extends city_crowd.gd for the Kiln Sump (finds Kiln among
+  `outlands.districts` by its script, `outlands.Kiln`, not by a `ground` member: a district may name anything `ground`) (plan.mid_block
   blocks less the helix blocks and wells; the market block too): same streaming, rings and crossings on Kiln's turned
   grid (ring WALK_LINE outside block_rect, on the 2 m pavements), stay 1-3 per block. Spots from kiln_ground.gd's
   `people` record: two or three round each corner-yard brazier, people hanging about, smoking or on the phone in front

@@ -29,8 +29,10 @@ func setup(world) -> void:
 	stay = Vector2i(1, 3)     # the Sump is crowded
 	if w.outlands == null or not People.available() or OS.get_environment("LOWLIGHT_NPCS") == "off":
 		return
+	# Kiln's land district by its script (a duck-typed `ground` test caught the Downs once, which had a method of
+	# that name); its ground builder must have made the `people` record.
 	for d in w.outlands.districts:
-		if d.get("ground") != null and d.ground.get("people") != null:
+		if d.get_script() == w.outlands.Kiln and d.get("ground") is Object and d.ground.get("people") != null:
 			kiln = d
 	if kiln == null:
 		return
