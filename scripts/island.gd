@@ -488,6 +488,7 @@ func _commit() -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = c["batches"][key].commit()
 			mi.material_override = m
+			mi.set_meta("key", key)        # for layout dumps: which material a batch is
 			add_child(mi)
 			c["mats"].append(m)
 		_light_materials(c["mats"], c["centre"], w.PITCH * CHUNK * 0.71 + 20.0, w.MAX_LIGHTS)

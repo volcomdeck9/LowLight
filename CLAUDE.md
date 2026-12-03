@@ -170,7 +170,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   avenue's kerb. `LOWLIGHT_DOWNTOWN=off` builds no avenues (pictures), `LOWLIGHT_DOWNTOWN_STATS=1` prints counts.
   Tests outside the repo: /home/claude/exp4tests (drive.gd: roadtests' autopilot plus TRIPS crownave, crownwest, meridian,
   meridiannorth, spireave, spirenorth, circuit (five right-angle junction turns), merwest; ldump.gd: roadtests' layout
-  dump plus the island, stalls, upper, avenues, boulevards and world RNG states; plandump.gd: the lattice map with
+  dump plus the island, stalls, upper, avenues, boulevards and world RNG states and each island batch's material key (island.gd
+  `_commit` tags every batch MeshInstance3D with meta "key"); celldiff.py before after: changed dump lines by lattice cell
+  and chunk, outside the avenue cells; plandump.gd: the lattice map with
   zones, owners and decks over candidate lines; shots.sh OUTDIR "name|eye|at|fov;..."). Pictures: /home/claude/out/exp4.
   Pictures: down Crown Avenue `EYE="40,1.6,80.5" AT="190,2,84"`; under the deck on Meridian Avenue `EYE="81,1.6,100"
   AT="84,4,160"`; the Crown x Meridian junction `EYE="110,30,110" AT="84,0,84"`.

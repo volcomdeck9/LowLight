@@ -285,9 +285,10 @@ func _sidewalk(seg: Array, c: float, s: float, stop: bool) -> void:
 	if not _low_overhead(_p(seg, lamp_at, s * (blvd.KERB + 0.6)), 9.5):
 		_lamp(_p(seg, lamp_at, s * (blvd.KERB + 0.6), 0.06), (_p(seg, lamp_at, -s) - _p(seg, lamp_at, 0.0)).normalized(), false)
 	for e in [-1.0, 1.0]:
-		var corner: float = (span.y if e > 0.0 else span.x) - e * 0.4
+		# Bollards along the kerb short of the corner, not on it: a car cutting the corner rides over the kerb.
+		var corner: float = (span.y if e > 0.0 else span.x) - e * 2.2
 		for k in 3:
-			_bollard(seg, corner - e * 1.1 * float(k), s * (blvd.KERB + 0.35))
+			_bollard(seg, corner - e * 1.1 * float(k), s * (blvd.KERB + 0.45))
 	if stop:
 		blvd._bus_stop(seg, c + 1.0, s)
 	else:
