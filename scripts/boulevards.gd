@@ -328,7 +328,7 @@ func _materials() -> void:
 	for i in PAINTS.size():
 		isl._def("pc_paint%d" % i, G.call(Tex.noise(rng, PAINTS[i], 0.02), "paint"))
 	isl._def("pc_glass", Tex.noise(rng, Color(0.07, 0.08, 0.09), 0.03), 0.02)
-	isl._def("pc_tyre", Tex.noise(rng, Color(0.05, 0.05, 0.05), 0.05))
+	isl._def("pc_tyre", G.call(Tex.noise(rng, Color(0.05, 0.05, 0.05), 0.05), "plastic"))
 	isl._def("pc_trim", G.call(Tex.noise(rng, Color(0.09, 0.09, 0.1), 0.03), "plastic"))
 	isl._def("pc_tail", Tex.noise(rng, Color(0.45, 0.05, 0.04), 0.0), 0.35)
 

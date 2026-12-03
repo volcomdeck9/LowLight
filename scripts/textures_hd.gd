@@ -761,6 +761,387 @@ static func ad_screen(a: Color, b: Color, variant: int) -> ImageTexture:
 	return _finish(img)
 
 
+## The Heights' ground at 512 (2 Dec 2026, detail round 2; they were 64 px: rock, scrub, shore, gravel), the hazard
+## stripes and the flood channel's floor. Same tile sizes and tones as the old painters. `kind` picks the painting.
+static func terrain(kind: String) -> ImageTexture:
+	var t := size()
+	var k := t / 64
+	var rng := _rng("terrain_" + kind)
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var big := _noise(rng, 4, t)
+	var mid := _noise(rng, 14, t)
+	var fine := _noise(rng, 48, t)
+	match kind:
+		"rock":
+			# Bedded rock seen from the side: tilted beds of uneven thickness, each its own tone, dark ledges with a
+			# lit lip under them, vertical joints, cracks, lichen in the damp.
+			var dark := Color(0.25, 0.235, 0.245)
+			var light := Color(0.53, 0.49, 0.46)
+			var beds := PackedInt32Array()
+			var y0 := 0
+			while y0 < t:
+				beds.append(y0)
+				y0 += rng.randi_range(3, 11) * k
+			var tone := PackedFloat32Array()
+			for b in beds.size():
+				tone.append(rng.randf_range(-0.12, 0.12))
+			for y in t:
+				for x in t:
+					var i := y * t + x
+					var yy := posmod(y + int((big[i] - 0.5) * 5.0 * k + sin(float(x) * TAU / float(t)) * 2.0 * k), t)
+					var b := 0
+					while b + 1 < beds.size() and beds[b + 1] <= yy:
+						b += 1
+					var into := yy - beds[b]
+					var f := big[i] * 0.45 + mid[i] * 0.3 + fine[i] * 0.25 + tone[b]
+					var c := dark.lerp(light, clampf(f, 0.0, 1.0))
+					if into < k and fine[i] > 0.3:
+						c = c.darkened(0.28)                      # the shadow under the bed above, broken
+					elif into < 2 * k and fine[i] > 0.45:
+						c = c.lightened(0.05)                     # its lit lip
+					if mid[i] > 0.7 and big[i] < 0.45:
+						c = c.lerp(Color(0.3, 0.32, 0.25), (mid[i] - 0.7) * 2.0)   # lichen
+					img.set_pixel(x, y, _shade(c, rng.randf_range(-0.03, 0.03)))
+			for n in 14:
+				_run(img, rng, rng.randi() % t, rng.randi() % t, rng.randi_range(4, 14) * k, 1, -0.3)   # joints
+			for n in 10:
+				_crack(img, rng, rng.randi() % t, rng.randi() % t, rng.randi_range(10, 30) * k, -0.4)
+		"scrub":
+			# Thin soil and dry grass: mottled earth, tufts as fans of short blades, bare patches, stones with a shadow.
+			var soil := Color(0.23, 0.2, 0.17)
+			var grass := Color(0.29, 0.31, 0.19)
+			for y in t:
+				for x in t:
+					var i := y * t + x
+					var g := clampf(big[i] * 0.6 + mid[i] * 0.5 - 0.15, 0.0, 1.0)
+					img.set_pixel(x, y, _shade(soil.lerp(grass, g * 0.8), (fine[i] - 0.5) * 0.2 + rng.randf_range(-0.03, 0.03)))
+			for n in 2600:
+				var x := rng.randi() % t
+				var y := rng.randi() % t
+				if big[y * t + x] * 0.6 + mid[y * t + x] * 0.5 < 0.4 and rng.randf() < 0.75:
+					continue                                       # bare ground keeps few tufts
+				var c := grass.lightened(rng.randf_range(0.0, 0.3)) if rng.randf() < 0.7 else Color(0.33, 0.29, 0.18)
+				for blade in rng.randi_range(2, 4):
+					var lean := rng.randf_range(-0.6, 0.6)
+					var hgt := rng.randi_range(4, 10)
+					for i in hgt:
+						_p(img, x + blade * 2 + int(lean * i), y - i, c.darkened(0.25 * (1.0 - float(i) / hgt)))
+			for n in 46:
+				var x := rng.randi() % t
+				var y := rng.randi() % t
+				var r := rng.randi_range(2, 6)
+				var stone := Color(0.34, 0.32, 0.3).darkened(rng.randf_range(0.0, 0.2))
+				for dy in range(-r, r + 1):
+					for dx in range(-r, r + 1):
+						if dx * dx + dy * dy * 2 <= r * r:
+							_p(img, x + dx, y + dy, stone.lightened(0.15) if dx + dy < -r / 2 else stone)
+				for dx in range(-r, r + 1):
+					_dim(img, x + dx + 1, y + r / 2 + 1, -0.35)
+		"shore":
+			# Wet sand and mud: ripples left by the water, shell grit, weed and small stones, darker hollows.
+			var mud := Color(0.115, 0.105, 0.11)
+			var sand := Color(0.3, 0.27, 0.235)
+			for y in t:
+				for x in t:
+					var i := y * t + x
+					var ph := float(y) * TAU / (8.0 * k) + sin(float(x) * TAU / float(t)) * 2.0 + (mid[i] - 0.5) * 3.0
+					var ripple := 0.5 + 0.5 * sin(ph)
+					var c := mud.lerp(sand, clampf(big[i] * 0.6 + ripple * 0.22 + (fine[i] - 0.5) * 0.2, 0.0, 1.0))
+					if cos(ph) > 0.75:
+						c = c.lightened(0.05)                     # the ripple's lit side
+					img.set_pixel(x, y, _shade(c, rng.randf_range(-0.025, 0.025)))
+			for n in 1500:
+				var x := rng.randi() % t
+				var y := rng.randi() % t
+				_p(img, x, y, Color(0.38, 0.36, 0.34) if rng.randf() < 0.6 else Color(0.07, 0.07, 0.07))
+				if rng.randf() < 0.2:
+					_p(img, x + 1, y, Color(0.34, 0.32, 0.3))
+			for n in 30:
+				var x := rng.randi() % t
+				var y := rng.randi() % t
+				for i in rng.randi_range(6, 20):
+					_p(img, x + i, y + int(sin(i * 0.6) * 2.0), Color(0.09, 0.11, 0.08))   # weed
+		"gravel":
+			# Packed gravel: stones of several sizes, each lit top-left over its own shadow, fines between, two ruts.
+			var bed := Color(0.2, 0.19, 0.185)
+			for y in t:
+				for x in t:
+					var i := y * t + x
+					img.set_pixel(x, y, _shade(bed, (big[i] - 0.5) * 0.25 + (fine[i] - 0.5) * 0.2 + rng.randf_range(-0.04, 0.04)))
+			for n in 5200:
+				var x := rng.randi() % t
+				var y := rng.randi() % t
+				var r := rng.randi_range(1, 4)
+				var stone := Color(0.27, 0.26, 0.25).lerp(Color(0.44, 0.41, 0.37), rng.randf())
+				for dy in range(-r, r + 1):
+					for dx in range(-r, r + 1):
+						var d := dx * dx + dy * dy
+						if d <= r * r:
+							_p(img, x + dx, y + dy, stone.lightened(0.14) if dx + dy < -r / 2 else (stone.darkened(0.25) if dx + dy > r else stone))
+			for x0 in [14 * k, 46 * k]:
+				for y in t:
+					for dx in 3 * k:
+						_dim(img, x0 + dx + int(sin(float(y) * TAU / float(t) * 3.0) * 1.5 * k), y, -0.14)
+		"hazard":
+			# Painted chevrons on concrete: brush-edged stripes, worn through in patches and scraped along the edges.
+			for y in t:
+				for x in t:
+					var i := y * t + x
+					var d := posmod(x + y + int((fine[i] - 0.5) * 3.0), 32 * k)
+					var c := Color(0.6, 0.46, 0.09) if d < 16 * k else Color(0.07, 0.07, 0.08)
+					var wear := mid[i] * 0.6 + fine[i] * 0.4 + (0.25 if (d % (16 * k)) < k else 0.0)
+					if wear > 0.62:
+						c = c.lerp(Color(0.3, 0.3, 0.31), clampf((wear - 0.62) * 5.0, 0.0, 0.85))   # down to the concrete
+					img.set_pixel(x, y, _shade(c, (big[i] - 0.5) * 0.16 + rng.randf_range(-0.03, 0.03)))
+			for n in 40:
+				_run(img, rng, rng.randi() % t, rng.randi() % t, rng.randi_range(6, 24) * k, rng.randi_range(1, 3), -0.22)
+		_:   # "channel": the flood channel's floor
+			for y in t:
+				for x in t:
+					var i := y * t + x
+					var c := Color(0.14, 0.14, 0.165).lerp(Color(0.24, 0.24, 0.265), big[i] * 0.6 + mid[i] * 0.4)
+					c = _shade(c, (fine[i] - 0.5) * 0.14 + rng.randf_range(-0.02, 0.02))
+					var jx := x % (32 * k)
+					var jy := y % (32 * k)
+					if jx < k or jy < k:
+						c = c.darkened(0.5)                       # joints
+					elif jx < 2 * k or jy < 2 * k:
+						c = c.lightened(0.06)
+					var dl := absf(float(x) - 31.5 * k)
+					if dl < 3.0 * k:
+						c = c.darkened(0.3).lerp(Color(0.08, 0.12, 0.15), 0.5)   # the wet drain line
+					elif dl < 7.0 * k and mid[i] > 0.45:
+						c = c.darkened(0.18)                      # its tide mark
+					img.set_pixel(x, y, c)
+			for n in 8:
+				_crack(img, rng, rng.randi() % t, rng.randi() % t, rng.randi_range(12, 30) * k, -0.32)
+			for n in 30:
+				_run(img, rng, rng.randi() % t, rng.randi() % t, rng.randi_range(4, 16) * k, 2, -0.12)
+	return _finish(img)
+
+
+## The LED walls' tones (island.gd's billboards): [field, deep, ink]. Muted: what colour there is comes off a dim panel.
+const LED_TONES := [
+	[Color(0.44, 0.27, 0.10), Color(0.09, 0.06, 0.04), Color(0.86, 0.80, 0.66)],    # sodium amber
+	[Color(0.27, 0.33, 0.38), Color(0.04, 0.055, 0.07), Color(0.82, 0.85, 0.86)],   # cold white on steel blue
+	[Color(0.40, 0.13, 0.11), Color(0.07, 0.035, 0.035), Color(0.84, 0.78, 0.70)],  # dull red
+	[Color(0.15, 0.31, 0.31), Color(0.035, 0.06, 0.07), Color(0.80, 0.84, 0.80)],   # grey teal
+	[Color(0.50, 0.48, 0.42), Color(0.30, 0.29, 0.26), Color(0.06, 0.06, 0.06)],    # a white face, dark script
+	[Color(0.35, 0.14, 0.26), Color(0.06, 0.035, 0.06), Color(0.84, 0.78, 0.80)],   # faded magenta
+]
+
+
+static func _led_product(kind: int, dx: float, dy: float) -> Vector2:
+	var inside := false
+	var shade := 0.0
+	match kind:
+		0:   # a can
+			inside = absf(dx) < 0.55 and absf(dy) < 1.0
+			shade = 1.0 - absf(dx + 0.25) * 1.2
+		1:   # a bottle
+			inside = (absf(dx) < 0.45 and dy > -0.3 and dy < 1.1) or (absf(dx) < 0.16 and dy > -1.1 and dy <= -0.3)
+			shade = 1.0 - absf(dx + 0.15) * 1.6
+		2:   # a capsule lying across
+			inside = Vector2(maxf(absf(dx) - 0.6, 0.0), dy * 1.6).length() < 0.6
+			shade = 1.0 - absf(dy + 0.2) * 1.3
+		3:   # a ring
+			var r := Vector2(dx, dy).length()
+			inside = r < 0.95 and r > 0.55
+			shade = 1.0 - absf(r - 0.7) * 2.0 - dx * 0.2
+		4:   # a bowl with a rim, steam left to the eye
+			inside = (dy > -0.1 and Vector2(dx, (dy + 0.1) * 1.5).length() < 1.0) or (absf(dy + 0.16) < 0.07 and absf(dx) < 1.1)
+			shade = 0.9 - absf(dx + 0.3) * 0.6 - dy * 0.3
+		_:   # a carton: a box with a slanted top
+			inside = absf(dx) < 0.6 and dy < 1.0 and dy > -0.7 - (0.6 - absf(dx)) * 0.5
+			shade = (0.95 if dx < -0.1 else 0.6) - dy * 0.1
+	return Vector2(1.0 if inside else 0.0, shade)
+
+
+## An LED advertising wall (the Crown's billboards, 2 Dec 2026; they were tiles of abstract colour blocks): one ad
+## over the whole face in LED_TONES[variant % 6]: a dim field, a product shape or three, a headline and small print in
+## invented script, a price box, a ticker strip; then the panel itself: cabinets (modules) with seams and slightly
+## mismatched gain, dead cabinets, a dead column, a steel frame with a catwalk rail under it. `state` 0 lit (a few
+## dead cabinets), 1 half-failed (a third to a half dead, a torn band, dimmer), 2 dark (all off: louvred cabinets,
+## dust runs, two pulled out showing the frame). 512 wide; 384 tall (a 4:3 face) unless `square`. Lit texels alpha 0.
+static func led_wall(variant: int, state: int, square: bool) -> ImageTexture:
+	var w := 512
+	var h := 512 if square else 384
+	var mw := 64
+	var mh := 64 if square else 48
+	var rng := _rng("led%d_%d_%s" % [variant, state, str(square)])
+	var tone: Array = LED_TONES[variant % LED_TONES.size()]
+	var a: Color = tone[0]
+	var b: Color = tone[1]
+	var ink: Color = tone[2]
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var big := _noise(rng, 3, 64)
+	var layout := variant % 3
+	var kind := rng.randi() % 6
+	# The field.
+	for y in h:
+		var v := float(y) / float(h)
+		for x in w:
+			var u := float(x) / float(w)
+			var f := clampf(1.15 - v * 1.1 + (big[(y * 64 / h) * 64 + x * 64 / w] - 0.5) * 0.5, 0.0, 1.0)
+			if layout == 2 and u > 0.62:
+				f = 0.12 + 0.2 * v
+			var c := b.lerp(a, f * 0.75)
+			img.set_pixel(x, y, Color(c.r, c.g, c.b, 0.0))
+	# The product: one large shape (layouts 0 and 2) or a row of three small ones (layout 1).
+	var spots: Array = []
+	match layout:
+		0: spots = [[w * 0.2, h * 0.45, h * 0.27, kind]]
+		1: spots = [[w * 0.2, h * 0.62, h * 0.13, kind], [w * 0.5, h * 0.62, h * 0.13, (kind + 2) % 6], [w * 0.8, h * 0.62, h * 0.13, (kind + 3) % 6]]
+		_: spots = [[w * 0.3, h * 0.42, h * 0.25, kind]]
+	var pale := a.lerp(ink, 0.55) if ink.v > 0.5 else b.darkened(0.55)
+	for s in spots:
+		var rad: float = s[2]
+		for y in range(maxi(0, int(s[1] - rad * 1.7)), mini(h, int(s[1] + rad * 1.7))):
+			for x in range(maxi(0, int(s[0] - rad * 1.7)), mini(w, int(s[0] + rad * 1.7))):
+				var dx := (float(x) - float(s[0])) / rad
+				var dy := (float(y) - float(s[1])) / rad
+				var hit := _led_product(int(s[3]), dx, dy)
+				var c := img.get_pixel(x, y)
+				if hit.x > 0.5:
+					c = pale.darkened(clampf(0.55 - hit.y * 0.5, 0.0, 0.75))
+				else:
+					var d := Vector2(dx, dy).length()
+					if d < 1.6:
+						c = c.lerp(a, 0.3 * (1.6 - d))
+				img.set_pixel(x, y, Color(c.r, c.g, c.b, 0.0))
+	# Script: headline, small print, a price box, a ticker along the bottom.
+	var alpha := _alphabet(rng, 18)
+	var lit := Color(ink.r, ink.g, ink.b, 0.0).darkened(0.12)
+	var small := lit.lerp(Color(a.r, a.g, a.b, 0.0), 0.35)
+	match layout:
+		0:
+			_script_line(img, rng, alpha, w * 0.42, w * 0.95, h * 0.14, h * 0.2, 5.0, lit, 0.6)
+			for i in 4:
+				_script_line(img, rng, alpha, w * 0.42, w * rng.randf_range(0.7, 0.95), h * (0.42 + 0.075 * i), h * 0.04, 1.6, small, 0.62)
+		1:
+			_script_line(img, rng, alpha, w * 0.06, w * 0.94, h * 0.1, h * 0.24, 6.0, lit, 0.62)
+			for i in 3:
+				_script_line(img, rng, alpha, w * (0.1 + 0.3 * i), w * (0.3 + 0.3 * i), h * 0.8, h * 0.035, 1.4, small, 0.62)
+		_:
+			_script_line(img, rng, alpha, w * 0.05, w * 0.58, h * 0.74, h * 0.13, 4.0, lit, 0.6)
+			var sy := h * 0.08
+			while sy + h * 0.1 < h * 0.84:    # a column of big glyphs down the right panel
+				_glyph_at(img, alpha[rng.randi() % alpha.size()], w * 0.72, sy, w * 0.14, h * 0.1, 4.0, lit)
+				sy += h * 0.135
+			for i in 3:
+				_script_line(img, rng, alpha, w * 0.05, w * rng.randf_range(0.3, 0.55), h * (0.08 + 0.06 * i), h * 0.035, 1.4, small, 0.62)
+	if layout != 1:
+		var px := int(w * (0.74 if layout == 0 else 0.4))
+		var py := int(h * (0.72 if layout == 0 else 0.52))
+		var tag := Color(ink.r, ink.g, ink.b, 0.0).darkened(0.25) if ink.v > 0.5 else Color(0.08, 0.08, 0.08, 0.0)
+		for y in range(py, py + int(h * 0.12)):
+			for x in range(px, px + int(w * 0.2)):
+				img.set_pixel(x, y, tag)
+		_script_line(img, rng, alpha, px + 6.0, px + w * 0.19, py + h * 0.025, h * 0.07, 2.2, Color(b.r, b.g, b.b, 0.0) if ink.v > 0.5 else lit.lightened(0.6), 0.6)
+	var ty := int(h * 0.915)
+	for y in range(ty, h):
+		for x in w:
+			var c := img.get_pixel(x, y).darkened(0.55)
+			img.set_pixel(x, y, Color(c.r, c.g, c.b, 0.0))
+	_script_line(img, rng, alpha, 10.0, w - 10.0, ty + h * 0.018, h * 0.045, 1.5, small, 0.62)
+	# The panel: which cabinets are dead.
+	var cols := w / mw
+	var rows := h / mh
+	var dead := {}
+	var gone := {}
+	match state:
+		0:
+			for i in rng.randi_range(1, 3):
+				dead[Vector2i(rng.randi() % cols, rng.randi() % rows)] = true
+		1:
+			var c0 := rng.randi() % cols
+			var span := rng.randi_range(2, 3)
+			for my in rows:
+				for mx in cols:
+					var d := posmod(mx - c0, cols)
+					if d < span or (d == span and rng.randf() < 0.5) or rng.randf() < 0.12:
+						dead[Vector2i(mx, my)] = true
+			for i in 2:
+				var ry := rng.randi() % rows
+				for mx in cols:
+					if rng.randf() < 0.7:
+						dead[Vector2i(mx, ry)] = true
+		_:
+			for my in rows:
+				for mx in cols:
+					dead[Vector2i(mx, my)] = true
+			for i in 2:
+				gone[Vector2i(rng.randi() % cols, rng.randi() % rows)] = true
+	var tear_y := rng.randi_range(h / 5, h * 3 / 5)
+	var tear_h := rng.randi_range(10, 26) if state == 1 else 0
+	var tear_dx := rng.randi_range(30, 90)
+	var dim := 1.0 if state == 0 else 0.72
+	var src := img.duplicate() as Image
+	for my in rows:
+		for mx in cols:
+			var id := Vector2i(mx, my)
+			var gain := dim * rng.randf_range(0.86, 1.04)
+			var cast := rng.randf() < 0.1            # a cabinet with a tired red channel
+			var off := Color(0.036, 0.036, 0.042).lightened(rng.randf_range(0.0, 0.035))
+			var dead_col := rng.randi_range(2, mw - 3) if rng.randf() < 0.12 else -1
+			for ly in mh:
+				for lx in mw:
+					var x := mx * mw + lx
+					var y := my * mh + ly
+					var edge := lx == 0 or ly == 0
+					if gone.has(id):
+						# The cabinet pulled out: the frame behind, a cross member and a hanging cable.
+						var c := Color(0.02, 0.02, 0.024)
+						if absi(ly - mh / 2) < 3:
+							c = Color(0.075, 0.075, 0.08) if ly < mh / 2 else Color(0.045, 0.045, 0.05)
+						elif lx == mw / 3 or (lx == mw / 3 + 1 and ly > mh / 2):
+							c = Color(0.06, 0.05, 0.04)
+						elif lx < 3 or ly < 3:
+							c = Color(0.008, 0.008, 0.01)
+						img.set_pixel(x, y, c)
+					elif dead.has(id):
+						var c := off
+						if edge:
+							c = Color(0.012, 0.012, 0.014)
+						elif lx == 1 or ly == 1:
+							c = off.lightened(0.07)
+						elif ly % 4 == 0:
+							c = off.darkened(0.3)       # the louvres between LED rows
+						img.set_pixel(x, y, c)
+					else:
+						var sx := x
+						if tear_h > 0 and y >= tear_y and y < tear_y + tear_h:
+							sx = posmod(x + tear_dx + (y - tear_y) * 2, w)
+						var c := src.get_pixel(sx, y)
+						c = Color(c.r * gain * (0.87 if cast else 1.0), c.g * gain, c.b * gain, 0.0)
+						if tear_h > 0 and y >= tear_y and y < tear_y + tear_h and (y - tear_y) % 5 < 2:
+							c = c.lightened(0.18)
+						if edge:
+							c = c.darkened(0.45)
+						elif lx == dead_col:
+							c = Color(0.02, 0.02, 0.02, 0.0)
+						img.set_pixel(x, y, c)
+	# Dust and rain runs down the dead cabinets (opaque texels only), then the frame and the catwalk rail.
+	for n in (10 if state == 0 else 60):
+		_run(img, rng, rng.randi() % w, rng.randi() % (h / 2), rng.randi_range(h / 8, h / 2), rng.randi_range(1, 3), (0.2 if rng.randf() < 0.6 else -0.25))
+	var fr := 7
+	var steel := Color(0.07, 0.07, 0.078)
+	for y in h:
+		for x in w:
+			if x < fr or y < fr or x >= w - fr or y >= h - fr - 6:
+				var c := steel.lightened(rng.randf_range(0.0, 0.03))
+				if y < 2 or x < 2:
+					c = Color(0.13, 0.13, 0.14)
+				elif x == fr - 1 or y == fr - 1 or x == w - fr or y == h - fr - 6:
+					c = Color(0.02, 0.02, 0.024)
+				elif y >= h - fr - 5 and (x / 6) % 2 == 0 and y < h - 3:
+					c = Color(0.03, 0.03, 0.034)     # the catwalk's grating, end on
+				elif x % 64 < 2 and (y < fr or y >= h - fr - 6):
+					c = Color(0.11, 0.11, 0.12)      # brackets
+				img.set_pixel(x, y, c)
+	return _finish(img)
+
+
 ## A terminal screen (home and housing computers, 1 Dec 2026; was 64 px): dark glass with faint rows, a title bar,
 ## lines of invented script in `ink`, a cursor block, a power light in the bezel. 256 px.
 static func screen(ink: Color) -> ImageTexture:

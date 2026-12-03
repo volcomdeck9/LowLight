@@ -64,6 +64,7 @@ var iron := []               # street ironwork drawn: [position, "grate" | "manh
 var avenues := Avenues.new() # the boulevard, roundabout, crescent and plaza cut across the grid (avenues.gd)
 var towers: Array = []       # downtown tower parts as they are built: {"kind", "box": AABB} (see _mark)
 var roof_items: Array = []   # AABBs of what _roof stood on each roof (roof_kit.gd keeps clear of them)
+var containers: Array = []        # every dock container built (AABB): homes.gd puts no door in one
 var sink := Callable()       # while set, _batch takes its surfaces from here (upper.gd's own light patches)
 var gf := GroundFloor.new()  # ground floors: buildings are noted as they go up, dressed at the end (groundfloor.gd)
 var blvd := Boulevards.new() # the widened streets: blocks beside them are squeezed as they are built (boulevards.gd)
@@ -272,7 +273,7 @@ func _materials() -> void:
 	_def("concrete", G.call(Tex.noise(rng, Color(0.36, 0.355, 0.345), 0.05), "wall"))
 	_def("metal", G.call(Tex.noise(rng, Color(0.10, 0.10, 0.11)), "metal"))
 	_def("rust", G.call(Tex.noise(rng, Color(0.32, 0.18, 0.11), 0.06), "metal"))
-	_def("marking", Tex.noise(rng, Color(0.42, 0.42, 0.38), 0.08))
+	_def("marking", G.call(Tex.noise(rng, Color(0.42, 0.42, 0.38), 0.08), "ground"))
 	_def("crane", G.call(Tex.noise(rng, Color(0.5, 0.4, 0.17), 0.05), "paint"))
 	_def("lamp", Tex.noise(rng, Color(1.0, 0.78, 0.5), 0.0), 1.0)
 	_def("lamp_cool", Tex.noise(rng, Color(0.6, 0.9, 1.0), 0.0), 1.0)
@@ -301,6 +302,16 @@ func _materials() -> void:
 	_def("tube_white", Tex.noise(trng, Color(0.46, 0.48, 0.5), 0.0), 1.0)
 	for i in w.NEON.size():
 		_def("neon_dim%d" % i, Tex.noise(trng, (w.NEON[i] as Color).darkened(0.65), 0.0), 1.0)
+	# The LED walls (2 Dec 2026, detail round 2): one ad per billboard face, lit, half-failed or dark. No RNG here.
+	for v in SCREEN_LIT:
+		_def("screen_l%d" % v, Tex.Hd.cached("led_wall", [v, 0, false]))
+	for v in SCREEN_HALF:
+		_def("screen_h%d" % v, Tex.Hd.cached("led_wall", [v, 1, false]))
+	for v in SCREEN_DARK:
+		_def("screen_d%d" % v, Tex.Hd.cached("led_wall", [v, 2, false]))
+	_def("screen_sq0", Tex.Hd.cached("led_wall", [1, 0, true]))
+	_def("screen_sq1", Tex.Hd.cached("led_wall", [6, 1, true]))
+	_def("screen_frame", G.call(Tex.noise(trng, Color(0.09, 0.09, 0.1), 0.04), "metal"))
 	# The roof pass (1 Dec 2026): skylight glazing and the parapets' coping. Own RNG: nothing from `rng`.
 	var rrng := RandomNumberGenerator.new()
 	rrng.seed = 1122026
@@ -868,10 +879,25 @@ func _stepped(c: Vector3, base: float, height: float, key: String, band: String,
 	_beacon(c + Vector3(0, y, 0))
 
 
-## The light a screen wall throws on the street: its accent, mostly washed out to a cold white (2 Dec 2026: the
-## screens lit whole stretches of the Crown deck green or magenta).
-func _screen_glow(neon: int) -> Color:
-	return (w.NEON[neon] as Color).lerp(Color(0.78, 0.84, 0.88), 0.6)
+const SCREEN_LIT := 6        # led_wall variants painted lit, half-failed and dark (textures_hd.gd)
+const SCREEN_HALF := 3
+const SCREEN_DARK := 2
+
+## A billboard: an LED wall (textures_hd.gd `led_wall`, one ad over the whole face) in a steel frame, on the wall at
+## `at` (the old screen box: its mark is unchanged). By a hash of the cell four in ten are lit, three half-failed and
+## three dark; a lit one throws its own tone, nearly white, on the street (half-failed: less; dark: none). No RNG.
+func _screen(cell: Vector2i, at: Vector3, size: Vector3, out: Vector3) -> void:
+	var hh := _cell_hash(cell) / 3
+	var state: int = [0, 1, 2, 0, 2, 1, 0, 1, 0, 2][hh % 10]
+	var v := (hh / 10) % ([SCREEN_LIT, SCREEN_HALF, SCREEN_DARK][state] as int)
+	var key := "screen_%s%d" % [["l", "h", "d"][state], v]
+	var grow := Vector3(0.5, 0.5, 0.5) - out.abs() * 0.5
+	_box("screen_frame", at - out * 0.02, size + grow - out.abs() * 0.04, 2.0)
+	_box(key, at, size, 0.0, false, "screen_frame")
+	if state < 2:
+		var tone: Color = Tex.Hd.LED_TONES[v % Tex.Hd.LED_TONES.size()][0]
+		var glow := tone.lerp(Color(0.8, 0.82, 0.84), 0.8)
+		_light(at + out * 2.35 - Vector3(0, 5.0, 0), glow, 1.0 if state == 0 else 0.45)
 
 
 const FIN_FROM := 18.0       # accent fins are lit from here up (the Crown deck is at 12)
@@ -910,7 +936,7 @@ func _core_block(cell: Vector2i) -> void:
 ## comes out exactly as it did before the block was given over to something else.
 ## Returns the lights it would have added: {"pos": [Vector3], "col": [Vector3]}.
 func _discard(build: Callable) -> Dictionary:
-	var keep := [chunks, lights_pos, lights_col, towers, gf.hold(), roof_items.size()]
+	var keep := [chunks, lights_pos, lights_col, towers, gf.hold(), roof_items.size(), containers.size()]
 	chunks = {}
 	lights_pos = []
 	lights_col = []
@@ -925,6 +951,7 @@ func _discard(build: Callable) -> Dictionary:
 	towers = keep[3]
 	gf.release(keep[4])
 	roof_items.resize(keep[5])
+	containers.resize(keep[6])
 	return thrown
 
 
@@ -947,24 +974,25 @@ func _core_tower(cell: Vector2i) -> void:
 		if rng.randf() < 0.5:
 			var at := c + Vector3(s * (base / 2.0 + 0.15), by, 0)
 			at.y = upper.above_deck(at, 3.75)
-			_box("screens", at, Vector3(0.3, 7.5, 10.0), 5.0)
+			_screen(cell, at, Vector3(0.3, 7.5, 10.0), Vector3(s, 0, 0))
 			_mark("fixture", at, Vector3(0.3, 7.5, 10.0))
-			_light(c + Vector3(s * (base / 2.0 + 2.5), at.y - 5.0, 0), _screen_glow(neon), 1.1)
 		else:
 			var at := c + Vector3(0, by, s * (base / 2.0 + 0.15))
 			at.y = upper.above_deck(at, 3.75)
-			_box("screens", at, Vector3(10.0, 7.5, 0.3), 5.0)
+			_screen(cell, at, Vector3(10.0, 7.5, 0.3), Vector3(0, 0, s))
 			_mark("fixture", at, Vector3(10.0, 7.5, 0.3))
-			_light(c + Vector3(0, at.y - 5.0, s * (base / 2.0 + 2.5)), _screen_glow(neon), 1.1)
 		# Fins up two corners: a dim accent tube, narrower, on one tower in three; a dead sleeve on the rest. The accent
 		# tube starts FIN_FROM up (2 Dec 2026: from the street it stood at the corner like a lit pole, on the Crown deck
 		# beside the screens; the green and magenta "poles"). The mark keeps the whole fin, so upper.gd is unchanged.
 		for k in [-1.0, 1.0]:
 			var fin := c + Vector3(k * (base / 2.0 + 0.1), h * 0.25, k * (base / 2.0 + 0.1))
 			if accent:
-				var lit := Vector3(fin.x, (FIN_FROM + h * 0.5) / 2.0, fin.z)
-				_box("neon_dim%d" % neon, lit, Vector3(0.16, h * 0.5 - FIN_FROM, 0.16), 0.0)
-				_box("tube_dead", Vector3(fin.x, FIN_FROM / 2.0, fin.z), Vector3(0.2, FIN_FROM, 0.2), 0.0)
+				# Round 2 (2 Dec 2026): lit only over the fin's top third (at least FIN_FROM up), so from the Crown deck
+				# the corner reads as a dead sleeve and the colour is a mark high on the tower, not a green line.
+				var from := maxf(FIN_FROM, h / 3.0)
+				var lit := Vector3(fin.x, (from + h * 0.5) / 2.0, fin.z)
+				_box("neon_dim%d" % neon, lit, Vector3(0.16, h * 0.5 - from, 0.16), 0.0)
+				_box("tube_dead", Vector3(fin.x, from / 2.0, fin.z), Vector3(0.2, from, 0.2), 0.0)
 			else:
 				_box("tube_dead", fin, Vector3(0.3, h * 0.5, 0.3), 0.0)
 			_mark("fixture", fin, Vector3(0.3, h * 0.5, 0.3))
@@ -1118,6 +1146,7 @@ func _container_row(cell: Vector2i, at: Vector3, ax: int, long_x: bool, count: i
 			blvd.on = false
 			_box(key, p, size, 2.6, true)
 			blvd.on = was
+			containers.append(AABB(p - size / 2.0, size))
 
 
 ## A block's lot as built on axis `ax` (0 x, 2 z): boulevards.gd's `lots` span, else the old one (8.5 m each side).
@@ -1167,10 +1196,12 @@ func _spire(cell: Vector2i) -> void:
 	_box("metal", c + Vector3(0, y + 14.0, 0), Vector3(0.8, 28.0, 0.8), 2.0, true)
 	_box("beacon", c + Vector3(0, y + 28.6, 0), Vector3(1.4, 1.4, 1.4), 0.0)
 	for a in [-1.0, 1.0]:
-		_box("screens", c + Vector3(a * 9.7, 24.0, 0), Vector3(0.3, 15.0, 15.0), 5.0)
+		# The Spire's two LED walls (2 Dec 2026): one lit, one half-failed, each in a steel frame.
+		_box("screen_frame", c + Vector3(a * 9.68, 24.0, 0), Vector3(0.26, 15.6, 15.6), 2.0)
+		_box("screen_sq0" if a < 0.0 else "screen_sq1", c + Vector3(a * 9.7, 24.0, 0), Vector3(0.3, 15.0, 15.0), 0.0, false, "screen_frame")
 		_mark("fixture", c + Vector3(a * 9.7, 24.0, 0), Vector3(0.3, 15.0, 15.0))
-		_light(c + Vector3(a * 13.0, 8.0, 0), _screen_glow(0), 1.6)
-		_light(c + Vector3(0, 8.0, a * 13.0), _screen_glow(1), 1.6)
+		_light(c + Vector3(a * 13.0, 8.0, 0), Color(0.78, 0.82, 0.86), 1.2 if a < 0.0 else 0.6)
+		_light(c + Vector3(0, 8.0, a * 13.0), Color(0.8, 0.8, 0.8), 1.0)
 
 
 ## A stepped arcology filling a whole block: housing for people who never come down.

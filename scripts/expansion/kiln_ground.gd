@@ -287,7 +287,10 @@ func _tenement(rect: Rect2, h: float, front: Vector2, key: String, r: RandomNumb
 	var depth := _span(rect, front)
 	var fc := c + front * depth / 2.0              # the face's foot, middle
 	_box(key, c, 0.0, rect.size.x, h, rect.size.y, FAR, true, 5.0, "roof", 3.0)
-	_box("concrete", c, h, rect.size.x + 0.2, 0.3, rect.size.y + 0.2, MID, false, 2.0)
+	# The roof slab: neighbours of the same height overlap at their corners, so each sits a hair higher or lower by a
+	# hash of the lot (2 Dec 2026: their tops z-fought). No random numbers.
+	var lift := 0.012 * float(absi(hash(Vector2i(roundi(c.x * 10.0), roundi(c.y * 10.0)))) % 4)
+	_box("concrete", c, h + lift, rect.size.x + 0.2, 0.3, rect.size.y + 0.2, MID, false, 2.0)
 	# The ground floor: bays of shutter, lit shop window, door or dark glass.
 	var bays := maxi(1, int(fw / 3.3))
 	var bw := fw / float(bays)
@@ -329,9 +332,16 @@ func _tenement(rect: Rect2, h: float, front: Vector2, key: String, r: RandomNumb
 		_fbox(_accent_key("stall_vsign", vi, _accent(fc + end)) if sump else "stall_vsign%d" % vi, fc + end + front * 0.55, y0, 0.14, tall, 0.9, front, MID)
 	# AC units and pipes on the face, a balcony now and then.
 	var storeys := int(h / 2.8)
+	var units: Array[Vector2] = []
 	for k in r.randi_range(1, 3):
 		var st := r.randi_range(1, maxi(1, storeys - 1))
 		var x := r.randf_range(-fw / 2.0 + 0.8, fw / 2.0 - 0.8)
+		var clash := false
+		for u in units:
+			clash = clash or (int(u.y) == st and absf(u.x - x) < 0.9)
+		if clash:
+			continue   # it would stand in the one beside it (its numbers are drawn)
+		units.append(Vector2(x, st))
 		_fbox("stall_ac", fc + s * x + front * 0.22, st * 2.8 + 0.5, 0.8, 0.55, 0.42, front, NEAR)
 	var corner := fc + s * (fw / 2.0 - 0.3) * (1.0 if r.randf() < 0.5 else -1.0) + front * 0.18
 	Props.pipe(d, "rust", d.Wq(corner, 0.0), d.Wq(corner, h + 0.2), 0.09, 6, NEAR)

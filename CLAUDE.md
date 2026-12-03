@@ -99,7 +99,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   would leave the lot are not built but drawn). Checks outside the repo: /home/claude/cityplan_tests (audit.gd: overlaps,
   footprints on carriageways, decks through or low over buildings, highway columns, slender and lone towers, floating
   parts, empty lots, deck edges near walls -> JSON; plot.py: top-down PNG; zfight.py: coplanar faces from the
-  LOWLIGHT_BOX_NEAR log; dumpdiff.py: layout dump changes per lattice cell; doors.gd: homes' door spots).
+  LOWLIGHT_BOX_NEAR log; dumpdiff.py: layout dump changes per lattice cell; doors.gd: homes' door spots; round 2:
+  audit2.gd for Kiln, the Saltflats and the ward from flats_props.gd's part log (`LOWLIGHT_PART_LOG=1`), plot2.py,
+  zfight2.py). Findings: /home/claude/out/city/findings.md.
 - `scripts/boulevards.gd` - (1 Dec 2026; the user: the old city felt like "a go-kart track") six of the lattice's
   street lines widened into boulevards (`SEGMENTS`): 2+2 lanes of 3.2 m, a parking lane each side (kerb at 8.6 m from
   the centre line), 4 m sidewalks (building line at 12.6 m; an ordinary street is 11 m wall to wall). The lattice does
@@ -1712,12 +1714,29 @@ or cold white by a hash (`kd_<base><tone>_<cyan|white>`, the drawn tone's textur
 cart wheels and the gas bottle turned, potted plants a turned pot and leaf lumps, benches slatted with a back.
 `stall_goods<n>` (market piles) repainted at 512 (textures_hd.gd `goods`).
 
+Detail round 2 (2 Dec 2026, city-2 branch): the billboards are LED walls (island.gd `_screen`; textures_hd.gd `led_wall`
+(variant, state, square): one invented ad over the face in `LED_TONES` (muted amber, steel blue, dull red, grey teal, a
+white face, faded magenta), product shapes, headline and small print in invented script, price box, ticker, 64 px
+cabinets with seams and uneven gain, dead cabinets and columns, a dark steel frame and catwalk). By a hash of the cell 4 in
+10 are lit, 3 half-failed (a dead band, a torn row, dimmer), 3 dark (louvred dead cabinets, two pulled out); keys
+`screen_l<v>` / `screen_h<v>` / `screen_d<v>` / `screen_sq0..1` (the Spire's two), framed in `screen_frame`; a lit one throws
+its tone nearly white (half-failed at 0.45, dark none). The old "Screen wall" facade is still painted (its draws) but
+nothing draws with `screens`. lighting.gd FLAT_PREFIXES has `screen_`. Accent tower fins are lit only over their top
+third (`maxf(FIN_FROM, h / 3)`). The Heights' ground (rock, scrub, shore, gravel), hazard stripes and the channel floor
+are textures_hd.gd `terrain(kind)` at 512 (textures.gd hands over; avenues' park and the Downs' gravel share them);
+`marking`, street_kit's wire and tyre, parked cars' tyres, the Saltflats' and Kiln's amber/steel/bollard/dark/rock and
+Kiln's deck amber and stain go through `Hd.gritted`. Remaining neon: upper.gd lift-booth caps and pad markers and the
+Heights' pad ring are `tube_white` (lights cold white), the Heights' lookout rail `road_stripe0`, its village canopy edge
+`tube_white`, the channel markers `neon_dim4`. Planning (audit2): ward towers capped at world.gd PENCIL (8 x narrow
+side); Kiln Sump AC units never run into each other, roof slabs of neighbours lifted by a hash; Midline blade faces stand
+proud of their frames. homes.gd `_in_container` keeps a home's door off island.gd `containers` (every dock container
+built, AABB; `_discard` trims it).
+
 ### Not done yet
 - Alpha cut-out trees: ps1.gdshader reads alpha as "self-lit". Needs e.g. `uniform float alpha_cut = 0.0;` (when > 0:
   discard where tex.a < alpha_cut and do not treat alpha as self-lit). Then crowns can be crossed cards.
-- Outside this pass's files, still neon: kiln.gd / saltflats.gd seawall lamp dots, world.gd ward wall colours, upper.gd's
-  lift-booth caps and landing-pad markers (`neon1`, small), heights.gd's pad ring and village lines. (avenues.gd's kerbs
-  and median and upper.gd's rails were already stripes; the Kiln Sump's blades already go through `_accent`.)
+- Still neon on purpose: the ward's signs (`WARD_NEON`, its accent), kiln.gd / saltflats.gd seawall dots (one in three a
+  small sodium lamp since the neon clean-up; the rest dark fittings).
 
 ## Rules for the look (do not break these)
 - THE PALETTE IS GROUNDED (user, 30 Nov 2026: "reads as a kids' cyberpunk game"). Big surfaces (walls, roads, roofs,

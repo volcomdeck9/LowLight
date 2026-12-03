@@ -1162,6 +1162,8 @@ static func rock(rng: RandomNumberGenerator) -> ImageTexture:
 				_dim(img, x, y + (1 if x % 17 < 4 else 0), -0.35)
 	for n in 9:
 		_crack(img, rng, rng.randi_range(6, 16), -0.4)
+	if Hd.size() > 0:   # repainted at 512 (2 Dec 2026); the painting above still runs for its random numbers
+		return Hd.cached("terrain", ["rock"])
 	return _finish(img)
 
 
@@ -1185,6 +1187,8 @@ static func scrub(rng: RandomNumberGenerator) -> ImageTexture:
 		var y := rng.randi() % S
 		img.fill_rect(Rect2i(x, y, 2, 2), Color(0.34, 0.32, 0.31))
 		_dim(img, x, y + 2, -0.4)
+	if Hd.size() > 0:   # repainted at 512 (2 Dec 2026); the painting above still runs for its random numbers
+		return Hd.cached("terrain", ["scrub"])
 	return _finish(img)
 
 
@@ -1199,6 +1203,8 @@ static func shore(rng: RandomNumberGenerator) -> ImageTexture:
 			img.set_pixel(x, y, _noisy(rng, c, 0.02))
 	for n in 40:
 		img.set_pixel(rng.randi() % S, rng.randi() % S, Color(0.36, 0.34, 0.33))
+	if Hd.size() > 0:   # repainted at 512 (2 Dec 2026); the painting above still runs for its random numbers
+		return Hd.cached("terrain", ["shore"])
 	return _finish(img)
 
 
@@ -1216,6 +1222,8 @@ static func gravel(rng: RandomNumberGenerator) -> ImageTexture:
 		for y in S:
 			for dx in 3:
 				_dim(img, x0 + dx + int(sin(float(y) * 0.2) * 1.5), y, -0.18)
+	if Hd.size() > 0:   # repainted at 512 (2 Dec 2026); the painting above still runs for its random numbers
+		return Hd.cached("terrain", ["gravel"])
 	return _finish(img)
 
 
@@ -1229,6 +1237,8 @@ static func hazard(rng: RandomNumberGenerator) -> ImageTexture:
 			if rng.randf() < 0.18:
 				c = c.lerp(Color(0.3, 0.3, 0.32), 0.6)    # worn through to the concrete
 			img.set_pixel(x, y, _noisy(rng, c, 0.03))
+	if Hd.size() > 0:   # repainted at 512 (2 Dec 2026); the painting above still runs for its random numbers
+		return Hd.cached("terrain", ["hazard"])
 	return _finish(img)
 
 
@@ -1247,6 +1257,8 @@ static func channel_floor(rng: RandomNumberGenerator) -> ImageTexture:
 			img.set_pixel(x, y, _noisy(rng, c, 0.02))
 	for n in 6:
 		_crack(img, rng, rng.randi_range(8, 18), -0.3)
+	if Hd.size() > 0:   # repainted at 512 (2 Dec 2026); the painting above still runs for its random numbers
+		return Hd.cached("terrain", ["channel"])
 	return _finish(img)
 
 

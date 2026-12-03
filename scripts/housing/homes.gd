@@ -708,13 +708,24 @@ func _cell_wall_spot(cell: Vector2i, face: String, along: float) -> Dictionary:
 		for step in [0.0, 2.4, -2.4, 4.8, -4.8, 7.2, -7.2]:
 			var from: Vector3 = centre + fn * 9.6 + tangent * clampf(along + float(step), -8.0, 8.0) + Vector3(0, 1.4, 0)
 			var hit := _ray(from, from - fn * 6.0)
-			if hit.is_empty() or hit.normal.dot(fn) < 0.98:
+			if hit.is_empty() or hit.normal.dot(fn) < 0.98 or _in_container(hit.position):
 				continue
 			var wall := Vector3(hit.position.x, 0.06, hit.position.z)
 			var spot := _wall_spot(wall, fn, 2.55, _kerb_room(wall, fn, cell))
 			if not spot.is_empty():
 				return spot
 	return {}
+
+
+## A shipping container's side is no wall for a home's door (2 Dec 2026: the dock and houseboat doors stood in
+## container stacks once the docks' containers were re-laid).
+func _in_container(p: Vector3) -> bool:
+	if w.island == null or w.island.get("containers") == null:
+		return false
+	for box: AABB in w.island.containers:
+		if box.grow(0.25).has_point(p):
+			return true
+	return false
 
 
 ## The Crown deck: a tower wall beside a raised street, the player's spot on the walkway, clear of the carriageway.

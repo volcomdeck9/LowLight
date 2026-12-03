@@ -170,7 +170,8 @@ static func _blade(d, r: Rect2, base: float, rng: RandomNumberGenerator) -> void
 	var tone: int = [0, 1, 3, 4][rng.randi() % 4]
 	var size := Vector3(0.3, h, 1.2) if n.y != 0 else Vector3(1.2, h, 0.3)
 	d.lbox("metal", Vector3(p.x, y, p.y), size * Vector3(1.0, 1.04, 1.0) + Vector3(0.1, 0, 0.1) * Vector3(absf(n.x), 0, absf(n.y)), d.MIDT)
-	var face := size * Vector3(1.0, 0.94, 1.0)
+	# The lit face stands 2 cm proud of the frame on both broad sides (2 Dec 2026: they were flush and z-fought).
+	var face := size * Vector3(1.0, 0.94, 1.0) + (Vector3(0.04, 0, 0) if n.y != 0 else Vector3(0, 0, 0.04))
 	# The face is a worn blade lightbox with script (stalls' "stall_vsign", 30 Nov palette), not bare neon.
 	var acc: Array = accent(d, "stall_vsign", tone, Vector3(p.x, y, p.y))
 	d.lbox(acc[0], Vector3(p.x + n.x * 0.08, y, p.y + n.y * 0.08), face, d.MIDT, false, 0.0)
