@@ -553,13 +553,31 @@ func _coast_edges(cell: Vector2i) -> void:
 		if zone[cell] == "dock" and rng.randf() < 0.7:
 			var out := c + Vector3(d.x, 0, d.y) * (h + 11.0)
 			out += Vector3(0, 0, rng.randf_range(-7.0, 7.0)) if d.x != 0 else Vector3(rng.randf_range(-7.0, 7.0), 0, 0)
-			_box("concrete", out + Vector3(0, -0.1, 0), Vector3(22.0, 1.0, 4.0) if d.x != 0 else Vector3(4.0, 1.0, 22.0), 2.0, true)
-			# A pier-head bollard with a small green harbour light on it (it was a glowing green post).
-			var head := out + Vector3(d.x, 0, d.y) * 10.5
-			_box("metal", head + Vector3(0, 0.65, 0), Vector3(0.32, 0.5, 0.32), 1.0)
-			_box("neon_dim4", head + Vector3(0, 1.0, 0), Vector3(0.18, 0.2, 0.18), 0.0)
+			# No pier under a slip road's level foot (round 3: the deck runs out a few cm over the water there, and
+			# the pier's top stood through it); its numbers are drawn all the same.
+			if not _low_deck_over(out, Vector3(d.x, 0, d.y)):
+				_box("concrete", out + Vector3(0, -0.1, 0), Vector3(22.0, 1.0, 4.0) if d.x != 0 else Vector3(4.0, 1.0, 22.0), 2.0, true)
+				# A pier-head bollard with a small green harbour light on it (it was a glowing green post).
+				var head := out + Vector3(d.x, 0, d.y) * 10.5
+				_box("metal", head + Vector3(0, 0.65, 0), Vector3(0.32, 0.5, 0.32), 1.0)
+				_box("neon_dim4", head + Vector3(0, 1.0, 0), Vector3(0.18, 0.2, 0.18), 0.0)
 			if rng.randf() < 0.6:
 				_crane(c + Vector3(d.x, 0, d.y) * (h - (9.0 if blvd.on_waterfront(cell, d) else 5.0)), d)
+
+
+## True if a road deck lower than 1.6 m (its underside would meet the pier's top) passes over a pier centred at
+## `out`, running 11 m either way along `d` and 2 m across.
+func _low_deck_over(out: Vector3, d: Vector3) -> bool:
+	if w.roads == null:
+		return false
+	var side := Vector3(d.z, 0, d.x)
+	for i in 12:
+		for j in [-1.0, 0.0, 1.0]:
+			var p := out + d * (-11.0 + 2.0 * float(i)) + side * 2.0 * j
+			var y: float = w.roads.deck_height(p, 0.5)
+			if not is_nan(y) and y < 1.6:
+				return true
+	return false
 
 
 ## The seawall's collision: taller than it looks, so nothing on the ground goes
