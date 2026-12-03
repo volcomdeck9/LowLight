@@ -501,7 +501,9 @@ static func _houseboat() -> Dictionary:
 		"where": "A houseboat on the docks",
 		"blurb": "Narrow as a corridor, with a deck that is mostly rope and a lantern.",
 		"district": "dock", "grade": 3.2, "floor": 0, "view": true,   # price and fee: pricing.gd
-		"door": {"zone": "dock", "n": 2, "face": "e", "along": -2.0},
+		# n 32: block (0, -5) on the north docks, the door on its waterfront face (road audit round 2: n 2 fell on a
+		# west docks block the waterfront and a boulevard squeeze to 5 m wide, with no wall beside the door for its garage).
+		"door": {"zone": "dock", "n": 32, "face": "n", "along": -2.0},
 		"look": _look("wood", Color(0.75, 0.62, 0.45), "wood_dark", Color(0.7, 0.55, 0.4), Color(1.0, 0.65, 0.25), Color(0.85, 0.55, 0.3), Color(0.32, 0.26, 0.2)),
 		"rooms": [
 			{"x": -0.8, "z": 0.0, "w": 6.4, "d": 3.2, "y": 0.0, "h": 2.35, "join": "e"},
