@@ -596,31 +596,66 @@ func _kerb_face(cut: Array, low: Array, y0: float, y1: float, key := "paving") -
 
 
 func _mark_solid(rows: Dictionary, x: float, z: float) -> void:
-	var id := Vector2i(floori(x / AREA), floori(z / AREA))
-	if not rows.has(id):
-		rows[id] = {}
 	var row := floori(z / CELL)
-	if not rows[id].has(row):
-		rows[id][row] = []
-	rows[id][row].append(x)
+	if not rows.has(row):
+		rows[row] = []
+	rows[row].append(x)
 
 
+## The ground's collision: runs of solid cells per 4 m row across the whole town (not cut at the 120 m areas), and
+## rows whose runs span the same x merged into one box. Every box top is at y 0, but where two boxes met a car could
+## catch the side of the next one (road audit round 2: a car snagged at 8.7 m/s running along a row seam beside the
+## back road at (457, 898)). The ground covered is exactly as before; there are only far fewer joints.
 func _ground_collision(rows: Dictionary) -> void:
-	for id in rows:
-		for row in rows[id]:
-			var xs: Array = rows[id][row]
-			xs.sort()
-			var start: float = xs[0]
-			var last: float = xs[0]
-			for k in range(1, xs.size() + 1):
-				var x: float = xs[k] if k < xs.size() else INF
-				if x - last > CELL * 1.5:
-					var z := (float(row) + 0.5) * CELL
-					var lo := start - CELL / 2.0
-					var hi := last + CELL / 2.0
-					solid(Vector3((lo + hi) / 2.0, -0.5, z), Basis.IDENTITY, Vector3(hi - lo, 1.0, CELL))
-					start = x
-				last = x
+	var spans := {}                       # row -> Array of Vector2(lo, hi)
+	for row in rows:
+		var xs: Array = rows[row]
+		xs.sort()
+		var start: float = xs[0]
+		var last: float = xs[0]
+		var out: Array = []
+		for k in range(1, xs.size() + 1):
+			var x: float = xs[k] if k < xs.size() else INF
+			if x - last > CELL * 1.5:
+				# Cut at the area lines (multiples of AREA): the pieces between them stack into tall boxes even where
+				# the coast makes a row's ends ragged, so the joints stay at those lines and near the coast.
+				var lo := start - CELL / 2.0
+				var hi := last + CELL / 2.0
+				var cut := (floorf(lo / AREA) + 1.0) * AREA
+				while cut < hi - 0.01:
+					out.append(Vector2(lo, cut))
+					lo = cut
+					cut += AREA
+				out.append(Vector2(lo, hi))
+				start = x
+			last = x
+		spans[row] = out
+	var keys: Array = spans.keys()
+	keys.sort()
+	var open := {}                        # Vector2(lo, hi) -> first row of the box still growing
+	var prev := -999999
+	for i in keys.size() + 1:
+		var last := i == keys.size()
+		var row: int = 0 if last else int(keys[i])
+		var here: Array = [] if last else spans[row]
+		var go_on: bool = not last and row == prev + 1
+		var next_open := {}
+		for sp in open:
+			if go_on and here.has(sp):
+				next_open[sp] = open[sp]
+			else:
+				_ground_box(sp, int(open[sp]), prev)
+		for sp in here:
+			if not next_open.has(sp):
+				next_open[sp] = row
+		open = next_open
+		prev = row
+
+
+func _ground_box(sp: Vector2, row0: int, row1: int) -> void:
+	var z0 := float(row0) * CELL
+	var z1 := float(row1 + 1) * CELL
+	solid(Vector3((sp.x + sp.y) / 2.0, -0.5, (z0 + z1) / 2.0), Basis.IDENTITY, Vector3(sp.y - sp.x, 1.0, z1 - z0))
 
 
 # --- the coast ------------------------------------------------------------------------------------
