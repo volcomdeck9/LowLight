@@ -573,7 +573,7 @@ func _low_deck_over(out: Vector3, d: Vector3) -> bool:
 	var side := Vector3(d.z, 0, d.x)
 	for i in 12:
 		for j in [-1.0, 0.0, 1.0]:
-			var p := out + d * (-11.0 + 2.0 * float(i)) + side * 2.0 * j
+			var p: Vector3 = out + d * (-11.0 + 2.0 * float(i)) + side * 2.0 * float(j)
 			var y: float = w.roads.deck_height(p, 0.5)
 			if not is_nan(y) and y < 1.6:
 				return true
