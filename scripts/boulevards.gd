@@ -171,7 +171,7 @@ func plan(island) -> void:
 	for cell: Vector2i in isl.avenues.cells:
 		for diag in [Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
 			if not isl.land.has(cell + diag) and isl.land.has(cell + Vector2i(diag.x, 0)) and isl.land.has(cell + Vector2i(0, diag.y)):
-				var corner := Vector2(w.block_centre(cell.x), w.block_centre(cell.y)) + Vector2(diag) * w.PITCH / 2.0
+				var corner: Vector2 = Vector2(w.block_centre(cell.x), w.block_centre(cell.y)) + Vector2(diag) * w.PITCH / 2.0
 				isl.avenues.add_corner(cell, corner, WF_KERB)
 	# Every ordinary block: its buildings step back SIDE_GAIN from each side street (a 3 m pavement), FACE from a
 	# boulevard; some blocks are given over to a pocket park or a coin car park instead (`open_lots`).

@@ -1447,19 +1447,19 @@ func _quad(seg: Dictionary, key: String, q: Array[Vector3], uv: Array[Vector2], 
 		seg["faces"].append_array(PackedVector3Array([q[0], q[1], q[2], q[0], q[2], q[3]]))
 
 
-## A quad's collision with every corner raised to the street (y 0) at least (`foot_flat`).
-func _solid_at_street(seg: Dictionary, q: Array[Vector3]) -> void:
+## A level foot's road-surface collision (`foot_flat`): over the water never under the street's level (y 0), over the
+## land as drawn (under the street there: the ground carries; laying it flush with the ground made the car hop on the
+## seams). `buried`: the stretch is still under the street, so it is made only if part of it is over the water.
+func _street_solid(seg: Dictionary, q: Array, buried: bool) -> void:
 	var c: Array[Vector3] = []
-	for p in q:
-		c.append(Vector3(p.x, maxf(p.y, 0.0), p.z))
+	var wet := false
+	for p: Vector3 in q:
+		var land := w != null and not is_nan(w.terrain_at(p))
+		wet = wet or not land
+		c.append(Vector3(p.x, p.y if land else maxf(p.y, 0.0), p.z))
+	if buried and not wet:
+		return
 	seg["faces"].append_array(PackedVector3Array([c[0], c[1], c[2], c[0], c[2], c[3]]))
-
-
-## The road surface's collision of a level foot's stretch still under the street (`foot_flat`): at the street's level.
-func _foot_solid(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
-	var half: PackedFloat32Array = r["half"]
-	var q: Array[Vector3] = [_at(r, k, -half[k]), _at(r, k, half[k]), _at(r, nk, half[nk]), _at(r, nk, -half[nk])]
-	_solid_at_street(seg, q)
 
 
 ## One stretch of deck from cross-section k to nk: road surface, barriers or
@@ -1470,13 +1470,15 @@ func _deck(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
 	var half: PackedFloat32Array = r["half"]
 	var ground: PackedFloat32Array = r["ground"]
 	var open: PackedByteArray = r["open"]
-	# A slip road's level foot (`foot_flat`, round 4): its collision never dips under the street (y 0). The deck is
-	# held 8 cm under the street to the seawall's line, so where the ground ended a wheel dropped 3-7 cm onto it (or,
-	# on an outer lane crossing the line where no section was built yet, into a hole). The drawn deck is unchanged.
+	# A slip road's level foot (`foot_flat`, road audit round 4): the deck is held a few cm under the street to the
+	# seawall's line, so a wheel leaving the land's ground dropped 3-7 cm onto it, and where an outer lane crossed the
+	# line obliquely no section was built yet (a hole). Over the water its collision is kept at the street's level at
+	# least (`_street_solid`); the drawn deck is unchanged.
 	var level_foot: bool = r["spec"].has("foot_flat")
 	if pos[k].y < ground[k] and pos[nk].y < ground[nk]:
 		if level_foot:
-			_foot_solid(seg, r, k, nk)
+			var half_k: PackedFloat32Array = r["half"]
+			_street_solid(seg, [_at(r, k, -half_k[k]), _at(r, k, half_k[k]), _at(r, nk, half_k[nk]), _at(r, nk, -half_k[nk])], true)
 		return                                  # the foot of a climb, still under the street
 	if half[k] < 0.02 and half[nk] < 0.02:
 		return                                  # the tip of a merge
@@ -1501,8 +1503,8 @@ func _deck(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
 		var q: Array[Vector3] = [_at(r, k, u0 * half[k]), _at(r, k, u1 * half[k]), _at(r, nk, u1 * half[nk]), _at(r, nk, u0 * half[nk])]
 		var uv: Array[Vector2] = [Vector2(u0 * half[k] / 4.0, v[0]), Vector2(u1 * half[k] / 4.0, v[0]), Vector2(u1 * half[nk] / 4.0, v[1]), Vector2(u0 * half[nk] / 4.0, v[1])]
 		_quad(seg, spec.get("surface", "road"), q, uv, Vector3.UP, not carried and not level_foot)
-		if level_foot:
-			_solid_at_street(seg, q)
+		if level_foot and not carried:
+			_street_solid(seg, q, false)
 
 	var neon := "road_stripe%d" % int(spec.get("neon", 1))   # since 30 Nov a dull reflective stripe, not a lit tube
 	var outer := [0.0, 0.0]          # how far out each side's outer face is, per end (filled below)
