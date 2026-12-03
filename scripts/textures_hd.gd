@@ -242,6 +242,7 @@ static func _window(img: Image, rng: RandomNumberGenerator, x: int, y: int, w: i
 const GRADE := {
 	"road": [0.08, 0.95, 0.04], "wet_road": [0.08, 1.0, 0.03], "paving": [0.10, 0.92, 0.04], "grate": [0.12, 1.0, 0.0], "manhole": [0.12, 1.0, 0.0],
 	"roof": [0.14, 1.0, 0.02], "brick": [0.30, 0.9, 0.0], "tenement": [0.22, 0.9, 0.03], "neon_frames": [0.18, 0.88, 0.03],
+	"bronze": [0.34, 0.95, 0.0],
 }
 
 ## sat / val / warm: the grade. grain: fine variation. grime: dirt gathered at the bottom of the tile. streaks: rain
@@ -2456,4 +2457,71 @@ static func wet_road() -> ImageTexture:
 			if p > 0.6:                    # damp patches only: painted pools repeated with the tile
 				c = c.lerp(water, minf(1.0, (p - 0.6) * 4.0) * 0.25)
 			img.set_pixel(x, y, c)
+	return _finish(img)
+
+
+## Cast and patinated bronze (3 Dec 2026, avenues-2; the avenues' lamp standards, bollards, bins and pit edges read as
+## wood in a 64 px noise): a dark oily brown-black base, fine vertical polishing lines, edges and hand-height bands
+## rubbed back to a dull gold, verdigris (muted grey-green, never bright) gathered in blotches and running down from
+## the top in streaks, black grime at the foot. No self-lit pixels; HSV saturation stays under 0.35 (a small fitting).
+## Material gloss is raised by lighting.gd (GLOSS) so the per-pixel lights pick out the rubbed metal.
+static func bronze() -> ImageTexture:
+	var t := size()
+	var k := t / 64
+	var rng := _rng("bronze")
+	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
+	var base := Color(0.17, 0.125, 0.085)
+	var rubbed := Color(0.38, 0.29, 0.17)
+	var verd := Color(0.24, 0.30, 0.26)
+	var big := _noise(rng, 5, t)
+	var mid := _noise(rng, 16, t)
+	var pat := _noise(rng, 9, t)
+	# Polishing lines: one value per column, drawn once.
+	var line := PackedFloat32Array()
+	line.resize(t)
+	for x in t:
+		line[x] = rng.randf_range(-0.035, 0.035)
+	for y in t:
+		var v := float(y) / float(t)
+		for x in t:
+			var i := y * t + x
+			var c := _shade(base, (big[i] - 0.5) * 0.3 + (mid[i] - 0.5) * 0.12 + line[x] + rng.randf_range(-0.015, 0.015))
+			# Rubbed-back metal where hands and weather wear it: a soft band and the mottle's high spots.
+			var rub := clampf((mid[i] - 0.62) * 3.0, 0.0, 1.0) * 0.55
+			rub += clampf(1.0 - absf(v - 0.42) * 7.0, 0.0, 1.0) * 0.25 * big[i]
+			c = c.lerp(rubbed, clampf(rub, 0.0, 0.7))
+			# Verdigris in blotches, heavier toward the top (rain sits there) and in the low spots of the mottle.
+			var g := clampf((pat[i] - 0.55) * 2.6, 0.0, 1.0) * (0.45 + 0.4 * (1.0 - v)) * (1.0 - rub)
+			c = c.lerp(verd, clampf(g, 0.0, 0.65))
+			img.set_pixel(x, y, c)
+	# Verdigris runs down from the top and from fixings.
+	for n in 26:
+		var x := rng.randi_range(0, t - 1)
+		var y0 := rng.randi_range(-t / 8, t / 2)
+		var length := rng.randi_range(t / 8, t / 2)
+		var wd := rng.randi_range(1, k / 2 + 1)
+		var s := rng.randf_range(0.2, 0.45)
+		for j in length:
+			var y := y0 + j
+			if y < 0 or y >= t:
+				continue
+			var f := s * (1.0 - float(j) / float(length))
+			for dx in wd:
+				_mix(img, x + dx, y, verd.lightened(0.05), f)
+	# Fine scratches through the patina to the metal.
+	for n in 60:
+		var x := rng.randi_range(0, t - 1)
+		var y := rng.randi_range(0, t - 1)
+		var dx := rng.randf_range(-1.0, 1.0)
+		var dy := rng.randf_range(0.3, 1.0)
+		for j in rng.randi_range(k, 4 * k):
+			_mix(img, x + int(dx * j * 0.4), y + int(dy * j), rubbed.lightened(0.08), 0.45)
+	# Pits and dark specks.
+	for n in 900:
+		_mix(img, rng.randi_range(0, t - 1), rng.randi_range(0, t - 1), Color(0.05, 0.04, 0.03), rng.randf_range(0.3, 0.7))
+	# Grime at the foot of the tile.
+	for y in range(t - 8 * k, t):
+		var f := 0.4 * float(y - (t - 8 * k)) / float(8 * k)
+		for x in t:
+			_dim(img, x, y, -f)
 	return _finish(img)

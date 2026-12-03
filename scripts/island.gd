@@ -115,6 +115,7 @@ func build(world) -> void:
 	gf.dress()
 	DeckFronts.new().build(self)  # ground floors on the Crown's deck (y = 12) where tower walls meet it
 	FacadeKit.new().build(self)   # balconies, AC units, sign stacks, ledges on the ordinary blocks' street faces
+	blvd.downtown.facades()       # string courses and mullion fins on downtown's towers along the avenues
 	StreetKit.new().build(self)   # utility poles and wires, vending machines in the gaps, traffic mirrors
 	DecoKit.new().build(self)     # art-deco crowns on downtown's towers
 	RoofKit.new().build(self)     # stair huts, guard rails, water tanks and condensers on the ordinary blocks' roofs
@@ -769,7 +770,13 @@ func _mid_cap(cell: Vector2i, wd: float, dp: float) -> float:
 ## A downtown tower beside one of downtown.gd's avenues is squeezed into a narrower lot; its height is held to
 ## CORE_PENCIL times its narrow side as built (never under CORE_FLOOR), so it does not become a needle. Only lowered;
 ## every number is still drawn. Other downtown blocks: no cap.
+## A small footprint is held harder (avenues-2, 3 Dec 2026: a corner block squeezed on both axes left a ~10 m square
+## tower 99 m tall that read as a spindle): the ratio falls from CORE_PENCIL at a narrow side of SLIM_WIDE or more to
+## SLIM_PENCIL at SLIM_NARROW or less.
 const CORE_PENCIL := 10.0
+const SLIM_PENCIL := 6.0
+const SLIM_NARROW := 10.0
+const SLIM_WIDE := 14.0
 const CORE_FLOOR := 40.0
 
 
@@ -777,7 +784,9 @@ func _core_cap(cell: Vector2i, wd: float, dp: float) -> float:
 	if not blvd.core_lots.has(cell):
 		return INF
 	var k := _squeeze(cell)
-	return maxf(CORE_FLOOR, CORE_PENCIL * minf(wd * k.x, dp * k.y))
+	var narrow := minf(wd * k.x, dp * k.y)
+	var ratio := lerpf(SLIM_PENCIL, CORE_PENCIL, clampf((narrow - SLIM_NARROW) / (SLIM_WIDE - SLIM_NARROW), 0.0, 1.0))
+	return maxf(CORE_FLOOR, ratio * narrow)
 
 
 ## How much boulevards.gd squeezes a block's lot on each axis (x, z): 1 where it does not.

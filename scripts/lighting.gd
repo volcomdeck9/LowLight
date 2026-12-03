@@ -24,6 +24,8 @@ const AHEAD := 6.0             # the focus sits this far in front of the camera
 const BAND := 4.0              # score metres over which a light's per-pixel share eases out at the cut
 const GROUND_KEYS := ["deck_tiles", "fl_yard", "kn_yard"]   # island material keys of ground (kn_dirt/kn_waste share kn_yard's)
 const FLAT_PREFIXES := ["road_stripe", "screen_"]   # screen_: island.gd's LED walls (a picture is not a relief)
+## Island keys whose surfaces shine more than their kind's gloss (3 Dec 2026: the avenues' rubbed bronze).
+const GLOSS := {"dt_bronze": 0.42}
 const DETAIL_SIZE := 256
 const DETAIL_VERSION := "1"
 const DETAIL_CACHE := "user://texcache/detail/"
@@ -45,6 +47,7 @@ var materials_done := {}         # ShaderMaterial -> true
 var floors := {}                 # ShaderMaterial -> lowest y of the scenery drawn with it
 var grime_off := {}              # ShaderMaterial -> true once a moving or indoor mesh uses it
 var flat_cache := {}             # textures that get no normal map (see _flat_tex)
+var gloss_cache := {}            # texture -> gloss for the island keys in GLOSS (see _gloss_tex)
 var window_cache := {}           # building-face textures whose windows come and go (see _window_tex)
 var pending: Array = []          # meshes added since the last frame
 var picked: Array = []           # for the readout and tests: [[pos, col, share], ...]
@@ -231,7 +234,7 @@ func _mesh(mi: MeshInstance3D) -> void:
 		m.set_shader_parameter("normal_strength", kind[0])
 	if not moving:
 		m.set_shader_parameter("detail", kind[1])
-	m.set_shader_parameter("gloss", kind[2])
+	m.set_shader_parameter("gloss", float(_gloss_tex().get(tex, kind[2])))
 
 
 ## Textures that stay flat besides signs and self-lit ones: the island's keys starting with FLAT_PREFIXES (the
@@ -244,6 +247,16 @@ func _flat_tex() -> Dictionary:
 				if str(key).begins_with(pre):
 					flat_cache[w.island.defs[key]["tex"]] = true
 	return flat_cache
+
+
+## Textures of the island keys in GLOSS -> their gloss.
+func _gloss_tex() -> Dictionary:
+	if gloss_cache.is_empty() and w.island != null:
+		gloss_cache[null] = 0.0
+		for key in GLOSS:
+			if w.island.defs.has(key):
+				gloss_cache[w.island.defs[key]["tex"]] = GLOSS[key]
+	return gloss_cache
 
 
 ## The building faces whose lit windows come and go (every island facade but the screen wall; the ward's are the same

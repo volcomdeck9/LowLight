@@ -20,6 +20,7 @@ extends RefCounted
 
 const Props := preload("res://scripts/expansion/flats_props.gd")
 const Tex := preload("res://scripts/textures.gd")
+const DProps := preload("res://scripts/expansion/downs_props.gd")
 
 const AVENUES := [
 	["z", 4, 3, 8],      # z = 84, x 28 .. 196: the Crown's north edge (the z = 84 boulevard runs on west of x = 0)
@@ -130,11 +131,18 @@ func _materials() -> void:
 	rng.seed = SEED
 	var hd: bool = Tex.Hd.size() > 0
 	var G := func(tex: Texture2D, profile: String) -> Texture2D: return Tex.Hd.gritted(tex, profile) if hd else tex
-	isl._def("dt_bronze", G.call(Tex.noise(rng, Color(0.25, 0.19, 0.12), 0.06), "metal"))
+	# The bronze (avenues-2): textures_hd.gd `bronze`, patinated cast metal with rubbed edges and more gloss (lighting.gd
+	# GLOSS). The old brown noise is still painted first, so the materials after it draw the same numbers.
+	var old_bronze: Texture2D = Tex.noise(rng, Color(0.25, 0.19, 0.12), 0.06)
+	var bronze: Texture2D = old_bronze
+	if hd:
+		bronze = Tex.Hd.cached("bronze")
+	isl._def("dt_bronze", bronze)
 	isl._def("dt_stone", G.call(Tex.noise(rng, Color(0.52, 0.50, 0.46), 0.05), "wall"))
 	isl._def("dt_granite", G.call(Tex.noise(rng, Color(0.17, 0.17, 0.18), 0.07), "wall"))
 	isl._def("dt_glass", Tex.noise(rng, Color(0.62, 0.58, 0.50), 0.02), 0.55)     # the lanterns' frosted panes, lit
 	isl._def("dt_grate", G.call(Tex.noise(rng, Color(0.12, 0.11, 0.10), 0.1), "metal"))
+	isl._def("dt_chevron", DProps.chevron_tex(), 0.35)     # the Spire Avenue T's board (the Downs road's, no RNG)
 
 
 func build() -> void:
@@ -144,6 +152,7 @@ func build() -> void:
 	for seg in segments:
 		_avenue(seg)
 	_tapers()
+	_spire_end()
 	_drops()
 	if OS.get_environment("LOWLIGHT_DOWNTOWN_STATS") != "":
 		print("DOWNTOWN: ", segments.size(), " avenues, ", stats)
@@ -223,7 +232,13 @@ func _crossing(seg: Array, c: float, e: float, kerb: float) -> void:
 
 
 ## The raised median: a granite kerb round a pale stone cap, clipped hedges in a planted bed, a double deco lamp in the
-## middle of the block. Under the Crown's deck the bed and lamp give way to the deck's columns (upper.gd).
+## middle of the block. Under the Crown's deck the bed and lamp give way to the deck's columns (upper.gd) and a low
+## stone barrier. Solid (avenues-2): one box BARRIER_H tall over the kerb's length and one over each nose's first step,
+## so a car that hits it is stopped by a wall face (never a ramp); the low tip step stays open. It stops STOP_BACK + 0.4
+## short of each cross street's kerb, so every crossing is a full opening (left turns and U-turns go there: a block's
+## median is only 9 to 14 m long).
+const BARRIER_H := 0.45
+const NOSE := 0.6          # the nose's first step, BARRIER_H tall
 func _median(seg: Array, c: float, ends: Dictionary) -> void:
 	var span := _span(c, ends, STOP_BACK + 0.4)
 	var length := span.y - span.x
@@ -231,27 +246,29 @@ func _median(seg: Array, c: float, ends: Dictionary) -> void:
 		return
 	var mid := (span.x + span.y) / 2.0
 	_bx(seg, "dt_granite", mid, 0.0, 0.0, length, MEDIAN * 2.0, MEDIAN_H, 1.0)
-	# Rounded noses: two narrower steps at each end.
+	_solid(seg, mid, 0.0, length, MEDIAN * 2.0, BARRIER_H)
+	# Rounded noses: two narrower steps at each end, the first as tall as the barrier.
 	for e in [-1.0, 1.0]:
 		var tip: float = (span.y if e > 0.0 else span.x)
-		_bx(seg, "dt_granite", tip + e * 0.3, 0.0, 0.0, 0.6, MEDIAN * 1.3, MEDIAN_H, 1.0)
-		_bx(seg, "dt_granite", tip + e * 0.7, 0.0, 0.0, 0.2, MEDIAN * 0.6, MEDIAN_H, 1.0)
+		_bx(seg, "dt_granite", tip + e * NOSE / 2.0, 0.0, 0.0, NOSE, MEDIAN * 1.3, BARRIER_H, 1.0)
+		_bx(seg, "dt_granite", tip + e * (NOSE + 0.1), 0.0, 0.0, 0.2, MEDIAN * 0.6, MEDIAN_H, 1.0)
+		_solid(seg, tip + e * NOSE / 2.0, 0.0, NOSE, MEDIAN * 1.3, BARRIER_H)
 	var covered := false
 	for k in 5:
 		if isl.upper.raised(_p(seg, span.x + length * float(k) / 4.0, 0.0)):
 			covered = true
 	if covered:
-		_bx(seg, "dt_stone", mid, 0.0, MEDIAN_H, length - 0.4, MEDIAN * 2.0 - 0.4, 0.02, 1.0)
-		# Hazard bands on the median's noses, where the columns stand.
+		# A stone barrier on the kerb, the deck's columns standing through it, hazard bands on its ends.
+		_bx(seg, "dt_stone", mid, 0.0, MEDIAN_H, length - 0.2, MEDIAN * 2.0 - 0.3, BARRIER_H - MEDIAN_H, 1.0)
 		for e in [-1.0, 1.0]:
 			var tip: float = (span.y if e > 0.0 else span.x)
-			_bx(seg, "stall_paint2", tip - e * 0.4, 0.0, MEDIAN_H, 0.5, MEDIAN * 2.0 - 0.3, 0.025, 0.0)
+			_bx(seg, "stall_paint2", tip - e * 0.4, 0.0, BARRIER_H, 0.5, MEDIAN * 2.0 - 0.3, 0.012, 0.0)
 		return
-	# A planted bed with clipped hedges, stone caps at its ends.
+	# A planted bed with clipped hedges, stone blocks at its ends as tall as the barrier.
 	_bx(seg, "bv_soil", mid, 0.0, MEDIAN_H, length - 2.0, MEDIAN * 2.0 - 0.5, 0.03, 1.0)
 	for e in [-1.0, 1.0]:
 		var tip: float = (span.y if e > 0.0 else span.x)
-		_bx(seg, "dt_stone", tip - e * 0.5, 0.0, MEDIAN_H, 1.0, MEDIAN * 2.0 - 0.3, 0.06, 1.0)
+		_bx(seg, "dt_stone", tip - e * 0.5, 0.0, MEDIAN_H, 1.0, MEDIAN * 2.0 - 0.3, BARRIER_H - MEDIAN_H + 0.02, 1.0)
 	var a := span.x + 1.6
 	while a < span.y - 1.6:
 		if absf(a - c) > 1.4:
@@ -262,6 +279,13 @@ func _median(seg: Array, c: float, ends: Dictionary) -> void:
 	stats["planters"] += 1
 	if not _low_overhead(_p(seg, c, 0.0), 9.5):
 		_lamp(_p(seg, c, 0.0, MEDIAN_H), Vector3(1, 0, 0) if seg[0] == 0 else Vector3(0, 0, 1), true)
+
+
+## A collision box `length` along the avenue, `width` across, from the road up to `height`.
+func _solid(seg: Array, along: float, u: float, length: float, width: float, height: float) -> void:
+	var size := Vector3(width, height, length) if seg[0] == 0 else Vector3(length, height, width)
+	isl._solid(_p(seg, along, u, height / 2.0), size)
+	stats["solid"] = int(stats.get("solid", 0)) + 1
 
 
 ## True if a road deck (a ramp) passes lower than `h` over p.
@@ -404,6 +428,75 @@ func _paint_line(seg: Array, a: float, u: float, b: float, v: float, width: floa
 	Props.part(blvd, "marking", (p + q) / 2.0 + Vector3(0, 0.01, 0), Basis(Vector3.UP, yaw), Vector3(width, 0.02, d.length()), blvd.FAR, false, 1.0)
 
 
+## Spire Avenue's south end (avenues-2): a T against the seawall at z = 168, which runs across the avenue's east half
+## (block (8, 7)'s sea edge) and on south along x = 168 (block (7, 8)'s). It read as a dead end. Now it is a marked
+## junction: turn arrows in the southbound lanes (outer: right, onto the z = 168 street west; inner: straight on down
+## the lane along the wall, or left onto the one along (8, 7)'s sea edge), a solid edge line along the wall's face
+## across the avenue (the T's far kerb), a chevron board on the wall facing up the avenue (chevrons out both ways), and
+## an avenue lamp standard on the wall's corner lighting the junction. Painted and dressed only: no road moves.
+const T_END := 168.0       # the junction's line (the avenue's last cell edge)
+const WALL_FACE := 0.8     # island.gd `_coast_edges`: the wall stands from the line 0.8 m into the land cell
+
+
+func _spire_end() -> void:
+	for seg in segments:
+		if int(seg[5]) != 2 or absf(float(seg[3]) + 14.0 - T_END) > 0.5:
+			continue
+		var cell: Vector2i = w.cell_at(_p(seg, T_END - 14.0, 14.0))       # block (8, 7), east of the line
+		if isl.land.has(cell + Vector2i(0, 1)):
+			return                                               # no wall there: nothing to mark
+		var face := T_END - WALL_FACE                            # the wall's road face, along the line
+		var ends := {-1.0: 4.0, 1.0: _cross_kerb(seg, T_END - 14.0, 1.0, 1.0)}
+		var stop := T_END - float(ends[1.0]) - STOP_BACK          # this side's stop line (`_lanes`)
+		# Turn arrows, two sets up the southbound lanes (the -x side runs +z).
+		for back in [6.0, 20.0]:
+			_arrow(seg, stop - back, -(MEDIAN + LANE * 1.5), "r")
+			_arrow(seg, stop - back, -(MEDIAN + LANE * 0.5), "sl")
+		# The T's far kerb: a solid line along the wall across the avenue's east half.
+		_paint_line(seg, face - 0.35, 0.3, face - 0.35, blvd.KERB - 0.4, 0.15)
+		# The chevron board on two posts on the wall, centred on the east half, facing up the avenue.
+		var ctr := _p(seg, face - 0.12, blvd.KERB / 2.0, 1.75)
+		var half_w := 2.0
+		for k in [-1.0, 1.0]:
+			Props.post(blvd, "dt_granite", _p(seg, face - 0.18, blvd.KERB / 2.0 + k * (half_w + 0.15), 0.0), 0.07, 2.2, 6, blvd.NEAR)
+		# Two halves meeting in the middle: chevrons pointing east on the east half, west on the west half (as seen
+		# from the avenue: looking +z, +x is on the left).
+		var up := Vector3(0, 0.4, 0)
+		for k in [-1.0, 1.0]:
+			var inner := ctr
+			var outer := ctr + Vector3(k * half_w, 0, 0)
+			var left: Vector3 = outer if k > 0.0 else inner     # the viewer's left edge
+			var right: Vector3 = inner if k > 0.0 else outer
+			if k > 0.0:       # pointing to the viewer's left: the texture mirrored
+				Props.sheet(blvd, "dt_chevron", right + up, left + up, left - up, right - up, blvd.MIDT)
+			else:
+				Props.sheet(blvd, "dt_chevron", left + up, right + up, right - up, left - up, blvd.MIDT)
+		# A lamp standard on the wall's corner, its lantern over the junction.
+		var foot := Vector3(float(seg[1]) + 0.45, 0.9, face + 0.4)
+		_lamp(foot, Vector3(-1, 0, -1).normalized(), false)
+		stats["spire_end"] = 1
+
+
+## A lane arrow painted at `a` along, lane middle `u`, pointing +along: "s" straight, "r" right turn (the driver's
+## right going +along on an x-line is -u), "l" left, "sl" straight and left.
+func _arrow(seg: Array, a: float, u: float, kind: String) -> void:
+	var rs := -1.0 if seg[0] == 0 else 1.0     # the driver's right in u
+	_paint_line(seg, a - 2.6, u, a, u, 0.16)
+	if "s" in kind:
+		_paint_line(seg, a, u, a + 1.6, u, 0.16)
+		_paint_line(seg, a + 1.6, u, a + 0.8, u - 0.45, 0.14)
+		_paint_line(seg, a + 1.6, u, a + 0.8, u + 0.45, 0.14)
+	for side in [["r", rs], ["l", -rs]]:
+		if not (side[0] in kind):
+			continue
+		var d: float = side[1]
+		var tip_a := a + 0.9
+		var tip_u: float = u + d * 1.1
+		_paint_line(seg, a, u, tip_a, tip_u, 0.16)
+		_paint_line(seg, tip_a, tip_u, tip_a - 0.75, tip_u, 0.14)
+		_paint_line(seg, tip_a, tip_u, tip_a + 0.05, tip_u - d * 0.7, 0.14)
+
+
 ## Courier drop points on the sidewalks (made the way avenues.gd makes its own): [avenue index, block n, side].
 const DROPS := [[0, 2, -1.0, "CROWN AVENUE"], [1, 5, 1.0, "MERIDIAN AVENUE"]]
 
@@ -430,6 +523,109 @@ func _drops() -> void:
 	# Listed after every other drop point (avenues.gd's are deferred too): two frames late, so each older drop keeps its
 	# place in the list.
 	(func() -> void: (func() -> void: w.drop_points.append_array(drops)).call_deferred()).call_deferred()
+
+
+# --- facade depth on the avenue blocks (avenues-2) --------------------------------------------------------------------
+
+## Downtown's towers beside an avenue (blvd.core_lots), on their faces that front it: real depth from the street to the
+## third storey, like facade_kit.gd gives the ordinary blocks. A bronze-capped stone string course over the shop storey
+## (3.55), stone mullion fins on the facade textures' 2.5 m bay grid from it up to a sill course at FIN_TOP, a thinner
+## course between, all kept 0.35 m off the corners (the towers' corner fins stand there). A piece that would meet a
+## sign (gf.avoids) or a fixture the tower marked (screens, fins: island.towers) is left out. Under FIN_TOP, so it never
+## reaches the Crown's deck (12 m). No random numbers. Called by island.gd after facade_kit.gd.
+const FIN_TOP := 10.0
+const FIN_OUT := 0.26
+
+func facades() -> void:
+	if segments.is_empty() or OS.get_environment("LOWLIGHT_FACADE") == "off":
+		return
+	var avoid: Array = []
+	for a: AABB in isl.gf.avoids:
+		avoid.append(a)
+	for t: Dictionary in isl.towers:
+		if t["kind"] == "fixture":
+			avoid.append(t["box"])
+	for b: Dictionary in isl.gf.notes:
+		var pos: Vector3 = b["pos"]
+		var size: Vector3 = b["size"]
+		var cell: Vector2i = w.cell_at(pos)
+		if not blvd.core_lots.has(cell) or b["kind"] != "" or pos.y - size.y / 2.0 > 1.0 or pos.y + size.y / 2.0 < FIN_TOP + 4.0:
+			continue
+		for side in 4:
+			var n: Vector3 = [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)][side]
+			var t := Vector3.UP.cross(n)
+			var width: float = absf(size.dot(t))
+			var plane := pos + n * (absf(size.dot(n)) / 2.0)
+			plane.y = 0.0
+			if width < 4.0 or not _on_avenue(plane, n):
+				continue
+			_deco_face(plane, n, t, width, avoid)
+
+
+## True if the face fronts one of the avenues (its plane on the avenue's building line, facing it).
+func _on_avenue(plane: Vector3, n: Vector3) -> bool:
+	var cell: Vector2i = w.cell_at(plane - n * 0.5)
+	for m in blvd.maps.get(cell, []):
+		if blvd.is_avenue(m) and n[int(m[0])] * float(m[2]) > 0.5 and absf(plane[int(m[0])] - (float(m[1]) - float(m[2]) * blvd.face_of(m))) < 0.7:
+			return true
+	return false
+
+
+func _deco_face(plane: Vector3, n: Vector3, t: Vector3, width: float, avoid: Array) -> void:
+	var run := width - 0.7
+	stats["facades"] = int(stats.get("facades", 0)) + 1
+	# The string course: a stone band with a bronze drip under it; the mid course; the sill course at the top.
+	_course(plane, n, t, run, 3.55, 0.34, 0.2, "dt_stone", avoid)
+	_course(plane, n, t, run, 3.38, 0.3, 0.06, "dt_bronze", avoid)
+	_course(plane, n, t, run, 6.25, 0.16, 0.1, "dt_stone", avoid)
+	_course(plane, n, t, run, FIN_TOP, 0.32, 0.22, "dt_stone", avoid)
+	# Mullion fins on the bay lines (the 2.5 m world grid), between the courses.
+	var a0 := plane.dot(t) - run / 2.0
+	var a1 := plane.dot(t) + run / 2.0
+	var base := plane - t * plane.dot(t)
+	var k := ceilf((a0 + 0.2) / 2.5)
+	while k * 2.5 <= a1 - 0.2:
+		var at := base + t * (k * 2.5)
+		var y0 := 3.65
+		var h := FIN_TOP - 0.11 - y0
+		var c := at + n * (FIN_OUT / 2.0) + Vector3(0, y0 + h / 2.0, 0)
+		var sz := t.abs() * 0.2 + n.abs() * FIN_OUT + Vector3(0, h, 0)
+		if not _meets(AABB(c - sz / 2.0, sz), avoid):
+			isl._box("dt_stone", c, sz, 2.0)
+			# A bronze cap where the fin meets the sill course, a fluted shadow line down its face.
+			isl._box("dt_bronze", at + n * (FIN_OUT + 0.01) + Vector3(0, FIN_TOP - 0.45, 0), t.abs() * 0.24 + n.abs() * 0.04 + Vector3(0, 0.5, 0), 1.0)
+			isl._box("dt_granite", at + n * (FIN_OUT + 0.005) + Vector3(0, y0 + h / 2.0 - 0.3, 0), t.abs() * 0.05 + n.abs() * 0.02 + Vector3(0, h - 0.8, 0), 1.0)
+			stats["fins"] = int(stats.get("fins", 0)) + 1
+		k += 1.0
+
+
+## A horizontal course along the face (`run` long, `out` proud, `h` tall, middle at y), cut where it would meet
+## something in `avoid` (kept in pieces either side).
+func _course(plane: Vector3, n: Vector3, t: Vector3, run: float, y: float, out: float, h: float, key: String, avoid: Array) -> void:
+	var a := -run / 2.0
+	var piece_from := a
+	var step := 0.5
+	while a < run / 2.0 + 0.001:
+		var end := minf(a + step, run / 2.0)
+		var c := plane + t * ((a + end) / 2.0) + n * (out / 2.0) + Vector3(0, y, 0)
+		var sz := t.abs() * (end - a) + n.abs() * out + Vector3(0, h, 0)
+		var hit := _meets(AABB(c - sz / 2.0, sz), avoid)
+		if hit or end >= run / 2.0 - 0.001:
+			var to := a if hit else end
+			if to - piece_from > 0.3:
+				var cc := plane + t * ((piece_from + to) / 2.0) + n * (out / 2.0) + Vector3(0, y, 0)
+				isl._box(key, cc, t.abs() * (to - piece_from) + n.abs() * out + Vector3(0, h, 0), 2.0)
+			piece_from = end
+		a = end
+		if end >= run / 2.0 - 0.001:
+			break
+
+
+func _meets(box: AABB, avoid: Array) -> bool:
+	for a: AABB in avoid:
+		if a.intersects(box):
+			return true
+	return false
 
 
 # --- the map and the street names ------------------------------------------------------------------------------------

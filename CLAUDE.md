@@ -147,7 +147,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   south past the deck's east loop to a T at z = 168, where the seawall cuts the crossing's south-east quarter). The 28 m
   stretches between the avenues and those boulevards pass the night markets at (2, 5) and (4, 2), which cannot be
   squeezed (stalls.gd draws into raw batches): one lane each way there. Section: a raised granite median (MEDIAN 1.2 m
-  each side of the line; not solid, its lamp is), two lanes of LANE 3.6 each way, kerb at blvd KERB 8.6, 4 m
+  each side of the line; solid since round 2, below), two lanes of LANE 3.6 each way, kerb at blvd KERB 8.6, 4 m
   sidewalks to FACE 12.6. Map entries carry a sixth field "avenue" (`blvd.is_avenue`); downtown (zone "core") blocks
   beside an avenue get a lot in `blvd.core_lots` (`blvd.lot_of(cell)` reads either; `lots` stays the ordinary blocks',
   which the kits and crowds read), and `fit` squeezes them like any boulevard block. island.gd `_mark` fits too (so
@@ -178,6 +178,25 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   zones, owners and decks over candidate lines; shots.sh OUTDIR "name|eye|at|fov;..."). Pictures: /home/claude/out/exp4.
   Pictures: down Crown Avenue `EYE="40,1.6,80.5" AT="190,2,84"`; under the deck on Meridian Avenue `EYE="81,1.6,100"
   AT="84,4,160"`; the Crown x Meridian junction `EYE="110,30,110" AT="84,0,84"`.
+  Avenues round 2 (3 Dec 2026, branch avenues-2): the median is solid (`_median`, `_solid`: one box BARRIER_H 0.45 over
+  the kerb's length and one over each nose's first step, drawn that tall in granite; the low tip step stays open; under
+  the Crown's deck a stone barrier on the kerb with the columns through it). It stops STOP_BACK + 0.4 short of every cross
+  street's kerb, so each crossing is a full opening for left turns and U-turns (a block's median is 9-14 m: no mid-block
+  gaps). Spire Avenue's south end (`_spire_end`): turn arrows in the southbound lanes (`_arrow`: outer right, inner
+  straight and left), a solid line along the seawall's face across the east half (the T's far kerb), a chevron board
+  (downs_props.gd `chevron_tex`, "dt_chevron") on posts at the wall facing up the avenue, chevrons out both ways, and an
+  avenue lamp standard on the wall's corner; the two lanes along the wall (block (8, 7)'s and (7, 8)'s sea edges, 3.2 m
+  from the wall to the kerb: core blocks are not stepped back like boulevards.gd `waterfront`) are unchanged. Bronze:
+  "dt_bronze" is textures_hd.gd `bronze` (512: dark cast metal, rubbed gold edges and a hand-height band, muted
+  verdigris blotches and runs, graded to saturation 0.34) and shines more (lighting.gd `GLOSS`: island keys -> gloss).
+  island.gd `_core_cap`: the pencil ratio falls from CORE_PENCIL 10 at a narrow side of SLIM_WIDE 14 m to SLIM_PENCIL 6 at
+  SLIM_NARROW 10 m (the ~10 m corner towers were 99 m, now about 60). `facades()` (island.gd calls it after facade_kit.gd):
+  on downtown towers' faces that front an avenue, a stone string course with a bronze drip at 3.55, a mid course, a
+  sill course at FIN_TOP 10 and stone mullion fins with bronze caps on the 2.5 m bay grid between, 0.35 m off the
+  corners; pieces that meet gf.avoids or a tower fixture (screens, corner fins) are left out; `LOWLIGHT_FACADE=off` skips
+  it too. No random numbers. Tests and pictures: /home/claude/av2tests (drive.gd adds TRIPS medianside (at the median
+  at a slant: must not cross) and mediannose (head on: stopped, never airborne); shots.sh, shotlist.txt), pictures
+  /home/claude/out/avenues2 (before/, after/). Spire's T: `EYE="165,1.6,118" AT="168,1,176"`.
 - `scripts/deck_fronts.gd` - (1 Dec 2026) ground floors on the Crown's deck (y = 12): where a downtown tier or slab wall
   meets a raised street or plaza (points 0.7 m out are `upper.on_deck` and outside every tower part), groundfloor.gd's
   `_face` lays its bays at deck level. Its avoid and obstacle tests are fed the deck-level ones (moved down by DECK) and
