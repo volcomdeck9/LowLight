@@ -127,6 +127,8 @@ func _pole(c: Vector2, sa: Array, sb: Array, level: float, housing) -> void:
 			continue
 		if housing != null and _near_door(housing, foot):
 			continue
+		if _past_kerb(foot):
+			continue
 		_add_pole(foot, da, db, str(sa[2]), str(sb[2]), s)
 		poles.append([foot, sa[2], sb[2]])
 		return
@@ -154,6 +156,23 @@ func _floor(p: Vector3) -> Vector3:
 		if not space.intersect_shape(sq, 1).is_empty():
 			return Vector3(p.x, NAN, p.z)
 	return foot
+
+
+## True if p (street level) is past the kerb of a stepped-back side of its block (boulevards.gd: a boulevard, frontage
+## lane or the waterfront): a corner worked out from the lattice street's width stood in the new carriageway (road
+## audit round 4: a pole in the middle of the waterfront at each coastal crossing).
+func _past_kerb(p: Vector3) -> bool:
+	if p.y > 3.0 or w.island == null or w.island.get("blvd") == null:
+		return false
+	var blvd = w.island.blvd
+	var av = w.island.get("avenues")
+	if av != null and av.owns(w.cell_at(p)) and av.open(Vector2(p.x, p.z)) < 0.3:
+		return true                 # on a carriageway avenues.gd cut (a curve, the ring, a waterfront corner)
+	for m in blvd.maps.get(w.cell_at(p), []):
+		var kerb: float = float(m[1]) - float(m[2]) * blvd.kerb_of(m)
+		if (p[int(m[0])] - kerb) * float(m[2]) > -0.3:
+			return true
+	return false
 
 
 func _near_door(housing, p: Vector3) -> bool:
