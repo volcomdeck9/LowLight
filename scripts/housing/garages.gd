@@ -49,7 +49,10 @@ var _warned := {}
 var _rng := RandomNumberGenerator.new()
 var _tex := {}
 var cut_stats: Array = []   # garage_cut.gd: meshes cut, collision boxes replaced, shapes left, ms
-var last_hand := NAN      # tests: how far the vehicle's near end was from the wall when it was taken in
+var last_hand := NAN
+var _why_on := false
+var _why_guess := Vector3.INF      # LOWLIGHT_GARAGE_WHY=<home id>: print every refused spot of that home's garage
+var last_why := {}        # _wall_ok's refusals while finding one garage: line in _wall_ok -> count (the "no room" warning)      # tests: how far the vehicle's near end was from the wall when it was taken in
 
 
 func setup(host) -> void:
@@ -64,12 +67,16 @@ func setup(host) -> void:
 		if tier == "":
 			continue
 		var g: Dictionary = {}
+		last_why = {}
+		_why_on = OS.get_environment("LOWLIGHT_GARAGE_WHY") == str(id)
+		if _why_on:
+			print("GARAGE WHY ", id, " door ", home.get("door_spot", {}))
 		if tier == "carport":
 			g = _find_carport(home)
 		else:
 			g = _find_bay(home, tier)
 		if g.is_empty():
-			push_warning("Garages: no room for the garage of %s" % id)
+			push_warning("Garages: no room for the garage of %s (refusals by line of _wall_ok: %s)" % [id, str(last_why)])
 			continue
 		g["id"] = id
 		g["name"] = str(home["spec"]["name"])
@@ -193,7 +200,16 @@ func _find_bay(home: Dictionary, tier: String) -> Dictionary:
 
 ## A wall at `guess` facing `n` that takes a roller door `width` wide: solid, flat and tall across it, nothing hung in
 ## front of it, level ground in front, room to drive up (no posts, nothing solid), clear of doors and other garages.
+func _no(at: int) -> Dictionary:
+	last_why[at] = last_why.get(at, 0) + 1
+	if _why_guess != Vector3.INF:
+		print("GARAGE WHY ", _why_guess.snappedf(0.1), " refused at line ", at)
+	return {}
+
+
 func _wall_ok(guess: Vector3, n: Vector3, width: float, tier: String) -> Dictionary:
+	if _why_on:
+		_why_guess = guess
 	n = Vector3(n.x, 0, n.z).normalized()
 	var t := Vector3.UP.cross(n)
 	var high: float = TIER[tier][1]
@@ -203,12 +219,12 @@ func _wall_ok(guess: Vector3, n: Vector3, width: float, tier: String) -> Diction
 			var from: Vector3 = guess + n * 0.9 + t * float(s) + Vector3(0, h, 0)
 			var hit: Dictionary = homes._ray(from, from - n * 1.8)
 			if hit.is_empty() or hit.normal.dot(n) < 0.98:
-				return {}
+				return _no(10)
 			var d: float = (hit.position - guess).dot(n)
 			if is_nan(face):
 				face = d
 			elif absf(d - face) > 0.08:
-				return {}
+				return _no(15)
 	var foot: Vector3 = guess + n * face
 	# Level ground in front, out to where a car turns in.
 	var ground := NAN
@@ -216,13 +232,13 @@ func _wall_ok(guess: Vector3, n: Vector3, width: float, tier: String) -> Diction
 		var p: Vector3 = foot + n * float(d)
 		var down: Dictionary = homes._ray(p + Vector3(0, 1.5, 0), p + Vector3(0, -2.5, 0))
 		if down.is_empty() or down.normal.y < 0.85:
-			return {}
+			return _no(23)
 		if is_nan(ground):
 			ground = down.position.y
 		elif absf(down.position.y - ground) > 0.35:
-			return {}
+			return _no(27)
 	if absf(ground - foot.y) > 0.4:
-		return {}
+		return _no(29)
 	foot.y = ground
 	# Nothing hung over the portal (signs, awnings) and nothing in the way of it or of a car driving up.
 	var half_out := width / 2.0 + CHEEK
@@ -230,34 +246,34 @@ func _wall_ok(guess: Vector3, n: Vector3, width: float, tier: String) -> Diction
 		for h in [high + 0.3, high + 0.6]:
 			var over: Vector3 = foot + n * float(d) + Vector3(0, h, 0)
 			if not homes._ray(over - t * (half_out + 0.1), over + t * (half_out + 0.1)).is_empty():
-				return {}
+				return _no(37)
 	for s in [-half_out, -width / 2.0 + 0.2, 0.0, width / 2.0 - 0.2, half_out]:
 		for h in [0.5, 1.4, 2.3]:
 			var from: Vector3 = foot + n * 0.3 + t * float(s) + Vector3(0, h, 0)
 			if not homes._ray(from, from + n * 6.0).is_empty():
-				return {}
+				return _no(42)
 	if _gf_clash(foot, n, t, half_out, high):
-		return {}
+		return _no(44)
 	if w.roads != null and w.roads.blocks_street(foot + n * DEPTH):
-		return {}
+		return _no(46)
 	for post: Vector3 in homes._lamp_posts():
 		if absf(post.y - foot.y) > 3.0:
 			continue
 		var rel := Vector3(post.x - foot.x, 0, post.z - foot.z)
 		if rel.dot(n) > -0.3 and rel.dot(n) < 6.0 and absf(rel.dot(t)) < width / 2.0 + 0.6:
-			return {}
+			return _no(52)
 	if w.roads != null and w.roads.blocks_street(foot + n * 2.0):
-		return {}
+		return _no(54)
 	var here := Vector2(foot.x, foot.z)
 	for q in [w.street_door_pos, w.terminal_pos, w.stall_pos, w.lobby_pos]:
 		if here.distance_to(Vector2(q.x, q.z)) < 4.5:
-			return {}
+			return _no(58)
 	for q: Vector2 in homes._taken:
 		if here.distance_to(q) < width / 2.0 + 1.4:
-			return {}
+			return _no(61)
 	for g: Dictionary in list:
 		if g["kind"] == "bay" and here.distance_to(Vector2(g["foot"].x, g["foot"].z)) < width + 1.5:
-			return {}
+			return _no(64)
 	# The recess goes DEPTH into the building: the building must be solid all through it (and round its side walls).
 	var space: PhysicsDirectSpaceState3D = w.get_world_3d().direct_space_state
 	for d in [-0.4, -DEPTH / 2.0, -DEPTH - 0.2]:
@@ -267,7 +283,7 @@ func _wall_ok(guess: Vector3, n: Vector3, width: float, tier: String) -> Diction
 				q.position = foot + n * float(d) + t * float(s) + Vector3(0, h, 0)
 				q.collide_with_areas = false
 				if space.intersect_point(q, 1).is_empty():
-					return {}
+					return _no(74)
 	return {"kind": "bay", "foot": foot, "n": n, "t": t, "yaw": atan2(n.x, n.z), "width": width, "high": high}
 
 
