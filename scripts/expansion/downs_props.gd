@@ -307,8 +307,10 @@ func _roadhouse() -> void:
 	body.transform = Transform3D(Basis(Vector3.UP, yaw), hatch + to_road * 0.36 + Vector3(0.0, 0.95, 0.0))
 	body.name = "HALFWAY HOUSE COUNTER"
 	body.set_meta("tip", "food")
-	body.set_meta("prompt", func() -> String: return "%s: Eat at the counter (%d cr)" % [Game.prompt_key("interact"), Game.FOOD_COST])
-	body.set_meta("action", func() -> void: Game.buy_food())
+	# The Game autoload by path: a roads-only test loads this script before any autoload exists.
+	var game: Node = d.get_node("/root/Game")
+	body.set_meta("prompt", func() -> String: return "%s: Eat at the counter (%d cr)" % [game.prompt_key("interact"), game.FOOD_COST])
+	body.set_meta("action", func() -> void: game.buy_food())
 	body.set_meta("gesture", "eat")
 	body.set_meta("gesture_time", 4.0)
 	d.add_child(body)

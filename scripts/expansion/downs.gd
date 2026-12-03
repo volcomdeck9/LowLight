@@ -39,6 +39,7 @@ const AMBIENT := Vector3(0.46, 0.42, 0.54)    # open land with few lamps: a touc
 const ROAD := "downs road"
 const ROAD_W := 12.0         # two lanes of 3.6 m, a double centre line, 2.2 m verges inside the edge lines
 const GRADE := 0.08          # the road's steepest grade (plan.MAX_GRADE is 0.10)
+const SMOOTH := 40          # smoothing passes over the road's heights (`road`): crests and dips rounded
 const LEVEL := 3             # control points held at street level at each end (about 33 m)
 const CLIFF_NEAR := 34.0     # the road keeps its barriers where the coast is nearer its centreline than this
 const BLEND := 34.0          # the ground eases from the road's level back to the hills over this
@@ -277,6 +278,19 @@ static func road() -> Dictionary:
 		for i in range(n - 1 - LEVEL, LEVEL - 1, -1):
 			var g := GRADE * (s[i + 1] - s[i])
 			y[i] = clampf(y[i], y[i + 1] - g, y[i + 1] + g)
+	# Round the crests and dips the passes leave (a peak where both sides are held to GRADE threw a car off the east
+	# hairpin's top at 39 m/s): SMOOTH passes of a three-point average by distance, then the grade passes once more.
+	for it in SMOOTH:
+		var z := y.duplicate()
+		for i in range(LEVEL, n - LEVEL):
+			var a := s[i] - s[i - 1]
+			var b := s[i + 1] - s[i]
+			z[i] = 0.5 * y[i] + 0.5 * (y[i - 1] * b + y[i + 1] * a) / (a + b)
+		y = z
+	for i in range(LEVEL, n - LEVEL):
+		y[i] = clampf(y[i], y[i - 1] - GRADE * (s[i] - s[i - 1]), y[i - 1] + GRADE * (s[i] - s[i - 1]))
+	for i in range(n - 1 - LEVEL, LEVEL - 1, -1):
+		y[i] = clampf(y[i], y[i + 1] - GRADE * (s[i + 1] - s[i]), y[i + 1] + GRADE * (s[i + 1] - s[i]))
 	var pts: Array = []
 	for i in n:
 		pts.append(Vector3((PLAN[i] as Vector2).x, y[i], (PLAN[i] as Vector2).y))
