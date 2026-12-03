@@ -44,6 +44,7 @@ var _rings := {}                  # cell -> [node indices]
 var _corner := {}                 # node -> [cell, Vector2i corner sign]
 var _linked := {}                 # node -> true once its crossings are linked
 var _bays := {}                   # cell -> [bay]
+var _kerb_cache := {}             # cell -> `_kerbs`
 var _marks := {}                  # cell -> {"seats": [], "stands": []}
 var _obstacles := {}              # bucket -> [Vector3 (y = radius)], solid things on the pavements
 var _people_obs := {}             # bucket -> [Vector3], people who stay put
@@ -69,7 +70,7 @@ func setup(world) -> void:
 	people = People.new(w)
 	for bay: Dictionary in isl.gf.bays:
 		var cell: Vector2i = w.cell_at((bay["o"] as Vector3) - (bay["n"] as Vector3) * 0.5)
-		if blvd.lots.has(cell):
+		if _is_block(cell):
 			if not _bays.has(cell):
 				_bays[cell] = []
 			_bays[cell].append(bay)
@@ -306,17 +307,9 @@ func _ring(cell: Vector2i) -> Array:
 	if _rings.has(cell):
 		return _rings[cell]
 	var c := _centre(cell)
-	var lot: Dictionary = blvd.lots[cell]
+	var lot: Dictionary = blvd.lot_of(cell)   # an ordinary block's lot, or a downtown block's (downtown_crowd.gd)
 	var park: bool = blvd.open_lots.get(cell, "") == "park"
-	var kerb := {0: Vector2(c.x - w.BLOCK / 2.0, c.x + w.BLOCK / 2.0), 2: Vector2(c.z - w.BLOCK / 2.0, c.z + w.BLOCK / 2.0)}
-	for m in blvd.maps.get(cell, []):
-		var ax: int = m[0]
-		var k: Vector2 = kerb[ax]
-		if float(m[2]) > 0.0:
-			k.y = float(m[1]) - blvd.kerb_of(m)
-		else:
-			k.x = float(m[1]) + blvd.kerb_of(m)
-		kerb[ax] = k
+	var kerb := _kerbs(cell)
 	var face := {}
 	for ax in [0, 2]:
 		var f: Vector2 = lot[ax]
@@ -534,10 +527,32 @@ func steer(base: Vector3, dir: Vector3, current: float, limit_left: float, limit
 	return clampf(want, -limit_right, limit_left)
 
 
-## Pavement height on a block, road height (0) on a crossing.
+## A block's kerbs per axis ({0: x span, 2: z span}): the block's edge, or a boulevard's or avenue's kerb.
+func _kerbs(cell: Vector2i) -> Dictionary:
+	if _kerb_cache.has(cell):
+		return _kerb_cache[cell]
+	var c := _centre(cell)
+	var kerb := {0: Vector2(c.x - w.BLOCK / 2.0, c.x + w.BLOCK / 2.0), 2: Vector2(c.z - w.BLOCK / 2.0, c.z + w.BLOCK / 2.0)}
+	for m in blvd.maps.get(cell, []):
+		var ax: int = m[0]
+		var k: Vector2 = kerb[ax]
+		if float(m[2]) > 0.0:
+			k.y = float(m[1]) - blvd.kerb_of(m)
+		else:
+			k.x = float(m[1]) + blvd.kerb_of(m)
+		kerb[ax] = k
+	_kerb_cache[cell] = kerb
+	return kerb
+
+
+## Pavement height inside a block's kerbs, road height (0) on a crossing (a boulevard's or avenue's carriageway runs
+## into the old block square: its kerb stands 5.4 m from the block's centre).
 func ground_y(p: Vector3) -> float:
 	var c: Vector2i = w.cell_at(p)
-	if absf(p.x - w.block_centre(c.x)) <= w.BLOCK / 2.0 and absf(p.z - w.block_centre(c.y)) <= w.BLOCK / 2.0:
+	var k := _kerbs(c)
+	var kx: Vector2 = k[0]
+	var kz: Vector2 = k[2]
+	if p.x >= kx.x and p.x <= kx.y and p.z >= kz.x and p.z <= kz.y:
 		return PAVE_Y
 	return 0.0
 

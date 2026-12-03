@@ -1261,7 +1261,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   spreads them. Heading tape (5-degree ticks, the nav bug) and heading box at the top; speed block (km/h, a mode tag
   over it, thrust in HOVER / the boost tank in JET) left of centre; altitude block (V/S arrow and m/s, GND radar
   height, red brackets when sinking close to it) right; hull / shield / gun heat / missiles / flares bottom left; the
-  control that matters now bottom centre (Game.prompt_key); the gun cross, nav marker (`_nav_marker`: diamond with
+  control that matters now bottom centre (Game.prompt_key; in the seat view main.gd's help line moves to the top right,
+  `_place_help`, and says only how to get the outside view: the 3D panel's screens fill the bottom of the view); the gun cross, nav marker (`_nav_marker`: diamond with
   name and distance, else `_edge_arrow` on an ellipse kept clear of the bottom panels), target brackets, lock
   diamond and tag, lead pipper, red carets on other machines; MISSILE (with the flares control) and LOCKED ON
   banners. `_nav()` is the parcel's drop or the phone's map waypoint; it is handed to cockpit.gd as the static
@@ -1535,10 +1536,33 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   going round the block's own pavement ring (`_ring`: the middle between kerb and building line per side; a park's
   wall at PARK_WALL), dodging what `_sample` found solid along the ring, boulevard trees and the people standing there.
   At a corner a walker crosses to the facing corner of the next `lots` block one time in three (CROSSING; that block's
-  ring is made then, `_link_out`). `LOWLIGHT_CROWD_LIST=1` prints each one made. The old city outside `lots` (downtown,
-  markets, avenues, the Crown deck), Kiln's outer streets and decks and the Saltflats have no people yet (Southshore and the Downs: south_crowd.gd).
+  ring is made then, `_link_out`). `LOWLIGHT_CROWD_LIST=1` prints each one made. The rings and `ground_y` read a block's
+  kerbs from `_kerbs(cell)` (the block's edge, or a boulevard's or avenue's kerb from blvd.maps; cached) and its lot from
+  `blvd.lot_of(cell)`; bays are filed for every `_is_block` cell. The old city outside `lots` and `core_lots` (markets,
+  the avenues.gd curves, the Crown deck), Kiln's outer streets and decks have no people yet (Southshore and the Downs:
+  south_crowd.gd; downtown's avenue blocks: downtown_crowd.gd; the Saltflats: flats_crowd.gd).
   Hooks a district's crowd overrides: `_is_block`, `_cell_of`, `_pitch`, `_centre`, `_spot_lists`, `_ring` (build it
-  with `_ring_from(cell, corners, sides)`), `ground_y`, `_wanted_here`; `stay` sets how many stay put per block.
+  with `_ring_from(cell, corners, sides)`), `ground_y`, `_wanted_here`, `_want`, `_link_out`; `stay` sets how many stay
+  put per block.
+- `scripts/downtown_crowd.gd` - (3 Dec 2026, branch crowd-hud) `world.downtown_crowd`, extends city_crowd.gd for the
+  downtown blocks an avenue squeezes (blvd.core_lots, 18 blocks): the parent's rings (the avenue's 4 m sidewalk, the
+  side streets' 1.5 m pavements, under the Crown's deck too), stay 1-3 per block. Spots: the avenues' stone benches and
+  bus stops (downtown.gd records them in blvd.people), people waiting by each block side's deco lamp standard
+  (`_lamp_spots`: downtown.gd's rule for where the lamp stands, read back, never drawn) and the towers' ground-floor bays.
+  `_link_out` tests each new crossing along its whole length (CROSS_CLEAR at knee and chest height) and takes out those a
+  deck column on the corner stands in (about a third; `crossings_cut`). Own seed per block (hash ^ SEED ^ DT_SALT).
+- `scripts/flats_crowd.gd` - (3 Dec 2026, branch crowd-hud) `world.flats_crowd`, extends south_crowd.gd (48 m squares,
+  its spot kinds and chains) for the Saltflats: records from flats_props.gd `people` (records only, no numbers drawn):
+  "brazier" (the Knot Sump's fires), "front" (every shack's door: lit looked into, dark loitered at), "stand" (scrap
+  market stalls and heaps; at the sheds' loading docks a worker on the plinth by an open bay or in the yard before every
+  other bay). `_want`: 2-4 groups in a square inside the Knot's circle, elsewhere one in DOCK_ONE_IN squares gets one.
+  Walkers: chains along the Sump's open lanes (every fifth column and fourth row of `_sump`'s 7 m grid), cut where a road
+  comes within LANE_KEEP of its kerb strip, under a deck lower than LOW_DECK (the flats west ramp's foot), near a highway
+  column or outside the Sump; and the kerb strip in front of the scrap market (z = 111.5). No crossings.
+  Check (outside the repo): /home/claude/crowdhud_tests/check.gd (headless `--fixed-fps 60 -s`: six downtown and six
+  Saltflats sites; feet on the floor, nobody off the pavement unless on a crossing, no knee in a solid; PROBE="x,y,z;..."
+  lists the colliders there; CROWD CHECK: OK). About 15-28 people round a downtown block, 20-31 in the Knot Sump, 1-2 at
+  the docks.
 - `scripts/kiln_crowd.gd` - (1 Dec 2026) `world.kiln_crowd`, extends city_crowd.gd for the Kiln Sump (finds Kiln among
   `outlands.districts` by its script, `outlands.Kiln`, not by a `ground` member: a district may name anything `ground`) (plan.mid_block
   blocks less the helix blocks and wells; the market block too): same streaming, rings and crossings on Kiln's turned

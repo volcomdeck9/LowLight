@@ -41,6 +41,9 @@ var rng: RandomNumberGenerator
 var pylons: Array = []        # [Vector2, radius]
 var lights := 0
 var built := {}               # use -> count
+## Where people can be, for flats_crowd.gd (records only: nothing here reads them, no numbers drawn for them), in
+## south_crowd.gd's format: {"kind": brazier | stand | front, "pos", "face", "lit"?, "clips"?}.
+var people: Array = []
 
 
 func build(district) -> void:
@@ -439,6 +442,13 @@ func _dock(rect: Rect2, h: float, face: Vector2, r: RandomNumberGenerator) -> vo
 		box(d, "lamp", at + out * 1.2 + Vector3(0.0, canopy_y - 0.2, 0.0), Vector3(1.6, 0.1, 0.3), yaw, MID, false, 0.0)
 		if k % 2 == 0:
 			_light(at + out * 3.0 + Vector3(0.0, canopy_y - 0.8, 0.0), Color(1.0, 0.78, 0.5), 0.75)
+		# Workers: on the plinth by an open bay (looking in), in the yard in front of every other one.
+		if open:
+			people.append({"kind": "stand", "pos": at + out * 0.9 + Vector3(0.0, plinth, 0.0), "face": -out,
+				"clips": ["idle_look", "idle_chill", "phone"]})
+		elif k % 2 == 1:
+			people.append({"kind": "stand", "pos": at + out * 4.9 + Vector3(0.0, d.Y_YARD, 0.0), "face": out,
+				"clips": ["smoke", "phone", "idle_chill", "idle_look"]})
 
 
 ## A lit sign on a frame on the roof edge over the docks: one of the city's own invented signs.
@@ -865,6 +875,7 @@ func _shack(p: Vector2) -> bool:
 	var door := base + fwd * (dp / 2.0 + 0.03) + right * r.randf_range(-wd * 0.25, wd * 0.25) + Vector3(0.0, 1.0, 0.0)
 	var lit := r.randf() < 0.12
 	panel(d, "lamp" if lit else "fl_bollard", door, fwd, 0.9, 2.0, MID)
+	people.append({"kind": "front", "pos": Vector3(door.x, d.Y_YARD, door.z) + fwd * 0.55, "face": fwd, "lit": lit})
 	if lit and r.randf() < 0.5:
 		_light(door + fwd * 1.2 + Vector3(0.0, 0.8, 0.0), Color(1.0, 0.7, 0.4), 0.35)
 	if r.randf() < 0.5:   # a scrap of window
@@ -924,6 +935,7 @@ func _brazier(p: Vector2) -> void:
 		var a := TAU * float(k) / 3.0 + 0.4
 		box(d, "fl_fire", foot + Vector3(cos(a) * 0.12, 0.92, sin(a) * 0.12), Vector3(0.2, 0.22 + 0.1 * k, 0.2), a, NEAR, false, 0.0)
 	d.solid(foot + Vector3(0.0, 0.45, 0.0), Basis.IDENTITY, Vector3(0.6, 0.9, 0.6))
+	people.append({"kind": "brazier", "pos": foot})
 	_light(foot + Vector3(0.0, 1.4, 0.0), Color(1.0, 0.5, 0.2), 0.6)
 
 
@@ -988,8 +1000,12 @@ func _scrap_market() -> void:
 			stalls._face(Vector3(x, d.Y_YARD, z), Vector3(0.0, 0.0, 1.0))
 			if kind < 0.65:
 				stalls._stall(wd, dp, true)
+				people.append({"kind": "stand", "pos": Vector3(x, d.Y_YARD, z + 0.75), "face": Vector3(0.0, 0.0, -1.0),
+					"clips": ["idle_look", "idle_look", "eat", "phone"]})
 			else:
 				stalls._heap(wd, dp, true)
+				people.append({"kind": "stand", "pos": Vector3(x, d.Y_YARD, z + 0.6), "face": Vector3(0.0, 0.0, -1.0),
+					"clips": ["idle_look", "idle_chill"]})
 			placed += 1
 		x += wd + rng.randf_range(0.6, 2.4)
 	d.island.sink = Callable()

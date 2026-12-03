@@ -92,6 +92,7 @@ var flight_hud: Control
 var housing: Node
 var tips: Control   # tutorial tip cards (tips.gd), over everything but the computer
 var help: Label
+var help_top := false    # the help line sits top right (`_place_help`): in an aircraft's seat view
 var post_material: ShaderMaterial
 var flicks := {}   # left-stick axis -> direction (-1 or 1) already sent as a press
 var cross: Label   # the crosshair (foot_hud.gd draws the gun's reticle instead while one is out)
@@ -599,6 +600,7 @@ func _process(delta: float) -> void:
 	if talk.is_open:
 		cross.visible = false
 	help.text = ("" if talk.is_open else _help_line(driving, flying) + "      ") + "build " + build_id   # the ring shows its own controls
+	_place_help(flying and player.vehicle.in_cockpit)
 
 	_street_tick(delta)
 	toast_time = maxf(0.0, toast_time - delta)
@@ -610,6 +612,29 @@ func _process(delta: float) -> void:
 		if frames == 30:
 			tips.audit()
 			get_tree().quit()
+
+
+## The help line runs along the bottom, except in an aircraft's seat view: there the 3D panel's three screens fill the
+## bottom of the view (the centre screen's status plate names the control that matters), so it moves to the top
+## right corner, under the perf readout when that is on, and says only how to get the outside view.
+func _place_help(top: bool) -> void:
+	if top != help_top:
+		help_top = top
+		if top:
+			help.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+			help.offset_left = 24
+			help.offset_right = -24
+			help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		else:
+			help.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+			help.offset_left = 24
+			help.offset_right = 0
+			help.offset_top = -48
+			help.offset_bottom = -18
+			help.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if top:
+		help.offset_top = 14.0 + (perf.size.y + 8.0 if perf.visible else 0.0)
+		help.offset_bottom = help.offset_top + 30.0
 
 
 ## The street name near the bottom (streets.gd): on foot or driving at street level, a highway's name on a highway,
@@ -650,14 +675,14 @@ func _help_line(driving: bool, flying: bool) -> String:
 	if world.fishing.active() and not phone.is_open:
 		return world.fishing.help_line()
 	var k := Game.prompt_key
+	if flying and player.vehicle.in_cockpit and not phone.is_open:
+		return "%s outside view" % k.call("camera")   # the seat view: the panel's centre screen names the rest
 	if Game.using_pad:
 		if phone.is_open:
 			return "D-pad select   A choose   B back"
 		if flying and not player.vehicle.is_on_floor():
 			return _air_help(player.vehicle)
 		if flying:
-			if player.vehicle.in_cockpit:
-				return "%s outside view" % k.call("camera")
 			return "L-stick steer   R-stick look   RT/LT thrust   %s up   %s down   RB drift   %s view   %s phone   %s get out (stopped on the ground)" % [
 				k.call("hover_up"), k.call("hover_down"), k.call("camera"), k.call("phone"), k.call("interact")]
 		if driving and player.vehicle.get("boat") == true:
@@ -680,8 +705,6 @@ func _help_line(driving: bool, flying: bool) -> String:
 	if flying and not player.vehicle.is_on_floor():
 		return _air_help(player.vehicle)
 	if flying:
-		if player.vehicle.in_cockpit:
-			return "C outside view"
 		return "W/S thrust   A/D turn   Space up   Shift down   Ctrl drift   C view   Tab phone   E get out (stopped on the ground)"
 	if driving and player.vehicle.get("boat") == true:
 		return "%s/%s steer   %s throttle   %s reverse   %s power slide   %s view   %s phone   %s step off (alongside)" % [
