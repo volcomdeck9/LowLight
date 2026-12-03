@@ -125,7 +125,8 @@ static func _posts(d, h: Array, r: Dictionary, base: float, sky: bool) -> void:
 static func _lights(d, r: Dictionary, outline: PackedVector2Array, sky: bool) -> void:
 	var pos: PackedVector3Array = r["pos"]
 	var col: Color = d.COOL if sky else Color(1.0, 0.6, 0.3)
-	for k in range(LIGHT_EVERY / 2, pos.size(), LIGHT_EVERY):
+	var every := maxi(1, roundi(LIGHT_EVERY * 3.0 / float(r["step"])))   # LIGHT_EVERY is in 3 m sections (the helices are cut finer now)
+	for k in range(every / 2, pos.size(), every):
 		var l: Vector2 = Plan.kiln_local(pos[k])
 		var best := outline[0]
 		for q in outline:

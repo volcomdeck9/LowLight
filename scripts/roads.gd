@@ -343,7 +343,7 @@ func _plan_route(spec: Dictionary, target := {}) -> Dictionary:
 			heights.append(pts[i].y)
 			pts[i].y = 0.0
 	var closed: bool = spec.get("closed", false)
-	var line := _spline(pts, widths, closed)
+	var line := _spline(pts, widths, closed, float(spec.get("sample", SAMPLE)))
 	var pos: PackedVector3Array = line["pos"]
 	var dist: PackedFloat32Array = line["s"]
 	if climb:
@@ -984,10 +984,12 @@ func _ease(u: float, b: float) -> float:
 	return m * (u - b / 2.0)
 
 
-## Centripetal Catmull-Rom through the points, resampled every SAMPLE metres.
+## Centripetal Catmull-Rom through the points, resampled every SAMPLE metres (a route's `sample` may cut it finer:
+## the Kiln helices, whose 8 m corners turned 21 degrees a section, so each sloping deck quad was twisted and its two
+## triangles met at a crease the car felt as a one-tick bump; road audit round 2).
 ## Widths are interpolated along with the positions. Returns "pos", "width",
 ## "s" (distance along) and "at" (distance at each control point).
-func _spline(pts: Array[Vector3], widths: Array[float], closed: bool) -> Dictionary:
+func _spline(pts: Array[Vector3], widths: Array[float], closed: bool, sample := SAMPLE) -> Dictionary:
 	var n := pts.size()
 	var dense := PackedVector3Array()
 	var dense_w := PackedFloat32Array()
@@ -1014,7 +1016,7 @@ func _spline(pts: Array[Vector3], widths: Array[float], closed: bool) -> Diction
 	var at := PackedFloat32Array()
 	for i in starts:
 		at.append(acc[i])
-	var count := maxi(2, roundi(total / SAMPLE))
+	var count := maxi(2, roundi(total / sample))
 	var pos := PackedVector3Array()
 	var width := PackedFloat32Array()
 	var dist := PackedFloat32Array()

@@ -73,7 +73,7 @@ static func helix(h: Array) -> Dictionary:
 	if lead > 0.0:
 		gaps.append([Vector2(pts[0].x, pts[0].z), EXT + 6.0])   # a Skyline helix's foot lies on the Midline: nothing to fall off
 	return {
-		"gaps": gaps, "name": h[0], "width": WIDTH, "lanes": 2, "grade": true, "vcurve": 6.0, "flat_ends": [true, true],
+		"gaps": gaps, "name": h[0], "width": WIDTH, "lanes": 2, "grade": true, "vcurve": 6.0, "flat_ends": [true, true], "sample": 1.5,
 		"pylons": 0.0, "lamps": 0.0, "light": h[7], "neon": h[8], "points": pts,
 	}
 
