@@ -174,7 +174,7 @@ static func all() -> Array:
 		},
 		{
 			# Up the street at x = 56, out over the water, west along the north shore.
-			"name": "north ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring", "foot_flat": 16.7,
+			"name": "north ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring", "foot_flat": 16.7, "edge_land": true,
 			"pylons": 25.0, "lamps": 24.0, "light": "warm", "neon": 2,
 			"points": [
 				Vector3(56, -0.08, -146), Vector3(56, 0, -168), Vector3(54, 0, -188), Vector3(44, 0, -203),
@@ -183,7 +183,7 @@ static func all() -> Array:
 		},
 		{
 			# Out of the street at z = -112 across the harbour, joining south of the bridge.
-			"name": "harbour ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring", "foot_flat": 18.1,
+			"name": "harbour ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring", "foot_flat": 18.1, "edge_land": true,
 			"pylons": 25.0, "lamps": 24.0, "light": "warm", "neon": 2,
 			"points": [
 				Vector3(144, -0.08, -112), Vector3(172, 0, -112), Vector3(196, 0, -108), Vector3(212, 0, -96),
@@ -193,7 +193,7 @@ static func all() -> Array:
 		},
 		{
 			# Down the street at x = 140, then west along the south shore.
-			"name": "south ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring", "foot_flat": 23.4,
+			"name": "south ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring", "foot_flat": 23.4, "edge_land": true,
 			"pylons": 25.0, "lamps": 24.0, "light": "warm", "neon": 2,
 			"points": [
 				Vector3(140, -0.08, 198), Vector3(140, 0, 206), Vector3(140, 0, 216), Vector3(138.5, 0, 223.7),
@@ -203,7 +203,7 @@ static func all() -> Array:
 		},
 		{
 			# Out of the street at z = -56, then south along the west shore.
-			"name": "west ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring", "foot_flat": 20.2,
+			"name": "west ramp", "width": 8.0, "legacy": true, "lanes": 2, "climb": true, "merge": "ring", "foot_flat": 20.2, "edge_land": true,
 			"pylons": 25.0, "lamps": 24.0, "light": "warm", "neon": 2,
 			"points": [
 				Vector3(-172, -0.08, -56), Vector3(-190, 0, -56), Vector3(-202, 0, -52), Vector3(-210, 0, -42),
@@ -1483,6 +1483,13 @@ func _deck(seg: Dictionary, r: Dictionary, k: int, nk: int) -> void:
 		var is_open := (open[k] & (1 << b)) != 0 or (open[nk] & (1 << b)) != 0
 		var is_bare := (bare[k] & (1 << b)) != 0 or (bare[nk] & (1 << b)) != 0
 		var raised := pos[k].y > ground[k] + 0.15 and pos[nk].y > ground[nk] + 0.15
+		if raised and spec.get("edge_land", false):
+			# `edge_land` (road audit round 3, the slip roads' level feet): a side's barrier starts only where that
+			# edge has left the land, not the middle (an angled foot's barrier stood a metre into the waterfront).
+			for e in ends:
+				var land: float = w.terrain_at(_at(r, e, s * half[e]))
+				if not is_nan(land) and pos[e].y < land + 0.15:
+					raised = false
 		var barrier := not is_open and not is_bare and raised
 		var tops: Array[float] = []
 		var offs: Array[float] = []

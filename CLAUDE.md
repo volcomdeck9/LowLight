@@ -126,7 +126,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   face to the kerb, with a centre line and a lamp per block side (`_waterfront`); island.gd `_coast` builds the wall,
   piers and cranes outside the squeeze (cranes stand back on the new pavement, `on_waterfront`). Coastal blocks are
   never pocket parks or car parks (fixed 17.6 m footprints). Where a slip road's foot crosses the waterfront (four
-  places) each side ends at the ramp's side: no way past (LEGACY points are frozen).
+  places: north ramp x = 56, harbour ramp z = -112, south ramp x ~ 138, west ramp z ~ -55) the junction is at street
+  level and runs through both ways (road audit round 3): the ramp's deck is held under the street (roads.gd
+  `foot_flat`) until the seawall's line and climbs from there; island.gd `_coast_edges` leaves the seawall out under
+  it (`LOW_FOOT`: a deck under 0.6 m over the wall, `_wall_pieces`).
   tackle.gd keeps a kiosk behind any stepped-back kerb; the docks' kiosks stand on the waterfront pavement (setbacks
   8.4 / 8.0 m), counter to the street where the pavement leaves no room inland.
   `LOWLIGHT_BLVD_STATS=1` prints counts, `LOWLIGHT_BLVD_DEBUG=1` what it drops past the lot. `people` records seats
@@ -314,6 +317,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   barrier ends in the lane). `sample`: a route's section spacing (the Kiln helices 1.5 m: coarse sections twisted their
   sloping deck quads into creases the car felt as one-tick bumps). Check: /home/claude/roadtests/crest.gd (roads only,
   every lane's crest launch speed, lane grade, grade kinks; CREST OK below 55 m/s fails).
+  Road audit round 3 (3 Dec 2026): `foot_flat` (metres; a `climb` option): the whole climb starts that much later, the
+  deck held at the foot's height (-0.08, under the street, so not drawn) until then: the four legacy slip roads, set so
+  no deck point on land is above 0.01 (heights only: their line, the seawall gaps and `blocks_street` do not move; the
+  splice then lengthens the tail, so the merge runs start further along the ring). `eases` [foot, top] (a `climb`
+  option, `_ease2`): rounding lengths of their own; the Crown ramps [14, 34] (top crest 44.5 -> 59.8 m/s, 9.4%).
+  `vsmooth` {len, from, to}: heights between two control points become their running mean over `len` m (`_vsmooth`,
+  the window shrinking toward both ends): the Heights road's switchback (heights.gd SMOOTH 34; 41.5 -> 81.6 m/s).
 - `scripts/expansion/highways.gd` - the new highways, plain roads.gd route entries (`routes()`):
   - "east bridge" (3+3, 25 m): diverges from the ring's east side going north (taper 90 m, z 190 to
     100), an 80 m quarter turn out over the water at 14 m (plan.MIDLINE), lands on the Saltflats near
@@ -2100,6 +2110,12 @@ Round 2 tools (same place): crest.gd (roads only, see roads.gd), drive.gd trips 
 arterial stub / east bridge join at speed, flying start; JOIN_ACROSS lane), JOLT_TRACE=<m/s2> prints every tick over
 that with the floor under each wheel; traffic is removed unless KEEP_TRAFFIC. /home/claude/roadtests2/seams.gd
 (Southshore ground boxes and floor steps round AT="x,z"). Pictures: /home/claude/out/roads2.
+Round 3 tools (/home/claude/roadtests3): crest.gd (crest.gd plus ALL=1: every failing sample), foot.gd (roads only: the
+highest deck point on land at each slip-road foot), drive3.gd (drive.gd plus trips wf<J>+ / wf<J>- (through each foot
+junction along the waterfront, both lanes), on<J> / off<J> (waterfront onto the ramp, down the ramp onto the
+waterfront; ON_SIDE=-1 the other way), J = N H S W; JCHECK=1 first scans both waterfront lanes and the middle through
+each junction for floor steps and solids), shots.env (SHOTS for roadtests/shots.gd: each junction's driver's eye and a
+high oblique). Pictures: /home/claude/out/roads3.
 The avenues (avenues.gd): the boulevard runs from (-56, -78) by (20, -100), (92, -100), (136, -82) and (157, -38)
 into the roundabout at (182, 14) (island radius 14, ring to 26); crescent round (14, 140) at radius 24 with the park
 inside; plaza octagon round (-112, 56). `LOWLIGHT_CAM="60,1.7,-99,0" LOWLIGHT_LOOK="120,-96"` looks down the boulevard.
