@@ -41,6 +41,7 @@ const LEG_NORTH := -315.0
 const LEG_SOUTH := -200.0
 const HAIRPIN := 17.0                               # hairpin radius on the centreline
 const HAIRPIN_GRADE := 0.04                         # turns climb gently; the legs take the rest
+const SMOOTH := 34.0                                # metres each change of grade is rounded over (roads.gd vsmooth)
 const SUMMIT := Vector3(-584.0, 90.0, -184.0)       # middle of the summit pad
 const PAD_R := 15.0
 
@@ -89,6 +90,9 @@ static func road() -> Dictionary:
 		# the channel and the dam leave the outside of two hairpins.
 		"gaps": [[Vector2(-330, -176), 30.0], [Vector2(-336, -228), 30.0], [Vector2(-336, -278), 28.0],
 			[hairpin.call(0), 7.0], [hairpin.call(2), 7.0]],
+		# The legs climb at about 8.8% and the hairpins at HAIRPIN_GRADE: each change of grade is rounded over
+		# SMOOTH m (roads.gd `vsmooth`, summit to foot), so no crest throws a car under 55 m/s (it was 41-54).
+		"vsmooth": {"len": SMOOTH, "from": 0, "to": up["steps"]},
 		"points": pts,
 	}
 
@@ -179,7 +183,7 @@ static func _uphill() -> Dictionary:
 		prev = at
 		pts.append(Vector3(at.x, y, at.y))
 		widths.append(st[1])
-	return {"pts": pts, "widths": widths, "grade": grade}
+	return {"pts": pts, "widths": widths, "grade": grade, "steps": steps.size()}
 
 
 ## Appends a half turn round `centre` from angle a0 to a1 (x, z plane), every 30 degrees,
