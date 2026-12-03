@@ -647,7 +647,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     above the cliffs in fast bends through RIDGE, over the combe on a viaduct (the one raised stretch, about s 525-580,
     pylons every 24 m), the EAST HAIRPIN (left, EAST_R 36), west along z 1016, a 70 m right-hander down to the
     "downs east gate" (690, 925), where the south arterial comes down (the town's gate streets run to z 927). 1,032 m.
-    Heights: each control point takes `raw_height` (combe left out), then passes hold every stretch to GRADE (8%); the
+    Heights: each control point takes `raw_height` (combe left out), then passes hold every stretch to GRADE (8%), then
+    SMOOTH (40) three-point passes round the crests and dips (not within SMOOTH_KEEP 80 m of the combe on the ridge: the
+    viaduct and its approaches keep their heights) and the grade passes run once more (worst crest launch 66.8 m/s, was
+    52.5 at the east hairpin); the
     first and last LEVEL (3) points are at 0, so it meets the gate streets flush and level. `_natural` eases the
     ground to the road's level within FLAT + BLEND (6 + 34 m) of its edge (cut or fill), never above it within FLAT + 4,
     and not in the combe, so the road lies on the land everywhere but the viaduct. `open_ends` (roads.gd, new): its

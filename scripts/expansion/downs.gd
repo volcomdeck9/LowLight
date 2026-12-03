@@ -40,6 +40,7 @@ const ROAD := "downs road"
 const ROAD_W := 12.0         # two lanes of 3.6 m, a double centre line, 2.2 m verges inside the edge lines
 const GRADE := 0.08          # the road's steepest grade (plan.MAX_GRADE is 0.10)
 const SMOOTH := 40          # smoothing passes over the road's heights (`road`): crests and dips rounded
+const SMOOTH_KEEP := 80.0    # not within this of the combe's line on the ridge
 const LEVEL := 3             # control points held at street level at each end (about 33 m)
 const CLIFF_NEAR := 34.0     # the road keeps its barriers where the coast is nearer its centreline than this
 const BLEND := 34.0          # the ground eases from the road's level back to the hills over this
@@ -283,6 +284,9 @@ static func road() -> Dictionary:
 	for it in SMOOTH:
 		var z := y.duplicate()
 		for i in range(LEVEL, n - LEVEL):
+			var q: Vector2 = PLAN[i]
+			if absf(q.x - COMBE_X) < SMOOTH_KEEP and q.y > 1060.0:
+				continue                         # the viaduct over the combe and its approaches keep round 1's heights
 			var a := s[i] - s[i - 1]
 			var b := s[i + 1] - s[i]
 			z[i] = 0.5 * y[i] + 0.5 * (y[i - 1] * b + y[i + 1] * a) / (a + b)
