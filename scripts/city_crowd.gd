@@ -502,7 +502,48 @@ func side_room(a: int, b: int, _base: Vector3, left: Vector3) -> Vector2:
 	return Vector2(e[0], e[1]) if left.dot(e[2]) > 0.0 else Vector2(e[1], e[0])
 
 
+## How far to the left of the line (negative: right) to walk past what stands ahead: the free offset nearest the
+## walker's own (`current`), the line itself if that is free. Every ball within reach blocks [side - gap, side + gap];
+## a wide box sampled as several balls is one blocked stretch, so the walker goes round its end, not into it.
 func steer(base: Vector3, dir: Vector3, current: float, limit_left: float, limit_right: float) -> float:
+	var left := Vector3(dir.z, 0.0, -dir.x)
+	var blocked: Array[Vector2] = []
+	var cell := Vector2i(floori(base.x / BUCKET), floori(base.z / BUCKET))
+	for store in [_obstacles, _people_obs]:
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				for o: Vector3 in store.get(cell + Vector2i(dx, dz), []):
+					var rel := Vector3(o.x - base.x, 0.0, o.z - base.z)
+					var ahead := rel.dot(dir)
+					if ahead < -0.4 or ahead > 2.2:
+						continue
+					var side := rel.dot(left)
+					var gap := o.y + 0.3
+					blocked.append(Vector2(side - gap, side + gap))
+	if blocked.is_empty():
+		return clampf(0.0, -limit_right, limit_left)
+	var tries: Array[float] = [0.0, limit_left, -limit_right]
+	for b in blocked:
+		tries.append(b.x)
+		tries.append(b.y)
+	var best := INF
+	for c in tries:
+		if c > limit_left + 0.001 or c < -limit_right - 0.001:
+			continue
+		var free := true
+		for b in blocked:
+			if c > b.x + 0.001 and c < b.y - 0.001:
+				free = false
+				break
+		if free and (c == 0.0 or absf(c - current) < absf(best - current)) and best != 0.0:
+			best = c
+	if best != INF:
+		return clampf(best, -limit_right, limit_left)
+	return _steer_one(base, dir, current, limit_left, limit_right)
+
+
+## No free offset between the limits: the old one-ball-at-a-time dodge (it squeezes past as best it can).
+func _steer_one(base: Vector3, dir: Vector3, current: float, limit_left: float, limit_right: float) -> float:
 	var left := Vector3(dir.z, 0.0, -dir.x)
 	var want := 0.0
 	var cell := Vector2i(floori(base.x / BUCKET), floori(base.z / BUCKET))

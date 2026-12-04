@@ -1564,6 +1564,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `garage_lanes`; `_wake` waits for the garages); a walker in half the blocks (WALK_CHANCE)
   going round the block's own pavement ring (`_ring`: the middle between kerb and building line per side; a park's
   wall at PARK_WALL), dodging what `_sample` found solid along the ring, boulevard trees and the people standing there.
+  `steer` (4 Dec 2026) takes every ball within reach as one blocked stretch and picks the free offset nearest the
+  walker's own (the line itself when free), so a wide box on the pavement is passed round its end; with no free offset it
+  falls back to the old one-ball dodge (`_steer_one`). Coastal blocks (road audit round 4) need nothing of their own:
+  the waterfront's kerb is a `blvd.maps` entry, which `_kerbs` reads, and the coastal downtown blocks are `core_lots`
+  (downtown_crowd.gd). Check: /home/claude/sp_tests (coast.gd: every coastal core block and a sample of the plain ones,
+  nobody on the waterfront carriageway, no knee in a solid three samples running; kiln.gd: four Kiln Sump sites, cast
+  2.4 m clear).
   At a corner a walker crosses to the facing corner of the next `lots` block one time in three (CROSSING; that block's
   ring is made then, `_link_out`). `LOWLIGHT_CROWD_LIST=1` prints each one made. The rings and `ground_y` read a block's
   kerbs from `_kerbs(cell)` (the block's edge, or a boulevard's or avenue's kerb from blvd.maps; cached) and its lot from
