@@ -97,6 +97,7 @@ const LOOK := {
 
 const WAKE_RANGE := 220.0     # spray and ripples only this close to the camera
 const RELIGHT := 0.25         # seconds between re-lighting a boat's materials
+const RELIGHT_RANGE := 400.0   # m: further off, a boat is not relit (it keeps its last lighting)
 const OWN_LIGHTS := 4         # light slots kept for a boat's own lamps
 
 var w                          # the world
@@ -181,11 +182,13 @@ func _physics_process(delta: float) -> void:
 		if not hold:
 			b["t"] = fposmod(float(b["t"]) + float(b["speed"]) * delta / _route_length(r), 1.0)
 		_place(b, delta)
-		b["relight"] = float(b["relight"]) - delta
-		if b["relight"] <= 0.0:
-			b["relight"] = RELIGHT
-			_relight(b)
 		var body: Node3D = b["body"]
+		# Performance (4 Dec 2026): a boat over RELIGHT_RANGE from the eye keeps its last lighting.
+		b["relight"] = float(b["relight"]) - delta
+		if b["relight"] <= 0.0 and (not b.has("lit") or eye.distance_to(body.global_position) < RELIGHT_RANGE):
+			b["relight"] = RELIGHT
+			b["lit"] = true
+			_relight(b)
 		if eye.distance_to(body.global_position) < WAKE_RANGE:
 			_wake(b, delta)
 			var sea = w.island.get("sea")

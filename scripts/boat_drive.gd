@@ -242,9 +242,27 @@ func kmh() -> int:
 
 # --- driving ---------------------------------------------------------------------------------
 
+const FAR_TICK := 250.0   # m from the camera: a boat tied up at its berth further off ticks every FAR_STEP ticks
+const FAR_STEP := 6
+var _far_skip := 0
+var _lit := false   # relit at least once
+
+
 func _physics_process(delta: float) -> void:
 	if Game.paused:
 		return
+	# Performance (4 Dec 2026): far off and tied up, nobody sees the surge and swing tick by tick, nor its relight
+	# and spray.
+	var far := false
+	if driver != null or not _berth_set or vel.length_squared() > 0.25 or not _far_from_camera():
+		_far_skip = 0
+	else:
+		_far_skip += 1
+		if _far_skip < FAR_STEP:
+			return
+		_far_skip = 0
+		delta *= FAR_STEP
+		far = true
 	var throttle := 0.0
 	var steer := 0.0
 	var slide := false
@@ -322,11 +340,25 @@ func _physics_process(delta: float) -> void:
 			cockpit_cam.rotation = Vector3(look.y * SEAT_PITCH / LOOK_PITCH, PI + look.x * SEAT_YAW / LOOK_YAW, 0.0)
 		else:
 			_follow_camera(delta)
+	if far and _lit:
+		return
 	_relight_clock -= delta
 	if _relight_clock <= 0.0:
 		_relight_clock = 0.25
+		_lit = true
 		boats._relight(_dict)
+	if far:
+		return
 	_effects(delta, pace)
+
+
+func _far_from_camera() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return false
+	var off := global_position - _berth.origin
+	off.y = 0.0
+	return off.length() <= 2.5 and cam.global_position.distance_to(global_position) > FAR_TICK
 
 
 ## Tied up at its berth (never driven off, or brought back and left there): it surges and swings a little on its

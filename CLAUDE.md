@@ -2165,7 +2165,7 @@ Steam Deck > Export Project (needs the 4.5 export templates installed). Headless
 puts the HEAD commit id into every export as res://BUILD_ID, so the HUD shows it; it reads loose refs and packed-refs.
 Test an export: run the file from a folder with no .git, `--headless --quit-after 300`, then a LOWLIGHT_SHOT under xvfb with
 `--resolution 1280x800` (the build id bottom-left must be HEAD's). `main.gd deck()`; `LOWLIGHT_DECK=1` tries it in the editor, run with
-`--resolution 1280x800`. Full screen at 1280x800, canvas 1536x960 (keep height), 3D view 1280x800, post grid 320x200, ps1.gdshader
+`--resolution 1280x800`. Full screen at 1280x800, canvas 1536x960 (keep height), 3D view 1280x800 with 2x MSAA (4 Dec 2026; 4x elsewhere) on the Mobile renderer (project.godot `rendering_method.deck="mobile"`: no Godot light nodes are used, so Forward+ buys nothing; pictures matched within about one level in 255), post grid 320x200, ps1.gdshader
 widens `snap_res` to match; the computer, housing board and cockpit stay 1280-wide (4:3) and centred. The PC build is unchanged.
 `tools/layout_dump.gd` lists every mesh in the world; run it before and after touching generation to prove nothing moved. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
 `LOWLIGHT_PAD=1` shows pad prompts and help line from the start,
@@ -2274,3 +2274,14 @@ Kiln's deck tests: /home/claude/kdtests/decks.gd (DECKS OK), drive.gd (TRIP=heli
 Kiln, how to add: a street is a line in `_plan_roads` (kerbs, markings, lamps and junction fillets follow from the field);
 a Sump block type is a branch in kiln_ground.gd `build`; an outer use is a kind in `_outer`; a one-off structure gets
 its RNG from `_own(position)` and a footprint test with `_ok`. Decks: - A deck block: plan.gd's MID_R / SKY_R decide; a light well: plan.KILN_WELLS. The railings, slabs and streets follow. - A Midline building type: a branch in kiln_deck_build.gd `build` (record its footprint in `d.buildings`). - A Skyline garden instead of a tower: add the block to kiln_sky.gd GARDENS. - A lift: an entry in kiln_decks.gd LIFTS (low and high local points with facings). - A helix: an entry in kiln_routes.gd HELICES (block, frame, levels, quarters); kiln_decks.gd finds its mouths and kiln_deck_helix.gd builds its core and posts. Run check.gd for the gaps between turns and the grade.
+
+## Performance (4 Dec 2026)
+Per-frame savings that change nothing on screen near the player: car.gd rests a ground vehicle nobody drives once it
+has sat still on the floor for REST_TICKS (its physics tick is skipped until it is driven, given `vel` or moved; a
+summon or warp moves it, so it settles again); boat_drive.gd ticks a boat tied up at its berth more than FAR_TICK from
+the camera every FAR_STEP ticks (scaled delta) and skips its relight and spray there (relit once first); boats.gd relights
+a boat only within RELIGHT_RANGE of the eye (once always). Measured headless at Crown Avenue, per frame: parked cars
+0.63 -> 0.31 ms, moored boats 0.54 -> 0.05, scenery boats 0.45 -> 0.13. Biggest left: traffic.gd (~1.2-1.4 ms; drawing
+far vehicles on alternate frames was tried and saved nothing downtown). Profilers outside the repo: /home/claude/perf
+(prof2.gd times each script's per-frame work directly; rest.gd: parked cars rest, a summon wakes and settles one, it drives).
+

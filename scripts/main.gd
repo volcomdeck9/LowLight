@@ -149,7 +149,8 @@ func _ready() -> void:
 	var view := SubViewport.new()
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	view.size = view_size
-	view.msaa_3d = Viewport.MSAA_4X    # smooth edges (the hard pixels went on 29 Nov)
+	# Smooth edges (the hard pixels went on 29 Nov); 2x on the Steam Deck (4 Dec 2026: its 7" 1280x800 screen hides the difference).
+	view.msaa_3d = Viewport.MSAA_2X if deck() else Viewport.MSAA_4X
 	container.add_child(view)
 	view3d = view
 	view_box = container

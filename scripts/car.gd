@@ -1077,10 +1077,26 @@ func kmh() -> int:
 	return int((absf(speed) if flyer else vel.length()) * 3.6)
 
 
+const REST_TICKS := 30
+var _rest := 0
+var _rest_at := Vector3(0.0, -1.0e6, 0.0)
+
+
 func _physics_process(delta: float) -> void:
 	if Game.paused:
 		return
 	_lamps()
+	# Performance (4 Dec 2026): a ground vehicle nobody drives that has sat still on the floor for REST_TICKS rests:
+	# its physics tick is skipped until it is driven, given speed (vel) or moved (a summon or warp).
+	if not flyer and driver == null and not _air and vel.length_squared() < 0.0025 and is_on_floor():
+		if global_position.distance_squared_to(_rest_at) > 1.0e-6:
+			_rest = 0
+			_rest_at = global_position
+		_rest += 1
+		if _rest > REST_TICKS:
+			return
+	else:
+		_rest = 0
 	if flyer:
 		_fly(delta)
 		return
