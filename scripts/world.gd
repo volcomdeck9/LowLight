@@ -883,17 +883,70 @@ func _parkable(p: Vector3) -> bool:
 ## GARAGE app). It is set down in a lane a few metres ahead of them, facing
 ## along the street; from a rooftop or the penthouse it goes to the nearest
 ## street at ground level. False (with a toast) if it cannot be done.
+const PAD_PULL := 26.0      # m from the penthouse pad within which a summon comes to it (the room, balcony and pad)
+const PAD_NEAR := 9.0       # m from a tower pad within which a summon comes to it
+
+
 func summon_vehicle(car) -> bool:
 	if car == null or player == null:
 		return false
 	if car.driver != null:
 		Game.message.emit("%s is being driven." % car.title)
 		return false
-	var at: Vector3 = player.global_position
+	var facing: Vector3 = -player.global_transform.basis.z
+	var pad := _pad_near(player.global_position)
+	if not pad.is_empty() and _pad_fits(car):
+		var on_it = _on_pad(pad, car)
+		if on_it == car:
+			Game.message.emit("%s is already on the pad." % car.title)
+			return false
+		# A parked vehicle in the way (the HALCYON lives on the penthouse pad) goes down to the street first.
+		if on_it == null or _summon_from(on_it, player.global_position, facing):
+			return _deliver(car, pad["pos"], pad["dir"], pad["name"])
+	return _summon_from(car, player.global_position, facing)
+
+
+## Landing pads a summoned vehicle prefers (4 Dec 2026; the user: at the penthouse the car came to the street, not the
+## helipad): the penthouse pad while he is up there, an upper.gd tower pad he stands near, the HARROW's hangar ring.
+## Returns {pos (pad surface), dir (nose), name} or {}.
+func _pad_near(p: Vector3) -> Dictionary:
+	var home_pad := APT + Vector3(12.5, 0.0, 0.0)
+	if Vector2(p.x - home_pad.x, p.z - home_pad.z).length() < PAD_PULL and absf(p.y - home_pad.y) < 4.0:
+		return {"pos": home_pad, "dir": Vector3(1, 0, 0), "name": "the pad"}
+	if island != null and island.upper != null:
+		for up: Dictionary in island.upper.pads:
+			var c: Vector3 = up["pos"]
+			if Vector2(p.x - c.x, p.z - c.z).length() < PAD_NEAR and absf(p.y - c.y) < 4.0:
+				return {"pos": c + Vector3(0.0, 0.05, 0.0), "dir": up["dir"], "name": "the pad"}
+	if not hangar.is_empty() and Rect2(hangar["floor"]).grow(6.0).has_point(Vector2(p.x, p.z)) and p.y < 12.0:
+		var yaw: float = hangar["yaw"]
+		return {"pos": hangar["spot"] - Vector3(0.0, 0.05, 0.0), "dir": Vector3(sin(yaw), 0.0, cos(yaw)), "name": "the hangar"}
+	return {}
+
+
+## Whether a vehicle may be set down on a pad: anything that flies, and road cars that can hover off it (not boats).
+func _pad_fits(car) -> bool:
+	if car.get("boat") == true:
+		return false
+	return car.get("flyer") == true or car.get("hover_able") == true
+
+
+## The parked vehicle sitting on a pad, or null.
+func _on_pad(pad: Dictionary, car) -> Variant:
+	var c: Vector3 = pad["pos"]
+	for other in cars:
+		if other.driver == null and Vector2(other.global_position.x - c.x, other.global_position.z - c.z).length() < 5.0 \
+				and absf(other.global_position.y - c.y) < 3.0:
+			return other
+	return null
+
+
+## The road delivery: the nearest street, road or deck lane to `from`.
+func _summon_from(car, from: Vector3, facing: Vector3) -> bool:
+	var at: Vector3 = from
 	var housing := get_node_or_null("Housing")
 	if housing != null and housing.has_method("street_point"):
 		at = housing.street_point(at)     # inside a garage room or a home: its street door
-	var facing: Vector3 = -player.global_transform.basis.z
 	if heights != null and heights.covers(at):
 		var spot: Array = heights.summon_spot(at, facing, car)
 		if spot.is_empty():

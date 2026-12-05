@@ -58,7 +58,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/world.gd` - generates Tallow Ward (the four by four blocks around the origin), its
   props and lights, and runs the courier work: quotes, the three offers on the computer,
   terminals, drop points, the target marker and beam. `APT` is the penthouse floor.
-  `summon_vehicle(car)` puts a parked vehicle in a lane of the land street nearest the player.
+  `summon_vehicle(car)` puts a parked vehicle in a lane of the land street nearest the player (`_summon_from`), but a
+  landing pad comes first (4 Dec 2026; the user: at the penthouse the car came to the street): `_pad_near` gives the
+  penthouse pad while he is within PAD_PULL (26 m) of it at its level, an upper.gd tower pad within PAD_NEAR (9 m), or
+  the HARROW's hangar ring (HANGAR 07's floor and 6 m round it); anything that flies or a road car that can hover
+  (`hover_able`; never a boat) is set down there, and a parked vehicle on that pad (the HALCYON on the penthouse's) is
+  sent to the street first (if that fails, the summon goes to the street). Test: /home/claude/htests/summon.gd.
 - `scripts/contracts.gd` - (1 Dec 2026) the contract framework's first layer (GAMEPLAY.md "one verb, many flavours"):
   `FLAVOURS` (mail, medical, evidence, corp, street, run: label, side, pay `mult`, `rep`, `weight`, `min_rep`). world.gd
   `quote(from, drop, flavour)` prices a courier job by distance x mult x `rep_bonus(side)`; offers and terminal jobs pick
