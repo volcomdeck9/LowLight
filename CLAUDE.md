@@ -1627,6 +1627,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     TEST: OK), =old (a save without the key), =slots (three in a level, the fourth to Harbour Tower, the fifth refused,
     a sixth driven at the full door stays out), =tower (drive into Harbour Tower's garage, SUMMON from inside), =pad,
     =carport, =bench (workbench patches a hull and charges).
+    Only the garage room he (or his vehicle) is in is drawn, and vehicles kept in the other rooms are hidden
+    (`_show_rooms`, 5 Dec 2026: the rooms at INSIDE are inside the 7000 m far plane; ~600 draws from the ward).
+    homes.gd `_far_ranges` gives every street door and garage portal part a visibility range of FAR_PARTS 300 m.
+    Run the =tower test on a fresh XDG_DATA_HOME (after =park/=check/=slots it fails on their saved state, old builds too).
   - `listings.gd` - the 26 homes: rooms (axis-aligned boxes; shared edges become doorways), windows, lights,
     built-ins, the door's zone or kind, and `district`, `grade`, `floor`, `view` for the price (no price of its own). Add
     a home here (append: interiors are laid out by index) and give it a `MOOD_FOR`, a fitout.gd STYLE (and plan or a
@@ -1892,6 +1896,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   goes into its scene's shared AnimationLibrary before anyone wearing it plays; adding one later while others play
   crashed Godot 4.5 (signal 11: the Knot Sump flight crash, once the pack idles and gestures brought many new pose
   names). Never add to that library after a person is out; a person who needs other clips gets enemies.gd `swap_player`.
+  Its caches (scenes, textures, meshes, body materials, clips, primed) are static, shared by every People instance
+  (seven crowds, the cast, enemies; reset when the world changes), and `_warm` scales and primes every body's clips at
+  load (5 Dec 2026: each crowd scaled them again, 50-200 ms hitches; crowd spawning is now 1-2 ms a person).
   Check: /home/claude/ctest/fly2.gd (headless `--fixed-fps 60 -s`, LOWLIGHT_DRIVE=15 LOWLIGHT_ALT=8
   LOWLIGHT_CAM="640,8,40,-90": the HALBERD flies west over the Sump; crashed at x ~560 before) and tour.gd (POINTS).
   The user's Mixamo packs (4 Dec 2026; "prioritize packs"): Male / Female Locomotion, Action Adventure, Gestures Basic
@@ -2045,7 +2052,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   AIRSPACE. ~38,000 triangles in SECTORS meshes, no collision, no lights (own AMBIENT; the smog hides it low down,
   it reads from altitude). Own RNG (SEED); every lot draws its numbers built or not. sky.gdshader's painted
   mainland stays behind it and fades out above 120-320 m (POSITION.y). Cameras' far plane is 7000 (was 1400) and
-  the sea grid reaches 7000 for it. `LOWLIGHT_MAINLAND=off`, `LOWLIGHT_MAINLAND_STATS=1`.
+  the sea grid reaches 7000 for it. `LOWLIGHT_MAINLAND=off`, `LOWLIGHT_MAINLAND_STATS=1`. Its towers use MAX_FACES (4) facade textures, spread through the city's list (each was a draw call per sector;
+  the face draws are unchanged, so no number moves).
 - `scripts/lod.gd` - (4 Dec 2026) distance detail, run after lighting.gd and before vfx.gd: every static ArrayMesh
   batch wider than MIN_SPAN with no visibility range of its own gets one by its mean triangle area (sampled):
   under FINE and lower than LOW -> NEAR (420 m), under BIG -> MID (950 m), else always drawn (facades, roads,
