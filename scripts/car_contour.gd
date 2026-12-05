@@ -12,6 +12,13 @@ extends RefCounted
 ## - `skin` shades smoothly: each vertex's normal is the mean of the faces round it (creases excepted).
 ## Keys (all optional, metres unless said): haunch 0.05, lift 0.025, reach 1.8 (wheel radii), valley 0,
 ## rear_valley 0, flank 0.035, shoulder 0.03, crown 0.03, sill 0.012, crease true, deck_crease false.
+## Boxy (4 Dec 2026; the user found the swollen fenders and drooping beak noses unnatural and asked for the 80s
+## wedge boxiness of the period's Italian sports cars, given a cyberpunk take): every contoured body is now built
+## BOXY unless its recipe says "boxy": false. Flat slab panels joined at crisp creases: no fender swell or rise
+## (`haunch`, `lift` 0; a fender that would not clear its arch is a recipe to fix: the body's shoulder must stand
+## BOXY_CLEAR over the arch top, `shortfall` says by how much it misses), no sunken bonnet (`valley` 0), the bows
+## between keys held to BOXY_BOW at most, creases at the floor edge, the character line, the shoulder and the deck
+## edge. Along the car the Catmull-Rom loft stays, so a recipe's straight wedge line stays straight.
 ## Nothing here draws random numbers.
 
 const Shape := preload("res://scripts/car_shape.gd")
@@ -20,6 +27,8 @@ const DEFAULTS := {
 	"haunch": 0.05, "lift": 0.025, "reach": 1.8, "valley": 0.0, "rear_valley": 0.0,
 	"flank": 0.035, "shoulder": 0.03, "crown": 0.03, "sill": 0.012, "crease": true, "deck_crease": false,
 }
+const BOXY_BOW := {"flank": 0.008, "shoulder": 0.005, "crown": 0.012, "sill": 0.0}
+const BOXY_CLEAR := 0.03          # metres a boxy body's shoulder stands over its arch top (2r + 0.05) at least
 const CLEAR := 0.035              # metres the shoulder stands over the arch lip at least
 const TOP_SWELL := 0.7            # the swell over the arch's top corners, as a share of its peak
 const STEP := 0.2                 # metres between lofted stations at most
@@ -32,6 +41,20 @@ static func params(spec: Dictionary) -> Dictionary:
 	var own: Dictionary = spec.get("contour", {})
 	for k in own:
 		p[k] = own[k]
+	p["boxy"] = bool(own.get("boxy", true))
+	if p["boxy"]:
+		p["haunch"] = 0.0
+		p["lift"] = 0.0
+		p["lifts"] = []
+		p["valley"] = 0.0
+		p["rear_valley"] = 0.0
+		p["crease"] = true
+		p["deck_crease"] = true
+		for k in BOXY_BOW:
+			p[k] = minf(float(p[k]), float(BOXY_BOW[k]))
+		p["flank_low"] = 0.55 * float(p["flank"])
+		p["tuck"] = 0.4 * float(p["flank"])
+		return p
 	p["flank_low"] = 0.55 * float(p["flank"])
 	p["tuck"] = 0.4 * float(p["flank"])
 	# Each fender rises at least far enough that its shoulder clears the wheel arch's lip (car_shape.gd `arch`:
@@ -52,6 +75,14 @@ static func params(spec: Dictionary) -> Dictionary:
 		lifts.append(maxf(float(p["lift"]), need / TOP_SWELL))
 	p["lifts"] = lifts
 	return p
+
+
+## Metres a boxy body's shoulder misses clearing each arch by (0 or less: clear). For checks and tools.
+static func shortfall(spec: Dictionary) -> Array:
+	var out: Array = []
+	for wh in spec.get("wheels", []):
+		out.append(2.0 * float(wh[2]) + 0.05 + BOXY_CLEAR - _at(spec["body"], float(wh[0]), 3))
+	return out
 
 
 ## The stations joined by a Catmull-Rom curve, no gap longer than STEP. The ends are held (no overshoot past

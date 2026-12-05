@@ -1148,6 +1148,18 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   five wheel nuts, tyre with shoulders and a sidewall bulge; "spoke" and "turbine" rims are open, 3D spokes or pitched
   blades over a brake disc deep in the barrel, with a caliper on the steering pivot from car.gd). `facet` craft keep their own body section but get this greenhouse. All pods are
   ducted fans (`_nacelle`). No random numbers. Road cars come to about 2,500-2,800 triangles, facet craft ~6,500.
+- Boxy bodies (4 Dec 2026; the user found the swollen fenders and drooping beak noses unnatural and pointed at the
+  period's 80s Italian wedge sports cars, given a cyberpunk take; original shapes only, never a real car): every
+  contoured body is BOXY unless its recipe's contour says `"boxy": false` (car_contour.gd `params`): no fender swell or
+  rise, no sunken bonnet, bows held to BOXY_BOW, creases at the floor edge, character line, shoulder and deck edge. A
+  road car's shoulder must clear each arch top (2r + 0.05) by BOXY_CLEAR: `Contour.shortfall(spec)` (check it after
+  touching a recipe; every road car is at 0 or below). car.gd `_squared` raises every station of a boxy road car to
+  SQUARE (0.9) of its widest (blunt, wide nose and chopped tail in plan) and holds the end stations within END_DROP
+  of the next (an end face, not a beak); `_tucked` sets each arched wheel's outer face at TUCK (0.95) of the body's
+  width at its axle (in the well, flush with the fender, never out like an open-wheeler; visual only). Both write
+  spec, so the cabin and trim see the same body. The VESPER was redrawn by hand as the sample (one straight wedge from
+  the nose to the windscreen, flat belt, Kamm tail). Flyers, facet craft and open-wheelers (DUNE RAT, LANCE, KESTREL)
+  are untouched. Check: /home/claude/boxytests/short.gd (shortfall per car).
 - `scripts/car_contour.gd` - contoured bodies (1 Dec 2026; the user wanted "full car contours" on the VESPER's level,
   then on every car). A recipe's `contour` dictionary (every road car and the two wedge hover cars have one; the facet
   craft keep their own) makes car.gd build the body skin here instead of car_shape.gd's wedge: stations joined by a

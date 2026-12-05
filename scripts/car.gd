@@ -168,6 +168,9 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 
 	var body: Array = spec["body"]
 	var canopy: Array = spec["canopy"]
+	body = _squared(spec)
+	if spec.has("wheels"):
+		spec["wheels"] = _tucked(spec)
 	if not flyer and not spec.get("no_cabin", false):
 		# Every road car with a glasshouse gets a 3D cabin and a driver's seat view (cabin.gd), sized from its shape.
 		spec["cabin"] = Cabin.auto(spec)
@@ -654,6 +657,54 @@ func _cap(ring: PackedVector3Array, facing: Vector3, material: ShaderMaterial) -
 			st.set_uv(Vector2((ring[v].x - lo.x) / (hi.x - lo.x), 1.0 - (ring[v].y - lo.y) / (hi.y - lo.y)))
 			st.add_vertex(ring[v])
 	_add_mesh(st, material)
+
+
+## Wheels tucked into their wells (4 Dec 2026, the user: wheels sit in the wells, not out past the body like an
+## open-wheeler's). A wheel in an arched body has its outer face TUCK of the body's width in at its axle (wedge ring
+## K4, where the fender meets the tyre's top half), never further out than the recipe put it. Visual only: the
+## physics never read a wheel's x. Open wheels (arches false), centre wheels and flyers are left alone.
+const TUCK := 0.95
+static func _tucked(spec: Dictionary) -> Array:
+	var out: Array = []
+	var arched: bool = not spec.get("fly", false) and spec.get("skin", {}).get("arches", true) and not spec.get("facet", false)
+	for wh in spec.get("wheels", []):
+		var row: Array = (wh as Array).duplicate()
+		if arched and not is_zero_approx(float(row[1])):
+			var w := Contour._at(spec["body"], float(row[0]), 1)
+			row[1] = minf(float(row[1]), TUCK * w - float(row[3]) / 2.0)
+		out.append(row)
+	return out
+
+
+## Squared ends for boxy road cars (4 Dec 2026): in plan an 80s wedge keeps nearly its full width to the nose and
+## tail (a blunt, wide front and a chopped tail), where the old tables pinched both ends round. Every station's half
+## width is raised to at least SQUARE of the body's widest; heights are left alone. Road cars with a boxy contour
+## only (not flyers, facet craft, open-wheelers or "boxy": false). Writes spec["body"] so everything that reads the
+## body (cabin, trim, lamps) sees the same one.
+const SQUARE := 0.9
+const END_DROP := 0.07
+static func _squared(spec: Dictionary) -> Array:
+	var body: Array = spec["body"]
+	var c: Dictionary = spec.get("contour", {})
+	if spec.get("fly", false) or spec.get("facet", false) or not spec.has("contour") or not c.get("boxy", true) \
+			or not spec.get("skin", {}).get("arches", true):
+		return body
+	var widest := 0.0
+	for st in body:
+		widest = maxf(widest, float(st[1]))
+	var out: Array = []
+	for st in body:
+		var row: Array = (st as Array).duplicate()
+		row[1] = maxf(float(row[1]), SQUARE * widest)
+		out.append(row)
+	# A blunt end face, not a beak: the end station's shoulder and top stand at most END_DROP under the next one's.
+	for e in [[0, 1], [out.size() - 1, out.size() - 2]]:
+		var a: Array = out[e[0]]
+		var b: Array = out[e[1]]
+		a[3] = maxf(float(a[3]), float(b[3]) - END_DROP)
+		a[4] = maxf(float(a[4]), float(b[4]) - END_DROP)
+	spec["body"] = out
+	return out
 
 
 ## A contoured nose's end face (1 Dec 2026: the flat cap met the smooth skin at a hard edge and showed faint steps):
