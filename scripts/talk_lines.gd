@@ -1,7 +1,7 @@
 extends RefCounted
 ## What the seven say (GAMEPLAY.md "People and interactions": the talk ring). Data only; talk.gd reads it.
 ##
-## A node: {"say": [1-4 short lines], "replies": [2-3 replies]}. A reply: {"t": text, and any of "bond", "trust"
+## A node: {"say": [1-4 short lines], "replies": [2-3 replies], optional "mood" (picks talk.gd portrait <id>_<mood>.png)}. A reply: {"t": text, and any of "bond", "trust"
 ## (changes, never shown), "next" (another node of the same table: "story" nodes chain inside "story", daily ones
 ## inside "daily" by index is not used), "do" (an act1.gd beat, e.g. "haul", "sell_veya")}. A node with no replies
 ## shows one "..." reply that closes it.

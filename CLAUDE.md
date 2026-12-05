@@ -1796,6 +1796,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   (Game.paused). Conversations: talk_lines.gd nodes (1-4 lines, 2-3 replies with hidden bond/trust/next/do); the first
   TALK of a day is +2 bond and the next daily node, later ones a short line. Tip "talk_ring" (tips.gd `_wanted`).
   `LOWLIGHT_TALK=<id>[:talk|give|ask|job|threaten]` stands the player before them and opens the ring.
+  Portraits (5 Dec 2026; the user: a picture beside the text instead of animated talking): the conversation box draws
+  `art/portraits/<face>.png` (`PORTRAITS`, `portrait(id, mood)`, cached) at PORTRAIT 176 px on the left and moves the
+  words over; `face` is the cast id for their lines, "you" for the GIVE / ASK menus, "" for the gift crate. A line node's
+  optional "mood" tries `<id>_<mood>.png` first. No picture: the box is exactly as before. The user supplies the
+  pictures (art/portraits/README.md). Test: /home/claude/ptests/box.gd (draws the box on a backdrop, OUT=png WHO=id
+  GIVE=1 MOOD=m; xvfb-run with --rendering-driver opengl3).
 - `scripts/act1.gd` - (`world` child "Act1", made in main.gd `_ready`) Act 1, THE CATCH: Game.social["story"]["act1"] steps
   nets -> hide -> tally -> buyers -> car -> done (NEW GAME sets "nets" in `Game.reset_game`; saves without the key are never
   put in it). `node_for(id)` says which talk_lines "story" node TALK opens with, `act(do)` runs a reply's beat (haul, lie_low:

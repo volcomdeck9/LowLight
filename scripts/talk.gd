@@ -32,6 +32,11 @@ const AMBER := Color("f2b441")
 const RING_R := 190.0
 const SLOT := Vector2(170, 50)
 const BOX_W := 900.0
+## Portraits for the conversation box: the user's own pictures, `<id>.png` (a cast.gd id, or "you" for the
+## player's own lines), optionally `<id>_<mood>.png` for a line node that carries "mood". Square, shown at PORTRAIT px.
+## A missing picture leaves the box as it was (no frame, text full width).
+const PORTRAITS := "res://art/portraits/"
+const PORTRAIT := 176.0
 const FLICK := 0.6
 const GIFT_CASH := 20
 
@@ -76,6 +81,8 @@ var note := ""
 var note_t := 0.0
 # conversation
 var speaker := ""
+var face := ""      # whose portrait goes with the lines ("" none, a cast id, "you")
+var mood := ""      # the line node's "mood", if it has one
 var say: Array = []
 var replies: Array = []   # [{"t", ...effects}]
 var rsel := 0
@@ -318,6 +325,8 @@ func _open_story(key: String) -> void:
 func _node(node: Dictionary, table: String) -> void:
 	_story_key = table
 	speaker = str(Cast.PEOPLE[who]["short"])
+	face = who
+	mood = str(node.get("mood", ""))
 	say = node.get("say", ["..."])
 	replies = (node.get("replies", []) as Array).duplicate()
 	if replies.is_empty():
@@ -391,6 +400,8 @@ func _give_menu() -> void:
 			r.append({"t": "Give %s." % str(GIFTS[tag][0]), "do": "gift_" + tag})
 	r.append({"t": "Never mind."})
 	speaker = "YOU"
+	face = "you"
+	mood = ""
 	_story_key = ""
 	say = ["What do you give %s?" % str(Cast.PEOPLE[who]["short"])]
 	replies = r
@@ -419,6 +430,7 @@ func open_shop() -> void:
 
 func _shop_rows(keep: int) -> void:
 	speaker = "ODDS AND ENDS"
+	face = ""
 	_story_key = ""
 	say = ["Gifts for people. You have %d cr." % Game.credits]
 	var held: Array = []
@@ -458,6 +470,8 @@ func _ask_menu() -> void:
 		r.append({"t": _favour_label(str(f)), "do": "ask_" + str(f)})
 	r.append({"t": "Never mind."})
 	speaker = "YOU"
+	face = "you"
+	mood = ""
 	_story_key = ""
 	say = ["Ask %s for a favour." % str(Cast.PEOPLE[who]["short"])]
 	replies = r
@@ -780,31 +794,59 @@ func _draw() -> void:
 			Game.prompt_for({"key": KEY_ESCAPE, "pad": JOY_BUTTON_B})])
 	else:
 		# sized to what it holds: the lines wrapped to the box, then the replies, 22 units under the last one
+		# with a portrait the picture sits on the left and the words move over beside it
+		var pic := portrait(face, mood)
+		var inset := (PORTRAIT + 22.0) if pic != null else 0.0
+		var tw := BOX_W - 52 - inset
 		var wrapped: Array = []
 		for line in say:
-			wrapped.append_array(_wrap(MONO, str(line), 17, BOX_W - 52))
+			wrapped.append_array(_wrap(MONO, str(line), 17, tw))
 		var h := 74.0 + 24.0 * wrapped.size() + 14.0 + 34.0 * replies.size() - 34.0 + 24.0 + 22.0
+		if pic != null:
+			h = maxf(h, PORTRAIT + 44.0)
 		var r := Rect2(Vector2((sz.x - BOX_W) / 2.0, sz.y - h - 110.0), Vector2(BOX_W, h))
 		_plate(r, PANEL, LINE2)
-		_text(HEAD, r.position + Vector2(26, 38), speaker, 22, AMBER, 600)
+		if pic != null:
+			var pr := Rect2(r.position + Vector2(22, 22), Vector2(PORTRAIT, PORTRAIT))
+			draw_rect(pr.grow(3), LINE2)
+			draw_texture_rect(pic, pr, false)
+			draw_rect(Rect2(pr.position.x, pr.end.y - 3, PORTRAIT, 3), AMBER)
+		var x0 := r.position.x + inset
+		_text(HEAD, Vector2(x0 + 26, r.position.y + 38), speaker, 22, AMBER, 600)
 		var y := r.position.y + 74.0
 		for line in wrapped:
-			_text(MONO, Vector2(r.position.x + 26, y), str(line), 17, FG, BOX_W - 52)
+			_text(MONO, Vector2(x0 + 26, y), str(line), 17, FG, tw)
 			y += 24.0
 		y += 14.0
-		draw_line(Vector2(r.position.x + 20, y - 14), Vector2(r.end.x - 20, y - 14), LINE)
+		draw_line(Vector2(x0 + 20, y - 14), Vector2(r.end.x - 20, y - 14), LINE)
 		for i in replies.size():
 			var on := i == rsel
 			if on:
-				draw_rect(Rect2(r.position.x + 16, y - 6, BOX_W - 32, 30), CYAN_BG)
-				draw_rect(Rect2(r.position.x + 16, y - 6, 4, 30), AMBER)
-			_text(HEAD, Vector2(r.position.x + 32, y + 15), str(replies[i]["t"]), 18, AMBER if on else MUTE, BOX_W - 64)
+				draw_rect(Rect2(x0 + 16, y - 6, BOX_W - 32 - inset, 30), CYAN_BG)
+				draw_rect(Rect2(x0 + 16, y - 6, 4, 30), AMBER)
+			_text(HEAD, Vector2(x0 + 32, y + 15), str(replies[i]["t"]), 18, AMBER if on else MUTE, BOX_W - 64 - inset)
 			y += 34.0
 		if note != "":
 			_text(MONO, Vector2(r.position.x, r.position.y - 14), note.to_upper(), 15, AMBER, BOX_W, HORIZONTAL_ALIGNMENT_CENTER)
 		var pick := "D-pad" if Game.using_pad else "W/S"
 		_hint("%s pick     %s say it     %s back" % [pick, Game.prompt_for({"key": KEY_E, "pad": JOY_BUTTON_A}),
 			Game.prompt_for({"key": KEY_ESCAPE, "pad": JOY_BUTTON_B})])
+
+
+static var _faces := {}
+
+
+## The portrait for `id` (in `m` if there is one), or null. Looked up once per name.
+static func portrait(id: String, m := "") -> Texture2D:
+	if id == "":
+		return null
+	for key in ([id + "_" + m] if m != "" else []) + [id]:
+		if not _faces.has(key):
+			var path: String = PORTRAITS + key + ".png"
+			_faces[key] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+		if _faces[key] != null:
+			return _faces[key]
+	return null
 
 
 ## `text` broken into lines no wider than `width` at size `fs` (on spaces).
