@@ -10,6 +10,9 @@ extends Node3D
 ## lightbox sign at the head. Pontoons are solid (one StaticBody3D in group "sea_float": boats bump them, sea.gd's
 ## shore map leaves them out).
 ## Queries: `map_marks()` (MARINA on the phone's MAP), `warp(player)` (CHEATS: WARP TO MARINA), `crafts`.
+## A second one stands on the Saltflats' east quay (4 Dec 2026; the user: "add a marina over there too"):
+## `setup(world, "flats")` sits the same layout on the seawall at z = FLATS_Z, with its own boats (BERTHS_FLATS,
+## boats.gd looks from 100 + FLATS_INDEX + i, so none repeats Kiln's) and FLATS MARINA on the map; world.marina_flats.
 ## Test hooks: LOWLIGHT_MARINA=1 starts standing on the spine; LOWLIGHT_MARINA=<kind> at the helm of that boat;
 ## LOWLIGHT_MARINA_STATS=1 prints the frame and a water check of every berth.
 
@@ -32,9 +35,18 @@ const BERTHS := [
 	["netwinch", -1, 21.0], ["zephran", -1, 49.0],
 	["bargehand", 0, 0.0],
 ]
+## The Saltflats marina: on the east quay between the gantry cranes at z -75 and the SALTFLATS QUAY drop at z 34.
+const FLATS_Z := -30.0
+const FLATS_INDEX := 20
+const BERTHS_FLATS := [
+	["skimmer", 1, 21.0], ["zephran", 1, 35.0], ["warden", 1, 49.0],
+	["skimmer", -1, 21.0], ["netwinch", -1, 35.0], ["zephran", -1, 49.0],
+	["bargehand", 0, 0.0],
+]
 
 var w
-var kiln
+var kiln                     # the district whose quay it is on: Kiln Stack, or the Saltflats for site "flats"
+var site := "kiln"
 var island
 var F := Transform3D.IDENTITY
 var frame_node: Node3D
@@ -47,17 +59,23 @@ var _hook := ""
 var _frames := 0
 
 
-func setup(world) -> void:
+func setup(world, where := "kiln") -> void:
 	w = world
+	site = where
 	island = w.island
 	if w.outlands == null:
 		return
 	for d in w.outlands.districts:
-		if d.has_method("coast_r") and d.has_method("portal_gap"):
+		if site == "kiln" and d.has_method("coast_r") and d.has_method("portal_gap"):
+			kiln = d
+		elif site == "flats" and str(d.get_script().resource_path).ends_with("saltflats.gd"):
 			kiln = d
 	if kiln == null:
 		return
-	_frame()
+	if site == "flats":
+		_flats_frame()
+	else:
+		_frame()
 	frame_node = Node3D.new()
 	frame_node.name = "MarinaFrame"
 	frame_node.transform = F
@@ -96,6 +114,21 @@ func _frame() -> void:
 	var nz := (Plan.kiln_world(q0.x + n2.x, q0.y + n2.y, 0.0) - o).normalized()
 	var xa := Vector3.UP.cross(nz).normalized()
 	F = Transform3D(Basis(xa, Vector3.UP, nz), o)
+
+
+## The Saltflats frame: the seawall's outer face at z = FLATS_Z on the east quay (saltflats.gd `edge` is 0 there), x
+## along the quay, z out to sea (+x in the world).
+func _flats_frame() -> void:
+	var lo := 900.0   # edge() grows outward along +x here: bisect for its zero
+	var hi := 1100.0
+	for k in 40:
+		var mid := (lo + hi) * 0.5
+		if kiln.edge(Vector2(mid, FLATS_Z)) < 0.0:
+			lo = mid
+		else:
+			hi = mid
+	var nz := Vector3(1, 0, 0)
+	F = Transform3D(Basis(Vector3.UP.cross(nz).normalized(), Vector3.UP, nz), Vector3(lo, 0.0, FLATS_Z))
 
 
 func fw(p: Vector3) -> Vector3:
@@ -270,8 +303,8 @@ func _plain(col: Color, profile: String) -> Texture2D:
 
 func _moor() -> void:
 	var seabed := _seabed()
-	var i := 0
-	for b in BERTHS:
+	var i := FLATS_INDEX if site == "flats" else 0
+	for b in (BERTHS_FLATS if site == "flats" else BERTHS):
 		var kind: String = b[0]
 		var k: Dictionary = w.boats.KINDS[kind]
 		var side := int(b[1])
@@ -348,7 +381,7 @@ func _open_wall() -> void:
 func map_marks() -> Array:
 	if kiln == null:
 		return []
-	return [{"name": "MARINA", "pos": fw(Vector3(0, 0.55, 6.0))}]
+	return [{"name": "FLATS MARINA" if site == "flats" else "MARINA", "pos": fw(Vector3(0, 0.55, 6.0))}]
 
 
 ## CHEATS: WARP TO MARINA. On foot: onto the spine by the sign. At the helm of a boat: the boat comes too, stopped in

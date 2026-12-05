@@ -20,6 +20,7 @@ const Plan := preload("res://scripts/expansion/plan.gd")
 const Tex := preload("res://scripts/textures.gd")
 const FTex := preload("res://scripts/expansion/flats_tex.gd")
 const Props := preload("res://scripts/expansion/flats_props.gd")
+const Hangar := preload("res://scripts/expansion/flats_hangar.gd")
 
 const SEED := 90217
 const AREA := 120.0          # batches and collision bodies per AREA square (the superblock pitch)
@@ -70,6 +71,7 @@ var props                    # flats_props.gd
 var drop_names: Array = []
 var counts := {}             # tier -> triangles, for the report
 var lamps: Array = []        # lamp feet, so props keep clear of them
+var hangar := {}             # flats_hangar.gd's record (the HARROW's hangar): spot, yaw, warp, centre, door
 
 
 func plan(world) -> void:
@@ -339,6 +341,7 @@ func map_marks() -> Array:
 		{"name": "PERIMETER LOOP", "pos": Vector3(corner.x, 0.0, corner.y)},
 		{"name": "KNOT SUMP", "pos": Vector3(Plan.KNOT.x - 40.0, 0.0, Plan.KNOT.y - 30.0)},
 		{"name": "EAST QUAY", "pos": Vector3(c.x + Plan.FLATS_HALF.x - 14.0, 0.0, c.y + 30.0)},
+		{"name": "HANGAR 07", "pos": hangar.get("door", Vector3(Plan.STRAIGHT_X + 34.0, 0.0, 40.0))},
 	]
 
 
@@ -355,6 +358,7 @@ func build() -> void:
 	_bridgeheads()
 	props = Props.new()
 	props.build(self)
+	hangar = Hangar.build(self)   # after the props, on yard they left empty; draws no random numbers
 	_courier_points()
 	_commit()
 	if OS.get_environment("LOWLIGHT_FLATS_STATS") != "":

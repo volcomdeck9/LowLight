@@ -663,4 +663,80 @@ static func all() -> Array:
 			],
 			"spot": [-42.0, -26.0, PI / 2.0],   # (was (-2, -26): in the x = 0 / z = -28 crossing; the road audit, 2 Dec 2026)
 		},
+			# A ducted-fan gunship (4 Dec 2026; the user wanted a heavy VTOL in the spirit of a fan-lift concept, with the
+		# jet cockpit): an angular armoured hull with a stepped canopy, two big lift fans on stub wings that stay
+		# flat (`pods_fixed`: it stands on skids, the fans tip forward to fly), a swept aft wing, twin tails canted
+		# out, a twin-barrel chin gun and rocket pods under the stubs. Original shape and name; own seed.
+		{
+			"name": "HARROW", "kind": "fan gunship", "facet": true, "seed": 5104, "pods_fixed": true,
+			"paint": Color(0.27, 0.29, 0.31), "glow": Color(0.62, 1.0, 0.2),
+			"fly": true, "max_speed": 36.0, "ground_speed": 14.0, "accel": 10.0, "turn": 1.5, "climb": 11.0,
+			"top_ratio": 0.78,
+			"body": [
+				[3.40, 0.18, 0.62, 0.66, 0.68], [3.10, 0.46, 0.50, 0.74, 0.80], [2.50, 0.74, 0.42, 0.86, 0.96],
+				[1.70, 0.92, 0.40, 0.96, 1.08], [0.80, 1.02, 0.40, 1.04, 1.18], [-0.20, 1.06, 0.42, 1.10, 1.26],
+				[-1.20, 1.00, 0.46, 1.14, 1.32], [-2.10, 0.86, 0.52, 1.14, 1.32], [-2.80, 0.66, 0.60, 1.10, 1.26],
+				[-3.20, 0.46, 0.68, 1.04, 1.18],
+			],
+			"canopy": [
+				[2.30, 0.40, 0.92, 0.93], [1.90, 0.56, 0.98, 1.22], [1.30, 0.66, 1.04, 1.46], [0.60, 0.66, 1.12, 1.52],
+				[-0.10, 0.58, 1.20, 1.46], [-0.70, 0.40, 1.24, 1.34], [-1.00, 0.24, 1.26, 1.28],
+			],
+			"skin": {"doors": 2, "vents": true, "louvres": true, "arches": false, "stripe": Color(0.62, 1.0, 0.2)},
+			"mirrors": false, "half_width": 3.1, "height": 1.6,
+			"cockpit": Vector3(0.0, 1.38, 0.9),
+			"pods": [[2.30, 1.00, -0.35, 0.74, 0.42], [-2.30, 1.00, -0.35, 0.74, 0.42]],
+			"plates": [
+				["paint", [Vector2(0.85, 0.30), Vector2(1.66, 0.05), Vector2(1.66, -0.85), Vector2(0.85, -1.05)], 1.00, 0.22],   # fan stubs
+				["paint", [Vector2(-0.85, 0.30), Vector2(-0.85, -1.05), Vector2(-1.66, -0.85), Vector2(-1.66, 0.05)], 1.00, 0.22],
+				["trim", [Vector2(0.85, 0.10), Vector2(1.60, -0.10), Vector2(1.60, -0.70), Vector2(0.85, -0.90)], 0.86, 0.05],
+				["trim", [Vector2(-0.85, 0.10), Vector2(-0.85, -0.90), Vector2(-1.60, -0.70), Vector2(-1.60, -0.10)], 0.86, 0.05],
+				["paint", [Vector2(0.75, -1.30), Vector2(2.90, -2.35), Vector2(2.90, -2.72), Vector2(0.75, -2.70)], 1.08, 0.07],  # aft wing
+				["paint", [Vector2(-0.75, -1.30), Vector2(-0.75, -2.70), Vector2(-2.90, -2.72), Vector2(-2.90, -2.35)], 1.08, 0.07],
+				["glow", [Vector2(2.70, -2.38), Vector2(2.90, -2.38), Vector2(2.90, -2.70), Vector2(2.70, -2.70)], 1.08, 0.08],
+				["glow", [Vector2(-2.70, -2.38), Vector2(-2.70, -2.70), Vector2(-2.90, -2.70), Vector2(-2.90, -2.38)], 1.08, 0.08],
+			],
+			"canted_fins": [
+				["paint", [Vector2(-1.95, 1.22), Vector2(-3.00, 1.22), Vector2(-3.30, 2.05), Vector2(-2.85, 2.05)], 0.035, 0.62, -0.42, 1.22],
+				["paint", [Vector2(-1.95, 1.22), Vector2(-3.00, 1.22), Vector2(-3.30, 2.05), Vector2(-2.85, 2.05)], 0.035, -0.62, 0.42, 1.22],
+				["glow", [Vector2(-2.85, 2.05), Vector2(-3.30, 2.05), Vector2(-3.28, 2.01), Vector2(-2.83, 2.01)], 0.04, 0.62, -0.42, 1.22],
+				["glow", [Vector2(-2.85, 2.05), Vector2(-3.30, 2.05), Vector2(-3.28, 2.01), Vector2(-2.83, 2.01)], 0.04, -0.62, 0.42, 1.22],
+			],
+			"fins": [
+				["paint", [Vector2(-0.90, 1.30), Vector2(-2.70, 1.28), Vector2(-2.70, 1.44), Vector2(-1.40, 1.44)], 0.16, 0.0],   # dorsal spine
+				["trim", [Vector2(2.20, 0.46), Vector2(0.60, 0.44), Vector2(0.60, 0.80), Vector2(1.90, 0.78)], 0.03, 0.98],      # flank armour
+				["trim", [Vector2(2.20, 0.46), Vector2(0.60, 0.44), Vector2(0.60, 0.80), Vector2(1.90, 0.78)], 0.03, -0.98],
+				["trim", [Vector2(-1.30, 0.50), Vector2(-2.60, 0.58), Vector2(-2.60, 0.90), Vector2(-1.50, 0.94)], 0.03, 0.88],
+				["trim", [Vector2(-1.30, 0.50), Vector2(-2.60, 0.58), Vector2(-2.60, 0.90), Vector2(-1.50, 0.94)], 0.03, -0.88],
+			],
+			"extras": [
+				["trim", Vector3(0.0, 0.36, 2.55), Vector3(0.40, 0.24, 0.42)],      # chin turret
+				["alloy", Vector3(0.07, 0.34, 3.10), Vector3(0.06, 0.06, 0.80)],    # twin barrels
+				["alloy", Vector3(-0.07, 0.34, 3.10), Vector3(0.06, 0.06, 0.80)],
+				["alloy", Vector3(1.28, 0.80, -0.30), Vector3(0.20, 0.18, 1.10)],    # rocket pods under the stubs
+				["alloy", Vector3(-1.28, 0.80, -0.30), Vector3(0.20, 0.18, 1.10)],
+				["trim", Vector3(1.28, 0.80, 0.26), Vector3(0.16, 0.14, 0.02)],
+				["trim", Vector3(-1.28, 0.80, 0.26), Vector3(0.16, 0.14, 0.02)],
+				["trim", Vector3(0.75, 0.06, 0.0), Vector3(0.10, 0.07, 3.80)],      # skids
+				["trim", Vector3(-0.75, 0.06, 0.0), Vector3(0.10, 0.07, 3.80)],
+				["alloy", Vector3(0.70, 0.24, 1.30), Vector3(0.07, 0.34, 0.07)],    # skid struts
+				["alloy", Vector3(-0.70, 0.24, 1.30), Vector3(0.07, 0.34, 0.07)],
+				["alloy", Vector3(0.70, 0.27, -1.40), Vector3(0.07, 0.40, 0.07)],
+				["alloy", Vector3(-0.70, 0.27, -1.40), Vector3(0.07, 0.40, 0.07)],
+				["glow", Vector3(0.30, 0.90, -3.21), Vector3(0.30, 0.20, 0.04)],    # main engines
+				["glow", Vector3(-0.30, 0.90, -3.21), Vector3(0.30, 0.20, 0.04)],
+				["lamp", Vector3(0.42, 0.62, 2.95), Vector3(0.22, 0.04, 0.04)],     # headlamp slits
+				["lamp", Vector3(-0.42, 0.62, 2.95), Vector3(0.22, 0.04, 0.04)],
+				["glow", Vector3(1.56, 1.00, -0.40), Vector3(0.02, 0.05, 0.80)],    # stub edge lights
+				["glow", Vector3(-1.56, 1.00, -0.40), Vector3(0.02, 0.05, 0.80)],
+				["glow", Vector3(0.0, 0.385, 0.0), Vector3(1.2, 0.02, 4.4)],       # belly glow
+			],
+			"spot": [-56.0, -77.0, PI / 2.0],
+			# Heavy and steady: slow to roll, the most hull and shield, the most rockets.
+			"jet": {"min": 22.0, "cruise": 40.0, "max": 60.0, "boost": 82.0, "pitch": 0.9, "roll": 1.6,
+				"yaw": 0.35, "boost_time": 5.0, "boost_recharge": 9.0, "cam": Vector3(0.0, 3.6, -14.0)},
+			"armour": {"hull": 220.0, "shield": 60.0},
+			"weapons": {"cannon": -1, "missile": 12, "flare": 12}, "muzzle": Vector3(0.0, 0.34, 3.6),
+			"engines": [[0.30, 0.90, -3.24, 0.12], [-0.30, 0.90, -3.24, 0.12]],
+		},
 	]

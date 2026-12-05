@@ -94,6 +94,8 @@ var foot: Node3D            # guns carried on foot (foot.gd)
 var enemies: Node3D = null  # people in a fight: armed enemies, hurt street people, bodies, blood (enemies.gd)
 var boats: Node3D           # the boats on the sea (boats.gd)
 var marina: Node3D          # the marina and the drivable boats (marina.gd, boat_drive.gd)
+var marina_flats: Node3D    # the Saltflats marina (marina.gd, site "flats")
+var hangar := {}            # the Saltflats hangar's record (flats_hangar.gd), for indoors()
 var fishing: Node3D         # fishing: the mode, the tackle kiosks, hotspots (fishing.gd)
 var strays: Node3D          # street-level machines to shoot and the pest-control contract (strays.gd)
 var stall_pos := Vector3.ZERO
@@ -146,6 +148,7 @@ func _ready() -> void:
 	island.build(self)
 	heights.build()
 	outlands.build()
+	_park_harrow()          # the gunship waits in its hangar on the Saltflats (flats_hangar.gd)
 	roads.build()
 	gantries = load("res://scripts/gantries.gd").new()   # sign gantries over the highways: hashes only, no RNG
 	add_child(gantries)
@@ -209,6 +212,10 @@ func _ready() -> void:
 	marina.name = "Marina"
 	add_child(marina)
 	marina.setup(self)
+	marina_flats = Marina.new()              # a second one on the Saltflats' east quay, its own boats (4 Dec 2026)
+	marina_flats.name = "MarinaFlats"
+	add_child(marina_flats)
+	marina_flats.setup(self, "flats")
 	_push_lights()
 	# The grit pass's lighting: per-pixel lights, derived normal maps, grain, grime (reads the built world).
 	lighting = Lighting.new()
@@ -512,6 +519,47 @@ func _build_vehicles() -> void:
 		cars.append(car)
 
 
+## The HARROW lives in the Saltflats hangar (flats_hangar.gd), nose out of the door; with no hangar, on a tower pad.
+func _park_harrow() -> void:
+	for d in outlands.districts:
+		var h = d.get("hangar")
+		if typeof(h) == TYPE_DICTIONARY and not h.is_empty():
+			hangar = h
+			for car in cars:
+				if car.title == "HARROW":
+					car.global_position = h["spot"]
+					car.rotation = Vector3(0.0, h["yaw"], 0.0)
+					car.reset_physics_interpolation()
+			return
+	_park_on_pad("HARROW")
+
+
+## Moves a vehicle onto the upper.gd landing pad nearest the penthouse that has no lift and no courier drop,
+## nose out from the tower. Draws no random numbers; the pads are fixed by the city's seed.
+func _park_on_pad(vehicle: String) -> void:
+	if island == null or island.upper == null:
+		return
+	var pads: Array = island.upper.pads
+	var best: Dictionary = {}
+	var drops := 0
+	for p: Dictionary in pads:
+		if p["lift"]:
+			continue
+		drops += 1
+		if drops <= island.upper.PAD_DROPS:   # upper.gd `_drops` puts drop boxes on the first non-lift pads
+			continue
+		if best.is_empty() or (p["pos"] as Vector3).distance_to(APT) < (best["pos"] as Vector3).distance_to(APT):
+			best = p
+	if best.is_empty():
+		return
+	for car in cars:
+		if car.title == vehicle:
+			var d: Vector3 = best["dir"]
+			car.global_position = (best["pos"] as Vector3) + Vector3(0.0, 0.1, 0.0) - d * 0.6
+			car.rotation = Vector3(0.0, atan2(d.x, d.z), 0.0)
+			car.reset_physics_interpolation()
+
+
 func teleport(pos: Vector3, yaw: float) -> void:
 	if player == null:
 		return
@@ -532,6 +580,8 @@ func indoors(p: Vector3) -> bool:
 		return true
 	if story != null and story.covers(p):
 		return true     # a story site's interior (story/sites.gd)
+	if not hangar.is_empty() and Rect2(hangar["floor"]).has_point(Vector2(p.x, p.z)) and p.y < 12.0:
+		return true     # the Saltflats hangar (flats_hangar.gd)
 	var housing := get_node_or_null("Housing")
 	return housing != null and housing.covers(p)
 
