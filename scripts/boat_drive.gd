@@ -140,7 +140,7 @@ func setup(w, boats_node, k: String, index: int) -> void:
 	cam.top_level = true
 	cam.fov = 65.0
 	cam.near = 0.05
-	cam.far = 1400.0
+	cam.far = 7000.0
 	add_child(cam)
 	cam_offset = Vector3(0.0, 1.9 + deck + beam * 0.25, -(length * 0.62 + 4.5))
 	var helm: Dictionary = HELM[k]
@@ -148,7 +148,7 @@ func setup(w, boats_node, k: String, index: int) -> void:
 	cockpit_cam = Camera3D.new()
 	cockpit_cam.fov = 72.0
 	cockpit_cam.near = 0.05
-	cockpit_cam.far = 1400.0
+	cockpit_cam.far = 7000.0
 	cockpit_cam.position = helm["eye"]
 	cockpit_cam.rotation.y = PI   # Camera3D looks down -Z; the bow is +Z
 	shell.add_child(cockpit_cam)

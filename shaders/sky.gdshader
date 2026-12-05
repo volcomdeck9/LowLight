@@ -267,6 +267,9 @@ void sky() {
 	// standing in the haze with a scatter of lit floors. Thickest to the east.
 	float az = atan(dir.z, dir.x);
 	float presence = max(1.0 - smoothstep(0.7, 1.5, abs(az)), smoothstep(0.45, 0.7, noise(vec2(az * 1.7, 11.0))));
+	// The real mainland (mainland.gd) stands in front of this painted one; climbing, the painted one would float
+	// over the haze past the far plane, so it fades out with height.
+	presence *= 1.0 - smoothstep(120.0, 320.0, POSITION.y);
 	float tower = floor(az * 160.0);
 	float block = floor(az * 44.0);
 	float rise = 0.008 + 0.030 * pow(hash(vec2(tower, 7.0)), 4.0) + 0.016 * hash(vec2(block, 3.0));

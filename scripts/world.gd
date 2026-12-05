@@ -216,12 +216,20 @@ func _ready() -> void:
 	marina_flats.name = "MarinaFlats"
 	add_child(marina_flats)
 	marina_flats.setup(self, "flats")
+	var mainland: Node = load("res://scripts/mainland.gd").new()   # the far city as geometry: own RNG, no collision
+	mainland.name = "Mainland"
+	add_child(mainland)
+	mainland.setup(self)
 	_push_lights()
 	# The grit pass's lighting: per-pixel lights, derived normal maps, grain, grime (reads the built world).
 	lighting = Lighting.new()
 	lighting.name = "Lighting"
 	add_child(lighting)
 	lighting.setup(self)
+	var lod: Node = load("res://scripts/lod.gd").new()    # distance detail on the built batches (no RNG)
+	lod.name = "Lod"
+	add_child(lod)
+	lod.setup(self)
 	if OS.get_environment("LOWLIGHT_VFX") != "off":   # last: it reads the finished world
 		vfx = Vfx.new()
 		add_child(vfx)

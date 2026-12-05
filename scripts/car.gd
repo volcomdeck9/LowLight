@@ -61,7 +61,7 @@ const SQUASH_MAX := 0.25   # m: ...up to this, twice that for a hard landing
 const SETTLE := 0.3        # s after a landing in which the car stays planted (no bounce)
 const HARD_LANDING := 12.0 # m/s into the ground: a heavy landing, which costs speed
 const HARD_KEEP := 0.75    # share of the speed kept through a hard landing
-const CEILING := 320.0     # aircraft cannot climb above this; the Spire's beacon is at 273 m
+const CEILING := 600.0     # aircraft cannot climb above this; the Spire's beacon is at 273 m
 
 var world
 var spec := {}
@@ -430,7 +430,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		cockpit_cam.rotation.y = PI           # cameras look along -Z; the nose is +Z
 		cockpit_cam.fov = 78.0
 		cockpit_cam.near = 0.05
-		cockpit_cam.far = 1400.0
+		cockpit_cam.far = 7000.0
 		shell.add_child(cockpit_cam)
 		if spec.has("cabin"):
 			# A road car's 3D cabin (cabin.gd). Draws nothing from the world's RNG, unlike the craft dash below.
@@ -516,7 +516,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	cam.top_level = true
 	cam.fov = 65.0
 	cam.near = 0.05
-	cam.far = 1400.0
+	cam.far = 7000.0
 	add_child(cam)
 
 	var verb := "Fly" if flyer else ("Ride" if lean > 0.0 else "Drive")

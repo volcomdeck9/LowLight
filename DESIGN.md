@@ -95,8 +95,11 @@ then work your way up from courier to owning homes and a piece of the city.
   23 building faces. (Drop points, terminals, markets, pads and homes outside the ward came later.)
 - Sky and weather: smog-lit night sky with a ringed planet, moon, drifting cloud, lightning
   and rain; air traffic in fixed lanes; haze that thins as you climb.
-- The hover car can fly anywhere over the island and sea (ceiling 320 m, airspace limit
-  640 m from the centre) and set down on the water.
+- The hover car can fly anywhere over the island and sea (ceiling 600 m, airspace limit
+  3,000 m from the centre since 4 Dec 2026: open sea for boats and scale) and set down on the water.
+- The mainland (4 Dec 2026): the far megacity east across the water is real low-detail geometry 4-5.7 km out,
+  past the airspace limit (a backdrop you never reach); the painted one on the sky fades out as you climb. Distance
+  detail: small parts drop past ~420 m, the rest past ~950 m, buildings and roads always stay.
 - A stand-in player body with a third-person camera (C switches to first person): idle, walk, run (Shift)
   and a running jump (Space).
 - Two more vehicles south of the apartment: PETREL, a tilt-wing flyer, and LANCE, an

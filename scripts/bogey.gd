@@ -88,7 +88,7 @@ const OVERSHOOT := 55.0         # m: closer than this, it flies through and exte
 const TAIL_CONE := 0.26         # rad: the player's nose this close to pointing at it is a threat
 const BANK_GAIN := 1.1          # bank per rad/s of turn
 const MAX_BANK := 1.3
-const CEILING := 320.0          # car.gd's CEILING: nothing flies above it
+const CEILING := 600.0          # car.gd's CEILING: nothing flies above it
 
 var combat                      # combat.gd
 var w                           # the world

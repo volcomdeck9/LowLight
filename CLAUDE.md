@@ -518,7 +518,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
 - `scripts/expansion/` - the world expansion (30 Nov 2026, after the first playtest; the user chose new land over
   stretching the city's grid). `plan.gd` holds the shared numbers every piece reads: footprints of the new districts,
   highway widths (HW_WIDTH 25, 3+3 lanes), the stacked levels (SUMP 0, MIDLINE 14, SKYLINE 30: the lower a level, the
-  poorer it is), CLEAR headroom 5.5 m, MAX_GRADE 0.10, AIRSPACE (1500; island.gd uses it), the Knot, and `PORTALS`
+  poorer it is), CLEAR headroom 5.5 m, MAX_GRADE 0.10, AIRSPACE (3000 since 4 Dec 2026; island.gd keeps its own copy, change both), the Knot, and `PORTALS`
   (where a highway ramp foot meets a district street: position and heading). `outlands.gd` is the one registry world.gd
   talks to (`world.outlands`): `plan` / `build` / `light` in world.gd's `_ready` order, and `land_at`, `deck_at`,
   `covers`, `safe_at`, which world.gd's `terrain_at`, `ground_at` and `safe_ground` consult after the city and the
@@ -1852,6 +1852,20 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   320x240 grid (`grid`) that does not follow the view's resolution.
   Screen touches set by vfx.gd: `fringe` (red/blue split toward the corners), `flash` (the sky's
   lightning lights the top of the frame; its clock copies sky.gdshader's), `vignette`, `scanlines`.
+- `scripts/mainland.gd` - (4 Dec 2026) the far megacity east across the water as geometry (`Mainland`, made after
+  the marina): ~3,000 plain towers (1-3 tiers, island facade textures read from `island.defs`, a red beacon over
+  150 m) on a land slab in an arc round due east, R_IN 4000 to R_OUT 5700 m from `island.centre`, always outside
+  AIRSPACE. ~38,000 triangles in SECTORS meshes, no collision, no lights (own AMBIENT; the smog hides it low down,
+  it reads from altitude). Own RNG (SEED); every lot draws its numbers built or not. sky.gdshader's painted
+  mainland stays behind it and fades out above 120-320 m (POSITION.y). Cameras' far plane is 7000 (was 1400) and
+  the sea grid reaches 7000 for it. `LOWLIGHT_MAINLAND=off`, `LOWLIGHT_MAINLAND_STATS=1`.
+- `scripts/lod.gd` - (4 Dec 2026) distance detail, run after lighting.gd and before vfx.gd: every static ArrayMesh
+  batch wider than MIN_SPAN with no visibility range of its own gets one by its mean triangle area (sampled):
+  under FINE and lower than LOW -> NEAR (420 m), under BIG -> MID (950 m), else always drawn (facades, roads,
+  roofs, paving: subdivided ~2 m, so their triangles are big). Glowing batches (emission) never go NEAR. Skips
+  moving bodies, the Sea and the Mainland. No RNG (layout dump identical). `LOWLIGHT_LOD=off`,
+  `LOWLIGHT_LOD_STATS=1` (counts), `=2` (each batch: key, parent, mean area, triangles, height).
+  Flight limits: car.gd / bogey.gd CEILING 600, island.gd / plan.gd AIRSPACE 3000; the sea bed's box follows AIRSPACE.
 - `scripts/vfx.gd` - every visual effect, one node (`world.vfx`, made last in world.gd's `_ready`), reading the
   finished world and never changing how it is built: wet streets (sets `wet` and the Crown's `dry_mask` on
   road/paving/deck-tile materials, found by texture), neon life (one sign material in 8 flickers, one in 12

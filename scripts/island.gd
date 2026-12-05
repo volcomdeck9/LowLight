@@ -36,7 +36,7 @@ const CORE := Vector2(6.4, 6.0)     # lattice position of the downtown core
 const SPIRE := Vector2i(6, 6)       # the megatower's block
 const ZIGGURAT := Vector2i(-2, 5)   # the stepped arcology's block
 const HOME := Vector2i(9, 5)        # Harbour Tower, with the player's penthouse on top (home.gd)
-const AIRSPACE := 1500.0     # how far from the island centre vehicles may go: the Heights, the new districts (expansion/plan.gd) and beyond
+const AIRSPACE := 3000.0     # how far from the island centre vehicles may go: the Heights, the new districts (expansion/plan.gd) and beyond
 const SEA_Y := -0.45
 
 var w                        # the world
@@ -508,7 +508,7 @@ func _sea() -> void:
 	sea.setup(w)
 	# The sea bed sits just under the surface, so the hover car can set down on the water.
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(3200.0, 1.0, 3200.0)
+	shape.size = Vector3(AIRSPACE * 2.0 + 400.0, 1.0, AIRSPACE * 2.0 + 400.0)
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	var body := StaticBody3D.new()

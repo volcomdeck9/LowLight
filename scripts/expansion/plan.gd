@@ -21,7 +21,7 @@ const SPUR_WIDTH := 22.0     # spurs and the Knot's flyovers may run a little na
 const RAMP_WIDTH := 9.0      # one-way slip roads (2 lanes) and two-way ramps to street level
 
 # --- airspace --------------------------------------------------------------------------
-const AIRSPACE := 1500.0     # replaces island.gd's 920: the new land reaches ~1,060 m from the island centre
+const AIRSPACE := 3000.0     # replaces island.gd's 920: the new land reaches ~1,060 m from the island centre
 
 # --- the Saltflats (piece 1): flat reclaimed industrial land east of the harbour ----------
 const FLATS_CENTRE := Vector2(720.0, 0.0)

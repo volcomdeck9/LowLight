@@ -137,7 +137,7 @@ func _late() -> void:
 	cam = Camera3D.new()
 	cam.fov = 64.0
 	cam.near = 0.05
-	cam.far = 1400.0
+	cam.far = 7000.0
 	gear.add_child(cam)
 	tackle.place(w, self)
 	_plan_hotspots()

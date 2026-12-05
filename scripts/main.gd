@@ -897,7 +897,7 @@ func _debug_screenshot() -> void:
 		var e := eye.split_floats(",")
 		var free_cam := Camera3D.new()
 		free_cam.fov = float(OS.get_environment("LOWLIGHT_FOV")) if OS.get_environment("LOWLIGHT_FOV") != "" else 70.0
-		free_cam.far = 4000.0
+		free_cam.far = 7000.0
 		player.get_parent().add_child(free_cam)
 		free_cam.global_position = Vector3(e[0], e[1], e[2])
 		var at := OS.get_environment("LOWLIGHT_AT").split_floats(",")

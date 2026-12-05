@@ -90,7 +90,7 @@ func _ready() -> void:
 	cam.position.y = EYE_HEIGHT
 	cam.fov = FOV
 	cam.near = 0.05
-	cam.far = 1400.0
+	cam.far = 7000.0
 	add_child(cam)
 	cam.current = true
 

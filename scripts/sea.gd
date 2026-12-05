@@ -277,7 +277,7 @@ func _grid_mesh() -> ArrayMesh:
 		while x < band[0] - 0.01:
 			x += band[1]
 			half.append(x)
-	for far in [264.0, 400.0, 700.0, 1300.0, 2500.0, 4200.0]:
+	for far in [264.0, 400.0, 700.0, 1300.0, 2500.0, 4200.0, 7000.0]:
 		half.append(far)
 	var line := PackedFloat32Array()
 	for i in range(half.size() - 1, -1, -1):
