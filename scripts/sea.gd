@@ -238,7 +238,7 @@ func _shore_factor(metres: float) -> float:
 
 func _process(delta: float) -> void:
 	time += delta
-	var cam := get_viewport().get_camera_3d()
+	var cam: Camera3D = (get_tree().get_meta("city_eye") if get_tree().has_meta("city_eye") else get_viewport().get_camera_3d())   # a home's city view (housing/window_view.gd)
 	if cam != null:
 		var p := cam.global_position
 		# The grid moves in steps; the waves' fade-out is measured from the camera itself, so nothing pops on a step.

@@ -17,7 +17,7 @@ const OPEN_SHARE := 0.35
 const MIN_PRICE := 60
 
 ## district -> [label, level, credits per square metre, fee factor]. Levels, poorest first: SUMP, STREET, MIDLINE,
-## DECK, SKYLINE (the Heights are their own thing: a shore village and the cliff villas above it).
+## DECK, SKYLINE (the Spire is SKYLINE too; the Heights are their own thing: a shore village and the cliff villas above it).
 const DISTRICTS := {
 	"kiln_sump": ["KILN SUMP", "SUMP", 12.0, 0.12],
 	"flats": ["SALTFLATS", "STREET", 13.0, 0.15],
@@ -30,6 +30,7 @@ const DISTRICTS := {
 	"cliff": ["HEIGHTS CLIFFS", "HEIGHTS", 95.0, 0.22],
 	"deck": ["THE CROWN DECK", "DECK", 120.0, 0.24],
 	"kiln_sky": ["KILN SKYLINE", "SKYLINE", 130.0, 0.26],
+	"spire": ["THE SPIRE", "SKYLINE", 170.0, 0.3],   # 5 Dec: Apex 62, the top of the island
 }
 
 

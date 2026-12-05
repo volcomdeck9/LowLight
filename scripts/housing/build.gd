@@ -439,7 +439,7 @@ static func _city_view(home: Dictionary, g: Dictionary, at: Vector3, outward: Ve
 		use.set_meta("action", func() -> void: host.toggle_blinds(str(home["id"]), slot))
 	home["windows"].append({
 		"holder": holder, "layers": layers, "rain": rain, "blinds": blinds,
-		"anchor": at, "axis": g["axis"], "open": true,
+		"anchor": at, "axis": g["axis"], "open": true, "ww": ww, "hh": hh, "out": out3,
 	})
 
 

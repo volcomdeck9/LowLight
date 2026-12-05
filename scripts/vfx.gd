@@ -461,7 +461,7 @@ func _strobes() -> void:
 func _process(delta: float) -> void:
 	var started := Time.get_ticks_usec()
 	clock += delta
-	var cam := get_viewport().get_camera_3d()
+	var cam: Camera3D = (get_tree().get_meta("city_eye") if get_tree().has_meta("city_eye") else get_viewport().get_camera_3d())   # a home's city view (housing/window_view.gd)
 	steam.tick(delta, cam.global_position if cam != null else Vector3.ZERO, cam != null and enabled["steam"])
 	if enabled["vehicle"]:
 		_vehicles(delta)

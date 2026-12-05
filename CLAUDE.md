@@ -1537,7 +1537,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     (party: pink/cyan swinging), a cool city glow 0.7 m inside every open window, then glowing pieces;
     `LOWLIGHT_MOOD=neon|warm|blackout|party` forces a mood for pictures), blinds and the
     stacked window views, pets, fish, sitting, readable props, the two furniture stalls (`_place_shops`,
-    `SHOP_COMMON`), and live lights pushed into a room (`LIGHT_CAP` 12 per interior). Its pad buttons are turned into
+    `SHOP_COMMON`), and live lights pushed into a room (`LIGHT_CAP` 12 per interior). `enter` / `leave` start and stop
+    the real city view (`view`, window_view.gd). Door kind "tower" (5 Dec, the tower penthouses): `_tower_wall` finds a
+    lobby wall in the foot of the tower at `at` (rays in from 40 m on sixteen headings at the level `y`, nearest the
+    centre first, the roof over it at least `tall` high), proven by `_wall_spot`. Its pad buttons are turned into
     the keys each screen expects in `_joy`. `_self_test` (the last 400 lines) is the housing test suite.
   - `garages.gd` - (1 Dec 2026, the user: "car garages at the different apartments that I can park in") each home's
     parking place, made by homes.gd once the doors are in (`homes.garages`). Bays: a roller door in the wall of the
@@ -1570,7 +1573,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     TEST: OK), =old (a save without the key), =slots (three in a level, the fourth to Harbour Tower, the fifth refused,
     a sixth driven at the full door stays out), =tower (drive into Harbour Tower's garage, SUMMON from inside), =pad,
     =carport, =bench (workbench patches a hull and charges).
-  - `listings.gd` - the 23 homes: rooms (axis-aligned boxes; shared edges become doorways), windows, lights,
+  - `listings.gd` - the 26 homes: rooms (axis-aligned boxes; shared edges become doorways), windows, lights,
     built-ins, the door's zone or kind, and `district`, `grade`, `floor`, `view` for the price (no price of its own). Add
     a home here (append: interiors are laid out by index) and give it a `MOOD_FOR`, a fitout.gd STYLE (and plan or a
     `SHARES` entry) and dressing (at least three readable notes: the self-test checks). An optional `vista` names the
@@ -1585,9 +1588,16 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     `_flats_wall` (a shed wall found by rays, facing a road) find them, each proven by `_wall_spot`; `_pavement_spot`
     gives them nothing (the furniture stalls do not move). They have NO garage yet: garages.gd numbers its rooms in
     `order` and puts Harbour Tower's street garage after them, so homes.gd leaves `NO_GARAGE` out of its pass.
+    The three tower penthouses added on 5 Dec (branch interiors-view; NO_GARAGE too) have their own plans, glass floor
+    to ceiling on two or three sides and a terrace or a second glass room: spireapex (Apex 62: the Spire at 200 m,
+    district "spire"), tidecrown (Tidecrown 33: the Crown tower over the seawall at (160, 185), 105 m, terrace over the
+    harbour), kilncrown (Skyline 54: the tallest Kiln Skyline tower at (156, -530), 172 m, facing the island). Their
+    door is kind "tower" (a lobby in the tower's foot) and their view `view_at` / `view_yaw` (window_view.gd). Optional
+    view keys on any listing: `view_up` (metres onto the floor height), `view_yaw` (degrees), `view_along` / `view_out`
+    (metres along / out of the door's facade). highrise, skyglass and mansion got taller glass on 5 Dec.
   - `pricing.gd` - (2 Dec) what a home costs: price = `DISTRICTS` rate per m2 (Kiln Sump 12, Saltflats 13, Tallow Ward
     20, docks 22, Heights shore 28, mid blocks 30, Kiln Midline 36, downtown 62, Heights cliffs 95, Crown deck 120, Kiln
-    Skyline 130) x floor area (mezzanines 0.6, balconies 0.35) x the listing's `grade` x (1 + 0.02 per `floor`, at most
+    Skyline 130, the Spire 170) x floor area (mezzanines 0.6, balconies 0.35) x the listing's `grade` x (1 + 0.02 per `floor`, at most
     2) x 1.3 with a `view`, to 10 cr; the nightly fee = sqrt(price) x the district's factor. `apply` writes `price`,
     `service`, `district_label`, `level_label` (the board shows both). Ownership is by id: a price change neither refunds
     nor charges. The 18 older homes were tuned to keep their garage tier (garages.gd `_tier`) and comfort need
@@ -1635,7 +1645,26 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     boards (`_laid_key`: wood -> wood_floor); on furniture it is one piece. Walls get a skirting board ("skirt").
     Windows: a deep metal frame, sill and mullions ("frame"); outside, `_city_view` builds two rows of real boxes with
     tower faces 9 to 23 m off (per vista in its `plan` table, own RNG per window) in front of the painted skyline 34 m
-    off, so the view has true depth; rain is thin streaks in columns that homes.gd slides 0.7 m; blinds are full slats.
+    off: since 5 Dec only the fallback for a home with no door (window_view.gd hides it while the real view runs);
+    rain is thin streaks in columns that homes.gd slides 0.7 m; blinds are full slats (they cover the real view too).
+    Each `home["windows"]` entry carries `anchor`, `axis`, `ww`, `hh`, `out` (window_view.gd reads them).
+  - `window_view.gd` - (5 Dec 2026, the user's favourite room is the penthouse because its glass looks onto the real
+    city) the real city through every home's glass. `frame_of` carries the home rigidly onto its real place: the biggest
+    window's wall onto the facade of its street door (`door_spot`), raised `floor` x 3.2 m (+ `view_up`, kept 3.5 m
+    under the roof found by a ray behind the facade), the rest of the home inside the building; or a listing's
+    `view_at` / `view_yaw`. One SubViewport sharing the world renders `ViewCam` = that map x the player's camera (same
+    fov, `process_priority` 1000 so it follows this frame's camera), near plane pushed to just short of the nearest open
+    glass or balcony on screen (`_near`; no glass on screen: no render). An inside-out box round the home
+    (shaders/city_view.gdshader: screen-space, unshaded, fog off, rain streaks) shows it through every window and over
+    every balcony. 0.5 of the 3D view's pixels (0.4 and every second frame on the Deck); off outside homes; inside, the
+    player's camera far plane drops to 160 m (the city 3.6 km off was drawn behind the walls: about 8000 draws to 300)
+    and the view camera's is 1500 m. While inside, the SceneTree meta "city_eye" is the view camera: sea.gd's grid,
+    boats.gd, city_crowd.gd, vfx.gd's steam and traffic.gd's `_seen` follow it, so the city near the view is the near
+    city (lighting.gd still uses the home's own lights). Hooks: LOWLIGHT_CITYVIEW=off (the old backdrop, for before
+    pictures), LOWLIGHT_VIEW_AIM=1 (stand back across the room facing the biggest window; =n window n),
+    LOWLIGHT_VIEW_STEP=m (that far to the side: parallax pairs), LOWLIGHT_VIEW_STATS=1 (each home's frame and both
+    views' draw counts). Test: /home/claude/viewtests/viewtest.gd (headless `-s`, IDS=a,b to pick homes): every home
+    renders facing its glass, stops with every blind shut, and leaving stops it and clears the eye: VIEW TEST: OK.
     Not redone yet: the screens, graffiti, posters (furniture shapes and the penthouse: see shapes.gd and fitout.gd).
   - `shapes.gd` - (1 Dec 2026, the `interiors` branch; the user: interiors were "a box with a ramp inside") one builder
     that collects triangles per material key and hands back one mesh per key: `cbox` (chamfered box, 44 triangles;
@@ -2441,7 +2470,7 @@ lands at (-312, 5, -138); dam crest x = -600, z -160..-66 at 37 m; channel from 
 the apron (-313, 1.5, -103); village and terminal round (-318, 5, -240); radio mast (-462, 58, -62).
 Housing: `LOWLIGHT_HOME=<listing id>` starts inside that home (ids in listings.gd: capsule, unit4c, studio, onebed,
 family, loft, dock, corp, duplex, highrise, skyhold, den, vat, squat, hostel, houseboat, villa, mansion, sumproom,
-midflat, skyglass, shedloft, workshop; add
+midflat, skyglass, shedloft, workshop, spireapex, tidecrown, kilncrown; add
 `LOWLIGHT_DECOR=1` to buy it and place a few pieces), `LOWLIGHT_BOARD=1` opens the listings board, `LOWLIGHT_CAT=1`
 buys the fifth listing and opens decorate mode, `LOWLIGHT_HOUSING_TEST=1` runs `homes._self_test`. The self-test
 buys, places and saves, and wipes the save file (`_wipe_save`): never run it against a save worth keeping.
