@@ -79,6 +79,13 @@ static func build(car, w, spec: Dictionary, mats: Dictionary, glow: Color) -> vo
 		Vector2(back_z - 0.02, dash_top - 0.04), Vector2(dash_front, dash_top - 0.06)], -hw, hw)
 	if dash_top > sill + 0.05:   # a raised dash: close its front down to the glass's base
 		_extrude(P, [Vector2(dash_front, dash_top - 0.01), Vector2(dash_front, sill - 0.01), Vector2(front, sill - 0.01)], -hw, hw)
+	# The cowl (4 Dec 2026, the user saw a gap between the dash and the bonnet from the seat): a suede panel from the
+	# deck's edge at the windscreen's base down to the dash's top, as wide as the opening, so nothing shows through.
+	var deck_y := _body_at(spec["body"], front, 4) + 0.012
+	if deck_y > dash_top - 0.005:
+		var cw2 := _canopy_w(canopy, front) + 0.01
+		_extrude(S, [Vector2(front + 0.08, deck_y), Vector2(dash_front - 0.02, dash_top - 0.004),
+			Vector2(dash_front - 0.02, dash_top - 0.03), Vector2(front + 0.08, deck_y - 0.03)], -cw2, cw2)
 	var dash_low := minf(floor_y + 0.26, dash_top - 0.12)
 	_extrude(P, [Vector2(back_z - 0.02, dash_top - 0.04), Vector2(back_z + 0.03, dash_low),
 		Vector2(dash_front, dash_low), Vector2(dash_front, dash_top - 0.05)], -hw, hw)

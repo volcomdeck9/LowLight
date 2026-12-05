@@ -27,7 +27,8 @@ const DEFAULTS := {
 	"haunch": 0.05, "lift": 0.025, "reach": 1.8, "valley": 0.0, "rear_valley": 0.0,
 	"flank": 0.035, "shoulder": 0.03, "crown": 0.03, "sill": 0.012, "crease": true, "deck_crease": false,
 }
-const BOXY_BOW := {"flank": 0.008, "shoulder": 0.005, "crown": 0.012, "sill": 0.0}
+const BOXY_BOW := {"flank": 0.0, "shoulder": 0.0, "crown": 0.0, "sill": 0.0}
+const LEDGE := 0.045           # boxy: how far the upper flank steps in at the shoulder ledge (share of the half width)
 const BOXY_CLEAR := 0.03          # metres a boxy body's shoulder stands over its arch top (2r + 0.05) at least
 const CLEAR := 0.035              # metres the shoulder stands over the arch lip at least
 const TOP_SWELL := 0.7            # the swell over the arch's top corners, as a share of its peak
@@ -75,6 +76,19 @@ static func params(spec: Dictionary) -> Dictionary:
 		lifts.append(maxf(float(p["lift"]), need / TOP_SWELL))
 	p["lifts"] = lifts
 	return p
+
+
+## The boxy section's eight keys (same order and texture bands as Shape.wedge_ring): nearly rectangular. A short
+## chamfer under the sill, a straight flank out to the character line, then the shoulder ledge: a shelf stepping in
+## LEDGE of the width, an upright upper flank, and a narrow chamfer to a flat deck.
+static func boxy_ring(w: float, floor_y: float, shoulder: float, top: float, top_ratio: float) -> PackedVector2Array:
+	var h := shoulder - floor_y
+	var inner := (1.0 - LEDGE) * w
+	return PackedVector2Array([
+		Vector2(0.0, floor_y), Vector2(0.9 * w, floor_y), Vector2(0.985 * w, floor_y + 0.16 * h),
+		Vector2(w, floor_y + 0.58 * h), Vector2(inner, floor_y + 0.63 * h), Vector2(inner - 0.005 * w, shoulder),
+		Vector2(maxf(minf(top_ratio + 0.08, 0.95), 0.0) * inner, top), Vector2(0.0, top + 0.005),
+	])
 
 
 ## Metres a boxy body's shoulder misses clearing each arch by (0 or less: clear). For checks and tools.
@@ -152,6 +166,8 @@ static func keys(st: Array, top_ratio: float, wheels: Array, p: Dictionary, glas
 	# The bonnet between the wings (ahead of the glass), the engine lid between the haunches (behind it).
 	var front := smoothstep(glass_front + 0.05, glass_front + 0.5, z) * (1.0 - smoothstep(nose - 0.3, nose + 0.01, z))
 	var rear := smoothstep(-glass_rear + 0.05, -glass_rear + 0.5, -z) * (1.0 - smoothstep(-tail - 0.3, -tail + 0.01, -z))
+	if p.get("boxy", false):
+		k = boxy_ring(st[1], st[2], st[3], st[4], top_ratio)
 	var dip := float(p["valley"]) * front + float(p["rear_valley"]) * rear
 	k[7].y = maxf(k[7].y - dip, k[5].y - 0.02)
 	return k
@@ -222,7 +238,7 @@ static func _at(rows: Array, z: float, col: int) -> float:
 ## view, same opening in the deck), but each vertex carries the mean normal of the faces round it, so curved
 ## panels shade as curves. Zero-area faces (a doubled crease point) are skipped and add nothing to a normal.
 static func skin(grid: Array, uvs: Array, axis_y: float, cuts: Array = [], cut_min_x := 0.0,
-		opening := PackedVector2Array()) -> ArrayMesh:
+		opening := PackedVector2Array(), flat := false) -> ArrayMesh:
 	var rows := grid.size()
 	var cols: int = grid[0].size()
 	var acc: Array = []
@@ -269,7 +285,7 @@ static func skin(grid: Array, uvs: Array, axis_y: float, cuts: Array = [], cut_m
 			p.append(grid[v.x][v.y])
 			q.append(uvs[v.x][v.y])
 			var vn: Vector3 = acc[v.x][v.y]
-			ns.append(vn.normalized() if vn.length_squared() > 1e-12 else n)
+			ns.append(n if flat or vn.length_squared() <= 1e-12 else vn.normalized())   # boxy: hard, flat panels
 		var centre: Vector3 = (p[0] + p[1] + p[2]) / 3.0
 		if not opening.is_empty() and n.y > 0.25:
 			_clipped(st, p, q, ns, n, [opening], true)

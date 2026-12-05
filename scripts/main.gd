@@ -583,6 +583,8 @@ func _process(delta: float) -> void:
 	var flying: bool = driving and player.vehicle.flyer
 	if driving and not flying:
 		lines.append("%d KM/H" % player.vehicle.kmh())
+		if player.vehicle.get("hovering") == true:   # a road car in HOVER (car.gd `_toggle_hover`)
+			lines.append("HOVER  %d M" % player.vehicle.altitude())
 		if player.vehicle.drift_points > 0.0:
 			lines.append("DRIFT %d   %d°" % [int(player.vehicle.drift_points), int(player.vehicle.slip)])
 	elif flying and player.vehicle.drift_points > 0.0:   # the hover car's drift
@@ -678,6 +680,8 @@ func _help_line(driving: bool, flying: bool) -> String:
 	var k := Game.prompt_key
 	if flying and player.vehicle.in_cockpit and not phone.is_open:
 		return "%s outside view" % k.call("camera")   # the seat view: the panel's centre screen names the rest
+	if driving and not flying and player.vehicle.get("hovering") == true and not phone.is_open:
+		return _car_hover_help()
 	if Game.using_pad:
 		if phone.is_open:
 			return "D-pad select   A choose   B back"
@@ -690,8 +694,8 @@ func _help_line(driving: bool, flying: bool) -> String:
 			return "L-stick steer   R-stick look   RT throttle   LT reverse   %s power slide   %s view   %s phone   %s step off (alongside)" % [
 				k.call("jump"), k.call("camera"), k.call("phone"), k.call("interact")]
 		if driving:
-			return "L-stick steer   R-stick look   RT gas   LT brake   %s handbrake (drift)   %s view   %s phone   %s get out" % [
-				k.call("jump"), k.call("camera"), k.call("phone"), k.call("interact")]
+			return "L-stick steer   R-stick look   RT gas   LT brake   %s handbrake (drift)   %s hover   %s view   %s phone   %s get out" % [
+				k.call("jump"), k.call("fly_mode"), k.call("camera"), k.call("phone"), k.call("interact")]
 		if world.foot.drawn:
 			return "L-stick move  R-stick look  %s  %s run  %s jump  %s use" % [
 				_gun_help(), k.call("sprint"), k.call("jump"), k.call("interact")]
@@ -712,7 +716,8 @@ func _help_line(driving: bool, flying: bool) -> String:
 			k.call("move_left"), k.call("move_right"), k.call("drive_gas"), k.call("drive_brake"), k.call("jump"),
 			k.call("camera"), k.call("phone"), k.call("interact")]
 	if driving:
-		return "WASD drive   S brake   Space handbrake (drift)   C view   Tab phone   E get out"
+		return "WASD drive   S brake   %s handbrake (drift)   %s hover   %s view   %s phone   %s get out" % [
+			k.call("jump"), k.call("fly_mode"), k.call("camera"), k.call("phone"), k.call("interact")]
 	if world.foot.drawn:
 		return "WASD move  %s  %s run  %s jump  %s use" % [_gun_help(), k.call("sprint"), k.call("jump"), k.call("interact")]
 	if not Game.guns["owned"].is_empty():
@@ -734,6 +739,19 @@ func _gun_help() -> String:
 	var k := Game.prompt_key
 	return "%s fire  %s aim  %s reload  %s next gun  %s holster" % [k.call("gun_fire"), k.call("gun_aim"),
 		k.call("gun_reload"), k.call("gun_next"), k.call("gun_draw")]
+
+
+## A road car in HOVER (no weapons, no JET): the hover cars' layout plus the control that sets it down.
+func _car_hover_help() -> String:
+	var k := Game.prompt_key
+	var car = player.vehicle
+	var out := "%s land" % k.call("fly_mode") if not car.landing else "landing"
+	if Game.using_pad:
+		return "L-stick steer   R-stick look   RT/LT thrust   %s up   %s down   %s drift   %s   %s view   %s get out (stopped on the ground)" % [
+			k.call("hover_up"), k.call("hover_down"), k.call("hover_drift"), out, k.call("camera"), k.call("interact")]
+	return "%s/%s thrust   %s/%s turn   %s up   %s down   %s drift   %s   %s view   %s get out (stopped on the ground)" % [
+		k.call("drive_gas"), k.call("drive_brake"), k.call("move_left"), k.call("move_right"), k.call("hover_up"),
+		k.call("hover_down"), k.call("hover_drift"), out, k.call("camera"), k.call("interact")]
 
 
 ## The controls in the air, for HOVER or JET mode and the device in use.

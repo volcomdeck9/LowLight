@@ -1163,6 +1163,28 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   spec, so the cabin and trim see the same body. The VESPER was redrawn by hand as the sample (one straight wedge from
   the nose to the windscreen, flat belt, Kamm tail). Flyers, facet craft and open-wheelers (DUNE RAT, LANCE, KESTREL)
   are untouched. Check: /home/claude/boxytests/short.gd (shortfall per car).
+  Hard edges (same day, the user: "give some dimensions with panels... hard edges"): a boxy skin is flat-shaded
+  (Contour.skin `flat`: face normals), its section is `boxy_ring` (nearly rectangular: short sill chamfer, upright
+  flank to the character line, a shoulder ledge stepping in LEDGE, an upright upper flank, a narrow chamfer to a flat
+  deck; no bows), its nose face a flat `_cap`, and `_boxy_trim` adds proud black bumper bands at the foot of the nose
+  and tail faces and a rocker skirt between the wheels (BUMP_OUT, BUMP_H). cabin.gd adds a suede cowl from the deck's
+  edge at the windscreen base down to the dash top (the user saw the road through a gap between dash and bonnet).
+- Road car hover (4 Dec 2026; the user: every car can hover, the wheels folding flat under it like the period film's
+  flying car; no jet cockpits): car.gd `hover_able` (every non-flyer with wheels; recipe `"hover": false` opts out).
+  `fly_mode` (F / R-stick click) toggles it (`_toggle_hover`: speed carried over, a small pop up); while `hovering`
+  the car runs `_fly`'s HOVER mode as the hover cars do (RT/LT thrust, RB up, LB down, A drift; no JET: `jet` is null
+  and `_fly` checks it), top speed `air_speed` = HOVER_TOP of the road top, HOVER_LOW of it hovering low over the
+  ground (`ground_speed`), the body floating HOVER_LIFT over the road. Pressing it again in the air sets it down
+  (`landing`: down at climb speed, then `_end_hover`, wheels back, momentum along the nose). Getting out only on the
+  floor and nearly stopped; leaving while hovering ends it. `_fold_wheels`: each wheel pivot turns a quarter about the
+  length (outer face down) and moves in 0.75 r and up under the floor (hover_f 0..1, HOVER_FOLD), spins as a turbine,
+  and shows a "LiftGlow" disc on its outer face. Never in the old saves (not saved: a car is parked on its wheels).
+  island.gd's sea rescue skips a hovering car; main.gd shows HOVER and the altitude and `_car_hover_help`; tips
+  `car_hover` (on the road) and `car_hover_land` (hovering; also hover2, hover_drift3). Not done: heat.gd's air
+  pursuit and the flight HUD only know aircraft (a hovering road car gets neither), no hover engine sound of its own.
+  `HOVER=1` on tools/showroom.gd poses road cars in hover. Test: /home/claude/boxytests/hover.gd (headless; lays its
+  own floor, since a headless boot leaves none under the start in this and older builds; on that floor no car moves,
+  old builds too, so it checks the toggles, fold and lift, not driving).
 - `scripts/car_contour.gd` - contoured bodies (1 Dec 2026; the user wanted "full car contours" on the VESPER's level,
   then on every car). A recipe's `contour` dictionary (every road car and the two wedge hover cars have one; the facet
   craft keep their own) makes car.gd build the body skin here instead of car_shape.gd's wedge: stations joined by a

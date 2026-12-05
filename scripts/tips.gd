@@ -137,6 +137,12 @@ const TIPS := [
 		"rows": [[["move_left", "move_right"], "steer"], [["drive_gas"], "gas"], [["drive_brake"], "brake"],
 			[["camera"], "view"], [["interact"], "get out"]],
 		"done": ["drive_gas"], "delay": 0.5},
+	{"id": "car_hover", "tag": "DRIVING", "title": "Hover",
+		"body": "Every car can fly: the wheels fold flat and it lifts off. Press again to set it down.",
+		"rows": [[["fly_mode"], "hover / land"]], "done": ["fly_mode"], "after": "drive", "delay": 4.0},
+	{"id": "car_hover_land", "tag": "HOVER", "title": "Setting down",
+		"body": "Set it down anywhere flat: the wheels come back and it drives on. Land and stop to get out.",
+		"rows": [[["fly_mode"], "land"], [["hover_down"], "down"]], "done": ["fly_mode"], "after": "hover2", "delay": 6.0},
 	{"id": "boat_board", "tag": "BOATS", "title": "The marina",
 		"body": "Every boat here is yours to take out. Bring it back alongside a pontoon to step off.",
 		"rows": [[["interact"], "take the helm"]], "done": ["interact"]},
@@ -377,11 +383,19 @@ func _wanted() -> Array:
 		want.append("boat")
 		want.append("boat_view")
 		want.append("drive_look")
+	elif car.get("hovering") == true:   # a road car in HOVER (car.gd)
+		if car.kmh() > 35:
+			want.append("hover_drift3")
+		want.append("hover2")
+		want.append("car_hover_land")
+		want.append("drive_look")
 	else:
 		if car.kmh() > 45:
 			want.append("drift")
 		want.append("drive")
 		want.append("drive_look")
+		if car.get("hover_able") == true:
+			want.append("car_hover")
 	want.append("phone_ride")
 	if Game.has_parcel:
 		want.append("parcel")

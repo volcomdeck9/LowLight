@@ -82,6 +82,21 @@ var cockpit3d: Node3D = null   # an aircraft's 3D cockpit (cockpit3d.gd)
 var pods: Array[Node3D] = []
 var fold := 1.0           # 1 = pods upright as wheels, 0 = pods flat as lift thrusters
 var ground_speed := 18.0  # top speed of a hover vehicle while rolling on its pods
+var air_speed := 20.0     # top speed in the air (max_speed for aircraft; HOVER_TOP of it for a road car)
+# Road car hover (4 Dec 2026; the user: every car can hover, the wheels folding flat under the body like the
+# period film's flying car, no jet cockpit). `fly_mode` toggles it on the ground or in the air; while `hovering` the
+# car flies `_fly`'s HOVER mode exactly as the hover cars do (no JET); `landing` sets it down, then the wheels come
+# back. `hover_f` is the wheels' fold, 0 down (rolling) to 1 flat under the floor (turbines).
+var hover_able := false
+var hovering := false
+var landing := false
+var hover_f := 0.0
+var wheel_pivots: Array[Node3D] = []
+const HOVER_TOP := 0.85       # share of the road top speed in the air
+const HOVER_LOW := 0.6        # share of it hovering low over the ground
+const HOVER_LIFT := 0.38      # metres the body floats over the road while hovering low
+const HOVER_FOLD := 2.2       # fold rate (1/s): about half a second
+const HOVER_POP := 3.0        # m/s up when it lifts off
 var jet                   # flight.gd: JET mode and the disabled fall (aircraft only)
 
 var speed := 0.0           # along the nose, signed
@@ -159,6 +174,11 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	_top_ratio = spec.get("top_ratio", 0.8)
 	if flyer:
 		jet = Flight.new(self, spec.get("jet", {}))
+	air_speed = max_speed
+	hover_able = not flyer and not spec.get("wheels", []).is_empty() and spec.get("hover", true)
+	if hover_able:
+		air_speed = max_speed * HOVER_TOP
+		ground_speed = spec.get("hover_low", max_speed * HOVER_LOW)
 	# A "facet" body is hard-edged: crisp chamfers, flat-shaded panels, more stations along it.
 	var facet: bool = spec.get("facet", false)
 	if spec.has("seed"):
@@ -303,14 +323,17 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	var axis_y := (float(mid[2]) + float(mid[4])) / 2.0
 	var skin_mesh: ArrayMesh
 	if contoured:
-		skin_mesh = Contour.skin(grid, uvs, axis_y, cuts, 0.4 * float(mid[1]), deck_hole)
+		skin_mesh = Contour.skin(grid, uvs, axis_y, cuts, 0.4 * float(mid[1]), deck_hole, bool(_contour.get("boxy", false)))
 	else:
 		skin_mesh = Shape.flat_skin(grid, uvs, true, axis_y, cuts, 0.4 * float(mid[1]), deck_hole)
 	_add_array_mesh(skin_mesh, skin)
 	_skin_faces = skin_mesh.get_faces()
 	# The nose's end face in the body colour (1 Dec 2026: it was black trim, which read as a ragged bolted-on
 	# bumper on the contoured noses); the facet craft keep their dark nose.
-	if contoured:
+	if contoured and bool(_contour.get("boxy", false)):
+		_cap(grid[0], Vector3(0, 0, 1), mats["paint"])         # boxy: a flat, hard-edged nose face
+		_boxy_trim(body, wheels, mats["trim"])
+	elif contoured:
 		_round_cap(grid[0], Vector3(0, 0, 1), mats["paint"])   # shaded as a roll into the smooth skin, no hard seam
 	else:
 		_cap(grid[0], Vector3(0, 0, 1), mats["trim"] if facet else mats["paint"])
@@ -421,7 +444,28 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		for s in sides:
 			var pivot := Node3D.new()
 			pivot.position = Vector3(float(wh[1]) * s, wh[2], wh[0])
+			pivot.set_meta("base", pivot.position)
+			pivot.set_meta("side", 0.0 if is_zero_approx(wh[1]) else s)
+			pivot.set_meta("r", float(wh[2]))
+			pivot.set_meta("wd", float(wh[3]))
+			pivot.set_meta("floor", float(_at_floor(body, float(wh[0]))))
+			wheel_pivots.append(pivot)
 			shell.add_child(pivot)
+			if hover_able:
+				# The lift glow: a disc on the wheel's outer face, which faces the road once it folds flat. Shown in hover.
+				var ring := MeshInstance3D.new()
+				var cm := CylinderMesh.new()
+				cm.top_radius = 0.78 * float(wh[2])
+				cm.bottom_radius = cm.top_radius
+				cm.height = 0.01
+				cm.radial_segments = 16
+				ring.mesh = cm
+				ring.material_override = mats["glow"]
+				ring.rotation.z = PI / 2.0
+				ring.position = Vector3((float(wh[3]) / 2.0 + 0.012) * (s if not is_zero_approx(wh[1]) else 1.0), 0.0, 0.0)
+				ring.visible = false
+				ring.name = "LiftGlow"
+				pivot.add_child(ring)
 			var spin := Node3D.new()
 			spin.set_meta("radius", wh[2])
 			pivot.add_child(spin)
@@ -657,6 +701,92 @@ func _cap(ring: PackedVector3Array, facing: Vector3, material: ShaderMaterial) -
 			st.set_uv(Vector2((ring[v].x - lo.x) / (hi.x - lo.x), 1.0 - (ring[v].y - lo.y) / (hi.y - lo.y)))
 			st.add_vertex(ring[v])
 	_add_mesh(st, material)
+
+
+## Boxy panels with depth (4 Dec 2026, the user: "give some dimensions with panels... hard edges"): black bumper
+## bands standing proud of the nose and tail faces at the bottom, and a rocker skirt along each sill between the
+## wheels, BUMP_OUT proud of the skin. Hard boxes in the trim colour. Only on boxy road cars with arches.
+const BUMP_OUT := 0.025
+const BUMP_H := 0.11
+func _boxy_trim(body: Array, wheels: Array, trim: ShaderMaterial) -> void:
+	if wheels.is_empty() or not spec.get("skin", {}).get("arches", true) or flyer:
+		return
+	var nose_st: Array = body[0]
+	var tail_st: Array = body[body.size() - 1]
+	for e in [[nose_st, 1.0], [tail_st, -1.0]]:
+		var st: Array = e[0]
+		var fl := float(st[2])
+		var wdt := 2.0 * 0.8 * float(st[1])
+		world.box(Vector3(0.0, fl + BUMP_H / 2.0, float(st[0]) + e[1] * BUMP_OUT / 2.0), Vector3(wdt, BUMP_H, BUMP_OUT + 0.02), trim, false, shell)
+	if wheels.size() >= 2:
+		var zf := float(wheels[0][0]) - float(wheels[0][2]) - 0.08
+		var zr := float(wheels[wheels.size() - 1][0]) + float(wheels[wheels.size() - 1][2]) + 0.08
+		if zf > zr:
+			var zm := (zf + zr) / 2.0
+			var fl := Contour._at(body, zm, 2)
+			var h := 0.2 * (Contour._at(body, zm, 3) - fl)
+			for sd in [-1.0, 1.0]:
+				var x := _body_x(zm, fl + 0.5 * h) + BUMP_OUT / 2.0 - 0.01
+				world.box(Vector3(sd * x, fl + 0.5 * h, zm), Vector3(BUMP_OUT + 0.02, h, zf - zr), trim, false, shell)
+
+
+## Road car hover: lift off (wheels fold, the body floats) or, in the air, start setting down.
+func _toggle_hover() -> void:
+	if not hovering:
+		var forward := global_transform.basis.z
+		hovering = true
+		landing = false
+		speed = clampf(vel.dot(forward), -REVERSE_SPEED, air_speed)
+		vy = HOVER_POP
+		hover_slide = false
+		travel = rotation.y
+		_air = false
+		drift_points = 0.0
+		Game.message.emit("HOVER")
+	elif not landing:
+		landing = true
+		Game.message.emit("LANDING")
+
+
+## Back on the wheels: the momentum carries on along the nose.
+func _end_hover() -> void:
+	hovering = false
+	landing = false
+	hover_slide = false
+	var forward := global_transform.basis.z
+	vel = Vector3(forward.x, 0.0, forward.z) * speed
+	vy = 0.0
+	_air = false
+	shell.rotation = Vector3.ZERO
+
+
+## The wheels fold flat under the floor while hovering (tread down, turbines spinning) and come back down after.
+## Each turns a quarter about the car's length, outer face down, and moves in and up so the flat disc sits under the
+## body inside its well, not out past it. Centre wheels (the motorcycle) only rise.
+func _fold_wheels(delta: float) -> void:
+	hover_f = move_toward(hover_f, 1.0 if hovering else 0.0, HOVER_FOLD * delta)
+	var e := hover_f * hover_f * (3.0 - 2.0 * hover_f)    # eased
+	for pivot in wheel_pivots:
+		var base: Vector3 = pivot.get_meta("base")
+		var side: float = pivot.get_meta("side")
+		var r: float = pivot.get_meta("r")
+		var wd: float = pivot.get_meta("wd")
+		var flat := Vector3(base.x - side * (r * 0.75), float(pivot.get_meta("floor")) - 0.5 * wd + 0.02, base.z)
+		pivot.position = base.lerp(flat, e)
+		pivot.rotation.z = -side * PI / 2.0 * e
+		var glow := pivot.get_node_or_null("LiftGlow")
+		if glow != null:
+			glow.visible = e > 0.6
+		if hovering:
+			pivot.rotation.y = lerpf(pivot.rotation.y, 0.0, minf(1.0, 8.0 * delta))
+	if hovering:
+		for spin in spinners:
+			spin.rotate_x((6.0 + absf(speed) * 0.4) * delta * e)   # turbines
+
+
+## The body's floor height at z (stations, straight between).
+static func _at_floor(body: Array, z: float) -> float:
+	return Contour._at(body, z, 2)
 
 
 ## Wheels tucked into their wells (4 Dec 2026, the user: wheels sit in the wells, not out past the body like an
@@ -1063,6 +1193,8 @@ func enter(who: Node3D) -> void:
 
 func leave() -> void:
 	driver = null
+	if hovering:
+		_end_hover()
 	_lamps()
 	look = Vector2.ZERO
 	if cockpit_cam != null:
@@ -1090,6 +1222,8 @@ func _use_camera() -> void:
 
 ## Aircraft can only be left once they are down and nearly stopped.
 func can_exit() -> bool:
+	if hovering:
+		return is_on_floor() and absf(speed) < 3.0
 	return not flyer or (is_on_floor() and absf(speed) < 3.0)
 
 
@@ -1125,7 +1259,7 @@ func exit_point() -> Vector3:
 
 
 func kmh() -> int:
-	return int((absf(speed) if flyer else vel.length()) * 3.6)
+	return int((absf(speed) if flyer or hovering else vel.length()) * 3.6)
 
 
 const REST_TICKS := 30
@@ -1139,7 +1273,17 @@ func _physics_process(delta: float) -> void:
 	_lamps()
 	# Performance (4 Dec 2026): a ground vehicle nobody drives that has sat still on the floor for REST_TICKS rests:
 	# its physics tick is skipped until it is driven, given speed (vel) or moved (a summon or warp).
-	if not flyer and driver == null and not _air and vel.length_squared() < 0.0025 and is_on_floor():
+	if hover_able and driver != null and Input.is_action_just_pressed("fly_mode"):
+		_toggle_hover()
+	if hovering:
+		_fly(delta)
+		if landing and is_on_floor():
+			_end_hover()
+		_fold_wheels(delta)
+		return
+	if hover_f > 0.0:
+		_fold_wheels(delta)
+	if not flyer and driver == null and not _air and vel.length_squared() < 0.0025 and is_on_floor() and hover_f <= 0.0:
 		if global_position.distance_squared_to(_rest_at) > 1.0e-6:
 			_rest = 0
 			_rest_at = global_position
@@ -1480,7 +1624,7 @@ func _sag(n: Vector3, forward: Vector3) -> float:
 ## is left, so it can be set down anywhere flat, rooftops included.
 ## W/S thrust, A/D turn, Space climb, Shift descend.
 func _fly(delta: float) -> void:
-	if jet.step(delta):   # JET mode and the disabled fall are flown by flight.gd
+	if jet != null and jet.step(delta):   # JET mode and the disabled fall are flown by flight.gd (aircraft only)
 		hover_slide = false
 		return
 	var throttle := 0.0
@@ -1490,6 +1634,8 @@ func _fly(delta: float) -> void:
 		throttle = Input.get_axis("drive_brake", "drive_gas")
 		steer = Input.get_axis("move_right", "move_left")
 		lift = Input.get_axis("hover_down", "hover_up")
+	if landing:
+		lift = -1.0
 	var grounded := is_on_floor()
 
 	if throttle > 0.0:
@@ -1498,7 +1644,7 @@ func _fly(delta: float) -> void:
 		speed -= (BRAKE * 0.6 if speed > 0.0 else accel * 0.5) * delta
 	else:
 		speed = move_toward(speed, 0.0, (COAST if grounded else COAST * 0.7) * delta)
-	speed = clampf(speed, -REVERSE_SPEED, ground_speed if grounded else max_speed)
+	speed = clampf(speed, -REVERSE_SPEED, ground_speed if grounded else air_speed)
 	if grounded:
 		# Rolling: steering needs speed to bite, and reverses when backing up.
 		rotate_y(steer * turn * clampf(absf(speed) / 6.0, 0.0, 1.0) * signf(speed) * delta)
@@ -1546,11 +1692,12 @@ func _fly(delta: float) -> void:
 	var ease := minf(1.0, 5.0 * delta)
 	shell.rotation.z = lerpf(shell.rotation.z, roll, ease)
 	shell.rotation.x = lerpf(shell.rotation.x, tilt, ease)
-	shell.position.y = lerpf(shell.position.y, sin(clock * 2.0) * 0.05 if airborne else -_sag(get_floor_normal(), forward), ease)
+	var floated := HOVER_LIFT * hover_f if hover_able else 0.0     # a road car's body floats over its folded wheels
+	shell.position.y = lerpf(shell.position.y, (sin(clock * 2.0) * 0.05 if airborne else -_sag(get_floor_normal(), forward)) + floated, ease)
 
 	# Pods: wheels on the ground, flat thrusters in the air, tilted for thrust.
 	fold = move_toward(fold, 0.0 if (airborne or lift > 0.0) else 1.0, 3.5 * delta)
-	_pose_pods(clampf(speed / max_speed, -0.3, 1.0) * 0.75 if airborne else 0.0)
+	_pose_pods(clampf(speed / air_speed, -0.3, 1.0) * 0.75 if airborne else 0.0)
 	for pivot in pods:
 		var spin: Node3D = pivot.get_child(0)
 		if fold > 0.5:

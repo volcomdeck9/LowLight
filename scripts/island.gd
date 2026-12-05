@@ -173,7 +173,7 @@ func _process(delta: float) -> void:
 ## where it was last safely on a street or a road deck, after a moment.
 ## Aircraft are left alone: they can lift off the water.
 func _rescue_vehicle(vehicle, delta: float) -> void:
-	if vehicle.flyer or vehicle.get("boat") == true:   # boats (boat_drive.gd) belong on the water
+	if vehicle.flyer or vehicle.get("boat") == true or vehicle.get("hovering") == true:   # boats (boat_drive.gd) belong on the water; a hovering road car flies
 		return
 	var p: Vector3 = vehicle.global_position
 	var on_land: bool = w.on_ground_area(p)
