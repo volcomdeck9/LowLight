@@ -281,6 +281,7 @@ func _ready() -> void:
 		_by_id[t["id"]] = t
 	if OS.get_environment("LOWLIGHT_TIPS") == "off":
 		visible = false     # pictures without a tip card over them (tools/home_shots.sh)
+		set_process(false)
 
 
 func tip(id: String) -> Dictionary:
