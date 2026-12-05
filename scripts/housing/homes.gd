@@ -2754,7 +2754,7 @@ func _apply_mood(home: Dictionary) -> void:
 	var look: Dictionary = home["spec"]["look"]
 	var neutral: Color = Build.neutral_ambient(look["ambient"])
 	var trim: Color = look["trim"]
-	var room := neutral * 0.55
+	var room := neutral * 0.6
 	var wash := trim
 	var k := 0.07
 	var trim_tint := trim
@@ -2762,7 +2762,7 @@ func _apply_mood(home: Dictionary) -> void:
 	match str(home.get("mood", "neon")):
 		"warm":
 			var lum := neutral.r
-			room = room.lerp(Color(1.0, 0.78, 0.56) * lum * 0.75, 0.6)
+			room = Color(1.0, 0.8, 0.58) * lum * 0.68   # tungsten: warm, but no stronger a colour than lamplight
 			wash = Color(1.0, 0.6, 0.28)
 			k = 0.1
 			trim_tint = trim.lerp(Color(1.0, 0.62, 0.28), 0.7)
@@ -3422,7 +3422,8 @@ func _self_test() -> void:
 		_apply_mood(mh)
 		_push_live_lights(mh)
 		var fa: Vector3 = Build.ambient_for(mh, "floor")
-		if maxf(fa.x, maxf(fa.y, fa.z)) - minf(fa.x, minf(fa.y, fa.z)) > 0.06 or int(mh["live_n"]) > LIGHT_CAP:
+		var spread := maxf(fa.x, maxf(fa.y, fa.z)) - minf(fa.x, minf(fa.y, fa.z))
+		if spread > (0.1 if md == "warm" else 0.05) or int(mh["live_n"]) > LIGHT_CAP:
 			push_error("mood %s floor %s lights %d" % [md, str(fa), int(mh["live_n"])])
 			_wipe_save()
 			get_tree().quit(1)
