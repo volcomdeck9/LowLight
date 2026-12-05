@@ -143,7 +143,7 @@ func _process(delta: float) -> void:
 	if _clock > 0.0:
 		return
 	_clock = EVERY
-	var cam := get_viewport().get_camera_3d()
+	var cam: Camera3D = (get_tree().get_meta("city_eye") if get_tree().has_meta("city_eye") else get_viewport().get_camera_3d())   # a home's city view (housing/window_view.gd)
 	if cam == null:
 		return
 	var p := cam.global_position

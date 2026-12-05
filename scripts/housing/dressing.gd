@@ -31,6 +31,9 @@ static func wants(id: String) -> Array:
 		"skyglass": return _sky_glass()
 		"shedloft": return _shed_loft()
 		"workshop": return _workshop()
+		"spireapex": return _spire_apex()
+		"tidecrown": return _tide_crown()
+		"kilncrown": return _kiln_crown()
 		_: return []
 
 
@@ -437,4 +440,49 @@ static func _workshop() -> Array:
 		R(0.6, -1.2, "pocket_terminal", "JOBS", "Two runs to the Knot, one to the quay. Cash at the gate."),
 		H(-1.0, -2.05, "poster_dock", "QUAY 4", "A shipping line that went under. The lathe man keeps it for the colour."),
 		H(-3.6, 0.4, "poster_wire"),
+	]
+
+
+# --- The tower penthouses (5 Dec 2026, interiors-view). Their own block, kept apart from the older homes' dressing.
+# Floor pieces stand clear of the glass and the kitchen runs; nothing hangs on the glass walls.
+
+static func _spire_apex() -> Array:
+	return [
+		F(-1.2, 0.6, "sofa_deep", 0),
+		F(-1.2, -0.9, "coffee_glass"),
+		F(2.6, -2.6, "statue"),
+		F(-6.6, 0.8, "floor_lamp"),
+		F(2.4, 2.2, "aquarium"),
+		S(-1.2, -0.9, "wine_glass"),
+		S(-1.0, -0.75, "wine_bottle"),
+		R(-1.5, -1.1, "paper_note", "APEX 62", "The window cleaners come up the outside on Thursdays. Close the blinds or wave."),
+		R(-6.4, 2.6, "pocket_terminal", "BUILDING", "Wind advisory: terrace closed above force seven. The terrace has no door. Use judgement."),
+		R(2.2, 1.4, "house_shrine", "THE TOP", "Someone before you left incense at the highest floor they could rent. You left it there."),
+	]
+
+
+static func _tide_crown() -> Array:
+	return [
+		F(1.0, -0.4, "sofa_deep", 180),
+		F(1.0, 0.9, "coffee_glass"),
+		F(-1.4, 1.6, "floor_lamp"),
+		F(3.8, 1.8, "statue"),
+		S(1.0, 0.9, "magazine"),
+		R(0.8, 1.1, "paper_note", "TIDECROWN", "The harbour authority asks residents not to signal ships with the terrace lights. Again."),
+		R(-3.8, -0.4, "pocket_terminal", "MOORING", "Berth 4 is yours with the lease. You do not own a boat. The berth does not care."),
+		R(-0.8, 2.2, "house_shrine", "SALT", "A dish of sea salt by the door, topped up by whoever had the floor before."),
+	]
+
+
+static func _kiln_crown() -> Array:
+	return [
+		F(-2.4, 0.2, "sofa_deep", 0),
+		F(-2.4, -1.2, "coffee_glass"),
+		F(-6.0, -2.6, "floor_lamp"),
+		F(1.0, 2.6, "statue"),
+		F(2.6, 1.8, "aquarium"),
+		S(-2.4, -1.2, "wine_glass"),
+		R(-2.6, -1.4, "paper_note", "SKYLINE 54", "Three decks down, someone is paying for this view with their daylight. The concierge says not to think about it."),
+		R(-6.2, 1.4, "pocket_terminal", "STACK NEWS", "Midline lift out again. Sump flooding at Ash Row. Skyline gala moved to the roof."),
+		R(0.6, -2.8, "house_shrine", "KILN", "A brick from the old kiln, polished, on a stand. Nobody remembers which kiln."),
 	]

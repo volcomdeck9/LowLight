@@ -24,6 +24,7 @@ const STYLE := {
 	"dock": "works", "corp": "deco", "duplex": "deco", "highrise": "deco", "skyhold": "deco", "den": "neo",
 	"vat": "grow", "squat": "ruin", "hostel": "neo", "houseboat": "boat", "villa": "deco", "mansion": "deco",
 	"sumproom": "neo", "midflat": "neo", "skyglass": "deco", "shedloft": "works", "workshop": "works",
+	"spireapex": "deco", "tidecrown": "deco", "kilncrown": "deco",   # 5 Dec tower penthouses (interiors-view)
 }
 ## The Kiln and Saltflats homes (2 Dec) share an older home's floor plan, so they share its fit-out spans.
 const SHARES := {"sumproom": "unit4c", "midflat": "onebed", "shedloft": "dock", "workshop": "loft"}
@@ -38,6 +39,18 @@ static func plans() -> Dictionary:
 		{"k": "kitchen", "room": 0, "side": "s", "a": [1.0, 3.35], "sink": 1.6, "hob": 2.7, "upper": true},
 		{"k": "hearth", "room": 0, "side": "w", "at": 1.7, "w": 1.7},
 		{"k": "sunburst", "room": 0, "side": "n", "at": -3.2, "y": 2.15, "r": 0.75},
+	]
+	# The tower penthouses (5 Dec): glass on most walls, so a kitchen on the one solid run and planters on terraces.
+	out["spireapex"] = [
+		{"k": "kitchen", "room": 0, "side": "s", "a": [-3.5, -0.8], "sink": -2.8, "hob": -1.6, "upper": true},
+		{"k": "planters", "room": 1},
+	]
+	out["tidecrown"] = [
+		{"k": "kitchen", "room": 0, "side": "n", "a": [0.2, 1.8], "sink": 0.6, "hob": 1.4, "upper": true},
+		{"k": "planters", "room": 1},
+	]
+	out["kilncrown"] = [
+		{"k": "kitchen", "room": 0, "side": "s", "a": [-2.6, -0.1], "sink": -2.0, "hob": -0.9, "upper": true},
 	]
 	return out
 

@@ -19,6 +19,7 @@ const Tex := preload("res://scripts/textures.gd")
 const Island := preload("res://scripts/island.gd")
 const Garages := preload("res://scripts/housing/garages.gd")
 const SignPaint := preload("res://scripts/sign_paint.gd")
+const WindowView := preload("res://scripts/housing/window_view.gd")
 
 const CATS := ["seating", "beds", "tables", "desks", "storage", "kitchen", "tech", "lights", "signs", "plants", "decor", "small", "bath"]
 const LIGHT_CAP := 12
@@ -30,6 +31,7 @@ const MOOD_FOR := {
 	"vat": "neon", "squat": "blackout", "hostel": "neon", "houseboat": "warm",
 	"villa": "warm", "mansion": "party",
 	"sumproom": "warm", "midflat": "neon", "skyglass": "party", "shedloft": "warm", "workshop": "warm",
+	"spireapex": "warm", "tidecrown": "neon", "kilncrown": "warm",
 }
 const TINTS := ["", "pink", "cyan", "amber", "wine", "ink", "sand", "chrome"]
 const SHOP_COMMON := {
@@ -37,7 +39,7 @@ const SHOP_COMMON := {
 	"crown": ["chaise_gold", "wine_wall", "marble_plinth", "rug_gold_edge", "curtain_heavy", "art_plinth_light", "floor_vase", "poster_dragon"],
 }
 const ORIGIN := Vector3(3600, 50, 3600)
-const NO_GARAGE := ["sumproom", "midflat", "skyglass", "shedloft", "workshop"]
+const NO_GARAGE := ["sumproom", "midflat", "skyglass", "shedloft", "workshop", "spireapex", "tidecrown", "kilncrown"]
 const STEP := 0.25
 
 var w
@@ -82,6 +84,7 @@ var finish_kind := "floor"
 var finish_i := 0
 var finish_room := 0
 var finish_side := "n"
+var view: Node               # window_view.gd: the real city through the glass of the home you are in
 
 
 func setup(who, hud: Node) -> void:
@@ -95,6 +98,9 @@ func setup(who, hud: Node) -> void:
 		places[home["id"]] = home
 		order.append(home["id"])
 		_furnish(home["id"])
+	view = WindowView.new()
+	view.homes = self
+	add_child(view)
 	board = Board.new()
 	board.homes = self
 	hud.add_child(board)
@@ -248,12 +254,16 @@ func enter(id: String) -> void:
 	_ambience(id)
 	if places.has(id):
 		places[id]["greet"] = 3.0
+	if view != null:
+		view.enter(home)
 
 
 func leave(id: String) -> void:
 	_close_ui()
 	var home: Dictionary = places[id]
 	inside_id = ""
+	if view != null:
+		view.leave()
 	player.global_position = home["exit"]
 	player.velocity = Vector3.ZERO
 	player.rotation.y = home["exit_yaw"]
@@ -546,6 +556,8 @@ func _wall_door(door: Dictionary) -> Dictionary:
 		return _kiln_deck_wall(2, door.get("at", Vector2.ZERO))
 	if kind == "flats":
 		return _flats_wall(door.get("at", Vector2.ZERO))
+	if kind == "tower":
+		return _tower_wall(door.get("at", Vector2.ZERO), float(door.get("y", 0.0)), float(door.get("tall", 40.0)))
 	return _bay_door(door)
 
 
@@ -888,6 +900,40 @@ func _flats_wall(at: Vector2) -> Dictionary:
 					break
 			if near_road:
 				return spot
+	return {}
+
+
+## A tower's lobby door (5 Dec, the tower penthouses): rays from 40 m out towards the tower's centre `at` (world x, z)
+## at the level `y` of the street or deck round it, sixteen headings, nearest the heading's line first; a wall counts
+## only if the roof over it is at least `tall` high (it is that tower, not one in front). Proven by `_wall_spot`.
+func _tower_wall(at: Vector2, y: float, tall: float) -> Dictionary:
+	var c := Vector3(at.x, y + 1.4, at.y)
+	var walls: Array = []          # [distance from the centre, heading, offset, hit position, normal]
+	for k in 16:
+		var dir := Vector3(sin(TAU * k / 16.0), 0, cos(TAU * k / 16.0))
+		var side := Vector3.UP.cross(dir)
+		for j in 5:
+			var off: float = [0.0, 2.5, -2.5, 5.0, -5.0][j]
+			var hit := _ray(c + dir * 40.0 + side * off, c + side * off)
+			if hit.is_empty() or absf(hit.normal.y) > 0.1:
+				continue
+			var n := Vector3(hit.normal.x, 0, hit.normal.z).normalized()
+			var inside: Vector3 = hit.position - n * 1.0
+			var roof := _ray(Vector3(inside.x, 900.0, inside.z), Vector3(inside.x, y, inside.z))
+			if roof.is_empty() or roof.position.y < tall:
+				continue
+			walls.append([Vector2(hit.position.x, hit.position.z).distance_to(at), k, j, hit.position, n])
+	walls.sort_custom(_by_cost)    # nearest the centre first: that tower's own wall, not one in front of it
+	for wl in walls:
+		var p: Vector3 = wl[3]
+		var n: Vector3 = wl[4]
+		var probe: Vector3 = p + n * 0.6
+		var down := _ray(probe + Vector3(0, 0.5, 0), probe + Vector3(0, -3.0, 0))
+		if down.is_empty():
+			continue
+		var spot := _wall_spot(Vector3(p.x, down.position.y, p.z), n, 2.55, 3.0)
+		if not spot.is_empty():
+			return spot
 	return {}
 
 
@@ -2661,9 +2707,10 @@ func toggle_blinds(id: String, slot: int) -> void:
 		blinds.visible = not show_city
 	if rain != null:
 		rain.visible = show_city
+	var real: bool = view != null and view.rendering()   # the real city view needs no backdrop
 	for layer in win["layers"]:
 		if layer is Node3D:
-			(layer as Node3D).visible = show_city
+			(layer as Node3D).visible = show_city and not real
 
 
 func mood_prompt(id: String) -> String:

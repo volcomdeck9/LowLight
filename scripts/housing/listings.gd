@@ -41,6 +41,11 @@ static func all() -> Array:
 		_sky_glass(),
 		_shed_loft(),
 		_workshop(),
+		# 5 Dec "real views": three penthouses at the real tops of the tallest towers (window_view.gd `view_at`), each
+		# entered by a lobby door in that tower's foot (homes.gd door kind "tower"). Appended, like every new home.
+		_spire_apex(),
+		_tide_crown(),
+		_kiln_crown(),
 	]
 	for spec in out:
 		Pricing.apply(spec)
@@ -338,10 +343,10 @@ static func _highrise() -> Dictionary:
 		"look": _look("plaster", Color(0.88, 0.88, 0.9), "stone", Color(0.85, 0.84, 0.8), Color(0.95, 0.8, 0.4), Color(0.7, 0.75, 0.95), Color(0.4, 0.4, 0.44)),
 		"rooms": [{"x": 0.0, "z": 0.0, "w": 9.6, "d": 7.8, "y": 0.0, "h": 3.35}],
 		"entry": {"room": 0, "side": "s", "along": -2.4},
-		"windows": [
-			_W(0, "e", -2.2, 2.2, 0.4, 2.2),
-			_W(0, "e", 0.4, 2.2, 0.4, 2.2),
-			_W(0, "e", 2.8, 1.6, 0.4, 2.2),
+		"windows": [   # 5 Dec: taller glass (was 0.4 to 2.6 m) for the real view
+			_W(0, "e", -2.2, 2.2, 0.25, 2.7),
+			_W(0, "e", 0.4, 2.2, 0.25, 2.7),
+			_W(0, "e", 2.8, 1.6, 0.25, 2.7),
 		],
 		"lights": [
 			_L(-1.5, 2.8, 0, Color(1.0, 0.9, 0.7), 0.6),
@@ -556,10 +561,10 @@ static func _mansion() -> Dictionary:
 		"look": _look("plaster", Color(0.45, 0.42, 0.55), "stone", Color(0.72, 0.7, 0.78), Color(0.75, 0.45, 1.0), Color(0.55, 0.4, 0.9), Color(0.28, 0.24, 0.36)),
 		"rooms": [{"x": 0.0, "z": 0.0, "w": 11.0, "d": 8.4, "y": 0.0, "h": 3.8}],
 		"entry": {"room": 0, "side": "s", "along": -3.0},
-		"windows": [
-			_W(0, "e", -2.4, 2.4, 0.5, 2.4),
-			_W(0, "e", 1.2, 2.2, 0.5, 2.4),
-			_W(0, "n", 0.0, 3.4, 0.6, 2.2),
+		"windows": [   # 5 Dec: taller glass (was 0.5 to 2.9 m) for the real view
+			_W(0, "e", -2.4, 2.4, 0.3, 3.0),
+			_W(0, "e", 1.2, 2.2, 0.3, 3.0),
+			_W(0, "n", 0.0, 3.4, 0.3, 3.0),
 		],
 		"lights": [
 			_L(-2, 3.0, 0.5, Color(0.7, 0.5, 1.0), 0.65),
@@ -632,11 +637,11 @@ static func _sky_glass() -> Dictionary:
 	spec["vista"] = "sky"
 	spec["door"] = {"kind": "kiln_sky", "at": Vector2(70.0, 20.0)}
 	spec["look"] = _look("plaster", Color(0.9, 0.9, 0.92), "stone", Color(0.8, 0.8, 0.78), Color(1.0, 0.85, 0.55), Color(0.75, 0.8, 0.95), Color(0.42, 0.42, 0.46))
-	spec["windows"] = [
-		_W(0, "e", -2.2, 2.2, 0.4, 2.2),
-		_W(0, "e", 0.4, 2.2, 0.4, 2.2),
-		_W(0, "e", 2.8, 1.6, 0.4, 2.2),
-		_W(0, "n", 1.6, 2.4, 0.4, 2.2),
+	spec["windows"] = [   # 5 Dec: taller glass (was 0.4 to 2.6 m) for the real view
+		_W(0, "e", -2.2, 2.2, 0.25, 2.7),
+		_W(0, "e", 0.4, 2.2, 0.25, 2.7),
+		_W(0, "e", 2.8, 1.6, 0.25, 2.7),
+		_W(0, "n", 1.6, 2.4, 0.25, 2.7),
 	]
 	spec["lights"] = [
 		_L(-1.5, 2.8, 0, Color(1.0, 0.92, 0.78), 0.6),
@@ -686,3 +691,108 @@ static func _workshop() -> Dictionary:
 		_L(-2.5, 2.0, -1.6, Color(1.0, 0.85, 0.25), 0.35),
 	]
 	return spec
+
+
+# --- The tower penthouses (5 Dec 2026, branch interiors-view). The glass runs floor to ceiling on two or three sides and
+# the view is the real city from the tower's top (window_view.gd: `view_at` is where the home's own origin stands in
+# the city, `view_yaw` turns it). The door is a lobby in the tower's foot: kind "tower", `at` the tower's centre (world
+# x, z), `y` the level of the street or deck round it, `tall` how high the roof over the wall must be (proves it is
+# that tower), found by homes.gd `_tower_wall`.
+
+static func _spire_apex() -> Dictionary:
+	return {
+		"id": "spireapex",
+		"name": "Apex 62",
+		"where": "The Spire, sixty-second floor",
+		"blurb": "The narrow floors near the needle. Three walls of glass, a terrace in the wind, and the whole island under it.",
+		"district": "spire", "grade": 1.0, "floor": 62, "view": true,   # price and fee: pricing.gd
+		"view_at": Vector3(127.5, 200.0, 126.0), "view_yaw": 0.0,
+		"door": {"kind": "tower", "at": Vector2(126.0, 126.0), "y": 12.0, "tall": 50.0},
+		"look": _look("plaster", Color(0.86, 0.86, 0.9), "stone", Color(0.2, 0.2, 0.23), Color(0.95, 0.8, 0.45), Color(0.6, 0.7, 1.0), Color(0.36, 0.36, 0.42)),
+		"rooms": [
+			{"x": -1.5, "z": 0.0, "w": 12.0, "d": 9.0, "y": 0.0, "h": 4.2, "join": "e"},
+			{"x": 6.0, "z": 0.0, "w": 3.0, "d": 9.0, "y": 0.0, "h": 3.0, "open": true, "join": "w"},
+		],
+		"entry": {"room": 0, "side": "s", "along": -4.6},
+		"windows": [
+			_W(0, "n", 0.0, 11.3, 0.1, 3.85),
+			_W(0, "w", 0.0, 8.3, 0.1, 3.85),
+			_W(0, "s", 3.0, 5.0, 0.1, 3.85),
+		],
+		"lights": [
+			_L(-1.5, 3.6, 0, Color(1.0, 0.9, 0.72), 0.6),
+			_L(-5.0, 2.6, -2.6, Color(0.95, 0.75, 0.45), 0.45),
+			_L(-3.6, 2.8, 3.2, Color(1.0, 0.85, 0.6), 0.4),
+			_L(2.4, 2.8, -2.0, Color(0.5, 0.7, 1.0), 0.35),
+			_L(6.0, 2.2, 0, Color(0.6, 0.85, 1.0), 0.4),
+		],
+		"bed": {"at": Vector3(-5.0, 0, -3.0), "yaw": 0, "w": 2.0, "d": 2.2},
+		"fridge": {"at": Vector3(-1.7, 0, 4.1), "yaw": 180},
+		"dress": [],
+	}
+
+
+static func _tide_crown() -> Dictionary:
+	return {
+		"id": "tidecrown",
+		"name": "Tidecrown 33",
+		"where": "A Crown tower over the seawall",
+		"blurb": "The top floor of the tower at the Crown's sea edge. Glass east and west, and a terrace that hangs over the harbour.",
+		"district": "deck", "grade": 1.1, "floor": 33, "view": true,   # price and fee: pricing.gd
+		"view_at": Vector3(160.0, 105.5, 183.0), "view_yaw": 0.0,
+		"door": {"kind": "tower", "at": Vector2(160.0, 185.0), "y": 0.0, "tall": 60.0},
+		"look": _look("plaster", Color(0.5, 0.52, 0.58), "stone", Color(0.74, 0.74, 0.76), Color(0.3, 0.85, 1.0), Color(0.45, 0.7, 0.9), Color(0.3, 0.32, 0.38)),
+		"rooms": [
+			{"x": 0.0, "z": -0.8, "w": 10.6, "d": 7.6, "y": 0.0, "h": 3.7, "join": "s"},
+			{"x": 0.0, "z": 4.6, "w": 10.6, "d": 3.2, "y": 0.0, "h": 3.0, "open": true, "join": "n"},
+		],
+		"entry": {"room": 0, "side": "n", "along": 2.6},
+		"windows": [
+			_W(0, "e", 0.0, 7.0, 0.1, 3.35),
+			_W(0, "w", 0.0, 7.0, 0.1, 3.35),
+			_W(0, "n", -2.2, 4.4, 0.6, 2.6),
+		],
+		"lights": [
+			_L(0, 3.2, -0.8, Color(0.85, 0.95, 1.0), 0.6),
+			_L(-3.4, 2.6, -2.8, Color(0.4, 0.85, 1.0), 0.45),
+			_L(3.4, 2.4, 1.2, Color(1.0, 0.8, 0.5), 0.4),
+			_L(0, 2.2, 4.6, Color(0.5, 0.8, 1.0), 0.4),
+		],
+		"bed": {"at": Vector3(-3.6, 0, -2.6), "yaw": 0, "w": 1.9, "d": 2.2},
+		"fridge": {"at": Vector3(4.5, 0, -4.2), "yaw": 0},
+		"dress": [],
+	}
+
+
+static func _kiln_crown() -> Dictionary:
+	return {
+		"id": "kilncrown",
+		"name": "Skyline 54",
+		"where": "The tallest tower on the Kiln Skyline",
+		"blurb": "A glass corner floor at the top of Kiln Stack, above three decks of everyone else. The island glows to the south.",
+		"district": "kiln_sky", "grade": 1.1, "floor": 54, "view": true,   # price and fee: pricing.gd
+		"view_at": Vector3(156.0, 172.0, -530.0), "view_yaw": 180.0,
+		"door": {"kind": "tower", "at": Vector2(156.0, -530.0), "y": 30.0, "tall": 100.0},
+		"look": _look("plaster", Color(0.92, 0.9, 0.86), "wood_dark", Color(0.6, 0.5, 0.42), Color(1.0, 0.7, 0.35), Color(0.9, 0.7, 0.5), Color(0.38, 0.34, 0.3)),
+		"rooms": [
+			{"x": -2.5, "z": 0.0, "w": 9.0, "d": 8.0, "y": 0.0, "h": 3.8, "join": "e"},
+			{"x": 4.5, "z": 0.0, "w": 5.0, "d": 8.0, "y": 0.0, "h": 3.4, "join": "w"},
+		],
+		"entry": {"room": 0, "side": "s", "along": -3.4},
+		"windows": [
+			_W(0, "n", 0.0, 8.3, 0.1, 3.45),
+			_W(0, "w", 0.0, 7.3, 0.1, 3.45),
+			_W(1, "n", 0.0, 4.3, 0.1, 3.05),
+			_W(1, "e", 0.0, 7.3, 0.1, 3.05),
+			_W(0, "s", 2.0, 3.6, 0.6, 2.6),
+		],
+		"lights": [
+			_L(-2.5, 3.2, 0, Color(1.0, 0.82, 0.6), 0.6),
+			_L(-5.0, 2.4, 2.6, Color(1.0, 0.7, 0.4), 0.4),
+			_L(4.5, 2.8, 0, Color(1.0, 0.85, 0.65), 0.5),
+			_L(0.5, 2.6, -2.6, Color(0.6, 0.75, 1.0), 0.3),
+		],
+		"bed": {"at": Vector3(4.6, 0, -2.4), "yaw": 0, "w": 1.9, "d": 2.2},
+		"fridge": {"at": Vector3(6.2, 0, 3.6), "yaw": 180},
+		"dress": [],
+	}

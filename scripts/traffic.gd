@@ -1002,7 +1002,7 @@ func _come_back(i: int) -> void:
 
 
 func _seen(p: Vector3) -> bool:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var cam: Camera3D = (get_tree().get_meta("city_eye") if get_tree().has_meta("city_eye") else get_viewport().get_camera_3d()) if is_inside_tree() else null   # a home's city view (housing/window_view.gd)
 	if cam == null:
 		return false
 	if p.distance_to(cam.global_position) > UNSEEN:
