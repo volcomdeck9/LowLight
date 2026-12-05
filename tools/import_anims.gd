@@ -7,7 +7,9 @@ extends SceneTree
 ##   godot --headless --path . -s res://tools/import_anims.gd
 ## Each file becomes a clip named after the file ("Sitting Idle.fbx" -> "sitting_idle"),
 ## playable with hero.play(name, rate). Clips hero.scn already has are left alone unless
-## the run is given `-- --replace`; `-- --remove name,name` takes clips out.
+## the run is given `-- --replace`; `-- --remove name,name` takes clips out. `-- --force walk,idle` replaces those
+## protected clips too (only on the user's word: 4 Dec 2026, the Male Locomotion pack's walk and idle), keeping the
+## old ones as "<name>_prev" so they can be put back.
 ##
 ## What is done to each clip:
 ## - Bones are matched by name with the "mixamorig:" / "mixamorig1_" prefix ignored; bones
@@ -49,6 +51,10 @@ const OPTIONS := {
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var replace := "--replace" in args
+	var force: PackedStringArray = []
+	var fi := args.find("--force")
+	if fi >= 0 and fi + 1 < args.size():
+		force = args[fi + 1].split(",", false)
 	var remove: PackedStringArray = []
 	var i := args.find("--remove")
 	if i >= 0 and i + 1 < args.size():
@@ -90,13 +96,16 @@ func _init() -> void:
 		print("## no FBX files in ", SRC)
 	for f in files:
 		var name := _clip_name(f)
-		if name in PROTECTED or (library.has_animation(name) and not replace):
+		var forced := name in force
+		if (name in PROTECTED and not forced) or (library.has_animation(name) and not replace and not forced):
 			print("## skip ", f, ": hero.scn already has '", name, "'", "" if name in PROTECTED else " (run with -- --replace)")
 			continue
 		var an := _convert(SRC + f, skeleton, skel_path, to_scene, bones, hero_hip_height)
 		if an == null:
 			continue
 		if library.has_animation(name):
+			if forced and not library.has_animation(name + "_prev"):
+				library.add_animation(name + "_prev", library.get_animation(name))
 			library.remove_animation(name)
 		library.add_animation(name, an)
 		changed = true

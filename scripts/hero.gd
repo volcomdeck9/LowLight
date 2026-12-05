@@ -74,6 +74,16 @@ var ember: MeshInstance3D
 var hand := -1
 var mats: Array = []   # every material on the body, for re-lighting (player.gd "mats" meta)
 var _extra_mats: Array = []   # the textured body's own materials (pack body), also re-lit
+## The phone's CHEATS OUTFIT 1-10 (4 Dec 2026, the user): looks from the street people's pack for this body (m_pants):
+## [outfit, head, face], files in models/people/outfits|heads|faces. Faces match the outfit's skin band (people.gd
+## FACE_BAND); 1 is the look tools/swap_hero.gd built. `apply_look`; the choice is Game.hero_look (saved).
+const LOOKS := [
+	["m_guard", "m_head8", "m_5"], ["m_pants1", "m_head1", "m_1"], ["m_pants2", "m_head2", "m_9"],
+	["m_pants3", "m_head3", "m_3"], ["m_pants4", "m_head4", "m_20"], ["m_pants5", "m_head5", "m_2"],
+	["m_pants6", "m_head6", "m_3"], ["m_pants7", "m_head7", "m_11"], ["m_pants8", "m_head9", "m_14"],
+	["m_scrubs1", "m_head10", "m_25"],
+]
+const Normals := preload("res://scripts/normals.gd")
 const CIG_GRIP := Vector3(0.0, 0.085, 0.025)   # from the hand bone, metres in the bone's frame
 
 
@@ -120,6 +130,8 @@ func setup(world) -> void:
 		pace[name] = float(anim.get_animation(name).get_meta("speed", 0.0)) * scale_factor
 	ground["jump"] = ground["run"]   # feet are off the floor for most of it; stand where the run stands
 	_extra_mats = extra_mats
+	if Game.hero_look != 0:
+		apply_look(Game.hero_look)
 	_make_cig(world)
 	play("idle", 1.0)
 	_find_arms()
@@ -384,3 +396,39 @@ func _plant(delta: float) -> void:
 		return
 	lift = maxf(maxf(0.0, need - base), lift - FEET_SETTLE * delta)
 	model.position.y = base + lift
+
+
+## Puts on look `i` of LOOKS: the body's outfit texture, the head mesh and the face texture (tinted toward the outfit's
+## skin, as people.gd does; look 0 keeps its own untinted face). Materials are kept, only their textures change.
+func apply_look(i: int) -> void:
+	if model == null:
+		return
+	var look: Array = LOOKS[clampi(i, 0, LOOKS.size() - 1)]
+	var cat: Dictionary = {}
+	if ResourceLoader.exists("res://models/people/catalogue.tres"):
+		cat = (load("res://models/people/catalogue.tres") as Resource).get_meta("people", {})
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = node
+		var m := mi.material_override as ShaderMaterial
+		if m == null or not mi.has_meta("tex"):
+			continue
+		var tex: Texture2D
+		if mi.get_parent() is BoneAttachment3D:   # the head
+			mi.mesh = load("res://models/people/heads/%s.res" % look[1])
+			tex = load("res://models/people/faces/%s.png" % look[2])
+			var tint := Color.WHITE
+			if i != 0 and cat.has("outfits") and cat["outfits"].has(look[0]):
+				var tone: Color = cat["outfits"][look[0]]["tone"]
+				for f in cat["faces"]["m"]:
+					if str(f["path"]).get_file().get_basename() == look[2]:
+						var ft: Color = f["tone"]
+						tint = Color(clampf(tone.r / maxf(ft.r, 0.01), 0.7, 1.3), clampf(tone.g / maxf(ft.g, 0.01), 0.7, 1.3),
+							clampf(tone.b / maxf(ft.b, 0.01), 0.7, 1.3))
+			m.set_shader_parameter("tint", tint)
+		else:
+			tex = load("res://models/people/outfits/%s.png" % look[0])
+		m.set_shader_parameter("albedo_tex", tex)
+		if m.get_shader_parameter("normal_tex") != null:
+			var nmap := Normals.for_texture(tex)
+			if nmap != null:
+				m.set_shader_parameter("normal_tex", nmap)

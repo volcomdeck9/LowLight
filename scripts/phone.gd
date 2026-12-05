@@ -72,7 +72,11 @@ const CHEATS := [
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
 	["perf", "PERF READOUT", "switch"], ["body", "UNKILLABLE ON FOOT", "switch"], ["die", "DIE (TEST REPRINT)", "do"], ["enemies", "SPAWN ENEMIES", "do"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"],
 	["fishkit", "GIVE ROD + BAIT", "do"], ["bite", "INSTANT BITE", "switch"], ["fishlog", "FILL FISH JOURNAL", "do"],
-	["marina", "WARP TO MARINA", "do"], ["marina_flats", "WARP TO FLATS MARINA", "do"], ["hangar", "WARP TO HANGAR", "do"]]
+	["marina", "WARP TO MARINA", "do"], ["marina_flats", "WARP TO FLATS MARINA", "do"], ["hangar", "WARP TO HANGAR", "do"],
+	["outfit0", "OUTFIT 1", "outfit"], ["outfit1", "OUTFIT 2", "outfit"], ["outfit2", "OUTFIT 3", "outfit"],
+	["outfit3", "OUTFIT 4", "outfit"], ["outfit4", "OUTFIT 5", "outfit"], ["outfit5", "OUTFIT 6", "outfit"],
+	["outfit6", "OUTFIT 7", "outfit"], ["outfit7", "OUTFIT 8", "outfit"], ["outfit8", "OUTFIT 9", "outfit"],
+	["outfit9", "OUTFIT 10", "outfit"]]
 ## The BANK app's rows: [id, label]. Amounts are wallet <-> bank, fee on the phone (Game.BANK_FEE).
 const BANK_ROWS := [["dep_all", "DEPOSIT ALL"], ["dep100", "DEPOSIT 100"], ["wd100", "WITHDRAW 100"],
 	["wd500", "WITHDRAW 500"], ["debt", "PAY DEBT FROM BANK"], ["fines", "PAY LAW FINES"], ["tribute", "PAY STREET TRIBUTE"]]
@@ -549,6 +553,11 @@ func _cheat(id: String, kind: String) -> void:
 		Game.cheats[id] = not Game.cheats[id]
 		if Game.cheats[id] and combat != null and (id == "ammo" or id == "armour"):
 			combat.service_all()
+	elif kind == "outfit":   # hero.gd LOOKS: his outfit, head and face
+		Game.hero_look = int(id.trim_prefix("outfit"))
+		if player != null and player.get("hero") != null and player.hero.has_method("apply_look"):
+			player.hero.apply_look(Game.hero_look)
+		Game.save_game()
 	elif kind == "sky":
 		if sky != null:
 			sky.set_shader_parameter("style", (int(sky.get_shader_parameter("style")) + 1) % SKIES.size())
@@ -1329,6 +1338,9 @@ func _draw_cheats() -> void:
 			"targets":
 				lit = queued != ""
 				state = queued.to_upper() if lit else "NONE"
+			"outfit":
+				lit = Game.hero_look == int(str(CHEATS[i][0]).trim_prefix("outfit"))
+				state = "WEARING" if lit else ""
 			"sky":
 				lit = true
 				state = SKIES[int(sky.get_shader_parameter("style"))] if sky != null else ""

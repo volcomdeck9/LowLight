@@ -116,6 +116,7 @@ var music_on := true   # the music on/off switch (M, holding Back, or SETTINGS);
 ## `perf` shows the performance readout (main.gd: frame rate, 1% low, frame time, draw calls, triangles, place).
 const CHEAT_DEFAULTS := {"ammo": false, "boost": false, "armour": false, "needs": false, "perf": false, "body": false, "bite": false}
 var cheats := CHEAT_DEFAULTS.duplicate()
+var hero_look := 0   # CHEATS OUTFIT 1-10: index into hero.gd LOOKS (saved; NEW GAME keeps it)
 # Guns carried on foot (foot.gd): the ids owned (keys of foot.gd's GUNS) and the one in hand
 # ("" for none). They only ever hit machines (strays.gd), never the city, traffic or people.
 var guns := {"owned": [], "held": ""}
@@ -819,7 +820,7 @@ func save_game() -> void:
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
 		"invert_y": invert_y, "flight_assist": flight_assist,
 		"best_drift": best_drift, "best_hover_drift": best_hover_drift, "poker_wins": poker_wins, "drops": drops,
-		"housing": housing, "audio": audio, "music_on": music_on, "lighting_high": lighting_high, "fullscreen": fullscreen, "cheats": cheats, "cigs": cigs,
+		"housing": housing, "audio": audio, "music_on": music_on, "lighting_high": lighting_high, "fullscreen": fullscreen, "cheats": cheats, "hero_look": hero_look, "cigs": cigs,
 		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pest_down": pest_down, "hulls": hulls, "pests_won": pests_won, "strays_down": strays_down,
 		"tips": tips, "tips_on": tips_on, "social": social, "fishing": fishing, "garages": garages, "gift_items": gift_items,
 	}
@@ -878,6 +879,7 @@ func load_game() -> void:
 	music_on = bool(data.get("music_on", true))
 	lighting_high = bool(data.get("lighting_high", true))
 	fullscreen = bool(data.get("fullscreen", true))
+	hero_look = clampi(int(data.get("hero_look", 0)), 0, 9)
 	var switches = data.get("cheats", {})
 	if typeof(switches) == TYPE_DICTIONARY:
 		for k in CHEAT_DEFAULTS:
