@@ -1177,6 +1177,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `_facet_nose` lofts the nose ring forward through NOSE_FACETS sections ([forward, side chamfer, top drop, chin rise]):
   a raked lip, chamfered corners, a chin raked back in trim black (it replaces the nose bumper band), a narrow rim, and
   the flat front face with a black lamp band and lamps let into it (`_facet_front`; `_nose_lamps` is skipped). ~100 triangles.
+  Headlamps (same day, the user: the headlights matter): `_headlamps` by the recipe's `lamp_style`: "quad" (default:
+  two square lenses a side set back in bright frames on a black bezel band), "popup" (VESPER, STRIX: `_popup_pods`, a
+  wedge per side hinged at its back edge, lid flush with the bonnet, swung up POD_OPEN by a tween on `enter` and shut on
+  `leave`, `_pop_lamps`; a slim parking strip on the face), "bar" (PIP, CARRIER, LOOP 9, BRUNT: a light bar over black
+  louvres). Quad and bar noses use NOSE_FACETS_TALL (a taller face). Amber corner lamps on every style. Not saved, no
+  RNG. tools/showroom.gd LAMPS=1 lights them and opens the pods.
 - Road car hover (4 Dec 2026; the user: every car can hover, the wheels folding flat under it like the period film's
   flying car; no jet cockpits): car.gd `hover_able` (every non-flyer with wheels; recipe `"hover": false` opts out).
   `fly_mode` (F / R-stick click) toggles it (`_toggle_hover`: speed carried over, a small pop up); while `hovering`

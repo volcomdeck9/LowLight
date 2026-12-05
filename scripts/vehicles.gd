@@ -39,7 +39,7 @@ extends RefCounted
 static func all() -> Array:
 	return [
 		{
-			"name": "VESPER GT", "kind": "supercar",
+			"lamp_style": "popup", "name": "VESPER GT", "kind": "supercar",
 			# 4 Dec 2026: rebuilt boxy (car_contour.gd BOXY). One straight wedge from a blunt, wide nose up to the
 			# windscreen, a flat belt along the doors rising gently to a chopped Kamm tail; flat fender tops over
 			# the arches, no swell. An original shape in the period's spirit, copied from no real car.
@@ -84,7 +84,7 @@ static func all() -> Array:
 			"spot": [-2.0, 14.0, 0.0],
 		},
 		{
-			"name": "PIP", "kind": "city pod",
+			"lamp_style": "bar", "name": "PIP", "kind": "city pod",
 			"contour": {"haunch": 0.04, "flank": 0.05, "shoulder": 0.05, "crown": 0.05, "sill": 0.02},
 			"rim": ["dial", Color(0.92, 0.92, 0.95)],
 			"paint": Color(0.95, 0.74, 0.08), "glow": Color(1.0, 0.25, 0.6),
@@ -104,7 +104,7 @@ static func all() -> Array:
 			"spot": [14.0, 2.0, PI / 2.0],
 		},
 		{
-			"name": "BRUNT", "kind": "pickup",
+			"lamp_style": "bar", "name": "BRUNT", "kind": "pickup",
 			"contour": {"haunch": 0.03, "flank": 0.02, "shoulder": 0.015, "crown": 0.02, "deck_crease": true},
 			"rim": ["spoke", Color(0.25, 0.26, 0.29)], "tread": "knobbly", "flares": true,
 			"paint": Color(0.85, 0.33, 0.05), "glow": Color(0.2, 0.95, 1.0),
@@ -134,7 +134,7 @@ static func all() -> Array:
 			"spot": [-30.0, -14.0, 0.0],
 		},
 		{
-			"name": "CARRIER", "kind": "courier van",
+			"lamp_style": "bar", "name": "CARRIER", "kind": "courier van",
 			"contour": {"haunch": 0.02, "flank": 0.03, "shoulder": 0.04, "crown": 0.04},
 			"rim": ["dish", Color(0.90, 0.90, 0.93)],
 			"paint": Color(0.84, 0.85, 0.90), "glow": Color(1.0, 0.25, 0.6),
@@ -209,7 +209,7 @@ static func all() -> Array:
 			"spot": [-14.0, -30.0, -PI / 2.0],
 		},
 		{
-			"name": "LOOP 9", "kind": "shuttle bus",
+			"lamp_style": "bar", "name": "LOOP 9", "kind": "shuttle bus",
 			"contour": {"haunch": 0.0, "lift": 0.0, "flank": 0.03, "shoulder": 0.05, "crown": 0.05},
 			"rim": ["dish", Color(0.74, 0.76, 0.80)],
 			"paint": Color(0.10, 0.30, 0.80), "glow": Color(0.2, 0.95, 1.0),
@@ -612,7 +612,7 @@ static func all() -> Array:
 		{
 			# Rear-engine sports coupe: short nose, front wheels near it, one long fastback from the roof to a
 			# low tail, wide rear haunches and staggered wheels, a flat tail wing on the engine lid.
-			"name": "STRIX", "kind": "rear-engine coupe", "seed": 5201,
+			"lamp_style": "popup", "name": "STRIX", "kind": "rear-engine coupe", "seed": 5201,
 			"contour": {"haunch": 0.07, "lift": 0.08, "valley": 0.06, "flank": 0.05, "shoulder": 0.04, "crown": 0.04},
 			"rim": ["spoke", Color(0.80, 0.82, 0.86)], "rear_louvres": true,
 			"paint": Color(0.56, 0.60, 0.66), "glow": Color(1.0, 0.22, 0.70),

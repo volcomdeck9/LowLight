@@ -4,7 +4,7 @@ extends SceneTree
 ## CARS: "all", or indices / names separated by commas ("0,10", "VESPER GT,HALCYON").
 ## VIEW: 3q (front three-quarter, default), rear (rear three-quarter), side, front, top, nose (close on the nose), wheel (close on the
 ## front wheel), seat (the driver's eye, as LOWLIGHT_VIEW=cabin), seatl / seatr (the same turned 60 degrees left / right). Several views: "3q,rear". One tile per vehicle and view, laid out in a contact sheet.
-## HOVER=1 poses road cars in hover (wheels folded flat, body floating).
+## HOVER=1 poses road cars in hover (wheels folded flat, body floating). LAMPS=1 lights the lamps and opens pop-ups.
 ## TILE="480,300" sets a tile's size. STATS=1 prints each vehicle's triangle count and build time.
 ## A stand-in world gives car.gd the mat()/box()/face_uv() it needs and lights the vehicle with three
 ## lamps (key, fill, rim) through the shader's per-vertex light list, as the street lamps would.
@@ -138,6 +138,11 @@ func _show(index: int, view: String) -> void:
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	car.set_physics_process(false)
 	car.cam.current = false
+	if OS.get_environment("LAMPS") == "1":
+		for p in car._pods:
+			p[0].rotation.x = float(p[1]) - car.POD_OPEN
+		if car._lamp_mat != null:
+			car._lamp_mat.set_shader_parameter("glow", car.LAMP_GLOW[1])
 	if OS.get_environment("HOVER") == "1" and car.hover_able:
 		# HOVER=1: a road car posed in hover, wheels folded flat and the body floating (car.gd `_fold_wheels`).
 		car.hovering = true
