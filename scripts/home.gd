@@ -14,8 +14,16 @@ const Tex := preload("res://scripts/textures.gd")
 const Build := preload("res://scripts/housing/build.gd")
 const Shapes := preload("res://scripts/housing/shapes.gd")
 const Fitout := preload("res://scripts/housing/fitout.gd")
+const ITex := preload("res://scripts/housing/interior_tex.gd")
+const Shade := preload("res://scripts/housing/shade.gd")
 
 const CEILING := 3.4
+## Corner glass (5 Dec 2026; the user: the penthouse is his favourite because its glass uses the city, wants it as
+## panoramic as it can be): the north and south walls are glass from these x to the glass wall at x = 4.
+## [from x, sill height]. North sits over the desk; south runs to the floor.
+const N_WIN := [0.0, 0.95]
+const S_WIN := [1.0, 0.0]
+const HEAD := 3.1              # top of the side glass (the cornice and coffers sit above it)
 
 var w
 var o := Vector3.ZERO
@@ -50,8 +58,13 @@ func _glow(c: Color) -> ShaderMaterial:
 
 
 func _materials() -> void:
-	m["wall"] = w.mat(Tex.plaster(rng, Color(0.20, 0.22, 0.27)), w.face_uv(6, 2))
-	m["floor"] = w.mat(Tex.planks(rng, Color(0.24, 0.18, 0.14)), w.face_uv(8, 6))
+	# The shell is the housing's 512 px plaster and boards laid in the world (a pattern keeps its size on any wall).
+	# The old 64 px painters still run: their random numbers are shared with what is built after them.
+	Tex.plaster(rng, Color(0.20, 0.22, 0.27))
+	Tex.planks(rng, Color(0.24, 0.18, 0.14))
+	m["wall"] = _laid("plaster", Color(0.44, 0.45, 0.5))
+	m["ceil"] = _laid("plaster", Color(0.5, 0.5, 0.53))
+	m["floor"] = _laid("wood_floor", Color(0.62, 0.55, 0.52))
 	m["deck"] = w.mat(Tex.paving(rng), w.face_uv(4, 6))
 	m["dark"] = _noise(Color(0.10, 0.10, 0.13))
 	m["steel"] = _noise(Color(0.34, 0.36, 0.40), 0.04)
@@ -67,6 +80,15 @@ func _materials() -> void:
 	m["pink"] = _glow(w.NEON[0])
 	m["cyan"] = _glow(w.NEON[1])
 	m["amber"] = _glow(w.NEON[2])
+
+
+## A material laid in the world from the housing's interior textures (build.gd's shell rule).
+func _laid(key: String, tint: Color) -> ShaderMaterial:
+	Build._ensure_tex()
+	var mt: ShaderMaterial = w.mat(Build._tex[key], Vector2.ONE, tint)
+	mt.set_shader_parameter("world_uv", 1.0 / ITex.metres(key))
+	mt.set_shader_parameter("uv_origin", o)
+	return mt
 
 
 ## Shorthand for a box at a position relative to the room.
@@ -96,10 +118,10 @@ func _block(at: Vector3, size: Vector3) -> void:
 
 func _shell() -> void:
 	_b(Vector3(-1.0, -0.15, 0.0), Vector3(10.4, 0.3, 12.4), m["floor"], true)
-	_b(Vector3(-1.0, CEILING + 0.15, 0.0), Vector3(10.4, 0.3, 12.4), m["wall"], true)
+	_b(Vector3(-1.0, CEILING + 0.15, 0.0), Vector3(10.4, 0.3, 12.4), m["ceil"], true)
 	_b(Vector3(-6.1, CEILING / 2.0, 0.0), Vector3(0.2, CEILING, 12.4), m["wall"], true)
-	_b(Vector3(-1.0, CEILING / 2.0, -6.1), Vector3(10.4, CEILING, 0.2), m["wall"], true)
-	_b(Vector3(-1.0, CEILING / 2.0, 6.1), Vector3(10.4, CEILING, 0.2), m["wall"], true)
+	_side_wall(-6.1, N_WIN)
+	_side_wall(6.1, S_WIN)
 
 	# The glass wall: slim posts, a head beam, and nothing else to block the view.
 	# The middle two metres are the open doorway to the balcony.
@@ -118,6 +140,28 @@ func _shell() -> void:
 	w.add_light(o + Vector3(-3.4, 2.7, -3.0), warm, 0.6)
 	w.add_light(o + Vector3(-3.0, 2.7, 3.2), warm, 0.6)
 	w.add_light(o + Vector3(1.4, 2.7, 0.0), warm, 0.6)
+
+
+## A side wall (north or south) with its corner glass: solid to the window, the head over it and the sill under it,
+## a mullion, a transom and a sill cap in the glass wall's dark steel, an invisible pane.
+func _side_wall(z: float, win: Array) -> void:
+	var x0 := float(win[0])
+	var sill := float(win[1])
+	var solid := x0 + 6.2
+	_b(Vector3(-6.2 + solid * 0.5, CEILING / 2.0, z), Vector3(solid, CEILING, 0.2), m["wall"], true)
+	var span := 4.2 - x0
+	var cx := x0 + span * 0.5
+	_b(Vector3(cx, (CEILING + HEAD) * 0.5, z), Vector3(span, CEILING - HEAD, 0.2), m["wall"], true)
+	if sill > 0.0:
+		_b(Vector3(cx, sill * 0.5, z), Vector3(span, sill, 0.2), m["wall"], true)
+		_b(Vector3(x0 + (4.0 - x0) * 0.5, sill + 0.02, z - signf(z) * 0.06), Vector3(4.0 - x0, 0.04, 0.32), m["dark"])
+	else:
+		_b(Vector3(x0 + (4.0 - x0) * 0.5, 0.04, z - signf(z) * 0.06), Vector3(4.0 - x0, 0.08, 0.1), m["dark"])
+	var zi := z - signf(z) * 0.06
+	for x in [x0 + 0.04, x0 + (4.0 - x0) * 0.5]:
+		_b(Vector3(x, (sill + HEAD) * 0.5, zi), Vector3(0.08, HEAD - sill, 0.08), m["dark"])
+	_b(Vector3(x0 + (4.0 - x0) * 0.5, HEAD - 0.06, zi), Vector3(4.0 - x0, 0.12, 0.1), m["dark"])
+	_block(Vector3(cx, (sill + HEAD) * 0.5, zi), Vector3(span, HEAD - sill, 0.1))
 
 
 func _balcony() -> void:
@@ -462,6 +506,8 @@ func _dress() -> void:
 		s.cbox("brass", Vector3(0, CEILING - 0.17, 0.012), Vector3(L, 0.012, 0.024), 0.0)
 		for e: float in [-1.0, 1.0]:
 			var px := e * (L * 0.5 - 0.17)
+			if side != "w" and ((fr["xf"] as Transform3D) * Vector3(px, 0, 0)).x > 2.0:
+				continue   # the east end of the north and south walls is corner glass now
 			s.cbox("plaster_deco", Vector3(px, CEILING * 0.5, 0.03), Vector3(0.28, CEILING - 0.3, 0.06), 0.008)
 			for k in 3:
 				s.cbox("bronze", Vector3(px, CEILING - 0.24 - float(k) * 0.05, 0.035 + float(k) * 0.01), Vector3(0.34 - float(k) * 0.03, 0.04, 0.07 + float(k) * 0.02), 0.004)
@@ -498,6 +544,32 @@ func _dress() -> void:
 	s.cyl("dark", Vector3(6.5, 0.0, 5.2), Vector3(6.5, 0.48, 5.2), 0.03, 0.03, 8)
 	s.cyl("dark", Vector3(6.5, 0.0, 5.2), Vector3(6.5, 0.02, 5.2), 0.25, 0.25, 12)
 	s.commit(root, _pmat)
+	_shade(c, root, room)
+
+
+## Contact shadows and darkened corners (housing/shade.gd, the bought homes' kit): the wall runs as build.gd records
+## them (corner glass left as holes, the glass wall none) and floor footprints for the furniture drawn above.
+func _shade(c: Dictionary, root: Node3D, room: Dictionary) -> void:
+	var home: Dictionary = c["home"]
+	home["root"] = root
+	home["walls"] = [
+		{"a": Vector2(-6, -6), "b": Vector2(-6, 6), "in": Vector2(1, 0), "floor_y": 0.0, "ceil_y": CEILING, "holes": []},
+		{"a": Vector2(-6, -6), "b": Vector2(4, -6), "in": Vector2(0, 1), "floor_y": 0.0, "ceil_y": CEILING,
+			"holes": [{"t0": float(N_WIN[0]) + 6.0, "t1": 10.0, "y0": float(N_WIN[1]), "y1": HEAD}]},
+		{"a": Vector2(-6, 6), "b": Vector2(4, 6), "in": Vector2(0, -1), "floor_y": 0.0, "ceil_y": CEILING,
+			"holes": [{"t0": float(S_WIN[0]) + 6.0, "t1": 10.0, "y0": float(S_WIN[1]), "y1": HEAD}]},
+	]
+	var spec: Dictionary = home["spec"]
+	spec["rooms"] = [room]
+	spec["bed"] = {"at": Vector3(-4.4, 0, -4.6), "w": 2.5, "d": 2.7}
+	spec["fridge"] = {"at": Vector3(-5.0, 0, 5.6)}
+	# [x, z, w, d, h]: sofa, table, bar, desk, wardrobe, nightstand, uplink, palm, balcony planters, loungers, bistro
+	for r in [[0.0, 1.0, 1.1, 3.4, 0.8], [1.9, 1.0, 0.8, 1.6, 0.34], [-1.8, 3.6, 2.6, 0.66, 1.0],
+			[1.6, -5.5, 2.4, 0.86, 0.75], [-1.2, -5.7, 1.8, 0.56, 2.16], [-2.75, -5.6, 0.5, 0.48, 0.5],
+			[3.3, -3.2, 0.62, 0.62, 1.6], [3.4, 5.3, 0.5, 0.5, 0.44], [5.2, -7.3, 1.6, 0.7, 0.6], [5.2, 7.3, 1.6, 0.7, 0.6],
+			[6.4, -5.6, 2.0, 0.66, 0.3], [6.4, -4.2, 2.0, 0.66, 0.3], [6.5, 5.2, 0.9, 0.9, 0.5]]:
+		(home["blocked"] as Array).append({"x": r[0], "z": r[1], "w": r[2], "d": r[3], "y": 0.0, "h": r[4], "fit": true})
+	Shade.build(home)
 
 
 ## A desk chair: a five-star base on castors, a gas column, a padded seat and back.

@@ -107,6 +107,13 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   60 m): room, glass wall, balcony, landing pad for HALCYON, furniture, bed, computer, fridge,
   courier uplink, lift (to the tower's street door) and tube (to Tallow Ward). Positions are
   relative to `world.APT`. `world.indoors()` says where it does not rain.
+  Corner glass (5 Dec 2026; the user: his favourite room because the glass uses the city, wants it panoramic): the
+  north wall is glass from x = N_WIN[0] (0) over a 0.95 m sill (the desk sits under it), the south wall from S_WIN[0] (1)
+  to the floor, both up to HEAD 3.1 (`_side_wall`: head, sill, mullion, transom, invisible pane); island.gd
+  `_home_tower` cuts its cladding to match (layout dump: only that island batch and the penthouse's meshes change).
+  The shell is the housing's 512 px plaster and boards laid in the world (`_laid`: world_uv from interior_tex.gd
+  `metres`); the old 64 px painters still run for their draws. `_shade`: housing/shade.gd's contact shadows and corner
+  strips from a hand-made wall record (corner glass as holes) and furniture footprints.
 - `scripts/island.gd` - everything outside the ward, on the same 28 m street lattice
   (cells -6..11 on each axis): the land mask and coast, seawall, sea, three district types
   (`core` downtown towers, `mid` housing, `dock` waterfront), the Spire and the ziggurat

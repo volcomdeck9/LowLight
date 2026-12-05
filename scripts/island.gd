@@ -1420,8 +1420,16 @@ func _home_tower(cell: Vector2i) -> void:
 		_box("metal", c + Vector3(9.0, 56.5, z), Vector3(0.5, 5.0, 0.5), 2.0)
 	# Cladding outside the room's three solid walls, and a roof that overhangs the balcony.
 	var room := c + Vector3(-2.0, 0, 0)   # the room's centre line (it spans x -7..3 from the tower's centre)
-	_box("metal", room + Vector3(0, 61.8, -6.3), Vector3(10.6, 3.6, 0.16), 2.0)
-	_box("metal", room + Vector3(0, 61.8, 6.3), Vector3(10.6, 3.6, 0.16), 2.0)
+	# The north and south cladding stops at the penthouse's corner glass (home.gd N_WIN / S_WIN, 5 Dec 2026): solid to
+	# the window, a band over it and, on the north, a sill under it. Room x below is home.gd's (room = its x -1).
+	for side in [[-6.3, 0.0, 0.95], [6.3, 1.0, 0.0]]:
+		var z: float = side[0]
+		var x0: float = float(side[1]) + 1.0   # home.gd x -> this frame (room centre 0)
+		var sill: float = side[2]
+		_box("metal", room + Vector3((-5.3 + x0) * 0.5, 61.8, z), Vector3(x0 + 5.3, 3.6, 0.16), 2.0)
+		_box("metal", room + Vector3((x0 + 5.3) * 0.5, 63.35, z), Vector3(5.3 - x0, 0.5, 0.16), 2.0)
+		if sill > 0.0:
+			_box("metal", room + Vector3((x0 + 5.3) * 0.5, 60.0 + sill * 0.5, z), Vector3(5.3 - x0, sill, 0.16), 2.0)
 	_box("metal", room + Vector3(-5.3, 61.8, 0), Vector3(0.16, 3.6, 12.6), 2.0)
 	_box("roof", c + Vector3(-0.6, 63.95, 0), Vector3(13.8, 0.5, 13.6), 5.0)
 	_box("neon_dim0", c + Vector3(-0.6, 63.9, 0), Vector3(14.0, 0.14, 13.8), 0.0)   # the penthouse's rim, dimmed
