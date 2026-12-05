@@ -54,8 +54,8 @@ static func build(home: Dictionary, mat_for: Callable) -> void:
 	rng.seed = absi(("wear:" + id).hash())
 	var c := {
 		"home": home, "lv": lv, "rng": rng, "s": Shapes.new(),
-		"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "col": PackedColorArray(),
-		"pv": PackedVector3Array(), "pn": PackedVector3Array(), "puv": PackedVector2Array(),
+		# plain Arrays (shared by reference; a packed array in a Dictionary is copied on every read)
+		"v": [], "n": [], "uv": [], "col": [], "pv": [], "pn": [], "puv": [],
 		"style": str(Fitout.STYLE.get(id, "neo")),
 	}
 	_walls(c)
@@ -82,13 +82,19 @@ static func _walls(c: Dictionary) -> void:
 		var ao: float = [0.32, 0.45, 0.6][lv]
 		_wall_band(c, wl, 0.0, L, 0.0, 0.22, "ao", ao, false)
 		_wall_band(c, wl, 0.0, L, H - 0.16, H, "ao", ao * 0.6, true)
+		# the shadow in an inside corner: a strip up the wall at each end that meets another wall square on
+		for at_end in [false, true]:
+			var p: Vector2 = wl["b"] if at_end else wl["a"]
+			if _corner_at(home, wi, p):
+				var t0 := L - 0.26 if at_end else 0.0
+				_corner_quad(c, wl, t0, t0 + 0.26, 0.0, H, ao * 0.7, at_end)
 		if lv >= 1:
 			# dirt and kick marks along the foot of the wall, in pieces so the pattern does not repeat
 			var t := 0.0
 			while t < L - 0.05:
 				var piece := minf(rng.randf_range(1.1, 1.9), L - t)
-				var top := rng.randf_range(0.35, 0.6) if lv == 2 else rng.randf_range(0.18, 0.3)
-				_wall_band(c, wl, t, t + piece, 0.0, top, "scuff", 0.85 if lv == 2 else 0.4, false)
+				var top := rng.randf_range(0.45, 0.8) if lv == 2 else rng.randf_range(0.25, 0.42)
+				_wall_band(c, wl, t, t + piece, 0.0, top, "scuff", 1.0 if lv == 2 else 0.7, false)
 				t += piece
 		for hole in wl["holes"]:
 			var y0 := float(hole["y0"])
@@ -109,12 +115,13 @@ static func _walls(c: Dictionary) -> void:
 		if lv == 2:
 			# grime down from the ceiling at the ends of the run (corners and door heads)
 			for end in [0.0, L]:
-				if rng.randf() < 0.75:
+				var roll := rng.randf()
+				if _corner_at(home, wi, wl["b"] if end > 0.0 else wl["a"]) or roll < 0.4:
 					var w2 := rng.randf_range(0.3, 0.55)
 					var t0 := clampf(end - w2 * 0.5, 0.0, L - w2)
 					_wall_quad(c, wl, t0, t0 + w2, H - rng.randf_range(0.8, 1.7), H, "run", 0.85, 0.003)
 			# damp patches and patched plaster at spots clear of the window holes
-			for k in int(L / 2.2) + 1:
+			for k in int(L / 1.6) + 1:
 				var spot := _free_spot(c, wl, rng, 0.7, 0.6)
 				if spot.x < 0.0:
 					continue
@@ -132,7 +139,13 @@ static func _walls(c: Dictionary) -> void:
 					_flyer(c, wl, fs.x, rng.randf_range(1.25, 1.6), rng.randi() % 4, rng.randf_range(-0.12, 0.12))
 					flyers += 1
 		elif lv == 1:
-			if rng.randf() < 0.35:
+			# a little grime down from the ceiling in the inside corners
+			for end2 in [0.0, L]:
+				if _corner_at(home, wi, wl["b"] if end2 > 0.0 else wl["a"]):
+					var w3 := rng.randf_range(0.3, 0.45)
+					var t3 := clampf(end2 - w3 * 0.5, 0.0, L - w3)
+					_wall_quad(c, wl, t3, t3 + w3, H - rng.randf_range(0.5, 1.0), H, "run", 0.4, 0.003)
+			if rng.randf() < 0.5:
 				var spot2 := _free_spot(c, wl, rng, 0.6, 0.5)
 				if spot2.x >= 0.0:
 					var sz2 := rng.randf_range(0.4, 0.7)
@@ -142,6 +155,41 @@ static func _walls(c: Dictionary) -> void:
 				if fs2.x >= 0.0:
 					_flyer(c, wl, fs2.x, 1.45, rng.randi() % 4, rng.randf_range(-0.05, 0.05))
 					flyers += 1
+
+
+## Whether another wall run ends at `p` facing square across this one (an inside corner, not a doorway).
+static func _corner_at(home: Dictionary, wi: int, p: Vector2) -> bool:
+	var me: Dictionary = home["walls"][wi]
+	for j in home["walls"].size():
+		if j == wi:
+			continue
+		var o: Dictionary = home["walls"][j]
+		if absf((o["in"] as Vector2).dot(me["in"])) > 0.1 or absf(float(o["floor_y"]) - float(me["floor_y"])) > 0.05:
+			continue
+		if (o["a"] as Vector2).distance_to(p) < 0.2 or (o["b"] as Vector2).distance_to(p) < 0.2:
+			return true
+	return false
+
+
+## The ao cell turned on its side on a wall run: dark at t1 (`dark_end`) or at t0.
+static func _corner_quad(c: Dictionary, wl: Dictionary, t0: float, t1: float, y0: float, y1: float, k: float, dark_end: bool) -> void:
+	var L := _len(wl)
+	var a: Vector2 = wl["a"]
+	var dir: Vector2 = ((wl["b"] as Vector2) - a) / L
+	var inn: Vector2 = wl["in"]
+	var fy := float(wl["floor_y"])
+	var o := inn * (OFF + 0.001)
+	var p0 := a + dir * maxf(t0, 0.0) + o
+	var p1 := a + dir * minf(t1, L) + o
+	var r: Rect2i = ITex.WEAR_CELLS["ao"]
+	var u0 := (float(r.position.x) + 2.0) / 512.0
+	var u1 := (float(r.position.x + r.size.x) - 2.0) / 512.0
+	var vt := float(r.position.y) / 512.0
+	var vb := float(r.position.y + r.size.y) / 512.0
+	var va := vb if not dark_end else vt     # v at t0
+	var vbb := vt if not dark_end else vb    # v at t1
+	_quad(c, [Vector3(p0.x, fy + y0, p0.y), Vector3(p1.x, fy + y0, p1.y), Vector3(p1.x, fy + y1, p1.y), Vector3(p0.x, fy + y1, p0.y)],
+		[Vector2(u0, va), Vector2(u0, vbb), Vector2(u1, vbb), Vector2(u1, va)], Vector3(inn.x, 0, inn.y), k)
 
 
 ## A spot along a wall run (x = metres along, y = height) at least `half` from its ends and clear of every hole.
@@ -230,10 +278,10 @@ static func _wall_quad(c: Dictionary, wl: Dictionary, t0: float, t1: float, y0: 
 static func _quad(c: Dictionary, p: Array, uv: Array, n: Vector3, k: float) -> void:
 	var col := Color(1, 1, 1, k)
 	for i in [0, 2, 1, 0, 3, 2]:
-		(c["v"] as PackedVector3Array).append(p[i])
-		(c["n"] as PackedVector3Array).append(n)
-		(c["uv"] as PackedVector2Array).append(uv[i])
-		(c["col"] as PackedColorArray).append(col)
+		(c["v"] as Array).append(p[i])
+		(c["n"] as Array).append(n)
+		(c["uv"] as Array).append(uv[i])
+		(c["col"] as Array).append(col)
 
 
 ## A taped flyer (opaque, lit like the room): `which` of the four in the atlas, tilted a little.
@@ -258,9 +306,9 @@ static func _flyer(c: Dictionary, wl: Dictionary, t: float, y: float, which: int
 	# front faces wind clockwise seen from the room; `along` may point either way, so pick the order by the normal
 	var order := [0, 2, 1, 0, 3, 2] if (p[1] - p[0]).cross(p[3] - p[0]).dot(n) < 0.0 else [0, 1, 2, 0, 2, 3]
 	for i in order:
-		(c["pv"] as PackedVector3Array).append(p[i])
-		(c["pn"] as PackedVector3Array).append(n)
-		(c["puv"] as PackedVector2Array).append(uv[i])
+		(c["pv"] as Array).append(p[i])
+		(c["pn"] as Array).append(n)
+		(c["puv"] as Array).append(uv[i])
 
 
 # --- floors and ceilings -------------------------------------------------------------------------
@@ -311,7 +359,7 @@ static func _floors(c: Dictionary) -> void:
 				var m2 := a + dir * t + inn * rng.randf_range(0.25, 0.5)
 				var sz := rng.randf_range(0.35, 0.7) if lv == 2 else rng.randf_range(0.3, 0.45)
 				_floor_quad(c, Vector3(m2.x, fy, m2.y), Vector3(dir.x, 0, dir.y), sz * 0.8, sz * 0.4, "blotch",
-					0.45 if lv == 2 else 0.18, 0.0005)
+					0.8 if lv == 2 else 0.4, 0.0005)
 				t += rng.randf_range(1.2, 2.4) if lv == 2 else rng.randf_range(2.2, 4.0)
 	# doorways: two runs on one line with the same facing and a gap of 0.6..1.8 m between them
 	var gaps: Array = []
@@ -334,7 +382,7 @@ static func _floors(c: Dictionary) -> void:
 			for side: float in [1.0, -1.0]:
 				var at := mid + inn2 * side * 0.45
 				_floor_quad(c, Vector3(at.x, float(gp["fy"]), at.y), Vector3(inn2.x, 0, inn2.y), 0.55, float(gp["w"]) * 0.55,
-					"blotch", 0.5 if lv == 2 else 0.22, 0.001)
+					"blotch", 0.85 if lv == 2 else 0.35, 0.001)
 	# the way in: worn from the spawn spot (just inside the door) toward the middle of its room
 	if lv >= 1:
 		var sp: Vector3 = home["spawn"]
@@ -350,7 +398,7 @@ static func _floors(c: Dictionary) -> void:
 				var ax2 := to / dist
 				var run := minf(dist + 0.4, 3.2)
 				var mid3 := Vector3(sp.x, float(room["y"]), sp.z) + ax2 * (run * 0.5 - 0.3)
-				_floor_quad(c, mid3, ax2, run * 0.5, 0.45, "blotch", 0.42 if lv == 2 else 0.18, 0.0015)
+				_floor_quad(c, mid3, ax2, run * 0.5, 0.45, "blotch", 0.7 if lv == 2 else 0.28, 0.0015)
 			break
 
 
@@ -531,15 +579,15 @@ static func _services(c: Dictionary) -> void:
 static func _commit(c: Dictionary, mat_for: Callable) -> void:
 	var home: Dictionary = c["home"]
 	var root: Node3D = home["root"]
-	var v: PackedVector3Array = c["v"]
+	var v := PackedVector3Array(c["v"])
 	var tris := 0
 	if not v.is_empty():
 		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = v
-		arr[Mesh.ARRAY_NORMAL] = c["n"]
-		arr[Mesh.ARRAY_TEX_UV] = c["uv"]
-		arr[Mesh.ARRAY_COLOR] = c["col"]
+		arr[Mesh.ARRAY_NORMAL] = PackedVector3Array(c["n"])
+		arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array(c["uv"])
+		arr[Mesh.ARRAY_COLOR] = PackedColorArray(c["col"])
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		var mi := MeshInstance3D.new()
@@ -549,13 +597,13 @@ static func _commit(c: Dictionary, mat_for: Callable) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 		tris += v.size() / 3
-	var pv: PackedVector3Array = c["pv"]
+	var pv := PackedVector3Array(c["pv"])
 	if not pv.is_empty():
 		var arr2 := []
 		arr2.resize(Mesh.ARRAY_MAX)
 		arr2[Mesh.ARRAY_VERTEX] = pv
-		arr2[Mesh.ARRAY_NORMAL] = c["pn"]
-		arr2[Mesh.ARRAY_TEX_UV] = c["puv"]
+		arr2[Mesh.ARRAY_NORMAL] = PackedVector3Array(c["pn"])
+		arr2[Mesh.ARRAY_TEX_UV] = PackedVector2Array(c["puv"])
 		var m2 := ArrayMesh.new()
 		m2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr2)
 		var mi2 := MeshInstance3D.new()

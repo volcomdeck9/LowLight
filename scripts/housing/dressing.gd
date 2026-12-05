@@ -74,7 +74,7 @@ static func _capsule() -> Array:
 		R(-0.5, 1.0, "pocket_terminal", "TWO MESSAGES", "MA: you eating?  WORK: dock 4, 22:00. Don't be late again."),
 		H(1.0, -0.4, "band_poster", "RED CIRCUIT", "Played the under-city once. He kept the poster. The rest he sold."),
 		F(-0.15, -2.05, "paper_lantern"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-0.78, 0.44, "shoe_rack", 90),
 		F(-0.95, -2.14, "noodle_stack", 0),
 		F(0.91, -2.01, "takeaway_bag", 90),
@@ -101,7 +101,7 @@ static func _unit() -> Array:
 		R(-0.4, 1.7, "pocket_terminal", "INBOX", "FROM DEBT: we know the fridge. FROM MA: call."),
 		H(-1.9, -0.4, "poster_sky"),
 		H(0.2, -2.5, "poster_noodle"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(1.84, 0.90, "shoe_rack", 90),
 		F(-1.81, 1.85, "laundry_pile", 90),
 		F(1.90, -2.57, "bucket", 90),
@@ -133,7 +133,7 @@ static func _studio() -> Array:
 		R(-2.2, 0.2, "pocket_terminal", "STUDIO 9", "LISTING SAVED. Midline. Do not forward to the landlord."),
 		H(-2.8, 0.6, "poster_circuit", "CIRCUIT", "She traced it until the lines were the floor plan."),
 		H(0.2, -1.6, "poster_cat"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-0.86, 2.34, "shoe_rack", 0),
 		F(-0.06, 2.39, "umbrella_stand", 0),
 		F(-2.64, 2.16, "book_stack", 90),
@@ -165,7 +165,7 @@ static func _one() -> Array:
 		RS(-1.45, -0.6, "photo_frame", "TWO PEOPLE", "A balcony that was never theirs. Someone cropped the third face."),
 		H(1.55, -3.4, "poster_face"),
 		H(0.2, -1.4, "poster_moon", "THE MOON", "A print from a stall. The frame was never bought."),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-2.34, 1.64, "shoe_rack", 90),
 		F(-2.39, 2.44, "umbrella_stand", 90),
 		F(2.35, -1.31, "coat_rack", 0),
@@ -198,7 +198,7 @@ static func _family() -> Array:
 		R(0.8, 1.4, "go_bag", "HALF PACKED", "Clothes for a smaller room. The mascot was put back on the shelf."),
 		H(2.9, 0.6, "poster_heart"),
 		H(-1.6, -2.0, "poster_koi"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-2.94, -0.76, "shoe_rack", 90),
 		F(-2.99, 1.77, "umbrella_stand", 90),
 		F(2.91, 1.37, "coat_rack", 90),
@@ -231,7 +231,7 @@ static func _loft() -> Array:
 		R(0.6, -1.2, "pocket_terminal", "SET LIST", "Fri: under-city. Sat: don't. The amp is not yours."),
 		H(-1.0, -2.05, "band_poster", "RED CIRCUIT", "Three dates, one of them a lie. The poster stayed."),
 		H(-3.6, 0.4, "poster_wire"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-3.91, 1.77, "speaker_stack", 90),
 		F(-3.28, 1.96, "vinyl_stack", 0),
 		F(-4.03, 1.28, "cable_coil", 90),
@@ -263,7 +263,7 @@ static func _dock() -> Array:
 		R(-3.8, 0.4, "go_bag", "STILL HERE", "A change of clothes and a drive he was paid not to copy."),
 		H(-4.6, 0.5, "poster_dock"),
 		H(1.2, -3.6, "poster_skull"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-4.65, -3.58, "toolbox", 90),
 		F(-3.90, -3.73, "cable_coil", 0),
 		F(-4.70, -2.82, "bucket", 90),
@@ -296,7 +296,7 @@ static func _corp() -> Array:
 		H(-2.4, 3.1, "poster_tower", "THE KEEL", "The tower on the poster is not this tower. He preferred it."),
 		H(0.4, -2.1, "poster_static"),
 		F(-2.2, 2.4, "book_stack"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(0.34, 2.64, "corner_tree", 0),
 		F(0.94, 2.89, "umbrella_stand", 0),
 		F(-3.31, -1.73, "coat_rack", 90),
@@ -327,7 +327,7 @@ static func _duplex() -> Array:
 		R(-2.4, 2.6, "pocket_terminal", "TWO FLOORS", "She pays the lower bill. He pretends the upper one is a view."),
 		H(-3.3, 1.0, "poster_face"),
 		H(0.6, -3.5, "poster_moon", "UPSTAIRS", "She hung it where the ramp ends. He never looked up."),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-2.31, 3.74, "corner_tree", 0),
 		F(0.64, 3.99, "umbrella_stand", 0),
 		F(-0.13, 3.91, "coat_rack", 0),
@@ -358,7 +358,7 @@ static func _high() -> Array:
 		R(3.2, -2.2, "pocket_terminal", "EMPTY ON PURPOSE", "Do not furnish the east wall. The lease photos need the space."),
 		H(-1.5, -3.5, "poster_tower", "FOR THE PHOTOS", "Leave the wall empty, the note said. The poster went up anyway."),
 		H(-4.4, -0.9, "poster_wave"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(4.24, -3.41, "corner_tree", 90),
 		F(-1.53, 3.59, "umbrella_stand", 0),
 		F(-0.75, 3.51, "coat_rack", 0),
@@ -390,7 +390,7 @@ static func _sky() -> Array:
 		R(-4.7, -0.2, "house_shrine", "SMALL ALTAR", "A coin, a fuse, and a name he would not say out loud."),
 		H(-1.0, 3.35, "poster_kanji"),
 		H(1.5, 3.35, "poster_moon"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(1.33, 3.03, "corner_tree", 0),
 		F(-1.82, 3.28, "umbrella_stand", 0),
 		F(2.55, 3.21, "coat_rack", 0),
@@ -422,7 +422,7 @@ static func _den() -> Array:
 		H(2.4, -1.6, "taped_poster", "VOID", "Someone wrote a frequency on the tape. It does not scan."),
 		F(-2.2, -1.5, "paper_lantern"),
 		H(-2.5, 0.2, "poster_static"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-2.60, -1.63, "cable_coil", 0),
 		F(2.54, 1.60, "noodle_stack", 90),
 		F(2.56, 2.23, "beer_pack", 0),
@@ -448,7 +448,7 @@ static func _vat() -> Array:
 		H(2.8, 0.2, "poster_koi", "DAY 12", "The koi is a drawing. The fern is not. Don't mix them up."),
 		H(-1.2, -3.3, "poster_rain"),
 		F(0.8, 2.4, "bucket"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(1.07, 3.44, "pot_herb", 0),
 		F(3.01, -3.23, "moss_tray", 90),
 		F(2.23, -3.40, "bucket", 0),
@@ -481,7 +481,7 @@ static func _squat() -> Array:
 		H(2.2, -0.6, "taped_poster"),
 		F(0.15, 0.15, "paper_lantern"),
 		H(-2.2, -1.4, "poster_skull"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-2.25, -2.02, "pizza_box", 90),
 		F(2.36, -2.11, "takeaway_bag", 90),
 		F(-2.43, 2.03, "sock", 0),
@@ -508,7 +508,7 @@ static func _hostel() -> Array:
 		R(-1.45, 0.95, "pocket_terminal", "SHARED", "FROM BUNK 6: your alarm. FROM BUNK 8: your noodles. Both are lies."),
 		H(-3.6, -0.4, "poster_wire"),
 		H(0.4, -1.4, "poster_mask"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(1.25, 1.33, "shoe_rack", 0),
 		F(-3.77, -1.21, "towel_heap", 90),
 		F(-3.00, -1.31, "laundry_pile", 0),
@@ -538,7 +538,7 @@ static func _boat() -> Array:
 		R(1.7, -0.4, "go_bag", "STILL ABOARD", "He packed for the city and then the kettle boiled."),
 		H(0.8, -1.35, "poster_ferry"),
 		H(1.8, 1.2, "poster_wave"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(1.03, 1.30, "bucket", 0),
 		F(1.30, -1.33, "cable_coil", 0),
 		F(-2.35, -1.28, "umbrella_stand", 0),
@@ -570,7 +570,7 @@ static func _villa() -> Array:
 		R(-0.2, 1.8, "house_shrine", "FOR THE MAST", "A fuse, a coin, and a leaf from the only real plant."),
 		H(-0.4, 3.0, "poster_tower"),
 		H(-3.6, -2.6, "poster_moon"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(1.69, -2.53, "corner_tree", 0),
 		F(-1.53, 2.78, "umbrella_stand", 0),
 		F(-4.41, -2.78, "coat_rack", 90),
@@ -604,7 +604,7 @@ static func _mansion() -> Array:
 		R(-1.2, 2.8, "house_shrine", "QUIET", "Even this high, someone left a coin for the lift."),
 		H(4.0, -4.0, "poster_dragon"),
 		H(4.8, -0.4, "poster_saint"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(4.93, -3.70, "corner_tree", 90),
 		F(-3.85, 3.88, "umbrella_stand", 0),
 		F(-4.68, 3.81, "coat_rack", 0),
@@ -640,7 +640,7 @@ static func _sump_room() -> Array:
 		R(-0.4, 1.7, "pocket_terminal", "INBOX", "NELL: fish at the stall if you want it. NO NAME: we saw the light on."),
 		H(-1.9, -0.4, "taped_poster"),
 		H(0.2, -2.5, "poster_noodle"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(1.84, 0.90, "shoe_rack", 90),
 		F(-1.81, 1.85, "laundry_pile", 90),
 		F(1.87, -2.50, "towel_heap", 90),
@@ -672,7 +672,7 @@ static func _mid_flat() -> Array:
 		RS(-1.45, -0.6, "photo_frame", "UP ONE LEVEL", "A family on the Midline rail, the Sump behind them out of focus on purpose."),
 		H(1.55, -3.4, "poster_face"),
 		H(0.2, -1.4, "poster_moon", "THE MOON", "From a stall on the deck. The tube light makes it look cold."),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-2.34, 1.64, "shoe_rack", 90),
 		F(-2.39, 2.44, "umbrella_stand", 90),
 		F(2.35, -1.31, "coat_rack", 0),
@@ -705,7 +705,7 @@ static func _sky_glass() -> Array:
 		R(3.2, -2.2, "pocket_terminal", "INVITATIONS", "Three dinners, one gallery, a bid you did not make. Reply through the concierge."),
 		H(-1.5, -3.5, "poster_tower", "THE TOWER", "The building, framed, in the building. The concierge insists it stays."),
 		H(-4.4, -0.9, "poster_wave"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(4.24, -3.41, "corner_tree", 90),
 		F(-1.53, 3.59, "umbrella_stand", 0),
 		F(-0.75, 3.51, "coat_rack", 0),
@@ -737,7 +737,7 @@ static func _shed_loft() -> Array:
 		R(-3.8, 0.4, "go_bag", "NIGHT SHIFT", "Gloves, a flask, a hazard vest two sizes up."),
 		H(-4.6, 0.5, "poster_dock"),
 		H(1.2, -3.6, "poster_wire"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-4.65, -3.58, "toolbox", 90),
 		F(-3.90, -3.73, "cable_coil", 0),
 		F(4.61, 3.44, "battery_rack", 90),
@@ -770,7 +770,7 @@ static func _workshop() -> Array:
 		R(0.6, -1.2, "pocket_terminal", "JOBS", "Two runs to the Knot, one to the quay. Cash at the gate."),
 		H(-1.0, -2.05, "poster_dock", "QUAY 4", "A shipping line that went under. The lathe man keeps it for the colour."),
 		H(-3.6, 0.4, "poster_wire"),
-		# clutter (5 Dec, measured spots: tools placer, see CLAUDE.md)
+		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-4.03, 1.73, "cable_coil", 90),
 		F(-4.00, 2.06, "bucket", 90),
 		F(-3.41, 1.91, "battery_rack", 0),
