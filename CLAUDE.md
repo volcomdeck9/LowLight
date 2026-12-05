@@ -1618,7 +1618,23 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     (`bed_geometry`, `_fridge_shape`), the door's consoles and mood lamp (`_stand`, the use boxes kept and hidden),
     platform railings (`_rail_side`: posts, rails, glass in deco; the collision box as before) and ramps (`_ramp`: the
     slope stays the walking surface, drawn as a stair of treads, risers, stringers and handrails) are drawn with it.
-    The wall-top lit line round every room is now a plain moulding.
+    The wall-top lit line round every room is now a plain moulding. (5 Dec, `interiors-furniture`) Also `rbox` (rounded
+    box: `div` 1 = 48 triangles with a centre point per face that `puff` bulges (pillows, cushions), 2 = 108 with flat
+    faces and two-step arcs, 3 = 192), `sheet` (a smooth grid surface facing away from a point: a draped duvet, a
+    kotatsu quilt, a canopy), `lathe` (revolved profile: lamps, stools, round tables), `tube` and `within` (draw inside
+    an extra transform). `cbox` with a bevel under 4.5 mm is a plain 12-triangle box. `item_meshes` asks
+    `furniture.gd` first.
+  - `furniture.gd` - (5 Dec, `interiors-furniture`; the user's grade C-: "stacked slabs") hand-built models for about
+    55 catalogue pieces (beds, sofas, armchairs, chaise, sectional, chairs, stools, tables, desks, wardrobe, fridges,
+    base units, stove, screens, lamps), each inside its piece's w x d x h, about 500 triangles at most (max listed by
+    `tools/furn_showroom.gd STATS=1`); unlisted ids still go through shapes.gd's rules. `bed(s, w, d, opts)` (rounded
+    mattress, a duvet grid draped over sides and foot with its top turned down, pillows leaning on the headboard;
+    headboards panel / tall / slab / deco / rails, legs / plinth / deco, canopy) is also the listing's bed (build.gd
+    `bed_geometry`, the penthouse's too); `fridge` the listing's fridge (`_fridge_shape`). Catalogue meshes are shared
+    by every home, so style shows through alias keys that fitout.gd `style_mats` binds per home: fx_metal (brass in
+    deco, steel elsewhere, rust in the squat), fx_wood (lacquer / timber / steel in works), fx_trim, fx_shell
+    (lacquer / enamel). No random numbers (hashes). Pictures: `tools/furn_showroom.gd` (no city, a few seconds: one
+    tile per piece and style, IDS, STYLES, STATS=1); costs per home: `tools/furn_count.gd` (loads the city).
   - `fitout.gd` - each home's built-in fit-out, replacing the listings' `dress` boxes (no longer drawn; the vat house's
     troughs and grow panels are read from them). `STYLE`: "neo" (ordinary homes, neo-Tokyo: laminate, steel, white
     tile, enamel shades and paper lanterns, a genkan at the door), "deco" (corp, duplex, highrise, skyhold, villa,
@@ -1629,7 +1645,8 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     listing's `along` convention), then every home gets `_platforms` (joists, edge beams, posts under open corners),
     `_fittings` (a pendant or sconce at every listed light; no new lights), `_windows` (casings, curtains / blinds /
     drapes), `_details` (genkan or inlaid mat, switch plate, intercom, sockets, vent, smoke alarm) and, in deco homes,
-    `_deco_room`. Whatever takes floor or wall room goes into `home["blocked"]` (entries carry `fit`), counters, units,
+    `_deco_room`. `style_mats` binds the furniture alias keys first (see furniture.gd). Kitchen doors are raised-and-fielded
+    in deco and have a finger-pull shadow line elsewhere, worktops a 12 mm bevel and a nosing. Whatever takes floor or wall room goes into `home["blocked"]` (entries carry `fit`), counters, units,
     columns and racks are solid. One Shapes builder per home (one mesh per material). No random numbers (hashes).
     A new piece: a branch in `build`'s match and a function; check `LOWLIGHT_HOUSING_TEST=1` (dressing that no longer
     fits shows as `dress <home> miss=...`). The penthouse (home.gd `_dress`) uses the same kit: its old boxes keep their
