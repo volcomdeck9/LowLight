@@ -566,7 +566,7 @@ static func bed_geometry(s, w: float, d: float, style: String, id: String) -> vo
 		return
 	var o := {"frame": "wood", "linen": "sheet", "throw": "fabric_wine", "head": "panel", "legs": "legs"}
 	if style == "deco":
-		o = {"frame": "lacquer", "linen": "sheet", "throw": "fabric_ink", "head": "deco", "legs": "deco", "base": 0.1}
+		o = {"frame": "lacquer", "linen": "sheet", "throw": "fabric_sand", "fold": "fabric_ink", "head": "deco", "legs": "deco", "base": 0.1, "drop": 0.15}
 	elif id in ["hostel", "capsule"]:
 		o = {"frame": "metal", "linen": "sheet", "throw": "fabric_olive", "head": "rails", "legs": "legs", "base": 0.14}
 	elif style == "works":

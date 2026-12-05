@@ -195,7 +195,7 @@ static func bed(s, w: float, d: float, o: Dictionary) -> void:
 	var fold := -d * 0.5 + d * 0.33
 	var hw := (w - 0.07) * 0.5 + 0.025
 	var foot := (d - 0.08) * 0.5 + 0.01 + 0.025
-	var drop := minf(0.3, surf - 0.1)
+	var drop := minf(float(o.get("drop", 0.3)), surf - 0.1)
 	var xs := [-hw, -hw + 0.01, -hw * 0.62, -hw * 0.2, hw * 0.2, hw * 0.62, hw - 0.01, hw]
 	var zs := [fold, fold + (foot - fold) * 0.3, fold + (foot - fold) * 0.62, foot - 0.07, foot - 0.005, foot]
 	var rows: Array = []
@@ -230,7 +230,7 @@ static func bed(s, w: float, d: float, o: Dictionary) -> void:
 		rows.append(row)
 	s.sheet(throw, rows, Vector3(0, surf - 0.3, fold * 0.2 + foot * 0.5))
 	# the turned-down top: a soft roll of duvet over a band of sheet
-	s.rbox(throw, Vector3(0, surf + 0.045, fold + 0.04), Vector3(w + 0.02, 0.09, 0.16), 0.04, 1, Vector3(0, 0.01, 0.01))
+	s.rbox(str(o.get("fold", throw)), Vector3(0, surf + 0.045, fold + 0.04), Vector3(w + 0.02, 0.09, 0.16), 0.04, 1, Vector3(0, 0.01, 0.01))
 	s.cbox(linen, Vector3(0, surf + 0.075, fold - 0.035), Vector3(w - 0.02, 0.03, 0.1), 0.012, true)
 	# pillows leaning back on the headboard
 	var head := -d * 0.5
@@ -343,9 +343,9 @@ static func _bunk(s) -> void:
 			s.cbox("metal", Vector3(ex * (w * 0.5 - 0.03), 0.775, ez * (d * 0.5 - 0.03)), Vector3(0.05, 1.55, 0.05), 0.0)
 	for y: float in [0.22, 1.0]:
 		for ex: float in [-1.0, 1.0]:
-			s.cbox("metal", Vector3(ex * (w * 0.5 - 0.03), y, 0), Vector3(0.04, 0.08, d - 0.06), 0.006)
+			s.cbox("metal", Vector3(ex * (w * 0.5 - 0.03), y, 0), Vector3(0.04, 0.08, d - 0.06), 0.0)
 		for ez: float in [-1.0, 1.0]:
-			s.cbox("metal", Vector3(0, y, ez * (d * 0.5 - 0.03)), Vector3(w - 0.06, 0.08, 0.04), 0.006)
+			s.cbox("metal", Vector3(0, y, ez * (d * 0.5 - 0.03)), Vector3(w - 0.06, 0.08, 0.04), 0.0)
 		s.cbox("sheet", Vector3(0, y + 0.1, 0), Vector3(w - 0.1, 0.14, d - 0.1), 0.045, true)
 		var rows: Array = []
 		for i in 3:
