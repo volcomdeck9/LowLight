@@ -401,8 +401,18 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		_plate(PackedVector2Array(plate[1]), plate[2], plate[3], mats[plate[0]])
 	for fin in spec.get("fins", []):          # upright shapes: [material, side profile (z, y), half thickness, x]
 		_prism(PackedVector2Array(fin[1]), fin[2], mats[fin[0]], fin[3])
-	# Thruster pods: [x, y, z, radius]. On the ground they stand upright and act
-	# as wheels; in the air they fold flat to push down, and tilt to push forward.
+	for fin in spec.get("canted_fins", []):   # fins leaning outward: [material, side profile (z, y), half thickness, x, cant (rad), root height]
+		var hinge := Node3D.new()             # turned about the fin's root line, so the root stays on the body
+		hinge.position = Vector3(fin[3], fin[5], 0.0)
+		hinge.rotation.z = fin[4]
+		shell.add_child(hinge)
+		var lowered := PackedVector2Array()
+		for q in fin[1]:
+			lowered.append(Vector2(q.x, q.y - float(fin[5])))
+		_prism(lowered, fin[2], mats[fin[0]], 0.0, hinge)
+	# Thruster pods: [x, y, z, radius] (a fifth value sets the duct's depth). On the ground they stand
+	# upright and act as wheels; in the air they fold flat to push down, and tilt to push forward.
+	# `pods_fixed` craft (the HARROW) keep their fans flat on the ground too and stand on skids.
 	for pod in spec.get("pods", []):
 		var pivot := Node3D.new()
 		pivot.position = Vector3(pod[0], pod[1], pod[2])
@@ -411,7 +421,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		var spin := Node3D.new()
 		spin.set_meta("radius", pod[3])
 		pivot.add_child(spin)
-		_nacelle(spin, pod[3], mats)   # every craft's pods are ducted fans now (30 Nov)
+		_nacelle(spin, pod[3], mats, float(pod[4]) if pod.size() > 4 else 0.26)   # every craft's pods are ducted fans now (30 Nov)
 		pods.append(pivot)
 	_pose_pods(0.0)
 	if spec.has("cockpit"):                   # pilot's eye position, for the cockpit view
@@ -610,9 +620,8 @@ func _half_ring(w: float, floor_y: float, shoulder: float, top: float, facet := 
 ## A ducted lift fan for a facet craft, axis along y like the cylinder pods: a faceted shroud
 ## with chamfered lips, an open duct, a lit fan face set in it and blades on a hub that turn
 ## with the pod (rolling on the ground, spinning up in the air).
-func _nacelle(spin: Node3D, r: float, mats: Dictionary) -> void:
+func _nacelle(spin: Node3D, r: float, mats: Dictionary, h := 0.26) -> void:
 	var sides := 12
-	var h := 0.26
 	var ring := func(rad: float, y: float) -> PackedVector3Array:
 		var out := PackedVector3Array()
 		for i in sides:
@@ -1184,7 +1193,7 @@ func _amber_mat(w) -> ShaderMaterial:
 	return _amb_mat
 
 
-func _prism(profile: PackedVector2Array, half: float, material: ShaderMaterial, centre := 0.0) -> void:
+func _prism(profile: PackedVector2Array, half: float, material: ShaderMaterial, centre := 0.0, parent: Node3D = null) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var lo := centre - half
@@ -1198,7 +1207,7 @@ func _prism(profile: PackedVector2Array, half: float, material: ShaderMaterial, 
 		var b := profile[(i + 1) % profile.size()]
 		_tri(st, _at(a, lo), _at(b, lo), _at(b, hi))
 		_tri(st, _at(a, lo), _at(b, hi), _at(a, hi))
-	_add_mesh(st, material)
+	_add_mesh_to(st, material, shell if parent == null else parent)
 
 
 ## A flat shape (such as a wing) from an outline of (x, z) points, `thick` deep, centred on height y.
@@ -1800,9 +1809,13 @@ func _fly(delta: float) -> void:
 	# Pods: wheels on the ground, flat thrusters in the air, tilted for thrust.
 	fold = move_toward(fold, 0.0 if (airborne or lift > 0.0) else 1.0, 3.5 * delta)
 	_pose_pods(clampf(speed / air_speed, -0.3, 1.0) * 0.75 if airborne else 0.0)
+	var fixed: bool = spec.get("pods_fixed", false)
 	for pivot in pods:
 		var spin: Node3D = pivot.get_child(0)
-		if fold > 0.5:
+		if fixed and fold > 0.5:
+			if driver != null:
+				spin.rotate_y(5.0 * delta)                                                                  # idling on the skids
+		elif fold > 0.5:
 			spin.rotate_y(-float(pivot.get_meta("side")) * speed * delta / float(spin.get_meta("radius")))  # rolling
 		else:
 			spin.rotate_y(16.0 * delta)                                                                     # turbine
@@ -1861,7 +1874,7 @@ func _hover_score(drifting: bool, delta: float) -> void:
 ## Drifting on its wheels: marks and smoke from the rear pods, like tyres.
 func _hover_marks(delta: float) -> void:
 	fx_clock += delta
-	if not hover_slide or slip < 6.0 or absf(speed) < 4.0 or not is_on_floor() or fold < 0.5:
+	if not hover_slide or slip < 6.0 or absf(speed) < 4.0 or not is_on_floor() or fold < 0.5 or spec.get("pods_fixed", false):
 		return
 	if fx_clock < 0.045 or world == null or world.skid == null:
 		return
@@ -1878,10 +1891,11 @@ func _hover_marks(delta: float) -> void:
 
 ## Sets every pod's angle. `thrust` tips the flat pods forward (radians).
 func _pose_pods(thrust: float) -> void:
+	var fixed: bool = spec.get("pods_fixed", false)
 	for pivot in pods:
 		var side: float = pivot.get_meta("side")
-		# Folding is a quarter turn about the car's length, outer face outward.
-		pivot.rotation = Vector3(thrust * (1.0 - fold), 0.0, -side * PI / 2.0 * fold)
+		# Folding is a quarter turn about the car's length, outer face outward. Fixed fans never stand up.
+		pivot.rotation = Vector3(thrust * (1.0 - fold), 0.0, 0.0 if fixed else -side * PI / 2.0 * fold)
 
 
 func _follow_camera(delta: float) -> void:

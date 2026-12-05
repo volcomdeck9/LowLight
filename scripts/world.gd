@@ -144,6 +144,7 @@ func _ready() -> void:
 	add_child(story)
 	story.plan(self)    # before the districts build: Kiln's ground keeps the sites' KEEP footprints empty
 	island.build(self)
+	_park_on_pad("HARROW")   # the gunship waits on a tower landing pad (a rearm point), not in the street
 	heights.build()
 	outlands.build()
 	roads.build()
@@ -510,6 +511,32 @@ func _build_vehicles() -> void:
 			car.position = APT + Vector3(12.5, 0.1, 0.0)
 			car.rotation.y = PI / 2.0
 		cars.append(car)
+
+
+## Moves a vehicle onto the upper.gd landing pad nearest the penthouse that has no lift and no courier drop,
+## nose out from the tower. Draws no random numbers; the pads are fixed by the city's seed.
+func _park_on_pad(vehicle: String) -> void:
+	if island == null or island.upper == null:
+		return
+	var pads: Array = island.upper.pads
+	var best: Dictionary = {}
+	var drops := 0
+	for p: Dictionary in pads:
+		if p["lift"]:
+			continue
+		drops += 1
+		if drops <= island.upper.PAD_DROPS:   # upper.gd `_drops` puts drop boxes on the first non-lift pads
+			continue
+		if best.is_empty() or (p["pos"] as Vector3).distance_to(APT) < (best["pos"] as Vector3).distance_to(APT):
+			best = p
+	if best.is_empty():
+		return
+	for car in cars:
+		if car.title == vehicle:
+			var d: Vector3 = best["dir"]
+			car.global_position = (best["pos"] as Vector3) + Vector3(0.0, 0.1, 0.0) - d * 0.6
+			car.rotation = Vector3(0.0, atan2(d.x, d.z), 0.0)
+			car.reset_physics_interpolation()
 
 
 func teleport(pos: Vector3, yaw: float) -> void:

@@ -17,7 +17,7 @@ look (on foot), RT/LT gas/brake (driving and HOVER read only the triggers, actio
 run/descend, X use, Y view, D-pad up or Back phone, Start free mouse. In menus: D-pad (or left-stick
 flick) select, A choose, B back, LB/RB next module, X pay lease, Start deal/draw; on STATUS, Y (I) invert-Y,
 Back (O) JET assist.
-Aircraft (HALCYON, PETREL, ARCLIGHT, HALBERD, SCYTHE) fly in two modes; R-stick click or F switches between them in the air.
+Aircraft (HALCYON, PETREL, ARCLIGHT, HALBERD, SCYTHE, HARROW) fly in two modes; R-stick click or F switches between them in the air.
 | | pad | keys |
 |---|---|---|
 | HOVER | L-stick steer, R-stick look (springs back; car.gd `_look`, also in road cars, chase and seat view), RT/LT thrust, RB up, LB down, hold A (or L3) drift, on the ground or in the air (unified layout, 30 Nov evening: A is the slide button in cars and hover cars alike, the bumpers are the third axis in both flying modes) | W/S thrust, A/D turn, Space up, Shift down, hold Left Ctrl drift |
@@ -1377,7 +1377,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   lifting) and thrust flame, hull / shield / boost / thrust meters, missiles and flares. Centre: the craft's name and
   mode tag, the attitude ball with a bank scale and pointer, km/h, V/S, ALT and GND either side, six labelled
   annunciators (SINK, CEIL, EDGE, LIFT, XPR, MSL) and the status plate with the control that matters now.
-- `scripts/vehicles.gd` - the fleet: eighteen recipes, thirteen ground vehicles and five aircraft (shape tables, colours, wheels (`rim`,
+- `scripts/vehicles.gd` - the fleet: nineteen recipes, thirteen ground vehicles and six aircraft (shape tables, colours, wheels (`rim`,
   `tread`, `flares`), greenhouse (`roof`, `greenhouse`, `rear_louvres`), handling,
   extra parts, parking spot, `hill` climbable grade and `rough` off-road ability; aircraft also `jet`, `armour`, `weapons`, `muzzle`). Add or change vehicles here, not in car.gd. Speeds (30 Nov 2026, the user found tops underwhelming and wanted more spread; m/s, x3.6 for km/h):
   LANCE 50, VESPER GT 46, STRIX 44, KESTREL 44, BASTION 40, MARSHAL 38, MERIDIAN 34, DUNE RAT 33, RIDGE 30, BRUNT 29, CARRIER 26, PIP 25,
@@ -1395,6 +1395,15 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   upright three-box glasshouse, shark nose, black box flares, boot lip) were added 1 Dec 2026 as the 17th and 18th
   entries (LOWLIGHT_DRIVE=17 / 18), in the VESPER's family, each with its own `seed` (5201, 5202), parked on the
   street south of the VESPER at (-2, -19.5) and (-2, -26). Layout dump: nothing else moved.
+  HARROW (4 Dec 2026, the 19th entry, LOWLIGHT_DRIVE=19, seed 5104): a heavy fan gunship, `facet`, with two lift fans on
+  stub wings that never stand up as wheels (`"pods_fixed": true`: car.gd `_pose_pods` keeps them flat, they only tip
+  forward with speed; idle spin only with a pilot; no drift marks), deeper ducts (a pod's fifth value, `_nacelle`'s `h`,
+  default 0.26), skids and struts as extras, a swept aft wing, and twin tails leaning out (`canted_fins`: [material,
+  profile (z, y), half thickness, x, cant, root height], each built on a hinge node at its root; `_prism`'s `parent`).
+  The most hull, shield and rockets; slowest to roll. It is not parked in the street: world.gd `_park_on_pad` moves it,
+  right after island.build, onto the upper.gd landing pad nearest the penthouse with no lift and no courier drop (about
+  (160, 111.5, 182), 111 m up; a rearm point). Layout dump with SKIP_VEHICLES=1: only moving things differ.
+  The cockpit status screen draws each craft's own pods from their positions (cockpit.gd), no longer a fixed four.
 - `scripts/computer.gd` - the home computer, a cyberdeck console (STATUS with the lease,
   JOBS with three courier contracts, the combat contract and the pest-control contract (five rows), POKER, and HOMES, which hands over to the housing board) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
   chamfered panels, brackets and meters follow the user's "Exosuit Command Deck" artifact;

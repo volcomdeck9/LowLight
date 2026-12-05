@@ -640,7 +640,7 @@ func _status_screen() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), BG)
 	var fight = craft.world.combat
 	var a = fight.airframe(craft) if fight != null else null
-	# The craft from above with its four pods: rings while they roll as wheels, filled while they lift.
+	# The craft from above with its pods: rings while they roll as wheels, filled while they lift.
 	var c := Vector2(120, size.y * 0.5 + 6.0)
 	var hull := [Vector2(0, -76), Vector2(26, -30), Vector2(30, 40), Vector2(16, 72), Vector2(-16, 72), Vector2(-30, 40), Vector2(-26, -30)]
 	var pts := PackedVector2Array()
@@ -654,7 +654,13 @@ func _status_screen() -> void:
 	draw_polyline(pts, tone, 3.0, true)
 	draw_line(c + Vector2(-14, -34), c + Vector2(14, -34), Color(tone, 0.5), 2.0)
 	var lifting: bool = craft.fold < 0.5
-	for o in [Vector2(-54, -40), Vector2(54, -40), Vector2(-58, 46), Vector2(58, 46)]:
+	var marks: Array = []   # the craft's own pods, placed from where they sit (+x is the left wing, +z the nose)
+	var k := 150.0 / maxf(float(craft._length), 1.0)
+	for pod: Node3D in craft.pods:
+		marks.append(Vector2(clampf(-pod.position.x * k, -96.0, 96.0), clampf(-(pod.position.z - (float(craft._nose_z) - float(craft._length) / 2.0)) * k, -70.0, 70.0)))
+	if marks.is_empty():
+		marks = [Vector2(-54, -40), Vector2(54, -40), Vector2(-58, 46), Vector2(58, 46)]
+	for o in marks:
 		if lifting:
 			draw_circle(c + o, 15.0, Color(CYAN, 0.25))
 			draw_circle(c + o, 10.0, CYAN)
