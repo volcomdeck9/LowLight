@@ -1878,6 +1878,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   the hips' travel and `speed` scaled to the body (`_clips_for`), and `POSES` (idle_look, idle_chill, phone, smoke, eat,
   rail_lean, sit_idle) are the hero's own clips from models/hero.scn (a pack body), scaled to each body by hips height.
   crowd.gd places them. `person_look(look)` builds one particular person (the cast) with materials of their own.
+  `_prime` (5 Dec 2026): the first time a body is assembled, every clip it can play (walk_<i>, stand, pose_<name>)
+  goes into its scene's shared AnimationLibrary before anyone wearing it plays; adding one later while others play
+  crashed Godot 4.5 (signal 11: the Knot Sump flight crash, once the pack idles and gestures brought many new pose
+  names). Never add to that library after a person is out; a person who needs other clips gets enemies.gd `swap_player`.
+  Check: /home/claude/ctest/fly2.gd (headless `--fixed-fps 60 -s`, LOWLIGHT_DRIVE=15 LOWLIGHT_ALT=8
+  LOWLIGHT_CAM="640,8,40,-90": the HALBERD flies west over the Sump; crashed at x ~560 before) and tour.gd (POINTS).
   The user's Mixamo packs (4 Dec 2026; "prioritize packs"): Male / Female Locomotion, Action Adventure, Gestures Basic
   and loose idles, downloaded on this pack's own body (male_shorts_base), extracted by tools/extract_people_anims.gd from
   anim_src/people/ (git-ignored; sources in D:\Lowlight\Animations Lowlught) into models/anims/people/ (each clip keeps

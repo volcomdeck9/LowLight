@@ -59,6 +59,7 @@ var _textures := {}   # path -> Texture2D
 var _meshes := {}     # path -> Mesh
 var _body_mats := {}  # outfit id -> ShaderMaterial (shared)
 var _clips := {}      # body id -> {walks: [Animation], stand: Animation, scale: float}
+var _primed := {}     # body id -> true once its scene's shared library holds every clip (`_prime`)
 static var _clip_hips := -1.0
 static var _hero_poses := {}   # name -> Animation, as on the hero
 static var _hero_hips := -1.0
@@ -178,8 +179,37 @@ func _assemble(body_id: String, outfit: String, head_path: String, face: Diction
 	head.material_override = _face_mat(face, tone)
 	attach.add_child(head)
 	var clips := _clips_for(body_id, skel)
+	_prime(body_id, model, clips)
 	return {"model": model, "walks": clips["walks"], "stand": clips["stand"], "poses": clips["poses"], "sex": b["sex"], "body": body_id,
 		"outfit": outfit, "head": head_path.get_file().get_basename(), "face": (face["path"] as String).get_file().get_basename()}
+
+
+## Every clip a body can play goes into its scene's shared AnimationLibrary the first time that body is assembled,
+## under the names npc.gd `_setup` asks for ("walk_<i>", "stand", "pose_<name>"), while no one wearing it plays yet.
+## Adding a clip to that library later, while others wearing the body play, crashes Godot 4.5 (signal 11; enemies.gd
+## `swap_player` has the same note): the pack idles and gestures (4 Dec 2026, many new names) made it happen as soon
+## as a crowd woke a new pose mid-game (the Knot Sump, 5 Dec 2026). npc.gd then finds every clip already there.
+func _prime(body_id: String, model: Node3D, clips: Dictionary) -> void:
+	if _primed.has(body_id):
+		return
+	_primed[body_id] = true
+	var players := model.find_children("*", "AnimationPlayer", true, false)
+	if players.is_empty():
+		return
+	var anim: AnimationPlayer = players[0]
+	if not anim.has_animation_library(""):
+		anim.add_animation_library("", AnimationLibrary.new())
+	var library := anim.get_animation_library("")
+	var add := func(n: String, a: Animation) -> void:
+		if a != null and not library.has_animation(n):
+			library.add_animation(n, a)
+	var walks: Array = clips["walks"]
+	for i in walks.size():
+		add.call("walk_%d" % i, walks[i])
+	add.call("stand", clips["stand"])
+	var poses: Dictionary = clips["poses"]
+	for n: String in poses:
+		add.call("pose_" + n, poses[n])
 
 
 ## Which walk clips suit a person (indices into WALKS). The catwalk is no longer given to anyone (4 Dec 2026, the
