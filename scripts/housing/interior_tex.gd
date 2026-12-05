@@ -68,6 +68,8 @@ static func _paint(name: String, kind: String, col: Color) -> Image:
 		"tower": return _tower(seed_n, col)
 		"backdrop": return _backdrop(seed_n, name)
 		"streak": return _streak()
+		"wear": return _wear(seed_n)
+		"flyers": return _flyers(seed_n)
 	return _plastic(seed_n, col)
 
 
@@ -504,4 +506,165 @@ static func _streak() -> Image:
 		var k := 0.2 + 0.8 * pow(float(y) / 63.0, 3.0)
 		for x in 8:
 			img.set_pixel(x, y, Color(0.42 * k, 0.5 * k, 0.62 * k, 0.0))
+	return img
+
+
+# --- wear (wear.gd) -------------------------------------------------------------------------------
+# Multiply decals: rgb is the colour the surface is darkened toward, alpha how much. Laid with wear.gd's multiply
+# material, so whatever finish is under them (and its lighting) shows through. One 512 atlas, cells in `WEAR_CELLS`
+# (pixels: x, y, w, h); every cell is clear at its edges except where it is meant to tile sideways (scuff, ao).
+
+const WEAR_CELLS := {
+	"run": Rect2i(0, 0, 128, 512), "drip": Rect2i(128, 0, 128, 512), "blotch": Rect2i(256, 0, 256, 256),
+	"scuff": Rect2i(256, 256, 256, 128), "patch": Rect2i(256, 384, 128, 128), "ao": Rect2i(384, 384, 128, 128),
+}
+
+
+static func _wear(seed_n: int) -> Image:
+	var S := 512
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1, 1, 1, 0))
+	var fine := _noise(S, seed_n, 0.06, 3)
+	var broad := _noise(S, seed_n + 7, 0.012, 3)
+	# run: grime running down from a ceiling corner or a sill: a dark source at the top, thin runs below it
+	var r: Rect2i = WEAR_CELLS["run"]
+	var runs: Array = []
+	for k in 9:
+		runs.append([6.0 + _h(k, seed_n % 97) * 116.0, 2.0 + _h(k, 3) * 7.0, 0.35 + _h(k, 5) * 0.65])
+	for y in r.size.y:
+		var v := float(y) / float(r.size.y)
+		for x in r.size.x:
+			var i := y * S + x
+			var edge := minf(minf(float(x), float(r.size.x - 1 - x)) / 10.0, 1.0)
+			var a := 0.0
+			var src := clampf(1.0 - v * 5.0, 0.0, 1.0)
+			a = src * src * (0.55 + broad[i] / 255.0 * 0.4) * clampf(1.0 - absf(float(x) - 64.0) / 66.0, 0.0, 1.0)
+			for run in runs:
+				var dx := absf(float(x) - float(run[0]) - sin(v * 9.0 + float(run[0])) * 2.0)
+				var len_v: float = run[2]
+				if dx < float(run[1]) and v < len_v:
+					var fade := 1.0 - v / len_v
+					a = maxf(a, (1.0 - dx / float(run[1])) * fade * 0.75)
+			a *= (0.75 + fine[i] / 255.0 * 0.5) * edge
+			img.set_pixel(r.position.x + x, r.position.y + y, Color(0.32, 0.29, 0.24, clampf(a, 0.0, 1.0)))
+	# drip: a wide water stain with a tide-mark edge, rust-yellow
+	r = WEAR_CELLS["drip"]
+	for y in r.size.y:
+		var v := float(y) / float(r.size.y)
+		var half := 50.0 * (1.0 - v * 0.75) + (_h(y / 12, 11) - 0.5) * 8.0
+		for x in r.size.x:
+			var i := y * S + r.position.x + x
+			var dx := absf(float(x) - 64.0 - sin(v * 6.0) * 6.0)
+			var inside := clampf((half - dx) / 6.0, 0.0, 1.0)
+			var tide := clampf(1.0 - absf(half - dx - 2.0) / 3.0, 0.0, 1.0)
+			var a := inside * (0.3 + broad[i] / 255.0 * 0.25) * (1.0 - v) + tide * 0.45 * (1.0 - v * 0.8)
+			a *= 0.8 + fine[i] / 255.0 * 0.4
+			img.set_pixel(r.position.x + x, r.position.y + y, Color(0.6, 0.48, 0.3, clampf(a, 0.0, 1.0)))
+	# blotch: a damp patch / worn floor: soft round, ragged by noise, a darker tide line
+	r = WEAR_CELLS["blotch"]
+	for y in r.size.y:
+		for x in r.size.x:
+			var i := (r.position.y + y) * S + r.position.x + x
+			var d := Vector2(float(x) - 128.0, float(y) - 128.0).length() / 120.0
+			d += (broad[i] / 255.0 - 0.5) * 0.45
+			var body := clampf(1.0 - d, 0.0, 1.0)
+			var tide := clampf(1.0 - absf(d - 0.82) / 0.07, 0.0, 1.0) * 0.35
+			var a := (body * body * 0.75 + tide * body * 2.0) * (0.7 + fine[i] / 255.0 * 0.6)
+			img.set_pixel(r.position.x + x, r.position.y + y, Color(0.42, 0.4, 0.36, clampf(a, 0.0, 1.0)))
+	# scuff: kick marks and dirt along the foot of a wall, thickest at the bottom; tiles sideways
+	r = WEAR_CELLS["scuff"]
+	for y in r.size.y:
+		var v := float(y) / float(r.size.y)
+		for x in r.size.x:
+			var i := (r.position.y + y) * S + r.position.x + x
+			var a := v * v * 0.55 * (0.5 + broad[i] / 255.0)
+			var row := int(float(y) / 5.0)
+			var mark := _h(row * 31 + x / 23, seed_n % 89)
+			if mark > 0.86 and v > 0.25:
+				a = maxf(a, 0.55 * v)
+			a *= 0.75 + fine[i] / 255.0 * 0.5
+			img.set_pixel(r.position.x + x, r.position.y + y, Color(0.26, 0.25, 0.24, clampf(a, 0.0, 1.0)))
+	# patch: filled and sanded plaster, a faint lighter-than-dirt field in a darker sanded rim
+	r = WEAR_CELLS["patch"]
+	for y in r.size.y:
+		for x in r.size.x:
+			var i := (r.position.y + y) * S + r.position.x + x
+			var e := minf(minf(float(x), float(r.size.x - 1 - x)), minf(float(y), float(r.size.y - 1 - y)))
+			e += (fine[i] / 255.0 - 0.5) * 10.0
+			var a := 0.0
+			if e > 4.0:
+				a = 0.2 + clampf(1.0 - absf(e - 9.0) / 5.0, 0.0, 1.0) * 0.35 + (broad[i] / 255.0 - 0.5) * 0.1
+			img.set_pixel(r.position.x + x, r.position.y + y, Color(0.78, 0.76, 0.72, clampf(a, 0.0, 1.0)))
+	# ao: the shadow where two surfaces meet: dark at the bottom of the cell, gone by the top; tiles sideways
+	r = WEAR_CELLS["ao"]
+	for y in r.size.y:
+		var v := float(y) / float(r.size.y - 1)
+		for x in r.size.x:
+			var i := (r.position.y + y) * S + r.position.x + x
+			var a := pow(v, 2.2) * (0.85 + broad[i] / 255.0 * 0.15)
+			img.set_pixel(r.position.x + x, r.position.y + y, Color(0.12, 0.11, 0.13, clampf(a, 0.0, 1.0)))
+	return img
+
+
+## Four taped flyers in a 2x2 grid of 256 px sheets, invented text only. Opaque (alpha 1 everywhere: in the
+## ps1 shader alpha under 1 means self-lit).
+static func _flyers(seed_n: int) -> Image:
+	const SignPaint := preload("res://scripts/sign_paint.gd")
+	var S := 512
+	var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
+	var fine := _noise(S, seed_n, 0.05, 3)
+	var sheets := [
+		[Color(0.86, 0.84, 0.76), Color(0.12, 0.12, 0.14), Color(0.75, 0.2, 0.2), ["ROOM", "FOR RENT", "", "NO PETS", "ASK AT", "THE STAIR"]],
+		[Color(0.9, 0.86, 0.5), Color(0.1, 0.1, 0.1), Color(0.2, 0.2, 0.2), ["LOST CAT", "", "", "", "ANSWERS TO", "MOTH"]],
+		[Color(0.88, 0.88, 0.86), Color(0.7, 0.12, 0.14), Color(0.8, 0.15, 0.15), ["MEI-LO", "NOODLE", "24 HOURS", "", "WE CARRY", "TO YOUR DOOR"]],
+		[Color(0.88, 0.62, 0.7), Color(0.16, 0.08, 0.14), Color(0.3, 0.1, 0.25), ["CLINIC 9", "", "NO", "QUESTIONS", "", "CASH ONLY"]],
+	]
+	for n in 4:
+		var ox := (n % 2) * 256
+		var oy := (n / 2) * 256
+		var sheet: Array = sheets[n]
+		var paper: Color = sheet[0]
+		for y in 256:
+			for x in 256:
+				var i := (oy + y) * S + ox + x
+				var k := 0.94 + fine[i] / 255.0 * 0.1
+				var edge := minf(minf(float(x), float(255 - x)), minf(float(y), float(255 - y)))
+				if edge < 14.0:
+					k *= 0.86 + edge / 14.0 * 0.14       # handled, curled edges
+				if y > 200:
+					k *= 1.0 - float(y - 200) / 56.0 * 0.12 * (fine[i] / 255.0)    # damp creeping up
+				img.set_pixel(ox + x, oy + y, Color(paper.r * k, paper.g * k, paper.b * k, 1.0))
+		# header bar
+		var bar: Color = sheet[2]
+		img.fill_rect(Rect2i(ox + 16, oy + 18, 224, 6), Color(bar.r, bar.g, bar.b, 1.0))
+		var lines: Array = sheet[3]
+		var ink: Color = sheet[1]
+		ink.a = 1.0
+		for li in lines.size():
+			var t := str(lines[li])
+			if t == "":
+				continue
+			var sc := 4 if li < 2 else 3
+			var tw := SignPaint.text_width(t, sc)
+			while tw > 228 and sc > 2:
+				sc -= 1
+				tw = SignPaint.text_width(t, sc)
+			SignPaint.text(img, Vector2i(ox + (256 - tw) / 2, oy + 34 + li * 34), t, sc, ink)
+		if n == 1:
+			# a drawn cat: a grey body and head
+			for y in 40:
+				for x in 70:
+					var d := Vector2((float(x) - 35.0) / 35.0, (float(y) - 24.0) / 16.0).length()
+					var hd := Vector2((float(x) - 58.0) / 12.0, (float(y) - 8.0) / 10.0).length()
+					if d < 1.0 or hd < 1.0:
+						img.set_pixel(ox + 90 + x, oy + 100 + y, Color(0.35, 0.35, 0.36, 1.0))
+		# tear-off tabs along the bottom
+		for t in 9:
+			var tx := ox + 14 + t * 26
+			img.fill_rect(Rect2i(tx + 24, oy + 226, 1, 30), Color(paper.r * 0.6, paper.g * 0.6, paper.b * 0.6, 1.0))
+			if (t + n) % 4 == 1:
+				img.fill_rect(Rect2i(tx, oy + 228, 24, 28), Color(0.2, 0.2, 0.22, 1.0))      # a torn-off tab
+		# tape at the top corners
+		for c in [Vector2i(ox + 4, oy + 2), Vector2i(ox + 212, oy + 2)]:
+			img.fill_rect(Rect2i(c.x, c.y, 40, 16), Color(0.82, 0.8, 0.66, 1.0))
 	return img
