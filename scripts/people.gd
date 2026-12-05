@@ -161,9 +161,10 @@ func _assemble(body_id: String, outfit: String, head_path: String, face: Diction
 		"outfit": outfit, "head": head_path.get_file().get_basename(), "face": (face["path"] as String).get_file().get_basename()}
 
 
-## Which walk clips suit a person (indices into WALKS).
-static func walk_choices(sex: String) -> Array:
-	return [0, 1, 2, CATWALK] if sex == "f" else [0, 1, 2]
+## Which walk clips suit a person (indices into WALKS). The catwalk is no longer given to anyone (4 Dec 2026, the
+## user: not appropriate); the clip stays in WALKS so indices hold.
+static func walk_choices(_sex: String) -> Array:
+	return [0, 1, 2]
 
 
 func _tone_gap(a: Color, b: Color) -> float:

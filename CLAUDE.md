@@ -117,6 +117,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   guard rails (Tokyo style) and bollards, one bus stop per segment, and parked cars (`_parked`: ~200 triangles, four
   builds: sedan, hatch, kei box, van; two bays in three taken, by hash; solid). Add a boulevard: an entry in
   SEGMENTS; `plan` leaves out a segment whose cells are not all plain mid/dock blocks or that a ramp comes down.
+  Where two boulevards (or an avenue or frontage) cross, a block's sidewalk dressing and parking bays stop at the crossing
+  one's kerb (`_room`; 4 Dec 2026: end bays, trees, rails and bollards stood in its lanes) and the zebras sit 1.7 m short
+  of it. `parked` lists every parked car ([foot, forward, width, length]); check: /home/claude/parktests/audit.gd.
   `FRONTAGES` (road audit, 2 Dec): beside the Crown ramps (x = 112, z -84..0; z = 168, x -56..28) the blocks step
   back like a boulevard's (FR_KERB 7.9, FR_FACE 10.4: map entries carry their own face and kerb, `face_of` / `kerb_of`)
   and a frontage lane runs beside the ramp, so the cross streets its foot cuts turn onto it; avenue-owned blocks keep

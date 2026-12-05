@@ -84,6 +84,7 @@ var rng := RandomNumberGenerator.new()
 ## Where people can be, for city_crowd.gd (records only: nothing here reads them). seats: [seat point (y = seat top),
 ## facing]; stands: [point, facing]; trees: trunk feet on the sidewalks.
 var people := {"seats": [], "stands": [], "trees": []}
+var parked: Array = []   # [foot, forward, width, length] of every parked car drawn (checks; nothing reads it in play)
 var lamps_dropped: Array[Vector3] = []
 var lamps_moved := {}
 ## Downtown's avenues (downtown.gd, expansion piece 4): their map entries carry a sixth field, "avenue"; the downtown
@@ -532,15 +533,25 @@ func _segment(seg: Array) -> void:
 		for side in [-1.0, 1.0]:
 			_clipped(seg, "marking", c, both, side * 0.16, 0.002, SPAN * 2.0, 0.12, 0.02, 1.0)
 		# Zebra crossings over the boulevard at each end of the block, in the cross street's mouth.
+		# Where another boulevard or avenue crosses, the mouth is its carriageway: the zebra goes just before its kerb.
+		var land := Vector2(-INF, INF)
+		for s in [-1.0, 1.0]:
+			var r := _room(seg, c, s, true)
+			land = Vector2(maxf(land.x, r.x), minf(land.y, r.y))
 		for e in [-1.0, 1.0]:
-			if _inside(c + e * (SPAN + 1.9), both):
-				_zebra(seg, c + e * (SPAN + 1.9))
+			var at: float = c + e * (SPAN + 1.9)
+			var edge: float = land.y if e > 0.0 else land.x
+			if absf(edge) < INF and e * (at + e * 1.7 - edge) > 0.0:
+				at = edge - e * 1.7
+			if _inside(at, both):
+				_zebra(seg, at)
 
 
 ## The stretch along a boulevard (or frontage) line, round block centre c on side s, that the block's own sidewalk
 ## and paint may take: all of it, unless the block faces the sea at that end, where it stops at the waterfront's
-## kerb (the corner trees, rails and parked cars stood in the new waterfront carriageway).
-func _room(seg: Array, c: float, s: float) -> Vector2:
+## kerb (the corner trees, rails and parked cars stood in the new waterfront carriageway), or another boulevard,
+## avenue or frontage crosses there, where it stops at that one's kerb. `land_only` counts only the crossings.
+func _room(seg: Array, c: float, s: float, land_only := false) -> Vector2:
 	var room := Vector2(-INF, INF)
 	var cell: Vector2i = w.cell_at(_p(seg, c, s * 10.0))
 	var along_ax := 2 if seg[0] == 0 else 0
@@ -548,9 +559,11 @@ func _room(seg: Array, c: float, s: float) -> Vector2:
 		if m[0] != along_ax:
 			continue
 		var toward := Vector2i(int(m[2]), 0) if along_ax == 0 else Vector2i(0, int(m[2]))
-		if isl.land.has(cell + toward):
-			continue                  # not the sea: a boulevard or frontage line
-		var kerb := float(m[1]) - float(m[2]) * WF_KERB
+		# The sea: the waterfront's kerb. Land: a crossing boulevard, avenue or frontage line, whose carriageway reaches
+		# its own kerb (4 Dec 2026: the corner blocks' end bays, trees, rails and bollards stood in it).
+		if land_only and not isl.land.has(cell + toward):
+			continue
+		var kerb := float(m[1]) - float(m[2]) * (kerb_of(m) if isl.land.has(cell + toward) else WF_KERB)
 		if float(m[2]) > 0.0:
 			room.y = minf(room.y, kerb)
 		else:
@@ -1060,6 +1073,7 @@ func _parked(at: Vector3, fwd: Vector3, h: int) -> void:
 				tri(ty, P.call(cx + side * 0.11, r, z), p0, p1, Vector2.ZERO, Vector2(1, 0), Vector2(0, 1), right * side)
 	var size := Vector3(W, 1.4, L)
 	solid(at + Vector3(0, 0.7, 0), Basis(right, Vector3.UP, fwd), size)
+	parked.append([at, fwd, W, L])
 
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, facing: Vector3) -> void:
