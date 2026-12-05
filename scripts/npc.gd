@@ -12,6 +12,7 @@ const WALKS := [
 	preload("res://models/anims/walk_catwalk.res"),
 ]
 const STAND := preload("res://models/anims/stand.res")
+const People := preload("res://scripts/people.gd")
 const STANDING := -2   # walk_index for standing still
 const LOD_BIAS := 8.0      # high value = always use the full-detail mesh
 const SOLE := 0.01         # model units between the lowest foot bone and the sole
@@ -66,6 +67,7 @@ func setup_person(w, rng: RandomNumberGenerator, person: Dictionary, walk_index:
 ## Someone who stays put, playing one of the person's poses (people.gd POSES) on the spot. `seat` >= 0 is the
 ## height of a seat over the feet: the body is moved (a few centimetres at most) to put the hips on it.
 func setup_pose(w, rng: RandomNumberGenerator, person: Dictionary, clip: String, height: float, seat := -1.0) -> void:
+	clip = People.variant(person, clip, rng)   # idle_look / idle_chill become the user's pack idles and gestures
 	_setup(w, rng, person["model"], person["walks"], person["stand"], STANDING, height, person["poses"].get(clip), seat, clip)
 
 

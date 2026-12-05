@@ -1670,6 +1670,15 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   the hips' travel and `speed` scaled to the body (`_clips_for`), and `POSES` (idle_look, idle_chill, phone, smoke, eat,
   rail_lean, sit_idle) are the hero's own clips from models/hero.scn (a pack body), scaled to each body by hips height.
   crowd.gd places them. `person_look(look)` builds one particular person (the cast) with materials of their own.
+  The user's Mixamo packs (4 Dec 2026; "prioritize packs"): Male / Female Locomotion, Action Adventure, Gestures Basic
+  and loose idles, downloaded on this pack's own body (male_shorts_base), extracted by tools/extract_people_anims.gd from
+  anim_src/people/ (git-ignored; sources in D:\Lowlight\Animations Lowlught) into models/anims/people/ (each clip keeps
+  its source's `hips`, so `_clips_for` scales by that, not CLIP_HIPS). Walks: WALKS 4 m_walk, 5 f_walk, 6 aa_walk;
+  `walk_choices` gives men 4/6 (now and then 0), women 5 (now and then 2); the catwalk (3) is given to nobody. Standing:
+  `variant` (npc.gd `setup_pose` calls it) turns a crowd's "idle_look" into a pack idle of the person's sex (IDLES) and
+  "idle_chill" into that or a talking gesture (TALK), from a hash of the crowd RNG's state (no draws). Left out: the
+  Action Adventure idles (combat-ready, crouched, sneaking) and the angry gesture. Contact sheet:
+  /home/claude/peopleanim/sheet.gd (BODY, OUT); count.gd tallies what the street people play.
   `LOWLIGHT_NPCS=off` leaves them out (and the cast).
   Left out of the pack on purpose: the zombie, vampire and white-eyed faces, a face that looked like a well-known
   actor, the textures named after a game character (lara_*, kai_*), underwear and nude skins.

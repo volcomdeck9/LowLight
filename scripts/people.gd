@@ -11,7 +11,28 @@ const WALKS := [
 	preload("res://models/anims/walk_brisk.res"),
 	preload("res://models/anims/walk_relaxed.res"),
 	preload("res://models/anims/walk_catwalk.res"),
+	# The user's Mixamo packs (4 Dec 2026, tools/extract_people_anims.gd), made on this pack's own body: each carries
+	# its source's hip height ("hips"), which `_clips_for` scales from instead of CLIP_HIPS.
+	preload("res://models/anims/people/m_walk.res"),    # 4: Male Locomotion Pack
+	preload("res://models/anims/people/f_walk.res"),    # 5: Female Locomotion Pack
+	preload("res://models/anims/people/aa_walk.res"),   # 6: Action Adventure Pack
 ]
+## Pack clips for people who stay put (models/anims/people/<name>.res), filed in each body's `poses` as "pk_<name>".
+const PACK := ["m_idle", "f_idle", "happy_idle", "sad_idle", "g_weight_shift", "g_acknowledging", "g_head_nod_yes",
+	"g_lengthy_head_nod", "g_thoughtful_head_shake", "g_happy_hand_gesture", "g_relieved_sigh", "g_look_away_gesture",
+	"g_shaking_head_no", "g_annoyed_head_shake", "g_sarcastic_head_nod", "g_hard_head_nod", "g_being_cocky",
+	"g_dismissing_gesture"]
+## What the crowds' plain standing clips become (`variant`): "idle_look" a standing idle of the person's sex, "idle_chill"
+## (pairs talking, people hanging about) that or a talking gesture. Repeats weight a pick. Pack clips first (the user,
+## 4 Dec 2026: "prioritize packs"); the hero's own idle_look stays in the mix now and then.
+const IDLES := {
+	"m": ["pk_m_idle", "pk_m_idle", "pk_m_idle", "pk_g_weight_shift", "pk_happy_idle", "pk_sad_idle", "idle_look"],
+	"f": ["pk_f_idle", "pk_f_idle", "pk_f_idle", "pk_g_weight_shift", "pk_happy_idle", "idle_look"],
+}
+const TALK := ["pk_g_acknowledging", "pk_g_head_nod_yes", "pk_g_lengthy_head_nod", "pk_g_thoughtful_head_shake",
+	"pk_g_happy_hand_gesture", "pk_g_relieved_sigh", "pk_g_look_away_gesture", "pk_g_shaking_head_no",
+	"pk_g_annoyed_head_shake", "pk_g_sarcastic_head_nod", "pk_g_hard_head_nod", "pk_g_being_cocky",
+	"pk_g_dismissing_gesture", "pk_g_weight_shift"]
 const STAND := preload("res://models/anims/stand.res")
 const CATWALK := 3          # WALKS index only women use
 const FACE_CHOICE := 5      # a face is picked from at most this many nearest the outfit's skin tone...
@@ -163,8 +184,22 @@ func _assemble(body_id: String, outfit: String, head_path: String, face: Diction
 
 ## Which walk clips suit a person (indices into WALKS). The catwalk is no longer given to anyone (4 Dec 2026, the
 ## user: not appropriate); the clip stays in WALKS so indices hold.
-static func walk_choices(_sex: String) -> Array:
-	return [0, 1, 2]
+static func walk_choices(sex: String) -> Array:
+	# Pack walks first (repeats weight them); one of the old ones now and then for variety.
+	return [5, 5, 5, 2] if sex == "f" else [4, 4, 6, 6, 0]
+
+
+## The clip someone standing about really plays: crowds ask for "idle_look" / "idle_chill" and get a pack idle or
+## gesture for the person's sex (IDLES, TALK); every other clip is itself. Picked from a hash of `rng`'s state, so it
+## draws nothing (the crowds' own numbers do not move).
+static func variant(person: Dictionary, clip: String, rng: RandomNumberGenerator) -> String:
+	if clip != "idle_look" and clip != "idle_chill":
+		return clip
+	var pool: Array = IDLES["f" if person.get("sex", "m") == "f" else "m"]
+	if clip == "idle_chill":
+		pool = pool + TALK
+	var pick: String = pool[absi(hash([rng.state, clip])) % pool.size()]
+	return pick if (person.get("poses", {}) as Dictionary).has(pick) else clip
 
 
 func _tone_gap(a: Color, b: Color) -> float:
@@ -222,12 +257,17 @@ func _clips_for(body_id: String, skel: Skeleton3D) -> Dictionary:
 	var k := _hips(skel) / _old_hips()
 	var walks: Array = []
 	for a in WALKS:
-		walks.append(_scaled(a, k))
+		walks.append(_scaled(a, _hips(skel) / float(a.get_meta("hips")) if a.has_meta("hips") else k))
 	var poses := {}
 	_load_hero_poses()
 	var kp := _hips(skel) / _hero_hips
 	for n in _hero_poses:
 		poses[n] = _scaled(_hero_poses[n], kp)
+	for n in PACK:
+		var path := "res://models/anims/people/%s.res" % n
+		if ResourceLoader.exists(path):
+			var a: Animation = load(path)
+			poses["pk_" + n] = _scaled(a, _hips(skel) / float(a.get_meta("hips", _hips(skel))))
 	var out := {"walks": walks, "stand": _scaled(STAND, k), "poses": poses, "scale": k}
 	_clips[body_id] = out
 	return out
