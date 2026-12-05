@@ -1173,6 +1173,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   deck; no bows), its nose face a flat `_cap`, and `_boxy_trim` adds proud black bumper bands at the foot of the nose
   and tail faces and a rocker skirt between the wheels (BUMP_OUT, BUMP_H). cabin.gd adds a suede cowl from the deck's
   edge at the windscreen base down to the dash top (the user saw the road through a gap between dash and bonnet).
+  Faceted nose (same day, the user: a few extra panels with angles, the wedge's angularity for few triangles): car.gd
+  `_facet_nose` lofts the nose ring forward through NOSE_FACETS sections ([forward, side chamfer, top drop, chin rise]):
+  a raked lip, chamfered corners, a chin raked back in trim black (it replaces the nose bumper band), a narrow rim, and
+  the flat front face with a black lamp band and lamps let into it (`_facet_front`; `_nose_lamps` is skipped). ~100 triangles.
 - Road car hover (4 Dec 2026; the user: every car can hover, the wheels folding flat under it like the period film's
   flying car; no jet cockpits): car.gd `hover_able` (every non-flyer with wheels; recipe `"hover": false` opts out).
   `fly_mode` (F / R-stick click) toggles it (`_toggle_hover`: speed carried over, a small pop up); while `hovering`

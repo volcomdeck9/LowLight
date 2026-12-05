@@ -331,7 +331,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 	# The nose's end face in the body colour (1 Dec 2026: it was black trim, which read as a ragged bolted-on
 	# bumper on the contoured noses); the facet craft keep their dark nose.
 	if contoured and bool(_contour.get("boxy", false)):
-		_cap(grid[0], Vector3(0, 0, 1), mats["paint"])         # boxy: a flat, hard-edged nose face
+		_facet_nose(grid[0], mats)                              # boxy: a nose of angled flat panels
 		_boxy_trim(body, wheels, mats["trim"])
 	elif contoured:
 		_round_cap(grid[0], Vector3(0, 0, 1), mats["paint"])   # shaded as a roll into the smooth skin, no hard seam
@@ -363,7 +363,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 			glow_z = (float(wheels[0][0]) + float(wheels[wheels.size() - 1][0])) / 2.0
 			if wells:   # stop short of the wheel openings
 				glow_len -= 2.0 * (float(wheels[0][2]) + 0.25)
-		if not facet and not flyer:
+		if not facet and not flyer and _facet_front.is_empty():
 			_nose_lamps(grid[0], body, mats)
 		for s in [-1.0, 1.0]:
 			if facet or flyer:
@@ -703,6 +703,102 @@ func _cap(ring: PackedVector3Array, facing: Vector3, material: ShaderMaterial) -
 	_add_mesh(st, material)
 
 
+## The faceted nose of a boxy road car (4 Dec 2026, the user: a few extra panels with angles, the 80s wedge's
+## angularity for few triangles). A short loft forward from the nose ring through NOSE_FACETS sections, each
+## [forward m, side chamfer m, top drop, chin rise (shares of the face's height)], every panel flat-shaded: a raked
+## lip off the bonnet, chamfered corners, a chin raked back (in trim black: the spoiler), a narrow rim, then the
+## flat front face with a black lamp band and lamps let into it. About 100 triangles.
+const NOSE_FACETS := [[0.0, 0.0, 0.0, 0.0], [0.13, 0.045, 0.30, 0.22], [0.165, 0.075, 0.36, 0.30]]
+var _facet_front := PackedVector3Array()
+func _facet_nose(ring: PackedVector3Array, mats: Dictionary) -> void:
+	var kept := PackedVector3Array()
+	for v in ring:
+		if kept.is_empty() or kept[kept.size() - 1].distance_squared_to(v) > 1e-10:
+			kept.append(v)
+	if kept.size() > 2 and kept[0].distance_squared_to(kept[kept.size() - 1]) < 1e-10:
+		kept.remove_at(kept.size() - 1)
+	if kept.size() < 3:
+		return
+	var lo := INF
+	var hi := -INF
+	var wmax := 0.0
+	for v in kept:
+		lo = minf(lo, v.y)
+		hi = maxf(hi, v.y)
+		wmax = maxf(wmax, absf(v.x))
+	var f := hi - lo
+	if f < 0.05 or wmax < 0.1:
+		_cap(ring, Vector3(0, 0, 1), mats["paint"])
+		return
+	var secs: Array = []
+	for row in NOSE_FACETS:
+		var s := PackedVector3Array()
+		var sx := 1.0 - float(row[1]) / wmax
+		var y0 := lo + float(row[3]) * f
+		var sy := (f - (float(row[2]) + float(row[3])) * f) / f
+		for v in kept:
+			s.append(Vector3(v.x * sx, y0 + (v.y - lo) * sy, v.z + float(row[0])))
+		secs.append(s)
+	var paint := SurfaceTool.new()
+	paint.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var chin := SurfaceTool.new()
+	chin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := kept.size()
+	for k in secs.size() - 1:
+		var a_s: PackedVector3Array = secs[k]
+		var b_s: PackedVector3Array = secs[k + 1]
+		for j in n:
+			var jn := (j + 1) % n
+			var q := [a_s[j], a_s[jn], b_s[jn], b_s[j]]
+			var nrm: Vector3 = (q[1] - q[0]).cross(q[3] - q[0])
+			if nrm.length_squared() < 1e-12:
+				nrm = (q[2] - q[1]).cross(q[3] - q[1])
+			if nrm.length_squared() < 1e-12:
+				continue
+			nrm = nrm.normalized()
+			var mid: Vector3 = (q[0] + q[2]) * 0.5
+			if nrm.dot(Vector3(mid.x, mid.y - (lo + f * 0.5), 0.6)) < 0.0:
+				nrm = -nrm
+			var st := chin if nrm.y < -0.35 else paint
+			for t in [[0, 1, 2], [0, 2, 3]]:
+				var tri := [q[t[0]], q[t[1]], q[t[2]]]
+				if ((tri[1] - tri[0]).cross(tri[2] - tri[0])).dot(nrm) > 0.0:
+					tri = [tri[0], tri[2], tri[1]]
+				for p in tri:
+					st.set_normal(nrm)
+					st.set_uv(Vector2(0.5 + p.x / (2.0 * wmax), 1.0 - (p.y - lo) / f))
+					st.add_vertex(p)
+	_add_mesh(paint, mats["paint"])
+	_add_mesh(chin, mats["trim"])
+	_facet_front = secs[secs.size() - 1]
+	_cap(_facet_front, Vector3(0, 0, 1), mats["paint"])
+	# The lamp band across the front face: black, just proud, lamps let into each end.
+	var flo := INF
+	var fhi := -INF
+	for v in _facet_front:
+		flo = minf(flo, v.y)
+		fhi = maxf(fhi, v.y)
+	var fz := _facet_front[0].z
+	var fy := (flo + fhi) * 0.5 + 0.08 * (fhi - flo)
+	var fh := 0.62 * (fhi - flo)
+	var half := _ring_half(_facet_front, fy) - 0.03
+	var band := SurfaceTool.new()
+	band.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_slab(band, Vector3(-half, fy - fh / 2.0, fz - 0.004), Vector3(half, fy + fh / 2.0, fz + 0.006))
+	_add_mesh(band, mats["trim"])
+	var lamps := SurfaceTool.new()
+	lamps.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lh := 0.6 * fh
+	var twin: bool = int(spec.get("nose_lamps", 1)) == 2
+	var spans := [[0.5, 0.94]] if not twin else [[0.46, 0.68], [0.72, 0.94]]
+	for s in [-1.0, 1.0]:
+		for sp in spans:
+			var x0: float = half * float(sp[0]) * s
+			var x1: float = half * float(sp[1]) * s
+			_slab(lamps, Vector3(minf(x0, x1), fy - lh / 2.0, fz + 0.004), Vector3(maxf(x0, x1), fy + lh / 2.0, fz + 0.009))
+	_add_mesh(lamps, mats["lamp"])
+
+
 ## Boxy panels with depth (4 Dec 2026, the user: "give some dimensions with panels... hard edges"): black bumper
 ## bands standing proud of the nose and tail faces at the bottom, and a rocker skirt along each sill between the
 ## wheels, BUMP_OUT proud of the skin. Hard boxes in the trim colour. Only on boxy road cars with arches.
@@ -714,6 +810,8 @@ func _boxy_trim(body: Array, wheels: Array, trim: ShaderMaterial) -> void:
 	var nose_st: Array = body[0]
 	var tail_st: Array = body[body.size() - 1]
 	for e in [[nose_st, 1.0], [tail_st, -1.0]]:
+		if e[1] > 0.0 and not _facet_front.is_empty():
+			continue    # the faceted nose has its own black chin
 		var st: Array = e[0]
 		var fl := float(st[2])
 		var wdt := 2.0 * 0.8 * float(st[1])
