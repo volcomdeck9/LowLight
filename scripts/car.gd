@@ -125,6 +125,9 @@ var view_yaw := 0.0        # where the chase camera is looking from
 var look := Vector2.ZERO   # right-stick look while driving or in HOVER (yaw, pitch in rad), eased; JET has its own (flight.gd)
 var seat_rest := Vector3.ZERO   # the seat / cockpit camera's resting rotation, which `look` turns away from
 var driver: Node3D = null
+## A driver with no body (patrol.gd's corp units): {throttle, steer, handbrake} read in place of the pad while
+## nobody is in the seat. Empty for every other vehicle.
+var ai := {}
 var cam: Camera3D
 var shell: Node3D          # holds every visible part, so the body can lean
 var spinners: Array[Node3D] = []
@@ -1599,7 +1602,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if hover_f > 0.0:
 		_fold_wheels(delta)
-	if not flyer and driver == null and not _air and vel.length_squared() < 0.0025 and is_on_floor() and hover_f <= 0.0:
+	if not flyer and driver == null and ai.is_empty() and not _air and vel.length_squared() < 0.0025 and is_on_floor() and hover_f <= 0.0:
 		if global_position.distance_squared_to(_rest_at) > 1.0e-6:
 			_rest = 0
 			_rest_at = global_position
@@ -1618,6 +1621,10 @@ func _physics_process(delta: float) -> void:
 		throttle = Input.get_axis("drive_brake", "drive_gas")
 		steer = Input.get_axis("move_right", "move_left")
 		handbrake = Input.is_action_pressed("jump")
+	elif not ai.is_empty():
+		throttle = float(ai.get("throttle", 0.0))
+		steer = float(ai.get("steer", 0.0))
+		handbrake = bool(ai.get("handbrake", false))
 
 	# The car keeps its momentum (`vel`) separately from where the nose points.
 	# Tyres pull the sideways part of that momentum back toward zero: quickly
