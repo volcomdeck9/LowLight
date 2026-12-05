@@ -1798,7 +1798,6 @@ static func road() -> ImageTexture:
 	var rng := _rng("road")
 	var img := Image.create(t, t, false, Image.FORMAT_RGBA8)
 	var base := Color(0.20, 0.195, 0.19)
-	var wet := Color(0.07, 0.075, 0.08)
 	var big := _noise(rng, 5, t)
 	var mid := _noise(rng, 13, t)
 	var fine := _noise(rng, 36, t)
@@ -1811,11 +1810,9 @@ static func road() -> ImageTexture:
 				c = c.lightened(0.24)      # stone showing through the tar
 			elif r < 0.075:
 				c = c.darkened(0.3)
-			# No standing water painted in: it repeated with the tile (the user, 3 Dec 2026: "the same literally
-			# everywhere"). Puddles are the shader's wet pass, laid in world space (ps1_body `puddle_at`).
-			var pool := big[i] * 0.75 + mid[i] * 0.25
-			if pool > 0.7:                 # only a faint damp tone in the lowest parts of the tile
-				c = c.lerp(wet, minf(1.0, (pool - 0.7) * 3.0) * 0.18)
+			# No standing water or damp tone painted in: it repeated with the tile (the user, 3 Dec 2026: "the same
+			# literally everywhere"; 4 Dec: the faint damp patches still read as the same puddle on every square).
+			# Puddles are the shader's wet pass, laid in world space (ps1_body `puddle_at`).
 			img.set_pixel(x, y, c)
 	# Wheel wear: two faint polished bands along the lane.
 	for band in [14 * k, 46 * k]:
@@ -2439,24 +2436,16 @@ static func _fish(img: Image, rng: RandomNumberGenerator, x0: int, y0: int, leng
 
 
 ## The wet floor of the under-city beneath the Crown's deck (upper.gd "road_wet"; textures.gd `wet_road` hands over,
-## 2 Dec 2026: it was a 64 px violet-grey blur). The street's own asphalt, darker under the deck, with wider standing
-## water and oily edges round the pools; no painted reflections (the shader's wet pass makes those from real lights).
+## 2 Dec 2026: it was a 64 px violet-grey blur). The street's own asphalt, darker under the deck; no painted water or
+## reflections (the shader's wet pass makes those, in world space, from real lights).
 static func wet_road() -> ImageTexture:
 	var t := size()
 	var img := road().get_image()
 	img.clear_mipmaps()
-	var rng := _rng("wet_road")
-	var pools := _noise(rng, 6, t)
-	var fine := _noise(rng, 24, t)
-	var water := Color(0.045, 0.05, 0.055)
+	# Only darker: damp patches painted here repeated with the tile (4 Dec 2026); the water is ps1_body `puddle_at`.
 	for y in t:
 		for x in t:
-			var i := y * t + x
-			var c := img.get_pixel(x, y).darkened(0.22)
-			var p := pools[i] * 0.8 + fine[i] * 0.2
-			if p > 0.6:                    # damp patches only: painted pools repeated with the tile
-				c = c.lerp(water, minf(1.0, (p - 0.6) * 4.0) * 0.25)
-			img.set_pixel(x, y, c)
+			img.set_pixel(x, y, img.get_pixel(x, y).darkened(0.22))
 	return _finish(img)
 
 

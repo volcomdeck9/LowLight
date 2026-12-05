@@ -150,15 +150,36 @@ float value_noise(vec2 p) {
 		mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// Where water stands on wet ground (0..1), in world metres. Not a tiling pattern: the shape is warped by a slow
-// field and how much of the ground is under water changes from one stretch of street to the next.
+// Where water stands on wet ground (0..1), in world metres. Nothing here repeats with a tile or has an edge, so no
+// seam can show where one road piece meets the next (4 Dec 2026, the user: vary the puddles, leave some ground bare):
+// - `cover` (patches about 40 m across) sets how much of a stretch stands in water, from dry to well pooled;
+// - `style` (about 50 m) blends broad shallow sheets with clusters of small pools;
+// - potholes: on a POT_CELL grid about one cell in POT_SHARE holds one round-ish pool, placed wholly inside its cell
+//   (so it never meets a cell edge), sized and squashed by the cell's hash; they show on dry stretches too.
+const float POT_CELL = 7.0;
+const float POT_SHARE = 0.2;
 float puddle_at(vec2 p) {
 	vec2 w = vec2(value_noise(p * 0.06), value_noise(p * 0.06 + vec2(17.3, 5.1)));
 	vec2 q = p + (w - 0.5) * 10.0;
-	float n = value_noise(q * 0.21) * 0.6 + value_noise(q * 0.53 + 3.7) * 0.28 + value_noise(q * 1.7 + 9.1) * 0.12;
-	float cover = value_noise(p * 0.03 + vec2(41.0, 13.0));
-	float th = mix(0.68, 0.44, cover);
-	return smoothstep(th, th + 0.09, n);
+	float broad = value_noise(q * 0.21) * 0.6 + value_noise(q * 0.53 + 3.7) * 0.28 + value_noise(q * 1.7 + 9.1) * 0.12;
+	float small = value_noise(q * 0.62 + 21.0) * 0.55 + value_noise(q * 1.4 + 5.3) * 0.3 + value_noise(q * 3.1 + 2.2) * 0.15;
+	float style = smoothstep(0.3, 0.7, value_noise(p * 0.02 + vec2(-7.0, 29.0)));
+	float n = mix(broad, small, style);
+	float cover = value_noise(p * 0.025 + vec2(41.0, 13.0));
+	float th = mix(1.05, 0.46, smoothstep(0.3, 0.75, cover));
+	float pool = smoothstep(th, th + 0.08, n);
+	vec2 c = floor(p / POT_CELL);
+	float h = hash2(c + vec2(3.1, 7.7));
+	if (h < POT_SHARE) {
+		float r = mix(0.35, 1.1, hash2(c + vec2(11.0, 2.0)));
+		float squash = mix(0.7, 1.3, h / POT_SHARE);
+		float edge = (r + 0.15) / 0.7 + 0.05;          // the furthest the pool can reach from its centre
+		vec2 ctr = c * POT_CELL + edge + vec2(hash2(c + vec2(5.0, 9.0)), hash2(c + vec2(13.0, 1.0))) * (POT_CELL - 2.0 * edge);
+		vec2 d = p - ctr;
+		float dist = length(d * vec2(1.0, squash)) + (value_noise(p * 2.3) - 0.5) * 0.25;
+		pool = max(pool, 1.0 - smoothstep(r - 0.12, r, dist));
+	}
+	return pool;
 }
 
 float hash13(vec3 p3) {
@@ -319,6 +340,17 @@ vec3 bumped(vec3 n, vec3 p, vec2 uv, vec3 m) {
 void fragment() {
 	vec2 uv = v_uvw.xy / v_uvw.z;
 	vec4 tex = texture(albedo_tex, uv);
+	// Ground (only ground materials get `wet`): break the 4 m repeat of the road and paving textures (4 Dec 2026, the
+	// user: the same blotches on every road square). A second copy turned a quarter is blended in by a slow
+	// world-space field. A quarter turn keeps tile edges on tile edges, so joints still line up; nothing has a seam.
+	vec2 uv_turn = vec2(-uv.y, uv.x);
+	float turn_mix = 0.0;
+	if (wet > 0.0 && v_nrm.y > 0.7) {
+		turn_mix = smoothstep(0.42, 0.58, value_noise(v_world.xz * 0.13 + vec2(3.0, 71.0)));
+		if (turn_mix > 0.0) {
+			tex = mix(tex, texture(albedo_tex, uv_turn), turn_mix);
+		}
+	}
 	float self_lit = max(emission, 1.0 - tex.a);
 #ifdef PS1_CUT
 	// Only the cut-out variant (ps1_cut.gdshader) has a discard in it, so the rest of the city keeps early depth.
@@ -391,6 +423,11 @@ void fragment() {
 			vec3 m = texture(normal_tex, uv).xyz * 2.0 - 1.0;
 			m.xy *= normal_strength * (1.0 - puddle);   // standing water is flat
 			nn = bumped(n, v_world, uv, normalize(m));
+			if (turn_mix > 0.0) {   // the turned copy's bumps, in its own frame (bumped takes the frame from the uv)
+				vec3 m2 = texture(normal_tex, uv_turn).xyz * 2.0 - 1.0;
+				m2.xy *= normal_strength * (1.0 - puddle);
+				nn = normalize(mix(nn, bumped(n, v_world, uv_turn, normalize(m2)), turn_mix));
+			}
 		}
 		vec3 eye = normalize(CAMERA_POSITION_WORLD - v_world);
 		vec4 lp[6] = vec4[](gr_lp0, gr_lp1, gr_lp2, gr_lp3, gr_lp4, gr_lp5);

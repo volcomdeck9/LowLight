@@ -1926,6 +1926,13 @@ holds and this adds to it.
   Puddles (3 Dec 2026; the user: the puddle pattern "repeats the same literally everywhere": it was painted into
   the road tile) come only from `puddle_at` (world space: a warped three-octave noise, and a slow `cover` field so some
   stretches stand in water and others are only damp); textures_hd.gd `road` and `wet_road` paint no pools now.
+  4 Dec 2026 (the user: puddles still looked the same on every road square): `road` and `wet_road` lost their
+  faint damp patches too; `puddle_at` now has dry stretches (`cover` about 40 m: roughly a third of 20 m squares
+  bone dry), a `style` field blending broad sheets with clusters of small pools, and potholes (one POT_CELL 7 m
+  cell in POT_SHARE 5 holds a round-ish pool kept wholly inside its cell, so no cell edge shows). Ground materials
+  (those with `wet`, facing up) blend in a quarter-turned copy of their texture by a world-space field
+  (`turn_mix`, about 8 m patches; the normal map follows in its own frame) so the 4 m road and paving tiles no
+  longer show the same blotches side by side. One extra albedo sample (and one normal sample on HIGH) on ground.
 - Window lights over time (1 Dec 2026, the user): ps1_body.gdshaderinc `window_on` turns each room (5 m of face, one
   2.5 m storey, by world position) of a building face's lit windows on or off for 5-20 minutes at a time (WINDOW_MIN,
   WINDOW_SPAN), WINDOW_OFF (0.3) of them dark at any moment, each switch eased over half a second; an off room's window
