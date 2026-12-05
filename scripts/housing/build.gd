@@ -51,6 +51,7 @@ static func make_home(world, spec: Dictionary, origin: Vector3, host) -> Diction
 		home["blocked"].append({"x": p["x"], "z": p["z"], "w": p["w"], "d": p["d"], "y": 0.0, "h": 0.4})
 	if spec.has("ramp"):
 		_ramp(home, spec["ramp"])
+	preload("res://scripts/housing/wear.gd").build(home, func(key: String) -> ShaderMaterial: return _mat(home, key))   # wear: grime, scuffs, conduit (wear.gd)
 	return home
 
 

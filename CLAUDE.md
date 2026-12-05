@@ -1590,12 +1590,27 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     (`tier_need`); the highrise pins its old `vista`.
   - `build.gd` - builds a home's shell and each prop from its recipe. A home's materials are its own (own light
     list), so interiors do not spend the ward's 96 lights. Usable things are on collision layer 2: the player's
-    ray finds them and the body walks through.
+    ray finds them and the body walks through. `make_home` ends with the wear hook (wear.gd).
+  - `wear.gd` - (5 Dec 2026) wear on every home's shell, owned or not, by class (`LEVEL`; new homes: deco style 0, else
+    1): 2 slum (unit4c, capsule, squat, hostel, sumproom, den, vat: grime runs from sills and ceiling corners, damp
+    patches, patched plaster, kick marks along the walls, worn floor at doorways and on the way in, ceiling stains,
+    taped flyers, surface conduit from the sockets and the switch to the ceiling with a junction box, an extension
+    lead and power strip), 1 lived-in (the same, lighter and fewer), 0 elite (no dirt: linear air slots, access
+    panels, floor registers, a second socket and data port, a thermostat over the switch). Every class gets the
+    contact shadows (wall foot, ceiling line, inside corners, floor along the walls). Placed by rules from
+    `home["walls"]` (solid runs, window holes cut out: nothing is laid over a doorway or window), the rooms and the
+    spawn, with an RNG seeded from the home id; socket and switch spots repeat fitout.gd's rule. Decals are multiply
+    quads (own shader in `MUL_CODE`: blend_mul, no depth write, one shared material; the atlas is interior_tex.gd
+    `wear_atlas`), so finishes (`_paint_slot`) and the lighting show through; one mesh for a home's decals, one for its
+    flyers (ps1 shader with the home's lights), one per material for the props (Shapes). Nothing solid, no lights.
+    Cost per home: +4 to +6 mesh instances, about 300 to 2,000 triangles (`home["wear_tris"]`).
   - `interior_tex.gd` - the interiors' textures at 512 px (plaster, formwork concrete, brushed metal sheets, floorboards,
     furniture timber, ceramic tile, veined stone, rust, cloth, leaves, glass, cupboard fronts) and the window views'
     (tower faces, one painted far skyline per vista, the water streak). `get_tex(name, kind, colour)`; kept in
     user://texcache/interior/ until the script changes (cold start paints them, about 20 s more once; warm starts read
-    them). `METRES` is how much wall or floor one tile covers. build.gd `_ensure_tex` lists which key gets which.
+    them). `METRES` is how much wall or floor one tile covers. `wear_atlas` (kind "wear": multiply cells run, drip,
+    blotch, scuff, patch, ao in `WEAR_CELLS`; rgb = colour, alpha = amount) and `wear_flyers` (four taped flyers,
+    invented text, opaque) are wear.gd's. build.gd `_ensure_tex` lists which key gets which.
     The shell is mapped in the world (ps1.gdshader `world_uv`, tiles per metre from `uv_origin` = the home's origin):
     material keys "wall", "floor", "ceil" and "shell:<key>" (what homes.gd `_paint_slot` lays for a finish), so a
     pattern keeps its size on any wall and the tile's bottom edge sits on the floor. Timber laid on the shell is
@@ -1660,7 +1675,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     and `parts` (boxes with a material key). Add one by appending to the category's function. A new colour is a
     tint (`TINTS`), not a new piece.
   - `dressing.gd` - the hand-placed show dressing and readable notes per home (no scattering: a spot that does
-    not fit is skipped). `finishes.gd` - 19 floor, wall and ceiling finishes. `trophies.gd` - 22 free pieces and
+    not fit is skipped). Each list ends with a "# clutter" block (5 Dec: about double the small things: shoes by the
+    door, laundry, boxes, cans, plants, books, things on the tables), fixed spots worked out offline by
+    tools/dress_placer.py from a tools/dress_dump.gd dump (along the walls, clear of the spawn, the door, the gaps
+    between rooms and the way in; snapped onto show tables) and written back by tools/dress_insert.py. A new home's
+    entries go before its clutter block; the penthouse block goes at the end of the table. `finishes.gd` - 19 floor, wall and ceiling finishes. `trophies.gd` - 22 free pieces and
     the `Game` stat that unlocks each. `board.gd` - draws the listings board, catalogue and placement bar in the
     computer's palette; it only paints what homes.gd holds.
   Known gaps: its help lines name controls in their own text (they follow `Game.using_pad` but do not go through
