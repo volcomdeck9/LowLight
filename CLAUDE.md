@@ -1531,7 +1531,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     interiors stand in a row at `ORIGIN`, far outside the island), decorate mode (`ui` is one of listings, catalogue,
     place, finish, shop, read; the ghost, quarter-metre grid `STEP`, wall snap, stacking on `surface` tops, `fits`
     and the reason shown when a piece does not), comfort (`comfort_score` against `tier_need`, applied to
-    `Game.comfort_hunger` and `Game.comfort_pay` on sleeping), light moods (`MOODS`, `MOOD_FOR`), blinds and the
+    `Game.comfort_hunger` and `Game.comfort_pay` on sleeping), light moods (`MOODS`, `MOOD_FOR`; `_apply_mood` sets
+    a dark near-grey base light for floors and furniture and the mood's colour on walls and lit trim, so marble stays
+    marble; `_push_live_lights` makes main lamps near-white (warm: tungsten; party: dim), accents the mood's colour
+    (party: pink/cyan swinging), a cool city glow 0.7 m inside every open window, then glowing pieces;
+    `LOWLIGHT_MOOD=neon|warm|blackout|party` forces a mood for pictures), blinds and the
     stacked window views, pets, fish, sitting, readable props, the two furniture stalls (`_place_shops`,
     `SHOP_COMMON`), and live lights pushed into a room (`LIGHT_CAP` 12 per interior). Its pad buttons are turned into
     the keys each screen expects in `_joy`. `_self_test` (the last 400 lines) is the housing test suite.
@@ -1590,7 +1594,21 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     (`tier_need`); the highrise pins its old `vista`.
   - `build.gd` - builds a home's shell and each prop from its recipe. A home's materials are its own (own light
     list), so interiors do not spend the ward's 96 lights. Usable things are on collision layer 2: the player's
-    ray finds them and the body walks through. `make_home` ends with the wear hook (wear.gd).
+    ray finds them and the body walks through. Lighting (5 Dec 2026): interior lamps reach `LIGHT_RADIUS` 6.5 m (the
+    city's 16-20), so they leave pools with darker floor between; `ambient_for(home, key)` is every material's base
+    light: home["amb"] (written by the mood) "room" (near grey: floors, furniture) or "wall" (bare walls, ceiling,
+    skirting: they carry the mood's colour); `_lights` marks the main lamps (`light_key`: the first, and any of
+    strength 0.5+). `make_home` ends with `Shade.build` and the wear hook (wear.gd); `make_prop` stores the piece's shadow as meta "shade".
+  - `shade.gd` - (5 Dec 2026, the user: props "pasted on") contact shadows and darkened corners, drawn with a
+    multiply blend (they only darken what is under them; no light nodes, no RNG). `build`: one mesh of gradient
+    strips round every wall run in home["walls"] (floor and wall where they meet, wall and ceiling, up the wall where
+    another wall meets it; windows cut out; overlaps multiply so corners are darkest) and one MultiMesh of
+    rounded-rect shadows (an SDF in its shader, size in INSTANCE_CUSTOM) for the bed, the fridge and the fit-out's
+    floor pieces (home["blocked"] with `fit`, a footprint inside another dropped). `footprint(item)`: a piece's
+    shadow (none for wall pieces and flat ones); `sync(home)` (homes.gd, every frame inside) adds the visible props
+    and show dressing, so placed, moved, hidden (held) and wandering pieces follow and decorate mode's ghost has none.
+    Cost: 2 mesh instances / draw calls per home, about 60-80 strip triangles. `LOWLIGHT_SHADE_STATS=1` prints
+    "SHADE <id>: ..." per home.
   - `wear.gd` - (5 Dec 2026) wear on every home's shell, owned or not, by class (`LEVEL`; new homes: deco style 0, else
     1): 2 slum (unit4c, capsule, squat, hostel, sumproom, den, vat: grime runs from sills and ceiling corners, damp
     patches, patched plaster, kick marks along the walls, worn floor at doorways and on the way in, ceiling stains,

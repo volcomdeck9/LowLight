@@ -19,6 +19,7 @@ const SHADER := preload("res://shaders/ps1.gdshader")
 
 const IN := 0.07       # a wall's inner face, in from the room's edge (build.gd THICK / 2)
 const OFF := 0.006     # decals stand this far off their surface
+const OWN_AO := false  # wall-foot, ceiling-line, corner and floor-edge shadows: off since shade.gd draws them (5 Dec merge)
 
 const LEVEL := {
 	"capsule": 2, "unit4c": 2, "squat": 2, "hostel": 2, "sumproom": 2, "den": 2, "vat": 2,
@@ -80,10 +81,11 @@ static func _walls(c: Dictionary) -> void:
 		var H := float(wl["ceil_y"]) - float(wl["floor_y"])
 		# contact shadow up from the floor and down from the ceiling (every class: it seats the room)
 		var ao: float = [0.32, 0.45, 0.6][lv]
-		_wall_band(c, wl, 0.0, L, 0.0, 0.22, "ao", ao, false)
-		_wall_band(c, wl, 0.0, L, H - 0.16, H, "ao", ao * 0.6, true)
+		if OWN_AO:
+			_wall_band(c, wl, 0.0, L, 0.0, 0.22, "ao", ao, false)
+			_wall_band(c, wl, 0.0, L, H - 0.16, H, "ao", ao * 0.6, true)
 		# the shadow in an inside corner: a strip up the wall at each end that meets another wall square on
-		for at_end in [false, true]:
+		for at_end in ([false, true] if OWN_AO else []):
 			var p: Vector2 = wl["b"] if at_end else wl["a"]
 			if _corner_at(home, wi, p):
 				var t0 := L - 0.26 if at_end else 0.0
@@ -341,8 +343,8 @@ static func _floors(c: Dictionary) -> void:
 		var fy := float(wl["floor_y"])
 		# the shadow on the floor along the foot of the wall: a strip whose dark edge is at the wall
 		var deep := 0.22
-		var count := maxi(1, int(ceil(L / 1.4)))
-		var step := L / float(count)
+		var count := maxi(1, int(ceil(L / 1.4))) if OWN_AO else 0
+		var step := L / float(maxi(count, 1))
 		for i in count:
 			var m := a + dir * (step * (float(i) + 0.5)) + inn * (deep * 0.5)
 			var ao: float = [0.3, 0.42, 0.55][lv]
