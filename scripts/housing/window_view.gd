@@ -143,6 +143,8 @@ func _height(spec: Dictionary, foot: Vector3, at: Vector3, n: Vector3) -> float:
 ## Entering a home: build its shell once, hide the old backdrop, start following the player's camera.
 func enter(h: Dictionary) -> void:
 	leave()
+	if OS.get_environment("LOWLIGHT_VIEW_AIM") != "":
+		_aim(h)
 	if OS.get_environment("LOWLIGHT_CITYVIEW") == "off":
 		return                       # before/after pictures: the old built backdrop
 	var t: Variant = frame_of(h)
@@ -156,8 +158,6 @@ func enter(h: Dictionary) -> void:
 	for win in h.get("windows", []):
 		for layer in win["layers"]:
 			(layer as Node3D).visible = false
-	if OS.get_environment("LOWLIGHT_VIEW_AIM") != "":
-		_aim(h)
 	_far_cam = get_viewport().get_camera_3d()
 	if _far_cam != null:
 		_far_was = _far_cam.far

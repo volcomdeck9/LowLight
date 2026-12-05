@@ -706,7 +706,7 @@ static func _spire_apex() -> Dictionary:
 		"where": "The Spire, sixty-second floor",
 		"blurb": "The narrow floors near the needle. Three walls of glass, a terrace in the wind, and the whole island under it.",
 		"district": "spire", "grade": 1.0, "floor": 62, "view": true,   # price and fee: pricing.gd
-		"view_at": Vector3(127.5, 200.0, 126.0), "view_yaw": 0.0,
+		"view_at": Vector3(127.5, 200.0, 126.0), "view_yaw": 0.0,   # north over the Crown towers to Kiln Stack (south is mostly sea)
 		"door": {"kind": "tower", "at": Vector2(126.0, 126.0), "y": 12.0, "tall": 50.0},
 		"look": _look("plaster", Color(0.86, 0.86, 0.9), "stone", Color(0.2, 0.2, 0.23), Color(0.95, 0.8, 0.45), Color(0.6, 0.7, 1.0), Color(0.36, 0.36, 0.42)),
 		"rooms": [
@@ -771,7 +771,7 @@ static func _kiln_crown() -> Dictionary:
 		"where": "The tallest tower on the Kiln Skyline",
 		"blurb": "A glass corner floor at the top of Kiln Stack, above three decks of everyone else. The island glows to the south.",
 		"district": "kiln_sky", "grade": 1.1, "floor": 54, "view": true,   # price and fee: pricing.gd
-		"view_at": Vector3(156.0, 172.0, -530.0), "view_yaw": 180.0,
+		"view_at": Vector3(156.0, 172.0, -523.0), "view_yaw": 180.0,   # the south glass just outside the tower's face (z about -520)
 		"door": {"kind": "tower", "at": Vector2(156.0, -530.0), "y": 30.0, "tall": 100.0},
 		"look": _look("plaster", Color(0.92, 0.9, 0.86), "wood_dark", Color(0.6, 0.5, 0.42), Color(1.0, 0.7, 0.35), Color(0.9, 0.7, 0.5), Color(0.38, 0.34, 0.3)),
 		"rooms": [
