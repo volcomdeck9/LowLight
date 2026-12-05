@@ -72,7 +72,7 @@ const CHEATS := [
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
 	["perf", "PERF READOUT", "switch"], ["body", "UNKILLABLE ON FOOT", "switch"], ["die", "DIE (TEST REPRINT)", "do"], ["enemies", "SPAWN ENEMIES", "do"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"],
 	["fishkit", "GIVE ROD + BAIT", "do"], ["bite", "INSTANT BITE", "switch"], ["fishlog", "FILL FISH JOURNAL", "do"],
-	["marina", "WARP TO MARINA", "do"]]
+	["marina", "WARP TO MARINA", "do"], ["marina_flats", "WARP TO FLATS MARINA", "do"], ["hangar", "WARP TO HANGAR", "do"]]
 ## The BANK app's rows: [id, label]. Amounts are wallet <-> bank, fee on the phone (Game.BANK_FEE).
 const BANK_ROWS := [["dep_all", "DEPOSIT ALL"], ["dep100", "DEPOSIT 100"], ["wd100", "WITHDRAW 100"],
 	["wd500", "WITHDRAW 500"], ["debt", "PAY DEBT FROM BANK"], ["fines", "PAY LAW FINES"], ["tribute", "PAY STREET TRIBUTE"]]
@@ -615,6 +615,17 @@ func _cheat(id: String, kind: String) -> void:
 					if note == "":
 						close()
 						return
+			"marina_flats":   # the Saltflats marina, the same way
+				if world != null and world.get("marina_flats") != null:
+					note = world.marina_flats.warp(player)
+					if note == "":
+						close()
+						return
+			"hangar":   # flats_hangar.gd: on foot beside the HARROW
+				note = _warp_hangar()
+				if note == "":
+					close()
+					return
 			"warp":
 				if not has_waypoint:
 					note = "SET A WAYPOINT IN MAP FIRST"
@@ -1675,6 +1686,8 @@ func _destinations() -> Array:
 		out.append_array(world.fishing.map_marks())   # the nearest tackle kiosk; tonight's hotspots once he has a rod
 	if world.get("marina") != null:
 		out.append_array(world.marina.map_marks())
+	if world.get("marina_flats") != null:
+		out.append_array(world.marina_flats.map_marks())
 	var from: Vector3 = _here()
 	var best := INF
 	var market := Vector3.ZERO
@@ -1736,6 +1749,22 @@ func _build_map() -> void:
 
 ## Where the player is for the GARAGE list and the MAP: inside a garage room or a home (both stand far off the
 ## island), the street outside its door (housing/homes.gd `street_point`).
+## CHEATS: WARP TO HANGAR. On foot only: beside the HARROW in the Saltflats hangar. "" when done, else the reason.
+func _warp_hangar() -> String:
+	if world == null or world.outlands == null:
+		return "NO HANGAR"
+	if player.vehicle != null:
+		return "GET OUT FIRST"
+	for d in world.outlands.districts:
+		var h = d.get("hangar")
+		if typeof(h) == TYPE_DICTIONARY and not h.is_empty():
+			player.global_position = h["warp"]
+			player.rotation.y = PI / 2.0
+			player.velocity = Vector3.ZERO
+			return ""
+	return "NO HANGAR"
+
+
 func _here() -> Vector3:
 	if player == null:
 		return Vector3.ZERO
