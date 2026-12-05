@@ -7,12 +7,14 @@ const Doors := preload("res://scripts/doors.gd")
 const ITex := preload("res://scripts/housing/interior_tex.gd")
 const Shapes := preload("res://scripts/housing/shapes.gd")
 const Fitout := preload("res://scripts/housing/fitout.gd")
+const Shade := preload("res://scripts/housing/shade.gd")
 const Tex := preload("res://scripts/textures.gd")
 const SHADER := preload("res://shaders/ps1.gdshader")
 
 const LAYER_WORLD := 1
 const LAYER_USE := 2
 const THICK := 0.14
+const LIGHT_RADIUS := 6.5    # an interior lamp's reach (the city's is 16-20): pools of light, darker corners between
 
 static var _tex := {}
 static var _art := {}
@@ -51,6 +53,7 @@ static func make_home(world, spec: Dictionary, origin: Vector3, host) -> Diction
 		home["blocked"].append({"x": p["x"], "z": p["z"], "w": p["w"], "d": p["d"], "y": 0.0, "h": 0.4})
 	if spec.has("ramp"):
 		_ramp(home, spec["ramp"])
+	Shade.build(home)   # contact shadows under every floor piece, darkened corners (shade.gd)
 	return home
 
 
@@ -71,6 +74,7 @@ static func make_prop(home: Dictionary, item: Dictionary, pos: Vector3, yaw_deg:
 		node.add_child(mi)
 	if tint_name != "":
 		node.set_meta("tint", tint_name)
+	node.set_meta("shade", Shade.footprint(item))   # its contact shadow (drawn by shade.gd `sync`; not the ghost's)
 	var h := float(item["h"])
 	var body: StaticBody3D = null
 	if h >= 0.35 and not item.get("flat", false):
@@ -921,6 +925,7 @@ static func _lights(home: Dictionary, world) -> void:
 	var spec: Dictionary = home["spec"]
 	var origin: Vector3 = home["root"].position
 	var n := 0
+	var keys: Array = []
 	for L in spec.get("lights", []):
 		if n >= 16:
 			break
@@ -928,10 +933,14 @@ static func _lights(home: Dictionary, world) -> void:
 		var col: Color = L["col"]
 		lp[n] = origin + at
 		lc[n] = Vector3(col.r, col.g, col.b) * float(L.get("s", 0.8))
+		# The room's main lamps (the first, and any as strong as 0.5) light the room in near-white; the rest are
+		# coloured accents (homes.gd `_push_live_lights` colours them by the mood).
+		keys.append(n == 0 or float(L.get("s", 0.8)) >= 0.5)
 		n += 1
 	home["light_pos"] = lp
 	home["light_col"] = lc
 	home["light_n"] = n
+	home["light_key"] = keys
 	home["fog"] = world.FOG
 
 
@@ -1034,10 +1043,7 @@ static func _mat(home: Dictionary, key: String) -> ShaderMaterial:
 	m.set_shader_parameter("fog_color", home["fog"])
 	m.set_shader_parameter("fog_start", 28.0)
 	m.set_shader_parameter("fog_length", 90.0)
-	var amb: Color = look["ambient"]
-	if key.begins_with("tower_"):
-		amb = amb * 1.9 + (look["city"] as Color) * 0.16     # no lamp of ours reaches them: the city's glow lights them
-	m.set_shader_parameter("ambient", Vector3(amb.r, amb.g, amb.b))
+	m.set_shader_parameter("ambient", ambient_for(home, key))
 	if key.begins_with("glow") or key == "trim":
 		m.set_shader_parameter("flicker", 0.55)
 		m.set_shader_parameter("pulse_seed", fmod(float(absi(key.hash() % 997)) / 997.0, 1.0))
@@ -1075,8 +1081,7 @@ static func _art_mat(home: Dictionary, key: String, _unused) -> ShaderMaterial:
 	m.set_shader_parameter("uv_scale", Vector2(3, 2))
 	m.set_shader_parameter("fog_color", home["fog"])
 	m.set_shader_parameter("fog_start", 28.0)
-	var amb: Color = home["spec"]["look"]["ambient"]
-	m.set_shader_parameter("ambient", Vector3(amb.r, amb.g, amb.b))
+	m.set_shader_parameter("ambient", ambient_for(home, key))
 	_bind(home, m)
 	home["mats"][key] = m
 	return m
@@ -1086,7 +1091,31 @@ static func _bind(home: Dictionary, m: ShaderMaterial) -> void:
 	m.set_shader_parameter("light_pos", home["light_pos"])
 	m.set_shader_parameter("light_col", home["light_col"])
 	m.set_shader_parameter("light_count", home["light_n"])
-	m.set_shader_parameter("light_radius", 16.0)
+	m.set_shader_parameter("light_radius", LIGHT_RADIUS)
+
+
+## The base light a material gets with no lamp near (5 Dec 2026). The mood (homes.gd `_apply_mood`) writes
+## home["amb"]: "room" for floors, furniture and everything else (near neutral, so a marble floor stays marble),
+## "wall" for the bare walls and ceiling (they carry the mood's colour). Before a mood is set: the listing's
+## ambient, mostly greyed and dimmed. The window views' tower faces are lit by the city, not the room.
+static func ambient_for(home: Dictionary, key: String) -> Vector3:
+	var look: Dictionary = home["spec"]["look"]
+	var base: Color = look["ambient"]
+	if key.begins_with("tower_"):
+		var t: Color = base * 1.9 + (look["city"] as Color) * 0.16     # no lamp of ours reaches them
+		return Vector3(t.r, t.g, t.b)
+	var amb: Dictionary = home.get("amb", {})
+	var room: Color = amb.get("room", neutral_ambient(base) * 0.6)
+	var c: Color = room
+	if key == "wall" or key == "ceil" or key == "skirt":
+		c = amb.get("wall", room)
+	return Vector3(c.r, c.g, c.b)
+
+
+## A listing's ambient with most of its colour taken out (its brightness kept).
+static func neutral_ambient(base: Color) -> Color:
+	var lum := base.r * 0.3 + base.g * 0.5 + base.b * 0.2
+	return Color(lum, lum, lum).lerp(base, 0.3)
 
 
 static func _glow_tint(key: String) -> Color:

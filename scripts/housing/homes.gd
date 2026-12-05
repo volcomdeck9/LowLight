@@ -11,6 +11,7 @@ const Doors := preload("res://scripts/doors.gd")
 const Listings := preload("res://scripts/housing/listings.gd")
 const Catalogue := preload("res://scripts/housing/catalogue.gd")
 const Build := preload("res://scripts/housing/build.gd")
+const Shade := preload("res://scripts/housing/shade.gd")
 const Board := preload("res://scripts/housing/board.gd")
 const Dressing := preload("res://scripts/housing/dressing.gd")
 const Finishes := preload("res://scripts/housing/finishes.gd")
@@ -28,7 +29,7 @@ const MOOD_FOR := {
 	"family": "warm", "loft": "neon", "dock": "neon", "corp": "neon",
 	"duplex": "warm", "highrise": "neon", "skyhold": "party", "den": "blackout",
 	"vat": "neon", "squat": "blackout", "hostel": "neon", "houseboat": "warm",
-	"villa": "warm", "mansion": "party",
+	"villa": "warm", "mansion": "neon",
 	"sumproom": "warm", "midflat": "neon", "skyglass": "party", "shedloft": "warm", "workshop": "warm",
 }
 const TINTS := ["", "pink", "cyan", "amber", "wine", "ink", "sand", "chrome"]
@@ -1851,6 +1852,7 @@ func _process(delta: float) -> void:
 	if inside_id != "" and places.has(inside_id):
 		_animate(places[inside_id], delta)
 		_push_live_lights(places[inside_id])
+		Shade.sync(places[inside_id])   # contact shadows follow placed, moved and wandering pieces
 		_windows(places[inside_id])
 	if ui == "place":
 		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
@@ -2380,6 +2382,8 @@ func _furnish(id: String) -> void:
 		home["props"] = []
 	var mood := str(moods.get(id, ""))
 	home["mood"] = mood if mood != "" else str(MOOD_FOR.get(id, "neon"))
+	if OS.get_environment("LOWLIGHT_MOOD") in MOODS:
+		home["mood"] = OS.get_environment("LOWLIGHT_MOOD")   # test hook: every home in that mood (pictures)
 	_apply_mood(home)
 	_paint_saved(id)
 	if owns(id):
@@ -2530,6 +2534,9 @@ func _animate(home: Dictionary, delta: float) -> void:
 			pass
 
 
+## The room's live lights (5 Dec 2026, lighting pass): the listing's lamps first, coloured by the mood (main lamps
+## near-white so floors keep their colour, accents carry the mood), then a cool glow just inside every open window
+## (the city's light), then glowing pieces, LIGHT_CAP in all.
 func _push_live_lights(home: Dictionary) -> void:
 	var lp := PackedVector3Array()
 	var lc := PackedVector3Array()
@@ -2537,18 +2544,53 @@ func _push_live_lights(home: Dictionary) -> void:
 	lc.resize(96)
 	var n := 0
 	var mood := str(home.get("mood", "neon"))
+	var keys: Array = home.get("light_key", [])
 	if mood != "blackout":
 		var built := mini(int(home["light_n"]), 4)
+		var acc := 0
 		for i in built:
 			var col: Vector3 = home["light_col"][i]
-			if mood == "warm":
-				col = col.lerp(Vector3(1.0, 0.55, 0.22), 0.55) * 0.9
-			elif mood == "party":
-				col = Vector3(1.0, 0.25, 0.6) if i % 2 == 0 else Vector3(0.25, 0.85, 1.0)
-				col *= 1.15
+			var lum := col.dot(Vector3(0.3, 0.5, 0.2))
+			var key: bool = keys[i] if i < keys.size() else i == 0
+			if key:
+				match mood:
+					"warm":
+						col = Vector3(1.0, 0.72, 0.46) * lum * 2.7
+					"party":
+						col = Vector3(0.9, 0.9, 1.0) * lum * 0.55
+					_:
+						col = col.lerp(Vector3(0.95, 0.97, 1.0) * lum, 0.62) * 2.6
+			else:
+				match mood:
+					"warm":
+						col = Vector3(1.0, 0.55, 0.25) * lum * 1.6
+					"party":
+						var t := 0.5 + 0.5 * sin(_anim_t * 0.9 + float(acc) * PI)
+						col = Vector3(1.0, 0.22, 0.62).lerp(Vector3(0.2, 0.8, 1.0), t) * 1.15
+					_:
+						col *= 1.4
+				acc += 1
 			lp[n] = home["light_pos"][i]
 			lc[n] = col
 			n += 1
+		if mood == "party" and acc == 0 and n < LIGHT_CAP:
+			# a home with no accent lamp still gets the party's colour: one swinging light at the main lamp
+			var t := 0.5 + 0.5 * sin(_anim_t * 0.9)
+			lp[n] = home["light_pos"][0] + Vector3(0, -0.3, 0)
+			lc[n] = Vector3(1.0, 0.22, 0.62).lerp(Vector3(0.2, 0.8, 1.0), t) * 0.9
+			n += 1
+	var win_s: float = {"neon": 0.3, "warm": 0.2, "blackout": 0.42, "party": 0.24}.get(mood, 0.3)
+	var city: Color = home["spec"]["look"]["city"]
+	var cool := Vector3(city.r, city.g, city.b).lerp(Vector3(0.55, 0.72, 1.0), 0.6)
+	cool = cool / maxf(cool.dot(Vector3(0.3, 0.5, 0.2)), 0.05) * 0.8
+	for win in home.get("windows", []):
+		if n >= LIGHT_CAP or n >= 7:
+			break
+		if not bool(win.get("open", true)):
+			continue
+		lp[n] = _window_glow(home, win)
+		lc[n] = cool * win_s
+		n += 1
 	var nodes: Array = []
 	nodes.append_array(home.get("props", []))
 	nodes.append_array(home.get("show_nodes", []))
@@ -2562,6 +2604,8 @@ func _push_live_lights(home: Dictionary) -> void:
 		var strength := 0.55
 		if mood == "party":
 			strength = 0.75
+		elif mood == "blackout":
+			strength = 0.45
 		if str(node.get_meta("anim", "")) == "flicker":
 			strength *= 0.55 + 0.45 * absf(sin(_anim_t * 8.0 + node.position.x * 3.0))
 		lp[n] = node.global_position + Vector3(0, float(node.get_meta("glow_h", 0.4)), 0)
@@ -2575,6 +2619,24 @@ func _push_live_lights(home: Dictionary) -> void:
 	home["live_pos"] = lp
 	home["live_col"] = lc
 	home["live_n"] = n
+
+
+## Where a window's city glow stands: 0.7 m inside the glass, a little under its middle (world position, cached).
+func _window_glow(home: Dictionary, win: Dictionary) -> Vector3:
+	if not win.has("glow_at"):
+		var at: Vector3 = win["anchor"]
+		var inward := Vector3.ZERO
+		for room in home["spec"]["rooms"]:
+			var hw := float(room["w"]) * 0.5 + 0.35
+			var hd := float(room["d"]) * 0.5 + 0.35
+			if absf(at.x - float(room["x"])) <= hw and absf(at.z - float(room["z"])) <= hd:
+				if str(win["axis"]) == "x":
+					inward = Vector3(0, 0, signf(float(room["z"]) - at.z))
+				else:
+					inward = Vector3(signf(float(room["x"]) - at.x), 0, 0)
+				break
+		win["glow_at"] = at + inward * 0.7 - Vector3(0, 0.15, 0)
+	return (home["root"] as Node3D).global_position + (win["glow_at"] as Vector3)
 
 
 func _glow_color(name: String) -> Color:
@@ -2685,20 +2747,48 @@ func cycle_mood(id: String) -> void:
 	_write()
 
 
+## A mood (5 Dec 2026, lighting pass): a dark, near-neutral base light on floors and furniture so the lamps make
+## pools (build.gd `ambient_for`), the mood's colour on the bare walls and ceiling and in the lit trim; the lamps'
+## colours are set every frame in `_push_live_lights`.
 func _apply_mood(home: Dictionary) -> void:
-	var base: Color = home["spec"]["look"]["ambient"]
-	var amb := base
+	var look: Dictionary = home["spec"]["look"]
+	var neutral: Color = Build.neutral_ambient(look["ambient"])
+	var trim: Color = look["trim"]
+	var room := neutral * 0.55
+	var wash := trim
+	var k := 0.07
+	var trim_tint := trim
+	var cycle := 0.0
 	match str(home.get("mood", "neon")):
 		"warm":
-			amb = base.lerp(Color(0.62, 0.36, 0.16), 0.7)
+			var lum := neutral.r
+			room = room.lerp(Color(1.0, 0.78, 0.56) * lum * 0.75, 0.6)
+			wash = Color(1.0, 0.6, 0.28)
+			k = 0.1
+			trim_tint = trim.lerp(Color(1.0, 0.62, 0.28), 0.7)
 		"blackout":
-			amb = base * 0.22
+			room = neutral * 0.2 + Color(0.015, 0.02, 0.035)
+			wash = look["city"]
+			k = 0.03
+			trim_tint = trim * 0.35
 		"party":
-			amb = Color(0.28, 0.1, 0.32)
-	var v := Vector3(amb.r, amb.g, amb.b)
+			room = neutral * 0.45
+			wash = Color(1.0, 0.25, 0.75)
+			k = 0.12
+			trim_tint = Color(1.0, 0.3, 0.75)
+			cycle = 1.1
+	var wall := room * 0.8 + wash * k
+	room.a = 1.0
+	wall.a = 1.0
+	home["amb"] = {"room": room, "wall": wall}
 	for key in home["mats"]:
 		var m: ShaderMaterial = home["mats"][key]
-		m.set_shader_parameter("ambient", v)
+		m.set_shader_parameter("ambient", Build.ambient_for(home, str(key)))
+	if home["mats"].has("trim"):
+		var tm: ShaderMaterial = home["mats"]["trim"]
+		tm.set_shader_parameter("tint", trim_tint)
+		tm.set_shader_parameter("cycle", cycle)
+		tm.set_shader_parameter("cycle_tint", Vector3(0.25, 0.85, 1.0))
 
 
 func _ambience(id: String) -> void:
@@ -3323,6 +3413,33 @@ func _self_test() -> void:
 		_wipe_save()
 		get_tree().quit(1)
 		return
+	# Lighting pass (5 Dec 2026): in every mood the floor's base light stays near grey (marble stays marble), lights
+	# stay under the cap, and every home has its corner strips and contact shadows.
+	var mh: Dictionary = places["mansion"]
+	var was_mood := str(mh.get("mood", "neon"))
+	for md in MOODS:
+		mh["mood"] = md
+		_apply_mood(mh)
+		_push_live_lights(mh)
+		var fa: Vector3 = Build.ambient_for(mh, "floor")
+		if maxf(fa.x, maxf(fa.y, fa.z)) - minf(fa.x, minf(fa.y, fa.z)) > 0.06 or int(mh["live_n"]) > LIGHT_CAP:
+			push_error("mood %s floor %s lights %d" % [md, str(fa), int(mh["live_n"])])
+			_wipe_save()
+			get_tree().quit(1)
+			return
+	mh["mood"] = was_mood
+	_apply_mood(mh)
+	var shaded := 0
+	for hid in order:
+		var ph: Dictionary = places[hid]
+		Shade.sync(ph)
+		if ph.get("shade_mm") != null and (ph["shade_mm"] as MultiMesh).instance_count > 0 and ph["root"].get_node_or_null("shade_corners") != null:
+			shaded += 1
+	if shaded != order.size():
+		push_error("shade %d of %d" % [shaded, order.size()])
+		_wipe_save()
+		get_tree().quit(1)
+		return
 	var t0 := Time.get_ticks_usec()
 	for n in 40:
 		_push_live_lights(places["mansion"])
@@ -3333,8 +3450,8 @@ func _self_test() -> void:
 		_wipe_save()
 		get_tree().quit(1)
 		return
-	print("HOUSING_OK catalogue=%d interiors=%d doors_missing=%d placed=%d sold=%s home=%s small=%d dressed=%d fee=%d added=%d shops=%d finishes=%d extras=%d trophies=%d comfort=%d frame_ms=%.1f" % [
-		total, order.size(), missing, placed, sold_name, home_id, small, dressed, fee, added, shops.size(), finish_n, extras, trophies, comfort_score(id), ms])
+	print("HOUSING_OK catalogue=%d interiors=%d doors_missing=%d placed=%d sold=%s home=%s small=%d dressed=%d fee=%d added=%d shops=%d finishes=%d extras=%d trophies=%d comfort=%d frame_ms=%.1f shaded=%d" % [
+		total, order.size(), missing, placed, sold_name, home_id, small, dressed, fee, added, shops.size(), finish_n, extras, trophies, comfort_score(id), ms, shaded])
 	print("COUNTS ", counts)
 	_wipe_save()
 	get_tree().quit(0)
