@@ -565,6 +565,17 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   than the structure. Each structure takes its details from an RNG seeded from its position, and the layout draws
   its numbers whether a structure is built or not, so one left out (a new pylon) moves nothing else. Static helpers
   any flats script can draw with: `box`, `part`, `post`, `cyl`, `beam`, `pipe`, `sheet`, `panel`.
+- `scripts/expansion/flats_hangar.gd` - HANGAR 07, the HARROW's hangar (4 Dec 2026; the user: "put it in a large hangar on
+  the salt flats"): an arched corrugated hangar on the open yard east of the Flats Straight (back wall x = BACK 790, door
+  at x 764 facing the Straight, 30 m wide round z = 40, walls 7.5 m, arch to 12.5 m, door 25 x 9.5 m), four sliding leaves
+  parked on a track past the walls, a lit lintel and "07" in lit bars on the gable; inside ribs and ties, four hung
+  floodlights (district light pool), a landing ring and lead-in line, a workshop run on the south wall, racks of crates
+  on the north wall, a fuel bowser, a tow tractor and a glazed office mezzanine with stairs. Drawn by saltflats.gd `build`
+  after the props (the yard there was empty) into the district's batches, collision and lights with flats_props.gd's
+  helpers; no random numbers. Returns saltflats.gd `hangar` (spot, yaw, warp, centre, door, floor): world.gd parks the
+  HARROW on `spot`, `indoors` reads `floor` (no rain inside), the phone's MAP lists HANGAR 07 (saltflats.gd
+  `map_marks`), CHEATS WARP TO HANGAR (phone.gd `_warp_hangar`, on foot) stands him beside it. Checked: the HARROW
+  rests on the floor and flies out of the door in HOVER at 7 m with room to spare.
 - `scripts/expansion/flats_tex.gd` - the Saltflats' 512 px textures (`yard` concrete hardstanding, `corrugated`
   sheet, `tank` plate), painted on textures_hd.gd's kit and cached in user://texcache/flats/ (keyed on this script
   and textures_hd.gd); `LOWLIGHT_TEX=64` gives plain stand-ins.
@@ -1051,6 +1062,12 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     BARGEHAND on the T-head). `map_marks` (MARINA), `warp(player)` (CHEATS: WARP TO MARINA; at the helm of a boat the
     boat comes too, to open water off the head; in a car it says GET OUT FIRST). Hooks: `LOWLIGHT_MARINA=1` (on the
     spine), `=<kind>` (at that boat's helm), `LOWLIGHT_MARINA_STATS=1` (frame, water check, berths). No RNG draws.
+  - The Saltflats marina (4 Dec 2026; the user: "add a marina over there too"): marina.gd `setup(world, "flats")` builds the
+    same pontoons on the Saltflats' east quay (the quay top is the same 0.35) at z = FLATS_Z -30, between the gantry
+    crane at z -75 and the SALTFLATS QUAY drop, frame from saltflats.gd `edge` (`_flats_frame`; out is +x), the flats'
+    invisible wall cut at the gangway, its own boats (BERTHS_FLATS: two SKIMMERs, two ZEPHRAN GTs, a WARDEN, a NETWINCH,
+    the BARGEHAND on the head; boats.gd looks from 100 + FLATS_INDEX 20 + i). `world.marina_flats`, made right after
+    `world.marina`; FLATS MARINA on the MAP, CHEATS WARP TO FLATS MARINA. LOWLIGHT_MARINA_STATS prints both.
   - `scripts/boat_drive.gd` - one drivable boat: a CharacterBody3D that takes boats.gd's meshes (`_make`) into `shell`
     and speaks car.gd's duck-typed vehicle interface (enter, leave, can_exit, exit_point, kmh, speed, vel, slip,
     drift_points, flyer false) plus `boat = true` (island.gd skips the salvage drone, sfx.gd plays the "boat" engine:
@@ -1400,9 +1417,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   forward with speed; idle spin only with a pilot; no drift marks), deeper ducts (a pod's fifth value, `_nacelle`'s `h`,
   default 0.26), skids and struts as extras, a swept aft wing, and twin tails leaning out (`canted_fins`: [material,
   profile (z, y), half thickness, x, cant, root height], each built on a hinge node at its root; `_prism`'s `parent`).
-  The most hull, shield and rockets; slowest to roll. It is not parked in the street: world.gd `_park_on_pad` moves it,
-  right after island.build, onto the upper.gd landing pad nearest the penthouse with no lift and no courier drop (about
-  (160, 111.5, 182), 111 m up; a rearm point). Layout dump with SKIP_VEHICLES=1: only moving things differ.
+  The most hull, shield and rockets; slowest to roll. It lives in HANGAR 07 on the Saltflats
+  (flats_hangar.gd, below): world.gd `_park_harrow`, right after outlands.build, stands it on the hangar's landing ring
+  nose out of the door (with no hangar, `_park_on_pad` puts it on the upper.gd landing pad nearest the penthouse with no
+  lift and no courier drop). Layout dump with SKIP_VEHICLES=1: only moving things differ.
   The cockpit status screen draws each craft's own pods from their positions (cockpit.gd), no longer a fixed four.
 - `scripts/computer.gd` - the home computer, a cyberdeck console (STATUS with the lease,
   JOBS with three courier contracts, the combat contract and the pest-control contract (five rows), POKER, and HOMES, which hands over to the housing board) drawn with `_draw` and driven by keys forwarded from main.gd. Its palette,
