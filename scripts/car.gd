@@ -1004,15 +1004,19 @@ func _body_x(z: float, y: float) -> float:
 ## and the tunnel runs from the well's inner edge right out to the skin, closing the opening's edge.
 ## `band` is Shape.arch's lip outline: the opening's edge (0..5), then the lip's outer edge back (6..11).
 func _arch_surround(band: PackedVector2Array, inner: float, out: float, lip_mat: ShaderMaterial, well_mat: ShaderMaterial, sd: float, lip_on := true) -> void:
+	# The band is the opening's edge (first half) and the lip's outer edge (second half, back the other way), the same
+	# number of points each (car_shape.gd `arch`; since 4 Dec 2026 a curve, so not a fixed count).
+	var m := band.size() / 2
+	var steps := maxi(1, 20 / maxi(m - 1, 1))
 	var ins: Array = []
 	var outs: Array = []
-	for i in 5:
-		for k in 4:
-			var t := float(k) / 4.0
+	for i in m - 1:
+		for k in steps:
+			var t := float(k) / float(steps)
 			ins.append(band[i].lerp(band[i + 1], t))
-			outs.append(band[11 - i].lerp(band[10 - i], t))
-	ins.append(band[5])
-	outs.append(band[6])
+			outs.append(band[band.size() - 1 - i].lerp(band[band.size() - 2 - i], t))
+	ins.append(band[m - 1])
+	outs.append(band[m])
 	var lip := SurfaceTool.new()
 	lip.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var well := SurfaceTool.new()

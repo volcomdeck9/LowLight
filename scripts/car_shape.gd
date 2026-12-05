@@ -172,31 +172,51 @@ static func _bary(p: Vector2, a: Vector2, b: Vector2, c: Vector2) -> Vector3:
 ## The opening for a wheel at (z, axle height r) in side view: a squared trapezoid arch, open below.
 ## Returns [opening, lip band]: the lip is `lip` wide round the opening's top and runs down to floor_y.
 static func arch(z: float, r: float, floor_y: float, lip: float) -> Array:
-	var a0 := r + 0.13
-	var a1 := 0.62 * r
-	var y1 := 0.95 * r
-	var y2 := 2.0 * r + 0.05
-	var yb := minf(floor_y + 0.02, y1 - 0.05)
-	var opening := PackedVector2Array([
-		Vector2(z + a0, -1.0), Vector2(z + a0, y1), Vector2(z + a1, y2),
-		Vector2(z - a1, y2), Vector2(z - a0, y1), Vector2(z - a0, -1.0),
-	])
-	var foot := maxf(yb, y1 - 0.08)     # the lip stops a little below the arch's shoulders
-	var band := PackedVector2Array([
-		Vector2(z + a0, foot), Vector2(z + a0, y1), Vector2(z + a1, y2), Vector2(z - a1, y2), Vector2(z - a0, y1), Vector2(z - a0, foot),
-		Vector2(z - a0 - lip, foot), Vector2(z - a0 - lip, y1 + 0.2 * lip), Vector2(z - a1 - 0.5 * lip, y2 + lip),
-		Vector2(z + a1 + 0.5 * lip, y2 + lip), Vector2(z + a0 + lip, y1 + 0.2 * lip), Vector2(z + a0 + lip, foot),
-	])
+	# 4 Dec 2026 (the user: the squared arches looked like Lego blocks): a curved arch, a half ellipse over the
+	# axle (AX_GAP wider than the tyre each side for the steering lock, top at 2r + 0.05 as before), then straight
+	# legs down past the floor. ARCH_STEPS segments over the curve; the lip band and the lining follow it.
+	var cy := r
+	var ax := r + ARCH_AX_GAP
+	var ay := r + 0.05
+	var yb := minf(floor_y + 0.02, cy - 0.05)
+	var opening := PackedVector2Array([Vector2(z + ax, -1.0)])
+	opening.append_array(_arch_curve(z, cy, ax, ay))
+	opening.append(Vector2(z - ax, -1.0))
+	var foot := maxf(yb, cy - 0.08)     # the lip stops a little below the arch's shoulders
+	var band := PackedVector2Array([Vector2(z + ax, foot)])
+	band.append_array(_arch_curve(z, cy, ax, ay))
+	band.append(Vector2(z - ax, foot))
+	band.append(Vector2(z - ax - lip, foot))
+	var outer := _arch_curve(z, cy, ax + lip, ay + lip)
+	outer.reverse()
+	band.append_array(outer)
+	band.append(Vector2(z + ax + lip, foot))
 	# The well's lining: a thin shell just outside the opening, and its back wall (the opening above the floor).
-	var liner := PackedVector2Array([
-		Vector2(z + a0, yb), Vector2(z + a0, y1), Vector2(z + a1, y2), Vector2(z - a1, y2), Vector2(z - a0, y1), Vector2(z - a0, yb),
-		Vector2(z - a0 - 0.02, yb), Vector2(z - a0 - 0.02, y1), Vector2(z - a1, y2 + 0.02),
-		Vector2(z + a1, y2 + 0.02), Vector2(z + a0 + 0.02, y1), Vector2(z + a0 + 0.02, yb),
-	])
-	var back := PackedVector2Array([
-		Vector2(z + a0, yb), Vector2(z + a0, y1), Vector2(z + a1, y2), Vector2(z - a1, y2), Vector2(z - a0, y1), Vector2(z - a0, yb),
-	])
+	var liner := PackedVector2Array([Vector2(z + ax, yb)])
+	liner.append_array(_arch_curve(z, cy, ax, ay))
+	liner.append(Vector2(z - ax, yb))
+	liner.append(Vector2(z - ax - 0.02, yb))
+	var lo := _arch_curve(z, cy, ax + 0.02, ay + 0.02)
+	lo.reverse()
+	liner.append_array(lo)
+	liner.append(Vector2(z + ax + 0.02, yb))
+	var back := PackedVector2Array([Vector2(z + ax, yb)])
+	back.append_array(_arch_curve(z, cy, ax, ay))
+	back.append(Vector2(z - ax, yb))
 	return [opening, band, liner, back]
+
+
+const ARCH_STEPS := 14
+const ARCH_AX_GAP := 0.11
+
+
+## Points of a half ellipse over (z, cy) from the front (z + ax) over the top to the back (z - ax), in side view.
+static func _arch_curve(z: float, cy: float, ax: float, ay: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in ARCH_STEPS + 1:
+		var t := PI * float(i) / float(ARCH_STEPS)
+		out.append(Vector2(z + ax * cos(t), cy + ay * sin(t)))
+	return out
 
 
 ## The glasshouse over canopy stations [z, half width, base, top] (straight between them). Returns meshes

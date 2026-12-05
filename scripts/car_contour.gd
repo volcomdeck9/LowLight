@@ -273,6 +273,10 @@ static func skin(grid: Array, uvs: Array, axis_y: float, cuts: Array = [], cut_m
 				for v in t:
 					acc[v.x][v.y] += n           # area-weighted
 				faces.append([t, n.normalized()])
+	var cut_top := -1.0e9
+	for cut in cuts:
+		for c in cut:
+			cut_top = maxf(cut_top, (c as Vector2).y + 0.02)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for f in faces:
@@ -287,9 +291,11 @@ static func skin(grid: Array, uvs: Array, axis_y: float, cuts: Array = [], cut_m
 			var vn: Vector3 = acc[v.x][v.y]
 			ns.append(n if flat or vn.length_squared() <= 1e-12 else vn.normalized())   # boxy: hard, flat panels
 		var centre: Vector3 = (p[0] + p[1] + p[2]) / 3.0
-		if not opening.is_empty() and n.y > 0.25:
+		var low: bool = centre.y < cut_top      # below every arch's top: a side panel, the sill, a boxy ledge
+		if not opening.is_empty() and n.y > 0.25 and not (flat and low and absf(centre.x) > cut_min_x):
 			_clipped(st, p, q, ns, n, [opening], true)
-		elif not cuts.is_empty() and absf(n.y) < 0.85 and absf(centre.x) > cut_min_x:
+		elif not cuts.is_empty() and (absf(n.y) < 0.85 or (flat and low)) and absf(centre.x) > cut_min_x:
+			# A boxy body's shoulder ledge is a near-flat shelf: it is cut too, or it ran across the wheel as a strip.
 			# Every panel the opening passes through, not only those facing out: a rounded fender curls over the
 			# wheel and under the sill, and those faces would hang in the opening.
 			_clipped(st, p, q, ns, n, cuts)
