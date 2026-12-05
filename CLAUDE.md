@@ -1630,7 +1630,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     Only the garage room he (or his vehicle) is in is drawn, and vehicles kept in the other rooms are hidden
     (`_show_rooms`, 5 Dec 2026: the rooms at INSIDE are inside the 7000 m far plane; ~600 draws from the ward).
     homes.gd `_far_ranges` gives every street door and garage portal part a visibility range of FAR_PARTS 300 m.
-    Run the =tower test on a fresh XDG_DATA_HOME (after =park/=check/=slots it fails on their saved state, old builds too).
+    Run the =tower test on a fresh XDG_DATA_HOME (after =park/=check/=slots it failed once on their saved state).
   - `listings.gd` - the 26 homes: rooms (axis-aligned boxes; shared edges become doorways), windows, lights,
     built-ins, the door's zone or kind, and `district`, `grade`, `floor`, `view` for the price (no price of its own). Add
     a home here (append: interiors are laid out by index) and give it a `MOOD_FOR`, a fitout.gd STYLE (and plan or a
