@@ -137,6 +137,10 @@ const TIPS := [
 		"rows": [[["move_left", "move_right"], "steer"], [["drive_gas"], "gas"], [["drive_brake"], "brake"],
 			[["camera"], "view"], [["interact"], "get out"]],
 		"done": ["drive_gas"], "delay": 0.5},
+	{"id": "patrol", "tag": "HEAT", "title": "Corp patrol",
+		"body": "Driverless units are after you. Lose them and the heat cools. Stop beside one and you're fined.",
+		"rows": [[["drive_gas"], "outrun them"], [["jump"], "handbrake turn"]],
+		"done": ["jump"], "delay": 1.0},
 	{"id": "car_hover", "tag": "DRIVING", "title": "Hover",
 		"body": "Every car can fly: the wheels fold flat and it lifts off. Press again to set it down.",
 		"rows": [[["fly_mode"], "hover / land"]], "done": ["fly_mode"], "after": "drive", "delay": 4.0},
@@ -393,6 +397,9 @@ func _wanted() -> Array:
 		want.append("car_hover_land")
 		want.append("drive_look")
 	else:
+		var heat = main.world.get("heat")
+		if heat != null and heat.get("patrol") != null and heat.patrol.chasing() > 0:
+			want.append("patrol")
 		if car.kmh() > 45:
 			want.append("drift")
 		want.append("drive")

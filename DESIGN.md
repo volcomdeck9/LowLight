@@ -172,6 +172,14 @@ on JOBS (six sites, unlocked one by one, 90 to 420 cr) or as practice drones fro
 The body plays pistol or rifle animations under the aiming arms: idle, aim, fire, walk, run, draw, holster and reload.
 Not in yet: machines that fight back, ammo to buy, a gripping hand, tutorial tips for the guns.
 
+## Patrol cars (5 Dec 2026, first step)
+Corps run the Law. At Law heat 2 or more while you drive, their driverless BAILIFF units come after you: one at heat 2,
+up to four at heat 5. They come on behind you out of sight, follow the way you drove and cut straight at you once
+close. Outrun them or break the line of sight and they stop coming; the heat then cools. Stop with one beside you for
+four seconds and you are busted: a fine of 150 cr a heat level, the heat cleared. Ramming one adds heat. Cars only for
+now: while you drive, nobody comes on foot. Still to come: gang cars for Street heat, the tow drone, spotter drones,
+EMP, road barriers, traffic lights turning, your bounty on the holograms.
+
 ## Housing
 Bought homes sit beside the Harbour Tower lease. Eighteen interiors (a coffin
 pod, Unit 4-C, a studio, a one-bed, a two-bed, a loft over a shop, a dock shed,

@@ -9,7 +9,8 @@ extends Node
 ##   drone may scan it (SCAN_CHANCE): Law +1;
 ## - bagging evidence for the Law (contracts.gd "evidence"): Street +1 on delivery (Game.deliver_parcel).
 ## Pursuit: Law heat 2+ while flying above PURSUIT_ALT brings the Law's machines (combat.gd `spawn`, `pursuit` flag;
-## downing one is Law +0.5). On foot or in a ground vehicle (below PURSUIT_ALT), Law 2+ brings cops on foot and
+## downing one is Law +0.5). Driving a ground vehicle (5 Dec 2026), Law 2+ brings the corps' driverless patrol cars
+## (patrol.gd, `patrol`) and nobody on foot from either side. On foot, Law 2+ brings cops on foot and
 ## Street 2+ brings CLINKER gangers (enemies.gd `spawn_squad`, out of sight 26-44 m off): up to GROUND_SQUAD[level]
 ## alive per side, topped up every GROUND_GAP s; under heat 1 that side's people leave. Hurting street people, killing
 ## cops (Law) and killing Clinkers (Street) are enemies.gd's crimes.
@@ -32,6 +33,7 @@ const WAVES := {
 }
 
 var w: Node3D
+var patrol: Node3D              # patrol.gd: the BAILIFF units
 var rng := RandomNumberGenerator.new()
 var _scan_clock := 0.0
 var _wave_clock := 0.0
@@ -43,6 +45,11 @@ const GROUND_SQUAD := {2: 2, 3: 3, 4: 4, 5: 6}   # heat level -> how many of tha
 func setup(world: Node3D) -> void:
 	w = world
 	rng.seed = 51120261
+	patrol = Patrol.new()
+	patrol.name = "Patrol"
+	w.add_child(patrol)
+	patrol.setup(w)
+	Game.reprinted.connect(func(_c = "", _l = 0) -> void: patrol.clear())
 	if w.combat != null and w.combat.get("weapons") != null:
 		w.combat.weapons.fired.connect(_on_fired)
 
@@ -66,7 +73,8 @@ func _process(delta: float) -> void:
 	var p: Vector3 = w.player.global_position
 	var inside: bool = w.indoors(p) or p.x > 3000.0   # bought homes and story interiors stand far off the island
 	Game.heat_hiding = inside
-	Game.heat_seen = (w.combat != null and w.combat.live and bool(w.combat.get("pursuit"))) or (w.get("enemies") != null and w.enemies.hunting())
+	Game.heat_seen = (w.combat != null and w.combat.live and bool(w.combat.get("pursuit"))) or (w.get("enemies") != null and w.enemies.hunting()) \
+			or patrol.seeing()
 	# Hot cargo in the open.
 	if Game.has_parcel and not inside and Contracts.side_of(Game.parcel_flavour) == "street":
 		_scan_clock += delta * Game.MINUTES_PER_SECOND
@@ -79,6 +87,24 @@ func _process(delta: float) -> void:
 		_scan_clock = 0.0
 	_pursue(delta)
 	_ground(delta, inside)
+	_patrol(delta, inside)
+
+
+## True while he drives a ground vehicle on its wheels (not an aircraft, a boat or a road car in HOVER).
+func driving() -> bool:
+	var car = w.player.vehicle if w.player != null else null
+	return car != null and not car.flyer and car.get("boat") != true and car.get("hovering") != true
+
+
+## The patrol cars: UNITS[level] at Law 2+, no new ones at Law 1, home under 1.
+func _patrol(delta: float, inside: bool) -> void:
+	var level := Game.heat_level("law")
+	var want := 0
+	if level >= 2:
+		want = int(Patrol.UNITS[mini(level, 5)])
+	elif level == 1:
+		want = patrol.chasing()
+	patrol.tick(delta, want, driving() and not inside and Game.health > 0.0)
 
 
 ## Ground pursuit: people on foot come for him while he is on the ground (on foot or driving) and outdoors.
@@ -94,7 +120,7 @@ func _ground(delta: float, inside: bool) -> void:
 			en.clear(side, true)
 			Game.message.emit("The Law loses interest." if side == "law" else "The Clinkers lose interest.")
 		_ground_clock[side] = maxf(0.0, float(_ground_clock[side]) - delta)
-		if level < 2 or inside or not low or float(_ground_clock[side]) > 0.0 or Game.health <= 0.0:
+		if level < 2 or inside or not low or driving() or float(_ground_clock[side]) > 0.0 or Game.health <= 0.0:
 			continue
 		var want: int = GROUND_SQUAD[mini(level, 5)]
 		var have: int = en.alive_count(side)
@@ -133,3 +159,4 @@ func _pursue(delta: float) -> void:
 
 
 const Contracts := preload("res://scripts/contracts.gd")
+const Patrol := preload("res://scripts/patrol.gd")

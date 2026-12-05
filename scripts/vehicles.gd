@@ -740,3 +740,31 @@ static func all() -> Array:
 			"engines": [[0.30, 0.90, -3.24, 0.12], [-0.30, 0.90, -3.24, 0.12]],
 		},
 	]
+
+
+## The BAILIFF: the corps' driverless patrol car (patrol.gd; heat.gd sends it when Law heat is 2+ and he is driving).
+## An original four-door on the MERIDIAN saloon's frame: graphite, no cabin (nobody sits in it:
+## the glass is dark), a cold violet trim line. Not in `all()`: it is not in the fleet, the GARAGE or LOWLIGHT_DRIVE.
+## Its own `seed`, so building it draws nothing from the world's random numbers.
+static func bailiff() -> Dictionary:
+	var base: Dictionary = {}
+	for r in all():
+		if r["name"] == "MERIDIAN":
+			base = r
+	var recipe: Dictionary = base.duplicate(true)
+	recipe["name"] = "BAILIFF"
+	recipe["kind"] = "corp patrol unit"
+	recipe["seed"] = 7311
+	recipe["paint"] = Color(0.10, 0.11, 0.13)
+	recipe["glow"] = Color(0.62, 0.38, 1.0)
+	recipe["rim"] = ["turbine", Color(0.30, 0.31, 0.34)]
+	recipe["lamp_style"] = "bar"
+	recipe["no_cabin"] = true
+	recipe["hover"] = false
+	recipe["max_speed"] = 40.0
+	recipe["accel"] = 12.0
+	recipe["grip"] = 33.0
+	recipe["slide"] = 16.0
+	recipe["turn"] = 1.9
+	recipe.erase("spot")
+	return recipe

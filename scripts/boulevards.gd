@@ -20,6 +20,7 @@ extends RefCounted
 ## either side must be an ordinary "mid" or "dock" block (no ward, core, avenue, market or landmark) and no ramp may
 ## come down the line: `plan` checks and leaves out a segment that breaks the rule (and says so).
 
+const FleetKit := preload("res://scripts/fleet_kit.gd")
 const Props := preload("res://scripts/expansion/flats_props.gd")
 const Downtown := preload("res://scripts/downtown.gd")
 const Tex := preload("res://scripts/textures.gd")
@@ -85,6 +86,7 @@ var rng := RandomNumberGenerator.new()
 ## facing]; stands: [point, facing]; trees: trunk feet on the sidewalks.
 var people := {"seats": [], "stands": [], "trees": []}
 var parked: Array = []   # [foot, forward, width, length] of every parked car drawn (checks; nothing reads it in play)
+var parked_cars: Array = []   # [Transform3D, index in fleet_kit.gd PARKED, paint]: what fleet_parked.gd draws
 var lamps_dropped: Array[Vector3] = []
 var lamps_moved := {}
 ## Downtown's avenues (downtown.gd, expansion piece 4): their map entries carry a sixth field, "avenue"; the downtown
@@ -989,91 +991,32 @@ func _rail(seg: Array, along: float, u: float, length: float) -> void:
 
 ## A parked car (about 200 triangles): a chamfered body, its glasshouse and four wheels, in one of the street's
 ## dull paints. Four builds: a sedan, a hatch, a tall kei box and a van. `fwd` is the way it faces; `h` a hash.
+## A parked car in a bay: one of the fleet's scenery models (fleet_kit.gd PARKED, by hash) in a paint no player
+## vehicle wears, drawn by fleet_parked.gd (near the camera the full model, further off a cheap body). Here only its
+## record and its collision box (the model's size). (5 Dec 2026: was a ~200-triangle sedan, hatch, kei box or van
+## merged into the batches; their materials are still defined, so nothing else moves.)
 func _parked(at: Vector3, fwd: Vector3, h: int) -> void:
-	var kind: int = (h >> 8) % 4
-	var dims: Array = [[4.5, 1.78, 1.42, 0.62], [3.95, 1.70, 1.50, 0.58], [3.40, 1.48, 1.78, 0.40], [4.70, 1.80, 1.95, 0.30]][kind]
-	var L: float = dims[0]
-	var W: float = dims[1]
-	var H: float = dims[2]
-	var hood: float = dims[3]          # bonnet length beyond the glasshouse's foot
-	var paint := "pc_paint%d" % ((h >> 12) % PAINTS.size())
+	var names: Array = FleetKit.PARKED
+	var total := 0
+	for n in names:
+		total += int(FleetKit.SCENERY[n]["weight"])
+	var roll: int = (h >> 8) % total
+	var name: String = names[0]
+	for n in names:
+		roll -= int(FleetKit.SCENERY[n]["weight"])
+		if roll < 0:
+			name = n
+			break
+	var paints: Array = FleetKit.paints()
+	var paint: Color = paints[(h >> 12) % paints.size()]
+	var md: Dictionary = FleetKit.model(w, name, false)
+	var L: float = md["length"]
+	var W: float = md["width"]
+	var H: float = md["height"]
 	var right := Vector3.UP.cross(fwd).normalized()
-	var P := func(x: float, y: float, z: float) -> Vector3: return at + right * x + Vector3.UP * y + fwd * z
-	var belt := 0.92 if kind < 2 else 1.0
-	var sill := 0.28
-	var hw := W / 2.0
-	# Body: a ring swept from tail to nose, its ends leaning in.
-	var ring := [[hw - 0.08, sill], [hw, 0.5], [hw - 0.02, belt - 0.12], [hw - 0.14, belt]]
-	var zs := [-L / 2.0, -L / 2.0 + 0.3, L / 2.0 - 0.35, L / 2.0]
-	var shrink := [0.12, 0.0, 0.0, 0.16]
-	var drop := [0.06, 0.0, 0.0, 0.12]
-	var rows: Array = []
-	for i in zs.size():
-		var row: Array = []
-		for side in [-1.0, 1.0]:
-			for j in ring.size():
-				var q: Array = ring[j] if side > 0.0 else ring[ring.size() - 1 - j]
-				row.append(P.call(side * (float(q[0]) - float(shrink[i])), float(q[1]) - (float(drop[i]) if j >= 2 else 0.0), float(zs[i])))
-		rows.append(row)
-	var st := batch(paint, at)
-	var n: int = rows[0].size()
-	for i in rows.size() - 1:
-		for j in n:
-			var a: Vector3 = rows[i][j]
-			var b: Vector3 = rows[i][(j + 1) % n]
-			var c2: Vector3 = rows[i + 1][(j + 1) % n]
-			var d: Vector3 = rows[i + 1][j]
-			var mid := (a + b + c2 + d) / 4.0
-			var out := mid - (at + Vector3.UP * (belt * 0.5) + fwd * fwd.dot(mid - at))
-			_quad(st, a, b, c2, d, out)
-	for e in [0, rows.size() - 1]:
-		var cap: Array = rows[e]
-		var centre := Vector3.ZERO
-		for p in cap:
-			centre += p
-		centre /= float(cap.size())
-		for j in n:
-			tri(st, centre, cap[j], cap[(j + 1) % n], Vector2.ZERO, Vector2(1, 0), Vector2(0, 1), fwd * (1.0 if e > 0 else -1.0))
-	# Glasshouse: a frustum on the deck, roof in paint.
-	var g0 := -L / 2.0 + (0.55 if kind < 2 else 0.25)
-	var g1 := L / 2.0 - hood - (0.45 if kind < 2 else 0.15)
-	var gi := 0.12 if kind < 2 else 0.06
-	var base := [P.call(-hw + 0.16, belt, g0), P.call(hw - 0.16, belt, g0), P.call(hw - 0.16, belt, g1), P.call(-hw + 0.16, belt, g1)]
-	var roof := [P.call(-hw + 0.16 + gi, H, g0 + (0.35 if kind < 2 else 0.1)), P.call(hw - 0.16 - gi, H, g0 + (0.35 if kind < 2 else 0.1)),
-		P.call(hw - 0.16 - gi, H, g1 - (0.5 if kind < 2 else 0.18)), P.call(-hw + 0.16 + gi, H, g1 - (0.5 if kind < 2 else 0.18))]
-	var gl := batch("pc_glass", at)
-	for k in 4:
-		var a: Vector3 = base[k]
-		var b: Vector3 = base[(k + 1) % 4]
-		_quad(gl, a, b, roof[(k + 1) % 4], roof[k], ((a + b) / 2.0 - at) * Vector3(1, 0, 1))
-	_quad(st, roof[0], roof[1], roof[2], roof[3], Vector3.UP)
-	# Lamps: a dark tail bar, pale heads.
-	_quad(batch("pc_tail", at), P.call(-hw + 0.15, belt - 0.25, -L / 2.0 - 0.005), P.call(hw - 0.15, belt - 0.25, -L / 2.0 - 0.005),
-		P.call(hw - 0.15, belt - 0.12, -L / 2.0 - 0.005), P.call(-hw + 0.15, belt - 0.12, -L / 2.0 - 0.005), -fwd)
-	var tr := batch("pc_trim", at)
-	_quad(tr, P.call(-hw + 0.1, sill + 0.02, L / 2.0 + 0.004), P.call(hw - 0.1, sill + 0.02, L / 2.0 + 0.004),
-		P.call(hw - 0.1, sill + 0.22, L / 2.0 + 0.004), P.call(-hw + 0.1, sill + 0.22, L / 2.0 + 0.004), fwd)
-	# Wheels: eight-sided drums under the arches.
-	var r := 0.31 if kind != 2 else 0.27
-	var axle := L / 2.0 - 0.82 if kind != 2 else L / 2.0 - 0.55
-	var ty := batch("pc_tyre", at)
-	for z in [axle, -axle + 0.05]:
-		for side in [-1.0, 1.0]:
-			var cx: float = side * (hw - 0.13)
-			for k in 8:
-				var a0 := TAU * float(k) / 8.0
-				var a1 := TAU * float(k + 1) / 8.0
-				var o0 := Vector2(cos(a0), sin(a0)) * r
-				var o1 := Vector2(cos(a1), sin(a1)) * r
-				var p0: Vector3 = P.call(cx + side * 0.11, r + o0.y, z + o0.x)
-				var p1: Vector3 = P.call(cx + side * 0.11, r + o1.y, z + o1.x)
-				var q0: Vector3 = P.call(cx - side * 0.11, r + o0.y, z + o0.x)
-				var q1: Vector3 = P.call(cx - side * 0.11, r + o1.y, z + o1.x)
-				_quad(ty, q0, q1, p1, p0, (p0 + p1) / 2.0 - P.call(cx + side * 0.11, r, z))
-				tri(ty, P.call(cx + side * 0.11, r, z), p0, p1, Vector2.ZERO, Vector2(1, 0), Vector2(0, 1), right * side)
-	var size := Vector3(W, 1.4, L)
-	solid(at + Vector3(0, 0.7, 0), Basis(right, Vector3.UP, fwd), size)
+	solid(at + Vector3(0, H * 0.5, 0), Basis(right, Vector3.UP, fwd), Vector3(W, H, L))
 	parked.append([at, fwd, W, L])
+	parked_cars.append([Transform3D(Basis(right, Vector3.UP, fwd), at), names.find(name), paint])
 
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, facing: Vector3) -> void:

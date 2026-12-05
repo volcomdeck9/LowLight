@@ -169,6 +169,11 @@ func _ready() -> void:
 	traffic.name = "Traffic"
 	traffic.setup(self, ["ring"] + Roads.Highways.TRAFFIC + Roads.SouthRoutes.TRAFFIC)
 	add_child(traffic)
+	if island != null and island.blvd != null:
+		var parked := preload("res://scripts/fleet_parked.gd").new()   # the parked cars: fleet models (5 Dec 2026)
+		parked.name = "ParkedCars"
+		add_child(parked)
+		parked.setup(self, island.blvd.parked_cars)
 	_spawn_roommate()
 	make_offers()
 	combat = Combat.new()

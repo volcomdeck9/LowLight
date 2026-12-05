@@ -78,6 +78,31 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   2), hot cargo (Street-side contract flavours) scanned by patrol drones (SCAN_EVERY / SCAN_CHANCE: Law +1), evidence
   runs (Street +1). Pursuit: Law 2+ while flying above PURSUIT_ALT spawns WAVES through combat.gd `spawn` with
   `combat.pursuit` set (downing one: Law +0.5; they peel away under heat 1). No ground pursuit yet. HUD heat bars.
+  Driving a ground vehicle (`driving()`: on its wheels, not an aircraft, boat or road car in HOVER), Law 2+ sends patrol
+  cars (below) and no one on foot from either side (`_ground` skips while driving; on foot it is as before).
+- `scripts/patrol.gd` - (5 Dec 2026; the user: cars only for now, no foot interaction; corps that suck the life out of
+  everyone) `world.heat.patrol`: the corps' driverless BAILIFF units (vehicles.gd `bailiff()`: the MERIDIAN's frame,
+  graphite, no cabin, violet trim, a roof bar pulsing slowly violet to white; not in `all()`, so not in the fleet,
+  GARAGE or LOWLIGHT_DRIVE; own `seed`). heat.gd `_patrol` asks for UNITS[level] at Law 2+, keeps what is out at Law 1,
+  sends them home under 1. A pool of POOL car.gd vehicles built on first need (own RNG, after the city: nothing moves),
+  hidden and PROCESS_MODE_DISABLED when off. car.gd `ai` {throttle, steer, handbrake} drives a car with nobody in it
+  (read where the pad is read when `driver` is null; such a car never rests). The brain: `trail` (his vehicle's floor
+  points every TRAIL_STEP m, ids `_trail_base` + index) is where they come on (`_trail_spot`: RESPAWN_BACK m back, out of
+  the camera's frustum or hidden from it) and what they follow (`_target`: point to point, skipping ahead to one in clear
+  view; slowing for a bend ahead); within DIRECT_R with three clear rays they cut straight at him and where he is going;
+  `_feel` (three nose rays) steers off walls; brake and handbrake for sharp turns; stuck -> back out; BOX_R: beside him
+  stopped they hold. Too far (RECYCLE_FAR), blind (RECYCLE_UNSEEN) or stuck three times, and out of view, a unit comes
+  back on his trail, unless they have lost him (`_lost`: no unit saw him for LOST_AFTER; no new units either, until one
+  sees him again or the heat rises), then it is taken off. `seeing()` keeps heat.gd's heat from cooling. Busted: under
+  BUST_SPEED with a unit within BUST_R for BUST_TIME: a fine of Game.FINE_PER_LEVEL a level (rounded up; wallet, bank,
+  the rest to debt), Law 0, the units leave. Ramming one: Law RAM_HEAT. On foot they hold where they are. A reprint
+  clears them (`clear`). CHEATS +1 LAW HEAT, CLEAR HEAT. Tip "patrol" (driving with units chasing).
+  Tests outside the repo: /home/claude/ptests/patrol.gd (headless `--fixed-fps 60 -s`, LOWLIGHT_DRIVE=1, LOWLIGHT_NPCS=off,
+  LOWLIGHT_CAM="725,0,-280,0"; STAGE=straight (come on behind out of view, catch him stopped, bust, leave), corner (follow
+  his trail round a ward corner), lose (moved out of reach: heat cools, units go); PATROL TEST: OK), shot.gd (a picture,
+  works on older builds too). Not done: street-side (gang) cars, the tow drone, spotter drones, EMP, road barriers,
+  traffic lights, the bounty on the holograms; units do not use traffic.gd's lanes or obey anything; they only follow
+  where he drove.
 - `scripts/home.gd` - the player's penthouse on Harbour Tower (block `Island.HOME`, floor at
   60 m): room, glass wall, balcony, landing pad for HALCYON, furniture, bed, computer, fridge,
   courier uplink, lift (to the tower's street door) and tube (to Tallow Ward). Positions are
@@ -119,8 +144,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   front a boulevard (`fronts`). Courier drops/terminals on a taken pavement move onto the new sidewalk (`relocate`).
   `build` (after stalls.dress) draws the kerbs, markings (double centre line, lane dashes, parking bays, zebra crossings
   at every crossing), trees in pits (kiln_sky.gd's lumpy crown), tall sodium lamps over the parking lane, bins, corner
-  guard rails (Tokyo style) and bollards, one bus stop per segment, and parked cars (`_parked`: ~200 triangles, four
-  builds: sedan, hatch, kei box, van; two bays in three taken, by hash; solid). Add a boulevard: an entry in
+  guard rails (Tokyo style) and bollards, one bus stop per segment, and parked cars (`_parked`: since 5 Dec 2026 a
+  fleet_kit.gd PARKED model and paint by hash, recorded in `parked_cars` and drawn by fleet_parked.gd; a solid box the
+  model's size; two bays in three taken, by hash; the old pc_* materials are still defined). Add a boulevard: an entry in
   SEGMENTS; `plan` leaves out a segment whose cells are not all plain mid/dock blocks or that a ramp comes down.
   Where two boulevards (or an avenue or frontage) cross, a block's sidewalk dressing and parking bays stop at the crossing
   one's kerb (`_room`; 4 Dec 2026: end bays, trees, rails and bollards stood in its lanes) and the zebras sit 1.7 m short
@@ -946,10 +972,28 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `LOWLIGHT_TRAFFIC_STATS=1` prints every link. About 240 vehicles; ~1.7 ms a frame headless (was ~1.3).
   Tests outside the repo: /home/claude/jtests (traffic_run.gd: headless `--fixed-fps 60 -s`, SECONDS, EYE/AT aim the
   camera; fails on a car seen to jump on screen or stuck over 10 s; TRAFFIC RUN: OK).
-  Bodies (detail round 2, 1 Dec 2026; were two boxes): `scripts/traffic_mesh.gd` builds a saloon (286 triangles: swept
+  Bodies (5 Dec 2026; the user: "turn all the cars into our models ... colors I don't have. Don't swap any super
+  cars"): every vehicle is one of fleet_kit.gd's SCENERY models (light ones for cars, BRUNT / CARRIER / LOOP 9 for the
+  slow-lane heavy share, weighted), with its own length (`vhalf`, used for following and gaps) and a paint from
+  `FleetKit.paints()`; drawn by a fleet_kit.gd Drawer: the full model within NEAR_MODEL (65 m) of the camera, beyond
+  it traffic_mesh.gd's saloon or van in the model's size and paint with lamp boxes. The collision boxes take the model's
+  size. Far bodies: `scripts/traffic_mesh.gd` builds a saloon (286 triangles: swept
   section, raked glasshouse with a B-pillar, mirrors, grille, 8-sided wheels with hubs) and a box lorry (560: cab with
   windscreen and mirrors, ribbed box, chassis, tank, six wheels); vertex colour white takes the instance paint. The
   same script draws island.gd's air-traffic pods (`pod`, `pod_lamps`). Front faces wind clockwise (island._box's rule).
+- `scripts/fleet_kit.gd` - (5 Dec 2026) the fleet's road cars as scenery for traffic and parked cars. `SCENERY`
+  (MERIDIAN, MARSHAL, PIP, BASTION, RIDGE, BRUNT, CARRIER, LOOP 9: weight, heavy), `PARKED` (all but LOOP 9 and the CARRIER),
+  `NOT_SCENERY` (the super cars VESPER GT, LANCE, STRIX; the bike and buggy; never used). `paints()`: CANDIDATES at least
+  PAINT_GAP from every vehicles.gd paint and two-tone. `model(world, name, lit)` builds the recipe through car.gd (white
+  paint, no cabin, no hover kit; `build_raw`, `Shim`), swaps its wheels for car_shape.gd `wheel_lite` (12 sides), and
+  merges it per material into two meshes: "paint" (car.gd meta `paint_mats`: the skin and paint materials, tinted by a
+  MultiMesh instance colour) and "plain"; lamps lit (traffic) or at car.gd's parked glow. About 3,200-5,500 triangles a
+  model, ~0.1 s each, cached for the run (one set of textures per model, whatever the paint). `Drawer`: per model a near
+  pair of MultiMeshes and a far cheap body (traffic_mesh.gd, plus lamp boxes when lit), packed each `begin` / `add` /
+  `finish`; `mats` lists every material for relighting. No shared RNG.
+- `scripts/fleet_parked.gd` - (5 Dec 2026) `world` child "ParkedCars": draws boulevards.gd `parked_cars` through a
+  Drawer (model within NEAR 55 m, cheap body to FAR 450 m, redrawn when the camera moves MOVE 3 m) and relights the
+  models from the island pool. Story cars (Miren's, the Clinkers') are their own props and unchanged.
 - `scripts/stalls.gd` - street life outside the ward: a kit of small structures (bodega, noodle
   bar, market stall, kiosk, vending row, booth or info pillar, food cart, crate heap, sign tower,
   sign gate, nobori banner, lantern string), built in a local frame (`_face`, `_b`) into the

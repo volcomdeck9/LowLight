@@ -22,11 +22,12 @@ extends Node3D
 ## car has something solid to meet. One held up beside the player for WEDGE_TIME drives through without its box.
 
 const Tex := preload("res://scripts/textures.gd")
-const TrafficMesh := preload("res://scripts/traffic_mesh.gd")
+const FleetKit := preload("res://scripts/fleet_kit.gd")
 const Roads := preload("res://scripts/roads.gd")
 
 const PER_LANE_KM := 8.5           # vehicles per kilometre of each lane at the start
 const BODIES := 8                  # collision boxes, reused on the vehicles nearest the player
+const NEAR_MODEL := 65.0          # m from the camera: the fleet model (fleet_kit.gd); beyond, the cheap body
 const COLLIDE_RANGE := 60.0        # only vehicles this close to the player get a box
 const LANE_SPEED := [Vector2(14.0, 19.0), Vector2(18.0, 24.0), Vector2(22.0, 29.0)]   # m/s: outer, middle, inner lane
 const TRUCK_SPEED := Vector2(13.0, 17.0)
@@ -57,20 +58,7 @@ const THINK := 0.4                 # seconds between a car's lane decisions
 const MERGE_ROLL := 22.0           # metres along the run a car may still merge, at speed, before it has to stop
 const SQUEEZE := 3.0               # s stopped waiting for a lane change before it pushes in
 
-## Body colours: lit only by ambient and the lamps, so they are brighter than they look.
-const PAINT := [
-	Color(0.75, 0.16, 0.2), Color(0.2, 0.4, 0.75), Color(0.75, 0.75, 0.8), Color(0.25, 0.6, 0.55),
-	Color(0.85, 0.55, 0.15), Color(0.45, 0.28, 0.7), Color(0.4, 0.4, 0.45),
-]
 const HIDDEN := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3(0.0, -500.0, 0.0))
-const HEAD := Color(1.0, 0.95, 0.8)
-const TAIL := Color(1.0, 0.1, 0.08)
-
-## The vehicle kinds: length and width are the footprint; lamp_y and lamp_x place the lamps.
-const KINDS := [
-	{"length": 4.4, "width": 1.9, "height": 1.35, "lamp_y": 0.55, "lamp_x": 0.65},
-	{"length": 10.1, "width": 2.5, "height": 3.0, "lamp_y": 0.8, "lamp_x": 0.9},
-]
 
 var w
 var roads
@@ -91,7 +79,12 @@ var rstep := PackedFloat32Array()
 var rpos: Array = []               # per route: its sections' positions, right vectors and tilt
 var rright: Array = []
 var rtilt: Array = []
-var khalf := PackedFloat32Array([2.2, 5.05])   # half length per kind
+var vhalf := PackedFloat32Array()  # per vehicle: half its model's length
+var vmodel := PackedInt32Array()   # per vehicle: index into fleet_names
+var vpaint: Array[Color] = []      # per vehicle: its paint (fleet_kit.gd paints())
+var fleet_names: Array = []        # the fleet_kit.gd SCENERY models, light ones first
+var fleet_heavy: Array = []        # per model: a heavy vehicle (kind 1: the slow lane)
+var drawer                          # fleet_kit.gd Drawer
 var vdir := PackedInt32Array()     # per car: its lane's direction
 var starts_free: Array = []        # [route, lane, Vector3]: lane starts nothing hands cars into (where recycled cars come back)
 var dead_spawn := {}               # "route:lane" of a dead end -> Array of starts_free indices near it
@@ -128,8 +121,6 @@ var pose_now: Array[Transform3D] = []
 var bodies: Array[StaticBody3D] = []
 var shapes: Array[BoxShape3D] = []
 var body_kind: Array[int] = []
-var multis: Array[MultiMesh] = []  # per kind
-var lamp_multis: Array[MultiMesh] = []
 var body_mats: Array[ShaderMaterial] = []
 var relight := 0.0
 var rng := RandomNumberGenerator.new()
@@ -166,6 +157,7 @@ func setup(world, route_names) -> void:
 		rtilt.append(r["tilt"])
 	_lanes()
 	_links()
+	_make_drawer()
 	_populate()
 	_build_instances()
 	_build_bodies()
@@ -386,11 +378,13 @@ func _populate() -> void:
 				if _fits_at(ri, li, s):
 					spots.append([ri, li, s])
 	count = spots.size()
-	for arr in [kind, slot, vr, vl, want, exit_div, last_div, state, home, lead_of, vdir]:
+	for arr in [kind, slot, vr, vl, want, exit_div, last_div, state, home, lead_of, vdir, vmodel]:
 		arr.resize(count)
 	for arr in [vs, speed, cruise, temper, must, think, blend_t, run, held, waiting]:
 		arr.resize(count)
 	passing.resize(count)
+	vhalf.resize(count)
+	vpaint.resize(count)
 	blend.resize(count)
 	run_at.resize(count)
 	pose_now.resize(count)
@@ -403,6 +397,9 @@ func _populate() -> void:
 		vdir[i] = lane_dir[vr[i]][vl[i]]
 		var truck: bool = rng.randf() < TRUCK_SHARE and lane_rank[vr[i]][vl[i]] == 0
 		kind[i] = 1 if truck else 0
+		vmodel[i] = _pick_model(truck)
+		vhalf[i] = float(drawer.dims[vmodel[i]][0]) * 0.5
+		vpaint[i] = FleetKit.paints()[rng.randi() % FleetKit.paints().size()]
 		slot[i] = kind_counts[kind[i]]
 		kind_counts[kind[i]] += 1
 		temper[i] = rng.randf()
@@ -429,113 +426,53 @@ func _set_cruise(i: int) -> void:
 	cruise[i] = lerpf(band.x, band.y, temper[i])
 
 
+## The fleet's models (fleet_kit.gd) and their drawer, before _populate (it reads their lengths).
+func _make_drawer() -> void:
+	for name in FleetKit.SCENERY:
+		if not FleetKit.SCENERY[name]["heavy"]:
+			fleet_names.append(name)
+			fleet_heavy.append(false)
+	for name in FleetKit.SCENERY:
+		if FleetKit.SCENERY[name]["heavy"]:
+			fleet_names.append(name)
+			fleet_heavy.append(true)
+	drawer = FleetKit.Drawer.new()
+	drawer.name = "Fleet"
+	add_child(drawer)
+	drawer.setup(w, fleet_names, true, NEAR_MODEL)
+
+
+## A model for a new vehicle: weighted by SCENERY's weights among the light or the heavy ones.
+func _pick_model(heavy: bool) -> int:
+	var total := 0
+	for m in fleet_names.size():
+		if fleet_heavy[m] == heavy:
+			total += int(FleetKit.SCENERY[fleet_names[m]]["weight"])
+	var roll := rng.randi() % total
+	for m in fleet_names.size():
+		if fleet_heavy[m] == heavy:
+			roll -= int(FleetKit.SCENERY[fleet_names[m]]["weight"])
+			if roll < 0:
+				return m
+	return 0
+
+
 func _build_instances() -> void:
-	var flat := Tex.noise(rng, Color.WHITE, 0.0)
-	var colours: Array[Color] = []
+	var caps: Array = []
+	caps.resize(fleet_names.size())
+	caps.fill(0)
 	for i in count:
-		colours.append(PAINT[rng.randi() % PAINT.size()])
-	var bounds := AABB((routes[0]["pos"] as PackedVector3Array)[0], Vector3.ZERO)
+		caps[vmodel[i]] += 1
+	drawer.size_to(caps)
+	body_mats.assign(drawer.mats)
+	bounds = AABB((routes[0]["pos"] as PackedVector3Array)[0], Vector3.ZERO)
 	for r in routes:
 		for p in r["pos"]:
 			bounds = bounds.expand(p)
 	bounds = bounds.grow(80.0)
-	for k in KINDS.size():
-		var spec: Dictionary = KINDS[k]
-		var n: int = multis_counts[k]
-		var body := _multi(_body_mesh(spec), n)
-		var lamps := _multi(_lamp_mesh(spec), n)
-		multis.append(body)
-		lamp_multis.append(lamps)
-		var mat := _material(flat, 0.0)
-		body_mats.append(mat)
-		_instance(body, mat, bounds)
-		_instance(lamps, _material(flat, 1.0), bounds)
-		for m in n:
-			lamps.set_instance_color(m, Color.WHITE)
-	for i in count:
-		multis[kind[i]].set_instance_color(slot[i], colours[i])
 
 
-func _multi(mesh: Mesh, n: int) -> MultiMesh:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = mesh
-	mm.instance_count = n
-	return mm
-
-
-func _instance(mm: MultiMesh, mat: ShaderMaterial, bounds: AABB) -> void:
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = mm
-	node.material_override = mat
-	node.custom_aabb = bounds
-	add_child(node)
-
-
-func _material(tex: Texture2D, emission: float) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = w.SHADER
-	m.set_shader_parameter("albedo_tex", tex)
-	m.set_shader_parameter("emission", emission)
-	m.set_shader_parameter("fog_color", w.FOG)
-	return m
-
-
-## One mesh from coloured boxes, cut about every 2 m along its length for vertex lighting.
-func _mesh_from(boxes: Array) -> ArrayMesh:
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var colours := PackedColorArray()
-	var indices := PackedInt32Array()
-	for b in boxes:
-		var box := BoxMesh.new()
-		box.size = b[1]
-		box.subdivide_depth = maxi(0, ceili(box.size.z / 2.2) - 1)
-		var a := box.get_mesh_arrays()
-		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var nm: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-		var base := verts.size()
-		for q in v.size():
-			verts.append(v[q] + b[0])
-			normals.append(nm[q])
-			uvs.append(uv[q])
-			colours.append(b[2])
-		for q in ix:
-			indices.append(base + q)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_COLOR] = colours
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
-
-## The shaped body (traffic_mesh.gd, about 350 triangles a car and 550 a lorry).
-func _body_mesh(spec: Dictionary) -> ArrayMesh:
-	var b = TrafficMesh.new()
-	if float(spec["length"]) > 6.0:
-		return b.lorry(spec["length"], spec["width"], spec["height"])
-	return b.car(spec["length"], spec["width"], spec["height"])
-
-
-## Two white lamps at the front, two red at the back, standing just clear of the body.
-func _lamp_mesh(spec: Dictionary) -> ArrayMesh:
-	var half: float = float(spec["length"]) / 2.0 + 0.04
-	var size := Vector3(0.55, 0.22, 0.1)
-	var boxes := []
-	for x in [-1.0, 1.0]:
-		var at: float = x * float(spec["width"]) * float(spec["lamp_x"]) * 0.5
-		boxes.append([Vector3(at, spec["lamp_y"], half), size, HEAD])
-		boxes.append([Vector3(at, spec["lamp_y"], -half), size, TAIL])
-	return _mesh_from(boxes)
+var bounds := AABB()
 
 
 func _build_bodies() -> void:
@@ -621,13 +558,13 @@ func _ahead(i: int) -> Vector2:
 	var ri := vr[i]
 	var li := vl[i]
 	var length: float = rlen[ri]
-	var half_len: float = khalf[kind[i]]
+	var half_len: float = vhalf[i]
 	var j := lead_of[i]
 	if j >= 0 and j != i and state[j] == 0 and vr[j] == ri and vl[j] == li:
 		var gap := (vs[j] - vs[i]) * vdir[i]
 		if rclosed[ri] == 1:
 			gap = fposmod(gap, length)
-		return Vector2(gap - half_len - khalf[kind[j]], speed[j])
+		return Vector2(gap - half_len - vhalf[j], speed[j])
 	if rclosed[ri] == 1:
 		return Vector2(INF, 0.0)
 	var e: Array = end_link[ri][li]
@@ -641,7 +578,7 @@ func _ahead(i: int) -> Vector2:
 		return Vector2(INF, 0.0)
 	var k: int = arr[0]
 	var from_start: float = (vs[k] - float(e[2])) * vdir[k]
-	return Vector2(to_end + from_start - half_len - khalf[kind[k]], speed[k])
+	return Vector2(to_end + from_start - half_len - vhalf[k], speed[k])
 
 
 ## Finds where the player's vehicle is on the network, and whether it is in the way.
@@ -682,7 +619,7 @@ func _drive(i: int, delta: float) -> void:
 	var d: int = vdir[i]
 	var closed := rclosed[ri] == 1
 	var length: float = rlen[ri]
-	var half_len: float = khalf[kind[i]]
+	var half_len: float = vhalf[i]
 	think[i] -= delta
 	if think[i] <= 0.0:
 		think[i] = THINK
@@ -806,7 +743,7 @@ func _merge_clear(mer: Dictionary, v := 0.0) -> bool:
 		var rel := (vs[j] - sp) * d
 		if routes[pi]["closed"]:
 			rel = fposmod(rel + length * 0.5, length) - length * 0.5
-		var room: float = absf(rel) - 2.2 - float(KINDS[kind[j]]["length"]) * 0.5
+		var room: float = absf(rel) - 2.2 - vhalf[j]
 		if rel >= 0.0 and room < 6.0 + maxf(v - speed[j], 0.0) * 1.0:
 			return false
 		if rel < 0.0 and room < 6.0 + maxf(speed[j] - v, 0.0) * 1.6:
@@ -826,13 +763,13 @@ func _try_change(i: int, force := false) -> void:
 	if not _fits_at(ri, lj, vs[i]) and not force:
 		return
 	var p := _progress(i)
-	var half_len: float = KINDS[kind[i]]["length"] * 0.5
+	var half_len: float = vhalf[i]
 	var length: float = routes[ri]["length"]
 	for j in buckets.get(ri * 16 + lj, []):
 		var rel := _progress(j) - p
 		if routes[ri]["closed"]:
 			rel = fposmod(rel + length * 0.5, length) - length * 0.5
-		var other: float = KINDS[kind[j]]["length"] * 0.5
+		var other: float = vhalf[j]
 		if force:
 			if absf(rel) < other + half_len + 1.0:
 				return
@@ -1077,12 +1014,12 @@ func _place_bodies(focus: Vector3) -> void:
 				bodies[b].global_position = Vector3(0.0, -500.0, 0.0)
 			continue
 		var i := near_i[b]
-		var spec: Dictionary = KINDS[kind[i]]
-		if body_kind[b] != kind[i]:
-			body_kind[b] = kind[i]
-			shapes[b].size = Vector3(spec["width"], spec["height"], spec["length"])
+		var dm: Array = drawer.dims[vmodel[i]]
+		if body_kind[b] != vmodel[i]:
+			body_kind[b] = vmodel[i]
+			shapes[b].size = Vector3(dm[1], float(dm[2]) - 0.1, dm[0])
 		var pose: Transform3D = pose_now[i]
-		pose.origin += pose.basis.y * (float(spec["height"]) / 2.0 + 0.1)
+		pose.origin += pose.basis.y * (float(dm[2]) / 2.0 + 0.05)
 		bodies[b].global_transform = pose
 
 
@@ -1093,15 +1030,19 @@ func _process(delta: float) -> void:
 	# so its motion stays smooth.
 	var t0 := Time.get_ticks_usec()
 	var ahead := Engine.get_physics_interpolation_fraction() / float(Engine.physics_ticks_per_second)
+	var cam := get_viewport().get_camera_3d()
+	drawer.begin(cam.global_position if cam != null else Vector3(0, -1e6, 0))
 	for i in count:
+		if state[i] == 2:
+			continue
 		var pose: Transform3D
 		if state[i] == 0:
 			var d: int = lane_dir[vr[i]][vl[i]]
 			pose = _world_pose(i, vs[i] + d * speed[i] * ahead)
 		else:
 			pose = _world_pose(i)
-		multis[kind[i]].set_instance_transform(slot[i], pose)
-		lamp_multis[kind[i]].set_instance_transform(slot[i], pose)
+		drawer.add(vmodel[i], pose, vpaint[i])
+	drawer.finish(bounds)
 	prof_us += Time.get_ticks_usec() - t0
 	relight -= delta
 	if relight <= 0.0 and w.player != null:
