@@ -1178,6 +1178,7 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     (phone WARP TO WAYPOINT at the helm goes there, never onto land); on land for AGROUND_TIME it is towed back
     (`_check_aground`). Moored (never driven off, or left within 2.5 m of its berth) it surges and swings on its lines
     (`_moored`). Spray (vfx steam) at bow and stern, ripples, `sea.hull` foam. Relit by boats.gd `_relight`.
+    Its meshes stop drawing past FAR_DRAW (650 m; 15-20 materials a boat).
     Test: /home/claude/bdtests/drive.gd (headless `--fixed-fps 60 -s`, LOWLIGHT_MARINA=zephran: throttle, slide,
     reverse, step off onto the spine).
   - Tips: boat_board (the moored boats), boat, boat_view (helm view), boat_slide.
@@ -1589,7 +1590,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     `LOWLIGHT_MOOD=neon|warm|blackout|party` forces a mood for pictures), blinds and the
     stacked window views, pets, fish, sitting, readable props, the two furniture stalls (`_place_shops`,
     `SHOP_COMMON`), and live lights pushed into a room (`LIGHT_CAP` 12 per interior). `enter` / `leave` start and stop
-    the real city view (`view`, window_view.gd). Door kind "tower" (5 Dec, the tower penthouses): `_tower_wall` finds a
+    the real city view (`view`, window_view.gd). Only the home he is in is drawn (`_show_inside`, 5 Dec 2026): the row at ORIGIN is inside the
+    cameras' 7000 m far plane, and all 26 drawn from the city cost up to ~12,000 draw calls (Crown Avenue 13,900 -> 2,000).
+    Check: /home/claude/perf/spots.gd (headless: visible draws by owner and distance per spot), vis.gd (VIS TEST: OK). Door kind "tower" (5 Dec, the tower penthouses): `_tower_wall` finds a
     lobby wall in the foot of the tower at `at` (rays in from 40 m on sixteen headings at the level `y`, nearest the
     centre first, the roof over it at least `tall` high), proven by `_wall_spot`. Its pad buttons are turned into
     the keys each screen expects in `_joy`. `_self_test` (the last 400 lines) is the housing test suite.

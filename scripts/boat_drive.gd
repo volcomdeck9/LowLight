@@ -98,6 +98,9 @@ var _berth_set := false
 var _moor_phase := 0.0
 
 
+const FAR_DRAW := 650.0
+
+
 func setup(w, boats_node, k: String, index: int) -> void:
 	world = w
 	boats = boats_node
@@ -127,6 +130,8 @@ func setup(w, boats_node, k: String, index: int) -> void:
 		if c is MeshInstance3D:
 			src.remove_child(c)
 			shell.add_child(c)
+			# 15-20 materials a boat: past FAR_DRAW they are specks costing a draw call each (5 Dec 2026, perf)
+			(c as MeshInstance3D).visibility_range_end = FAR_DRAW
 	src.free()
 	_dict["body"] = shell
 	var shape := BoxShape3D.new()

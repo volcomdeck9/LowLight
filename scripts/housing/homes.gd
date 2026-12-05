@@ -239,6 +239,18 @@ func held_item() -> Dictionary:
 
 # --- doors and travel ---------------------------------------------------------
 
+## Only the home he is in is drawn (5 Dec 2026). The interiors stand in a row at ORIGIN, inside the cameras' 7000 m
+## far plane since the mainland went in, so all 26 were drawn from the city: up to 8,000 extra draw calls at Crown
+## Avenue, the user's lag on a 3070. Hidden, a home keeps its collision; it shows again the frame he enters.
+var _shown_id := "?"
+
+
+func _show_inside() -> void:
+	_shown_id = inside_id
+	for id in places:
+		(places[id]["root"] as Node3D).visible = id == inside_id
+
+
 func enter(id: String) -> void:
 	if not places.has(id):
 		return
@@ -247,6 +259,7 @@ func enter(id: String) -> void:
 		return
 	var home: Dictionary = places[id]
 	inside_id = id
+	_show_inside()
 	player.global_position = home["root"].global_position + home["spawn"]
 	player.velocity = Vector3.ZERO
 	player.rotation.y = home["spawn_yaw"]
@@ -263,6 +276,7 @@ func leave(id: String) -> void:
 	_close_ui()
 	var home: Dictionary = places[id]
 	inside_id = ""
+	_show_inside()
 	if view != null:
 		view.leave()
 	player.global_position = home["exit"]
@@ -1895,6 +1909,8 @@ func _refresh_ghost() -> void:
 
 func _process(delta: float) -> void:
 	_anim_t += delta
+	if inside_id != _shown_id:
+		_show_inside()
 	if inside_id != "" and places.has(inside_id):
 		_animate(places[inside_id], delta)
 		_push_live_lights(places[inside_id])
