@@ -1183,6 +1183,11 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `leave`, `_pop_lamps`; a slim parking strip on the face), "bar" (PIP, CARRIER, LOOP 9, BRUNT: a light bar over black
   louvres). Quad and bar noses use NOSE_FACETS_TALL (a taller face). Amber corner lamps on every style. Not saved, no
   RNG. tools/showroom.gd LAMPS=1 lights them and opens the pods.
+  Nose detail (same day, "more detail"): quad lenses carry a projector (dark ring, bright centre) and a split bar, a
+  grille of alloy slats and a badge bar between the pairs, a bright lip along the bezel's edges, twin lenses in each
+  pop-up pod; `_nose_details`: an alloy splitter lip under the chin, on the chin a plate recess and fog lamps (quad, bar)
+  or two framed intake slots (popup), and dark bonnet shut lines laid on the skin in 0.12 m pieces via `_surface_y` (a
+  raised panel was tried: its paint material cannot carry the skin texture's stripes, so it read as a patch).
 - Road car hover (4 Dec 2026; the user: every car can hover, the wheels folding flat under it like the period film's
   flying car; no jet cockpits): car.gd `hover_able` (every non-flyer with wheels; recipe `"hover": false` opts out).
   `fly_mode` (F / R-stick click) toggles it (`_toggle_hover`: speed carried over, a small pop up); while `hovering`

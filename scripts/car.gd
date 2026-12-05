@@ -774,6 +774,7 @@ func _facet_nose(ring: PackedVector3Array, mats: Dictionary) -> void:
 	_facet_front = secs[secs.size() - 1]
 	_cap(_facet_front, Vector3(0, 0, 1), mats["paint"])
 	_headlamps(kept, hi, mats)
+	_nose_details(kept, lo, hi, f, secs, mats)
 
 
 ## Headlamps on the faceted nose (4 Dec 2026, the user: the headlights matter, give them real shape). The recipe's
@@ -806,6 +807,8 @@ func _headlamps(nose_ring: PackedVector3Array, hi: float, mats: Dictionary) -> v
 	amber.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bh := clampf(0.82 * fh, 0.05, 0.2)        # bezel band height
 	_slab(trim, Vector3(-half, fy - bh / 2.0, fz - 0.004), Vector3(half, fy + bh / 2.0, fz + 0.006))
+	for e in [fy - bh / 2.0, fy + bh / 2.0]:      # a bright lip along the bezel's top and bottom edges
+		_slab(metal, Vector3(-half - 0.004, e - 0.004, fz - 0.004), Vector3(half + 0.004, e + 0.004, fz + 0.009))
 	match style:
 		"popup":
 			var sh := clampf(0.22 * bh, 0.012, 0.025)    # parking strip, the pods do the real work
@@ -836,8 +839,16 @@ func _headlamps(nose_ring: PackedVector3Array, hi: float, mats: Dictionary) -> v
 					for bar in [[a, Vector3(c.x, a.y + fr, 0)], [Vector3(a.x, c.y - fr, 0), c],
 							[a, Vector3(a.x + fr, c.y, 0)], [Vector3(c.x - fr, a.y, 0), c]]:
 						_slab(metal, Vector3(bar[0].x, bar[0].y, fz + 0.004), Vector3(bar[1].x, bar[1].y, fz + 0.013))
-					var d := 0.28 * side                # the reflector's dark centre
+					var d := 0.3 * side                 # the projector: a dark ring round a bright centre
 					_slab(trim, Vector3(xc - d / 2.0, fy - d / 2.0, fz + 0.007), Vector3(xc + d / 2.0, fy + d / 2.0, fz + 0.0085))
+					_slab(lamp, Vector3(xc - d / 4.0, fy - d / 4.0, fz + 0.0085), Vector3(xc + d / 4.0, fy + d / 4.0, fz + 0.0095))
+					_slab(metal, Vector3(xc - side / 2.0 + fr, fy - side * 0.32 - 0.002, fz + 0.007), Vector3(xc + side / 2.0 - fr, fy - side * 0.32 + 0.002, fz + 0.0095))   # lens split
+			var gx := 0.92 * half - 2.0 * side - gap - 0.012     # grille between the lamp pairs
+			var bars := maxi(3, int((side * 0.9) / 0.016))
+			for i in bars:
+				var y := fy - side * 0.42 + side * 0.84 * float(i) / float(bars - 1)
+				_slab(metal, Vector3(-gx, y - 0.0035, fz + 0.005), Vector3(gx, y + 0.0035, fz + 0.012))
+			_slab(trim, Vector3(-0.012, fy - side * 0.45, fz + 0.012), Vector3(0.012, fy + side * 0.45, fz + 0.016))   # the badge bar
 	# Amber corner lamps on the side chamfers, just behind the face.
 	var ah := clampf(0.45 * bh, 0.03, 0.07)
 	for s in [-1.0, 1.0]:
@@ -848,6 +859,77 @@ func _headlamps(nose_ring: PackedVector3Array, hi: float, mats: Dictionary) -> v
 	_add_mesh(lamp, mats["lamp"])
 	_add_mesh(metal, mats["alloy"])
 	_add_mesh(amber, _amber_mat(world))
+
+
+## More panels on the faceted nose (4 Dec 2026, the user: more detail): an alloy splitter lip under the chin, fog lamps
+## and a plate recess on the black chin (quad and bar styles; the pop-up cars get two intake slots instead), and a raised
+## shut lines round the bonnet panel. All flat panels, a few dozen triangles. No random numbers.
+func _nose_details(ring: PackedVector3Array, lo: float, hi: float, f: float, secs: Array, mats: Dictionary) -> void:
+	var style: String = spec.get("lamp_style", "quad")
+	var z0 := ring[0].z
+	var hw := _ring_half(ring, lo + 0.25 * f)
+	var s1: PackedVector3Array = secs[1]
+	var y1 := INF
+	for v in s1:
+		y1 = minf(y1, v.y)
+	var z1 := s1[0].z
+	var metal := SurfaceTool.new()
+	metal.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dark := SurfaceTool.new()
+	dark.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lamp := SurfaceTool.new()
+	lamp.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var paint := SurfaceTool.new()
+	paint.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Splitter lip: a thin alloy blade along the chin's foot, standing a little proud.
+	_slab(metal, Vector3(-0.86 * hw, lo - 0.006, z0 - 0.02), Vector3(0.86 * hw, lo + 0.006, z0 + 0.045))
+	# The chin's plane: from its foot (z0, lo) to its top (z1, y1); a point at share t across it.
+	var cn := Vector3(0.0, -(z1 - z0), y1 - lo).normalized()      # outward normal (forward and down)
+	if cn.z < 0.0:
+		cn = -cn
+	var at := func(x: float, t: float, out: float) -> Vector3: return Vector3(x, lerpf(lo, y1, t), lerpf(z0, z1, t)) + cn * out
+	if style == "popup":
+		for sd in [-1.0, 1.0]:      # two intake slots, a dark recess framed in alloy
+			var xa: float = sd * 0.3 * hw
+			var xb: float = sd * 0.72 * hw
+			_pod_quad(metal, at.call(xa, 0.3, 0.004), at.call(xb, 0.3, 0.004), at.call(xb, 0.8, 0.004), at.call(xa, 0.8, 0.004))
+			_pod_quad(dark, at.call(xa + sd * 0.01, 0.38, 0.006), at.call(xb - sd * 0.01, 0.38, 0.006), at.call(xb - sd * 0.01, 0.72, 0.006), at.call(xa + sd * 0.01, 0.72, 0.006))
+	else:
+		var pw := minf(0.26, 0.36 * hw)       # plate recess: an alloy plate in a dark surround
+		_pod_quad(dark, at.call(-pw, 0.22, 0.004), at.call(pw, 0.22, 0.004), at.call(pw, 0.86, 0.004), at.call(-pw, 0.86, 0.004))
+		_pod_quad(metal, at.call(-pw + 0.012, 0.3, 0.006), at.call(pw - 0.012, 0.3, 0.006), at.call(pw - 0.012, 0.78, 0.006), at.call(-pw + 0.012, 0.78, 0.006))
+		for sd in [-1.0, 1.0]:      # fog lamps out by the corners
+			var xa: float = sd * 0.62 * hw
+			var xb: float = sd * 0.8 * hw
+			_pod_quad(metal, at.call(xa, 0.3, 0.004), at.call(xb, 0.3, 0.004), at.call(xb, 0.78, 0.004), at.call(xa, 0.78, 0.004))
+			_pod_quad(lamp, at.call(xa + sd * 0.008, 0.38, 0.006), at.call(xb - sd * 0.008, 0.38, 0.006), at.call(xb - sd * 0.008, 0.7, 0.006), at.call(xa + sd * 0.008, 0.7, 0.006))
+	# Bonnet shut lines: a thin dark gap round the bonnet panel, laid on the skin (dark, so they sit on any paint).
+	var bw := 0.78 * _ring_half(ring, hi - 0.03)
+	var zf := z0 - 0.05
+	var zb := z0 - 0.05 - minf(1.1, 0.28 * _length)
+	var lw := 0.007
+	var line := func(a: Vector3, b: Vector3) -> void:
+		var d := Vector3(b.x - a.x, 0, b.z - a.z)
+		var n := maxi(1, int(ceil(d.length() / 0.12)))
+		var side := Vector3(d.normalized().z, 0, -d.normalized().x) * lw * 0.5
+		var prev := Vector3.INF
+		for k in n + 1:
+			var q: Vector3 = a.lerp(b, float(k) / float(n))
+			var y := _surface_y(q.x, q.z)
+			if y == -INF:
+				prev = Vector3.INF
+				continue
+			var cur := Vector3(q.x, y + 0.005, q.z)
+			if prev != Vector3.INF:
+				_pod_quad(dark, prev - side, prev + side, cur + side, cur - side)
+			prev = cur
+	for sd in [-1.0, 1.0]:
+		line.call(Vector3(sd * bw, 0, zf), Vector3(sd * bw, 0, zb))
+	line.call(Vector3(-bw, 0, zb), Vector3(bw, 0, zb))
+	_add_mesh(metal, mats["alloy"])
+	_add_mesh(dark, mats["trim"])
+	_add_mesh(lamp, mats["lamp"])
+	_add_mesh(paint, mats["paint"])
 
 
 ## Pop-up pods: a wedge on a hinge at its back edge, its lid flush with the bonnet when shut; its lens face leans
@@ -886,7 +968,10 @@ func _popup_pods(nose_ring: PackedVector3Array, hi: float, mats: Dictionary) -> 
 		var t0: Vector2 = prof[1].lerp(prof[2], 0.12)
 		var t1: Vector2 = prof[1].lerp(prof[2], 0.88)
 		var off := Vector3(0, sa, ca) * 0.003
-		_pod_quad(lens, P.call(xa + m, t0) + off, P.call(xb - m, t0) + off, P.call(xb - m, t1) + off, P.call(xa + m, t1) + off)
+		var xm := (xa + xb) * 0.5
+		var g: float = 0.006 * s
+		_pod_quad(lens, P.call(xa + m, t0) + off, P.call(xm - g, t0) + off, P.call(xm - g, t1) + off, P.call(xa + m, t1) + off)
+		_pod_quad(lens, P.call(xm + g, t0) + off, P.call(xb - m, t0) + off, P.call(xb - m, t1) + off, P.call(xm + g, t1) + off)
 		var pivot := Node3D.new()
 		pivot.position = Vector3(0.0, yr, zr)
 		pivot.rotation.x = -slope
