@@ -119,8 +119,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   front a boulevard (`fronts`). Courier drops/terminals on a taken pavement move onto the new sidewalk (`relocate`).
   `build` (after stalls.dress) draws the kerbs, markings (double centre line, lane dashes, parking bays, zebra crossings
   at every crossing), trees in pits (kiln_sky.gd's lumpy crown), tall sodium lamps over the parking lane, bins, corner
-  guard rails (Tokyo style) and bollards, one bus stop per segment, and parked cars (`_parked`: ~200 triangles, four
-  builds: sedan, hatch, kei box, van; two bays in three taken, by hash; solid). Add a boulevard: an entry in
+  guard rails (Tokyo style) and bollards, one bus stop per segment, and parked cars (`_parked`: since 5 Dec 2026 a
+  fleet_kit.gd PARKED model and paint by hash, recorded in `parked_cars` and drawn by fleet_parked.gd; a solid box the
+  model's size; two bays in three taken, by hash; the old pc_* materials are still defined). Add a boulevard: an entry in
   SEGMENTS; `plan` leaves out a segment whose cells are not all plain mid/dock blocks or that a ramp comes down.
   Where two boulevards (or an avenue or frontage) cross, a block's sidewalk dressing and parking bays stop at the crossing
   one's kerb (`_room`; 4 Dec 2026: end bays, trees, rails and bollards stood in its lanes) and the zebras sit 1.7 m short
@@ -946,10 +947,28 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   `LOWLIGHT_TRAFFIC_STATS=1` prints every link. About 240 vehicles; ~1.7 ms a frame headless (was ~1.3).
   Tests outside the repo: /home/claude/jtests (traffic_run.gd: headless `--fixed-fps 60 -s`, SECONDS, EYE/AT aim the
   camera; fails on a car seen to jump on screen or stuck over 10 s; TRAFFIC RUN: OK).
-  Bodies (detail round 2, 1 Dec 2026; were two boxes): `scripts/traffic_mesh.gd` builds a saloon (286 triangles: swept
+  Bodies (5 Dec 2026; the user: "turn all the cars into our models ... colors I don't have. Don't swap any super
+  cars"): every vehicle is one of fleet_kit.gd's SCENERY models (light ones for cars, BRUNT / CARRIER / LOOP 9 for the
+  slow-lane heavy share, weighted), with its own length (`vhalf`, used for following and gaps) and a paint from
+  `FleetKit.paints()`; drawn by a fleet_kit.gd Drawer: the full model within NEAR_MODEL (65 m) of the camera, beyond
+  it traffic_mesh.gd's saloon or van in the model's size and paint with lamp boxes. The collision boxes take the model's
+  size. Far bodies: `scripts/traffic_mesh.gd` builds a saloon (286 triangles: swept
   section, raked glasshouse with a B-pillar, mirrors, grille, 8-sided wheels with hubs) and a box lorry (560: cab with
   windscreen and mirrors, ribbed box, chassis, tank, six wheels); vertex colour white takes the instance paint. The
   same script draws island.gd's air-traffic pods (`pod`, `pod_lamps`). Front faces wind clockwise (island._box's rule).
+- `scripts/fleet_kit.gd` - (5 Dec 2026) the fleet's road cars as scenery for traffic and parked cars. `SCENERY`
+  (MERIDIAN, MARSHAL, PIP, BASTION, RIDGE, BRUNT, CARRIER, LOOP 9: weight, heavy), `PARKED` (all but LOOP 9 and the CARRIER),
+  `NOT_SCENERY` (the super cars VESPER GT, LANCE, STRIX; the bike and buggy; never used). `paints()`: CANDIDATES at least
+  PAINT_GAP from every vehicles.gd paint and two-tone. `model(world, name, lit)` builds the recipe through car.gd (white
+  paint, no cabin, no hover kit; `build_raw`, `Shim`), swaps its wheels for car_shape.gd `wheel_lite` (12 sides), and
+  merges it per material into two meshes: "paint" (car.gd meta `paint_mats`: the skin and paint materials, tinted by a
+  MultiMesh instance colour) and "plain"; lamps lit (traffic) or at car.gd's parked glow. About 3,200-5,500 triangles a
+  model, ~0.1 s each, cached for the run (one set of textures per model, whatever the paint). `Drawer`: per model a near
+  pair of MultiMeshes and a far cheap body (traffic_mesh.gd, plus lamp boxes when lit), packed each `begin` / `add` /
+  `finish`; `mats` lists every material for relighting. No shared RNG.
+- `scripts/fleet_parked.gd` - (5 Dec 2026) `world` child "ParkedCars": draws boulevards.gd `parked_cars` through a
+  Drawer (model within NEAR 55 m, cheap body to FAR 450 m, redrawn when the camera moves MOVE 3 m) and relights the
+  models from the island pool. Story cars (Miren's, the Clinkers') are their own props and unchanged.
 - `scripts/stalls.gd` - street life outside the ward: a kit of small structures (bodega, noodle
   bar, market stall, kiosk, vending row, booth or info pillar, food cart, crate heap, sign tower,
   sign gate, nobori banner, lantern string), built in a local frame (`_face`, `_b`) into the

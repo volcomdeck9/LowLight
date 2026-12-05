@@ -497,9 +497,25 @@ static func wheel_mesh(r: float, wd: float, style := "dish") -> ArrayMesh:
 	return mesh
 
 
+## A cheap closed wheel (12 sides, no spokes or nuts, about 144 triangles) on the same texture layout: the
+## scenery cars' (fleet_kit.gd). Axle along X, rim face towards +X.
+static func wheel_lite(r: float, wd: float) -> ArrayMesh:
+	var key := "lite_%.3f_%.3f" % [r, wd]
+	if _wheels.has(key):
+		return _wheels[key]
+	var hw := wd / 2.0
+	var sh := minf(0.05, hw * 0.35)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_lathe(st, [[0.0, hw - 0.04, "face"], [0.78 * r, hw - 0.01, "face"], [0.78 * r, hw - 0.01, 0.5], [r, hw - sh, 0.75],
+		[r, -hw + sh, 0.99], [0.78 * r, -hw + 0.01, 0.5], [0.0, -hw + 0.03, "in"]], r, false, 12)
+	var mesh := st.commit()
+	_wheels[key] = mesh
+	return mesh
+
+
 ## Turns a profile of [radius, x, uv zone] round the axle (WHEEL_SIDES steps). `both` draws both faces.
-static func _lathe(st: SurfaceTool, prof: Array, r: float, both: bool) -> void:
-	var sides := WHEEL_SIDES
+static func _lathe(st: SurfaceTool, prof: Array, r: float, both: bool, sides := WHEEL_SIDES) -> void:
 	for b in prof.size() - 1:
 		var pa: Array = prof[b]
 		var pb: Array = prof[b + 1]

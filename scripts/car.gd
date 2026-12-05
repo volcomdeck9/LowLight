@@ -267,6 +267,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 		# Lift the base light a little so the vehicle reads on a dark street.
 		m.set_shader_parameter("ambient", Vector3(0.45, 0.42, 0.52))
 	glass.set_shader_parameter("ambient", Vector3(0.6, 0.6, 0.7))
+	set_meta("paint_mats", [skin, mats["paint"]])   # fleet_kit.gd tints these per instance (scenery cars)
 
 	if spec.has("contour") and not facet:
 		_contour = Contour.params(spec)
