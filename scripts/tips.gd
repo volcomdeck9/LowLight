@@ -279,6 +279,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for t: Dictionary in TIPS:
 		_by_id[t["id"]] = t
+	if OS.get_environment("LOWLIGHT_TIPS") == "off":
+		visible = false     # pictures without a tip card over them (tools/home_shots.sh)
 
 
 func tip(id: String) -> Dictionary:
