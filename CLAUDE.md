@@ -1147,7 +1147,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   chamfered shoulder, flat deck); wheel wells cut exactly out of the side panels (`flat_skin` clips them in side
   view), lined, with curved arch lips (`arch`: a half ellipse over the axle, ARCH_STEPS segments, ARCH_AX_GAP wider than
   the tyre each side; it was a squared trapezoid until 4 Dec 2026, "lego blocks"; car.gd `_arch_surround` reads any even
-  band length; boxy skins side-cut their shoulder ledge below the arches' tops before the deck hole, `cut_top`); a faceted greenhouse (`greenhouse`: flat glass leaning
+  band length; boxy skins side-cut their shoulder ledge below the arches' tops before the deck hole, `cut_top`; the clippers in car_shape.gd and
+  car_contour.gd treat a cut as a hole only when it lies wholly inside the piece: the old winding test kept half the
+  touched faces whole, so the openings came out as stair steps, the real "lego blocks"); a faceted greenhouse (`greenhouse`: flat glass leaning
   in, black sill and roof-rail frames, body-colour roof where the top runs flat, glass end panels where it does
   not taper); lathed wheels (`wheel_mesh(r, wd, style)`, 24 sides, shared per size and rim style: stepped lip, deep dish,
   five wheel nuts, tyre with shoulders and a sidewall bulge; "spoke" and "turbine" rims are open, 3D spokes or pitched

@@ -332,16 +332,14 @@ static func _clipped(st: SurfaceTool, p: Array, q: Array, ns: Array, n: Vector3,
 		for piece in pieces:
 			var left: Array = Geometry2D.clip_polygons(piece, cut)
 			var holed := false
-			if top:
-				holed = true
-				for c in cut:
-					if not Geometry2D.is_point_in_polygon(c, piece):
-						holed = false
-						break
-			else:
-				for poly in left:
-					if Geometry2D.is_polygon_clockwise(poly) != Geometry2D.is_polygon_clockwise(piece):
-						holed = true
+			# A hole only when the whole cut lies inside the piece (the result could not show it). Comparing the
+			# result's winding with the piece's misread a plain partial cut as a hole on pieces wound the other way, so
+			# those faces were kept whole and the wheel openings came out as stair steps (4 Dec 2026).
+			holed = true
+			for c in cut:
+				if not Geometry2D.is_point_in_polygon(c, piece):
+					holed = false
+					break
 			if holed:
 				next.append(piece)
 			else:

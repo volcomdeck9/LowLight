@@ -127,18 +127,13 @@ static func _clipped(st: SurfaceTool, p: Array, q: Array, n: Vector3, cuts: Arra
 		var next: Array = []
 		for piece in pieces:
 			var left: Array = Geometry2D.clip_polygons(piece, cut)
-			var holed := false
-			if top:
-				# The deck's opening is larger than its triangles: a hole only if all of it lies inside one.
-				holed = true
-				for c in cut:
-					if not Geometry2D.is_point_in_polygon(c, piece):
-						holed = false
-						break
-			else:
-				for poly in left:
-					if Geometry2D.is_polygon_clockwise(poly) != Geometry2D.is_polygon_clockwise(piece):
-						holed = true     # the opening lies wholly inside the panel: leave the panel whole
+			# A hole only if the whole cut lies inside the piece (4 Dec 2026: the old winding test misread partial cuts
+			# on pieces wound the other way as holes and kept them whole: stair-stepped wheel openings).
+			var holed := true
+			for c in cut:
+				if not Geometry2D.is_point_in_polygon(c, piece):
+					holed = false
+					break
 			if holed:
 				next.append(piece)
 			else:
