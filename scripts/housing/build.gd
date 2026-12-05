@@ -546,55 +546,34 @@ static func _bed_shape(home: Dictionary, node: Node3D, w: float, d: float) -> vo
 	s.commit(node, func(key: String) -> ShaderMaterial: return _mat(home, key))
 
 
-## The bed's shapes into `s` (also used by home.gd for the penthouse's bed).
+## The bed's shapes into `s` (also used by home.gd for the penthouse's bed): furniture.gd `bed` in the home's style
+## (deco: a lacquer plinth with a brass band and a stepped, upholstered headboard; neo: timber on legs with a padded
+## panel; works: steel; the hostel and capsule: a metal frame with a rail headboard; the squat: a mattress on the floor).
 static func bed_geometry(s, w: float, d: float, style: String, id: String) -> void:
-	var deco := style == "deco"
-	var poor := id in ["squat", "hostel", "capsule"]
-	var frame := "wood_dark" if deco else ("metal" if poor else "wood")
 	if id == "squat":
-		# a mattress on the floor and a folded blanket
-		s.cbox("sheet", Vector3(0, 0.1, 0), Vector3(w - 0.06, 0.2, d - 0.06), 0.05, true)
-		s.cbox("fabric_olive", Vector3(0.05, 0.22, 0.35), Vector3(w - 0.2, 0.06, d * 0.4), 0.025, true)
-		s.cbox("sheet", Vector3(-0.1, 0.25, -d * 0.36), Vector3(0.5, 0.1, 0.3), 0.04, true)
-	else:
-		var base := 0.08 if deco else 0.12
-		if deco:
-			for k in 2:
-				s.cbox("lacquer", Vector3(0, 0.04 + float(k) * 0.08, 0.0), Vector3(w - float(k) * 0.1, 0.08, d - float(k) * 0.1), 0.01)
-			s.cbox("brass", Vector3(0, 0.081, 0.0), Vector3(w + 0.004, 0.008, d + 0.004), 0.0)
-			base = 0.16
-		else:
-			for ex: float in [-1.0, 1.0]:
-				for ez: float in [-1.0, 1.0]:
-					s.cyl(frame, Vector3(ex * (w * 0.5 - 0.08), 0.0, ez * (d * 0.5 - 0.08)), Vector3(ex * (w * 0.5 - 0.08), base, ez * (d * 0.5 - 0.08)), 0.025, 0.03, 8)
-		var rail := 0.14
-		s.cbox(frame, Vector3(0, base + rail * 0.5, 0.0), Vector3(w, rail, d), 0.02)
-		var top := base + rail
-		s.cbox("sheet", Vector3(0, top + 0.1, 0.02), Vector3(w - 0.08, 0.2, d - 0.1), 0.05, true)
-		# duvet over the lower two thirds, hanging over the sides, its top turned down
-		var throw := "fabric_ink" if deco else ("fabric_wine" if not poor else "fabric_olive")
-		s.cbox(throw, Vector3(0, top + 0.16, d * 0.14), Vector3(w - 0.02, 0.1, d * 0.66), 0.045, true)
-		s.cbox(throw, Vector3(0, top + 0.1, d * 0.14), Vector3(w + 0.01, 0.16, d * 0.6), 0.03, true)
-		s.cbox("sheet", Vector3(0, top + 0.22, -d * 0.17), Vector3(w - 0.04, 0.05, 0.16), 0.024, true)
-		for e: float in [-1.0, 1.0]:
-			if w > 1.1 or e < 0.0:
-				var px := e * w * 0.23 if w > 1.1 else 0.0
-				s.cbox("sheet", Vector3(px, top + 0.26, -d * 0.39), Vector3(minf(0.55, w * 0.42) if w > 1.1 else w * 0.7, 0.13, 0.32), 0.06, true)
-		# headboard
-		var hb := -d * 0.5 + 0.03
-		if deco:
-			for k in 3:
-				var hw := w + 0.1 - float(k) * 0.3
-				s.cbox("lacquer" if k % 2 == 0 else "fabric_ink", Vector3(0, 0.55 + float(k) * 0.22, hb - 0.01 + float(k) * 0.015), Vector3(hw, 0.24, 0.06), 0.01, k % 2 == 1)
-				s.cbox("brass", Vector3(0, 0.67 + float(k) * 0.22, hb + 0.02 + float(k) * 0.015), Vector3(hw, 0.01, 0.012), 0.0)
-		elif poor:
-			for k in 5:
-				var x := -w * 0.5 + 0.04 + float(k) * (w - 0.08) / 4.0
-				s.cyl("metal", Vector3(x, top, hb), Vector3(x, top + 0.5, hb), 0.012, 0.012, 6)
-			s.cyl("metal", Vector3(-w * 0.5 + 0.04, top + 0.5, hb), Vector3(w * 0.5 - 0.04, top + 0.5, hb), 0.016, 0.016, 6)
-		else:
-			s.cbox(frame, Vector3(0, 0.6, hb), Vector3(w + 0.04, 0.8, 0.05), 0.012)
-			s.cbox("fabric_sand", Vector3(0, 0.68, hb + 0.04), Vector3(w - 0.12, 0.46, 0.06), 0.025, true)
+		s.rbox("sheet", Vector3(0, 0.1, 0), Vector3(w - 0.06, 0.2, d - 0.06), 0.06, 2)
+		var rows: Array = []
+		for i in 4:
+			var z := -d * 0.1 + float(i) * d * 0.17
+			var row: Array = []
+			for j in 6:
+				var x := -(w - 0.1) * 0.5 + (w - 0.1) * float(j) / 5.0
+				var lump := float(absi(hash(Vector2i(i, j))) % 100) / 100.0
+				row.append(Vector3(x, 0.22 + lump * 0.05 - (0.08 if j == 0 else 0.0), z))
+			rows.append(row)
+		s.sheet("fabric_olive", rows, Vector3(0, -0.3, 0.2))
+		s.rbox("sheet", Vector3(-0.1, 0.25, -d * 0.36), Vector3(0.5, 0.1, 0.3), 0.04, 1, Vector3(0, 0.03, 0))
+		return
+	var o := {"frame": "wood", "linen": "sheet", "throw": "fabric_wine", "head": "panel", "legs": "legs"}
+	if style == "deco":
+		o = {"frame": "lacquer", "linen": "sheet", "throw": "fabric_sand", "fold": "fabric_ink", "head": "deco", "legs": "deco", "base": 0.1, "drop": 0.15}
+	elif id in ["hostel", "capsule"]:
+		o = {"frame": "metal", "linen": "sheet", "throw": "fabric_olive", "head": "rails", "legs": "legs", "base": 0.14}
+	elif style == "works":
+		o = {"frame": "steel", "linen": "sheet", "throw": "fabric_ink", "head": "slab", "legs": "plinth", "base": 0.08}
+	elif style == "boat":
+		o = {"frame": "wood_dark", "linen": "sheet", "throw": "fabric_teal", "head": "panel", "legs": "plinth", "base": 0.1}
+	Shapes.Furn.bed(s, w, d, o)
 
 
 ## The listing's fridge, shaped: a rounded cabinet, freezer and fridge doors with a gap, pulls, a kick grille,
@@ -602,20 +581,11 @@ static func bed_geometry(s, w: float, d: float, style: String, id: String) -> vo
 static func _fridge_shape(home: Dictionary, node: Node3D) -> void:
 	var s := Shapes.new()
 	var deco := str(Fitout.STYLE.get(str(home["id"]), "neo")) == "deco"
-	var shell := "lacquer" if deco else "enamel"
-	s.cbox(shell, Vector3(0, 0.88, -0.02), Vector3(0.7, 1.68, 0.6), 0.035)
-	s.cbox("dark", Vector3(0, 0.05, 0.27), Vector3(0.62, 0.08, 0.04), 0.004)
-	for k in 6:
-		s.cbox("steel", Vector3(-0.2 + float(k) * 0.08, 0.05, 0.292), Vector3(0.05, 0.05, 0.004), 0.0)
-	s.cbox(shell, Vector3(0, 1.43, 0.29), Vector3(0.68, 0.54, 0.04), 0.012)
-	s.cbox(shell, Vector3(0, 0.66, 0.29), Vector3(0.68, 0.96, 0.04), 0.012)
-	var pull := "brass" if deco else "steel"
-	s.cyl(pull, Vector3(0.27, 1.22, 0.33), Vector3(0.27, 1.42, 0.33), 0.012, 0.012, 6)
-	s.cyl(pull, Vector3(0.27, 0.88, 0.33), Vector3(0.27, 1.1, 0.33), 0.012, 0.012, 6)
-	s.cbox("sheet", Vector3(-0.12, 1.0, 0.312), Vector3(0.14, 0.18, 0.003), 0.0)
-	s.cbox("fabric_wine", Vector3(-0.12, 1.08, 0.316), Vector3(0.03, 0.03, 0.008), 0.003)
-	s.cbox("paper", Vector3(0.05, 0.72, 0.312), Vector3(0.12, 0.09, 0.003), 0.0)
-	s.cbox("cabinet", Vector3(-0.08, 1.82, -0.05), Vector3(0.32, 0.22, 0.22), 0.01)
+	Shapes.Furn.fridge(s, 0.7, 1.72, 0.65, false, "lacquer" if deco else "enamel", "brass" if deco else "steel")
+	s.cbox("sheet", Vector3(-0.14, 0.95, 0.32), Vector3(0.14, 0.18, 0.003), 0.0)
+	s.cbox("fabric_wine", Vector3(-0.14, 1.03, 0.325), Vector3(0.03, 0.03, 0.008), 0.003)
+	s.cbox("paper", Vector3(0.0, 0.66, 0.32), Vector3(0.12, 0.09, 0.003), 0.0)
+	s.cbox("cabinet", Vector3(-0.08, 1.83, -0.05), Vector3(0.32, 0.22, 0.22), 0.01)
 	s.commit(node, func(key: String) -> ShaderMaterial: return _mat(home, key))
 
 
@@ -667,15 +637,26 @@ static func _stand(home: Dictionary, body: Node3D, kind: String, facing: Vector3
 	var deco := str(Fitout.STYLE.get(str(home["id"]), "neo")) == "deco"
 	var metal := "brass" if deco else "steel"
 	if kind == "lamp":
-		s.cyl("dark", Vector3(0, 0, 0), Vector3(0, 0.03, 0), 0.14, 0.13, 12)
-		s.cyl(metal, Vector3(0, 0.03, 0), Vector3(0, 1.0, 0), 0.015, 0.015, 6)
-		s.cyl("paper" if not deco else "smoked", Vector3(0, 0.98, 0), Vector3(0, 1.32, 0), 0.13, 0.1, 12, 2)
+		s.lathe("dark", Vector3.ZERO, [Vector2(0, 0), Vector2(0.15, 0.0), Vector2(0.15, 0.015), Vector2(0.07, 0.04), Vector2(0.02, 0.05), Vector2(0, 0.05)], 14)
+		s.cyl(metal, Vector3(0, 0.04, 0), Vector3(0, 1.0, 0), 0.013, 0.013, 6, 0)
+		s.cyl(metal, Vector3(0, 0.5, 0), Vector3(0, 0.53, 0), 0.02, 0.02, 6, 2)
+		if deco:
+			for k in 3:
+				s.lathe("smoked", Vector3(0, 0.98 + float(k) * 0.11, 0), [Vector2(0.14 - float(k) * 0.025, 0.0), Vector2(0.14 - float(k) * 0.025, 0.1), Vector2(0.12 - float(k) * 0.025, 0.1)], 12)
+				s.lathe("brass", Vector3(0, 0.975 + float(k) * 0.11, 0), [Vector2(0.142 - float(k) * 0.025, 0.0), Vector2(0.142 - float(k) * 0.025, 0.01)], 12)
+		else:
+			s.lathe("paper", Vector3(0, 0.98, 0), [Vector2(0.09, 0.0), Vector2(0.135, 0.07), Vector2(0.14, 0.17), Vector2(0.12, 0.29), Vector2(0.07, 0.34)], 12)
+			for k in 3:
+				s.lathe("wood_dark", Vector3(0, 1.03 + float(k) * 0.09, 0), [Vector2(0.142, 0.0), Vector2(0.142, 0.006)], 12)
 		s.cyl("glow_amber", Vector3(0, 1.02, 0), Vector3(0, 1.28, 0), 0.06, 0.05, 8)
 	else:
-		s.cbox("dark", Vector3(0, 0.03, 0), Vector3(0.3, 0.06, 0.24), 0.01)
-		s.cbox(metal, Vector3(0, 0.5, -0.02), Vector3(0.08, 0.9, 0.06), 0.012)
+		s.rbox("dark", Vector3(0, 0.03, 0), Vector3(0.3, 0.06, 0.24), 0.02, 1)
+		s.cbox(metal, Vector3(0, 0.5, -0.02), Vector3(0.07, 0.9, 0.05), 0.012)
+		s.cbox("dark", Vector3(0, 0.5, 0.008), Vector3(0.02, 0.8, 0.006), 0.0)
 		s.xf = s.xf * Transform3D(Basis(Vector3(1, 0, 0), -0.5), Vector3(0, 1.08, 0))
-		s.cbox("lacquer" if deco else "enamel", Vector3(0, 0.0, 0), Vector3(0.32, 0.26, 0.06), 0.015)
+		s.rbox("lacquer" if deco else "enamel", Vector3(0, 0.0, 0), Vector3(0.32, 0.26, 0.06), 0.02, 2)
+		if deco:
+			s.frame("brass", Vector3(0, 0.01, 0.031), 0.29, 0.21, 0.012, 0.006, 0.0)
 		s.cbox("screen" if kind == "terminal" else "screen_amber", Vector3(0, 0.01, 0.031), Vector3(0.26, 0.18, 0.006), 0.0)
 		s.cbox("glow_green" if kind == "terminal" else "glow_cyan", Vector3(0.12, -0.11, 0.031), Vector3(0.016, 0.016, 0.006), 0.0)
 	s.commit(home["root"], func(key: String) -> ShaderMaterial: return _mat(home, key))

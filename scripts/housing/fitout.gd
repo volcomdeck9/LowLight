@@ -168,8 +168,24 @@ static func _plans() -> Dictionary:
 # --- entry ---------------------------------------------------------------------
 
 ## Builds the fit-out into `home` (build.gd's dictionary). `mat_for(key)` gives a material by key.
+## The style keys catalogue furniture uses (furniture.gd): bound to this home's own materials, so one shared mesh
+## shows brass and lacquer in a deco home and steel and timber elsewhere.
+static func style_mats(home: Dictionary, mat_for: Callable) -> void:
+	var st := str(STYLE.get(str(home["id"]), "neo"))
+	var pick := {
+		"deco": {"fx_metal": "brass", "fx_wood": "lacquer", "fx_trim": "brass", "fx_shell": "lacquer"},
+		"works": {"fx_metal": "steel", "fx_wood": "steel", "fx_trim": "dark", "fx_shell": "steel"},
+		"boat": {"fx_metal": "brass", "fx_wood": "wood_dark", "fx_trim": "dark", "fx_shell": "enamel"},
+		"ruin": {"fx_metal": "rust", "fx_wood": "wood", "fx_trim": "dark", "fx_shell": "enamel"},
+	}
+	var keys: Dictionary = pick.get(st, {"fx_metal": "steel", "fx_wood": "wood", "fx_trim": "dark", "fx_shell": "enamel"})
+	for k in keys:
+		home["mats"][k] = mat_for.call(keys[k])
+
+
 static func build(home: Dictionary, mat_for: Callable) -> void:
 	var id := str(home["id"])
+	style_mats(home, mat_for)
 	var c := {
 		"home": home, "s": Shapes.new(), "style": str(STYLE.get(id, "neo")), "id": id,
 		"rooms": home["spec"]["rooms"], "root": home["root"],
@@ -331,6 +347,12 @@ static func _kitchen(c: Dictionary, f: Dictionary) -> void:
 				s.cyl(pull, Vector3(cx - 0.09, y + hh * 0.28, fz + 0.02), Vector3(cx + 0.09, y + hh * 0.28, fz + 0.02), 0.007, 0.007, 6)
 		else:
 			s.cbox(front, Vector3(cx, 0.11 + (top - 0.16) * 0.5, fz), Vector3(x1 - x0, top - 0.17, 0.02), 0.004)
+			if deco:
+				# a raised-and-fielded door: a moulded frame proud of the panel
+				s.frame("lacquer", Vector3(cx, 0.11 + (top - 0.16) * 0.5, fz + 0.013), x1 - x0 - 0.03, top - 0.2, 0.045, 0.008, 0.0)
+			else:
+				# a dark shadow line at the top: the finger pull of a handleless front
+				s.cbox("dark", Vector3(cx, top - 0.075, fz + 0.0105), Vector3(x1 - x0 - 0.01, 0.012, 0.002), 0.0)
 			var hx := x1 - 0.05 if i % 2 == 0 else x0 + 0.05
 			if deco:
 				s.cyl(pull, Vector3(hx, top - 0.3, fz + 0.022), Vector3(hx, top - 0.12, fz + 0.022), 0.008, 0.008, 6)
@@ -345,9 +367,9 @@ static func _kitchen(c: Dictionary, f: Dictionary) -> void:
 		var a0 := maxf(u0, sink - sw * 0.5)
 		var a1 := minf(u1, sink + sw * 0.5)
 		if a0 - u0 > 0.01:
-			s.cbox(work, Vector3((u0 + a0) * 0.5, t0 + 0.02, over * 0.5), Vector3(a0 - u0, 0.04, over), 0.006)
+			s.cbox(work, Vector3((u0 + a0) * 0.5, t0 + 0.02, over * 0.5), Vector3(a0 - u0, 0.04, over), 0.012)
 		if u1 - a1 > 0.01:
-			s.cbox(work, Vector3((a1 + u1) * 0.5, t0 + 0.02, over * 0.5), Vector3(u1 - a1, 0.04, over), 0.006)
+			s.cbox(work, Vector3((a1 + u1) * 0.5, t0 + 0.02, over * 0.5), Vector3(u1 - a1, 0.04, over), 0.012)
 		s.cbox(work, Vector3(sink, t0 + 0.02, 0.05), Vector3(a1 - a0, 0.04, 0.1), 0.004)
 		s.cbox(work, Vector3(sink, t0 + 0.02, over - 0.06), Vector3(a1 - a0, 0.04, 0.12), 0.004)
 		# the basin: a steel tub let into the gap
@@ -376,7 +398,7 @@ static func _kitchen(c: Dictionary, f: Dictionary) -> void:
 				s.cbox("enamel", Vector3(rx - 0.02, top + 0.09, 0.27), Vector3(0.012, 0.16, 0.16), 0.003)
 				s.cbox("enamel", Vector3(rx + 0.04, top + 0.08, 0.27), Vector3(0.012, 0.14, 0.14), 0.003)
 	else:
-		s.cbox(work, Vector3((u0 + u1) * 0.5, t0 + 0.02, over * 0.5), Vector3(u1 - u0, 0.04, over), 0.006)
+		s.cbox(work, Vector3((u0 + u1) * 0.5, t0 + 0.02, over * 0.5), Vector3(u1 - u0, 0.04, over), 0.012)
 	# hob
 	var has_hob := hob > u0 + 0.2 and hob < u1 - 0.2
 	if has_hob:
@@ -415,6 +437,9 @@ static func _kitchen(c: Dictionary, f: Dictionary) -> void:
 			s.cbox("steel", Vector3(hob, hood_y + 0.07, 0.25), Vector3(0.62, 0.14, 0.5), 0.01)
 			s.cbox("dark", Vector3(hob, hood_y - 0.002, 0.27), Vector3(0.5, 0.006, 0.38), 0.0)
 			s.cbox("steel", Vector3(hob, (hood_y + 0.14 + room_h) * 0.5, 0.12), Vector3(0.22, room_h - hood_y - 0.14, 0.2), 0.004)
+	# the worktop's front edge: a brass nosing in deco, a dark lip elsewhere (the overhang throws a line on the doors)
+	s.cbox("brass" if deco else "dark", Vector3((u0 + u1) * 0.5, t0 - 0.004, over - 0.008), Vector3(u1 - u0, 0.008, 0.016), 0.0)
+	s.cbox("dark", Vector3((u0 + u1) * 0.5, t0 - 0.02, deep - 0.005), Vector3(u1 - u0, 0.03, 0.006), 0.0)
 	# splashback
 	var sp := "marble" if deco else "tile_white"
 	var sp_top := 1.45 if bool(f.get("upper", true)) else minf(1.5, room_h - 0.4)

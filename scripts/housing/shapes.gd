@@ -13,6 +13,7 @@ extends RefCounted
 ## plus per-piece extras (`_extras`), cached per piece id. The piece's size and footprint do not change.
 
 const UVS := Vector2(1.0 / 3.0, 0.5)
+const Furn := preload("res://scripts/housing/furniture.gd")
 
 var groups := {}
 var xf := Transform3D.IDENTITY
@@ -154,7 +155,7 @@ func cbox(key: String, c: Vector3, s: Vector3, bevel := 0.01, soft := false) -> 
 		return
 	var b := clampf(bevel, 0.0, minf(h.x, minf(h.y, h.z)) * 0.9)
 	var box := AABB(c - h, h * 2.0)
-	if b < 0.002:
+	if b < 0.0045:   # a chamfer under 4.5 mm does not show: a plain box (12 triangles instead of 44)
 		for ax in 3:
 			for sg: float in [-1.0, 1.0]:
 				var nrm := Vector3.ZERO
@@ -390,6 +391,193 @@ func cards(key: String, c: Vector3, s: Vector3, n := 16) -> void:
 				tri(key, q[0] + o, q[3] + o, q[2] + o, nn, nn, nn, uv[0], uv[3], uv[2])
 
 
+## A rounded box: every edge an arc of radius `r`. `div` 1: 48 triangles, one chamfer-like step per edge and a
+## centre point on each face (so `puff`, metres per axis, can bulge the faces: pillows, cushions); `div` 2: 108,
+## flat faces and two-step arcs (mattresses, rolled arms, appliance shells); `div` 3: 192, both.
+func rbox(key: String, c: Vector3, s: Vector3, r: float, div := 1, puff := Vector3.ZERO) -> void:
+	var h := s.abs() * 0.5
+	if h.x < 0.001 or h.y < 0.001 or h.z < 0.001:
+		return
+	r = clampf(r, 0.001, minf(h.x, minf(h.y, h.z)) * 0.98)
+	var lists: Array = []
+	for ax in 3:
+		var e: float = h[ax]
+		var q: float = e - r
+		match div:
+			2: lists.append([-e, -q, q, e])
+			3: lists.append([-e, -q, 0.0, q, e])
+			_: lists.append([-e, 0.0, e])
+	var inner := h - Vector3.ONE * r
+	var box := AABB(c - h, h * 2.0)
+	for ax in 3:
+		var u := (ax + 1) % 3
+		var w := (ax + 2) % 3
+		var lu: Array = lists[u]
+		var lw: Array = lists[w]
+		for sg: float in [-1.0, 1.0]:
+			var pts: Array = []
+			var nrm: Array = []
+			var uvs: Array = []
+			for a in lu.size():
+				var row: Array = []
+				var nrow: Array = []
+				var urow: Array = []
+				for b in lw.size():
+					var p := Vector3.ZERO
+					p[ax] = sg * h[ax]
+					p[u] = lu[a]
+					p[w] = lw[b]
+					var inn := p.clamp(-inner, inner)
+					var d := p - inn
+					var n := Vector3.ZERO
+					n[ax] = sg
+					if d.length_squared() > 1e-10:
+						n = d.normalized()
+					var q := inn + n * r
+					var fu := float(lu[a]) / h[u]
+					var fw := float(lw[b]) / h[w]
+					var bulge: float = puff[ax] * (1.0 - fu * fu) * (1.0 - fw * fw)
+					if bulge != 0.0:
+						q[ax] += sg * bulge
+						var t := Vector3.ZERO
+						t[u] = puff[ax] * 2.0 * fu / h[u] * (1.0 - fw * fw)
+						t[w] = puff[ax] * 2.0 * fw / h[w] * (1.0 - fu * fu)
+						n = (n + t).normalized()
+					row.append(c + q)
+					nrow.append(n)
+					var uv := Vector2((fu + 1.0) * 0.5, (1.0 - fw) * 0.5)
+					if uv_metres > 0.0:
+						uv = _uv(c + q, n, box)
+					else:
+						uv *= UVS
+					urow.append(uv)
+				pts.append(row)
+				nrm.append(nrow)
+				uvs.append(urow)
+			var out := Vector3.ZERO
+			out[ax] = sg
+			for a in lu.size() - 1:
+				for b in lw.size() - 1:
+					_quad(key, pts[a][b], pts[a + 1][b], pts[a + 1][b + 1], pts[a][b + 1],
+						nrm[a][b], nrm[a + 1][b], nrm[a + 1][b + 1], nrm[a][b + 1],
+						uvs[a][b], uvs[a + 1][b], uvs[a + 1][b + 1], uvs[a][b + 1], out)
+
+
+## Two triangles for a quad (a b c d in order round it), wound to face `out`. Degenerate halves are dropped.
+func _quad(key: String, a: Vector3, b: Vector3, c: Vector3, d: Vector3, na: Vector3, nb: Vector3, nc: Vector3, nd: Vector3,
+		ua: Vector2, ub: Vector2, uc: Vector2, ud: Vector2, out: Vector3) -> void:
+	var cr := (b - a).cross(c - a)
+	if cr.length_squared() < 1e-14:
+		cr = (c - a).cross(d - a)
+	var flip := cr.dot(out) > 0.0
+	for t in [[a, b, c, na, nb, nc, ua, ub, uc], [a, c, d, na, nc, nd, ua, uc, ud]]:
+		var p0: Vector3 = t[0]
+		var p1: Vector3 = t[1]
+		var p2: Vector3 = t[2]
+		if (p1 - p0).cross(p2 - p0).length_squared() < 1e-14:
+			continue
+		if flip:
+			tri(key, p0, p2, p1, t[3], t[5], t[4], t[6], t[8], t[7])
+		else:
+			tri(key, p0, p1, p2, t[3], t[4], t[5], t[6], t[7], t[8])
+
+
+## A smooth surface through a grid of points (rows of equal length): a draped duvet, a quilt's skirt, a canopy.
+## Faces point away from `ref` (a point inside or under it); `both` draws the back too.
+func sheet(key: String, rows: Array, ref: Vector3, both := false) -> void:
+	var nr := rows.size()
+	if nr < 2:
+		return
+	var nc: int = (rows[0] as Array).size()
+	var ns: Array = []
+	for i in nr:
+		var nrow: Array = []
+		for j in nc:
+			var p: Vector3 = rows[i][j]
+			var di: Vector3 = rows[mini(i + 1, nr - 1)][j] - rows[maxi(i - 1, 0)][j]
+			var dj: Vector3 = rows[i][mini(j + 1, nc - 1)] - rows[i][maxi(j - 1, 0)]
+			var n := di.cross(dj)
+			if n.length_squared() < 1e-12:
+				n = p - ref
+			n = n.normalized()
+			if n.dot(p - ref) < 0.0:
+				n = -n
+			nrow.append(n)
+		ns.append(nrow)
+	for i in nr - 1:
+		for j in nc - 1:
+			var a: Vector3 = rows[i][j]
+			var b: Vector3 = rows[i + 1][j]
+			var cc: Vector3 = rows[i + 1][j + 1]
+			var d: Vector3 = rows[i][j + 1]
+			var uva := Vector2(float(j) / float(nc - 1), float(i) / float(nr - 1)) * UVS
+			var uvb := Vector2(float(j) / float(nc - 1), float(i + 1) / float(nr - 1)) * UVS
+			var uvc := Vector2(float(j + 1) / float(nc - 1), float(i + 1) / float(nr - 1)) * UVS
+			var uvd := Vector2(float(j + 1) / float(nc - 1), float(i) / float(nr - 1)) * UVS
+			var out: Vector3 = (a + b + cc + d) * 0.25 - ref
+			_quad(key, a, b, cc, d, ns[i][j], ns[i + 1][j], ns[i + 1][j + 1], ns[i][j + 1], uva, uvb, uvc, uvd, out)
+			if both:
+				_quad(key, a, b, cc, d, -ns[i][j], -ns[i + 1][j], -ns[i + 1][j + 1], -ns[i][j + 1], uva, uvb, uvc, uvd, -out)
+
+
+## A solid of revolution round the vertical through `at`: `prof` is (radius, height) pairs from bottom to top.
+## A radius of 0 closes the end. `sq` squashes it along x (ovals). Smooth normals from the profile.
+func lathe(key: String, at: Vector3, prof: Array, sides := 12, sq := 1.0) -> void:
+	var np := prof.size()
+	if np < 2:
+		return
+	var pn: Array = []
+	for i in np:
+		var a: Vector2 = prof[maxi(i - 1, 0)]
+		var b: Vector2 = prof[mini(i + 1, np - 1)]
+		var t := b - a
+		pn.append(Vector2(t.y, -t.x).normalized())
+	for k in sides:
+		var a0 := TAU * float(k) / float(sides)
+		var a1 := TAU * float(k + 1) / float(sides)
+		var d0 := Vector3(cos(a0) * sq, 0, sin(a0))
+		var d1 := Vector3(cos(a1) * sq, 0, sin(a1))
+		var e0 := Vector3(cos(a0), 0, sin(a0))
+		var e1 := Vector3(cos(a1), 0, sin(a1))
+		for i in np - 1:
+			var p: Vector2 = prof[i]
+			var q: Vector2 = prof[i + 1]
+			var pa := at + d0 * p.x + Vector3(0, p.y, 0)
+			var pb := at + d1 * p.x + Vector3(0, p.y, 0)
+			var qa := at + d0 * q.x + Vector3(0, q.y, 0)
+			var qb := at + d1 * q.x + Vector3(0, q.y, 0)
+			var n0: Vector2 = pn[i]
+			var n1: Vector2 = pn[i + 1]
+			var na := (e0 * n0.x + Vector3(0, n0.y, 0)).normalized()
+			var nb := (e1 * n0.x + Vector3(0, n0.y, 0)).normalized()
+			var nqa := (e0 * n1.x + Vector3(0, n1.y, 0)).normalized()
+			var nqb := (e1 * n1.x + Vector3(0, n1.y, 0)).normalized()
+			var u0 := float(k) / float(sides)
+			var u1 := float(k + 1) / float(sides)
+			var v0 := 1.0 - float(i) / float(np - 1)
+			var v1 := 1.0 - float(i + 1) / float(np - 1)
+			var mid := (pa + pb + qa + qb) * 0.25
+			var out := (e0 + e1) * 0.5 * (n0.x + n1.x) + Vector3(0, (n0.y + n1.y), 0)
+			if out.length_squared() < 1e-8:
+				out = mid - at
+			_quad(key, pa, pb, qb, qa, na, nb, nqb, nqa, Vector2(u0, v0) * UVS, Vector2(u1, v0) * UVS,
+				Vector2(u1, v1) * UVS, Vector2(u0, v1) * UVS, out)
+
+
+## A bent rod through `pts` (round, `r`), one cylinder per leg: chair frames, rails, ladders.
+func tube(key: String, pts: Array, r: float, sides := 6) -> void:
+	for i in pts.size() - 1:
+		cyl(key, pts[i], pts[i + 1], r, r, sides, 0)
+
+
+## Draw everything from `fn` (a Callable taking no arguments) inside the extra transform `t` (on top of `xf`).
+func within(t: Transform3D, fn: Callable) -> void:
+	var keep := xf
+	xf = xf * t
+	fn.call()
+	xf = keep
+
+
 ## A flat frame of four bars round a rectangle in the plane facing `n` (+z by default): a bezel, a casing.
 func frame(key: String, c: Vector3, w: float, h: float, bar: float, depth: float, bevel := 0.004) -> void:
 	cbox(key, c + Vector3(0, (h - bar) * 0.5, 0), Vector3(w, bar, depth), bevel)
@@ -414,6 +602,10 @@ static func item_meshes(item: Dictionary) -> Dictionary:
 	if _cache.has(id):
 		return _cache[id]
 	var s := new()
+	if Furn.build(s, item):
+		var built: Dictionary = s.meshes()
+		_cache[id] = built
+		return built
 	var parts: Array = item["parts"]
 	var plants: Array = []
 	for p in parts:
