@@ -372,10 +372,30 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   option, `_ease2`): rounding lengths of their own; the Crown ramps [14, 34] (top crest 44.5 -> 59.8 m/s, 9.4%).
   `vsmooth` {len, from, to}: heights between two control points become their running mean over `len` m (`_vsmooth`,
   the window shrinking toward both ends): the Heights road's switchback (heights.gd SMOOTH 34; 41.5 -> 81.6 m/s).
+  The junctions (4 Dec 2026): `one_way` (all lanes run along s; with `lane_w` they sit side by side about `lane_shift`,
+  dashed between, solid edges: `_laid_markings`) and `join_half` {route, at "end" | "start", side}: the route's last or
+  first control point goes on the middle of one half of another (earlier) route's first cross-section, with a point
+  JOIN_LEAD m back along its heading (`_join_half`), so a one-way ramp half the width meets one side of a two-way
+  highway's start edge to edge.
 - `scripts/expansion/highways.gd` - the new highways, plain roads.gd route entries (`routes()`):
-  - "east bridge" (3+3, 25 m): diverges from the ring's east side going north (taper 90 m, z 190 to
-    100), an 80 m quarter turn out over the water at 14 m (plan.MIDLINE), lands on the Saltflats near
-    x = 420 and climbs (3%) to 18 over the Knot's centre, ends at (620, 18, 79).
+  - THE JUNCTIONS (4 Dec 2026; the user: cars vanished and the joins made no sense for how they moved). The east
+    bridge, north bridge, kiln link and south spur used to grow out of their parent's edge as two-way roads: one
+    direction ran head on into the parent's near carriageway and the other had to cross it. Now each starts at a
+    junction point (EAST_J; NB_J, the old sweep's end; LINK_J, LINK_J_AT points along its bend; south_routes.gd SPUR_J)
+    where two one-way 3-lane ramps (12.5 m, lane_shift -0.5 so their lanes line up with the highway's) meet its two halves
+    by `join_half`: "<name> off" `diverge`s from the parent's carriageway that runs the right way and turns right onto
+    the highway's outbound half; "<name> on" leaves the inbound half, turns right and `merge`s into that same carriageway
+    further on (east bridge, north bridge, south spur: all at 14 m, no flyover). The kiln link lies west of the spur:
+    its ON merges into the spur's western (southbound) edge where the link used to leave it, and its OFF leaves the
+    spur's eastern (northbound) edge, holds about 11 m while the spur falls toward its portal, crosses over it with
+    6.6 m between decks (z ~ -230..-270) and meets the link's eastern half. `east_ramps()` (in `routes()` right after
+    the bridge: the flats west ramp now diverges from "east bridge off") and `kiln_ramps()` (roads.gd `all()` after
+    `kiln_routes()`). gantries.gd PLACES signs the ramps off. Checks: /home/claude/jtests (dump.gd + plot.py top-down
+    maps; check.py grade, crest launch per edge lane, least gap between decks; probe.gd boots the world and walks every
+    lane in 1 m steps for floor steps and solids: PROBE OK on every new route, the ring, the spur and the loop).
+  - "east bridge" (3+3, 25 m): from EAST_J (402, 0) east at 14 m (plan.MIDLINE), lands on the Saltflats near
+    x = 420 and climbs (3%) to 18 over the Knot's centre, ends at (620, 18, 79). (Until 4 Dec it diverged from the
+    ring's east side going north, z 190 to 100, and made an 80 m quarter turn: "east bridge off" does that now.)
   - "arterial south stub" (3+3): carries straight on from the bridge (collinear join), a 75 m sweep to
     the south and down (8.6% at most) to the "flats south" portal (690, 0, 300), facing south.
   - "north spur stub" (22 m, 3+3 at 3.3 m): from the "flats north" portal (600, 0, -300) up (9%) to 27
@@ -417,7 +437,9 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     (the sides run down to the sea: an embankment), warm lamps, bank 4; 10 m level at -0.08 before
     "kiln ground east" (391.46, 0, -427.82). 286 m. (A single bend would be about 40 m radius: the portal street's
     line passes only 22 m north of the bridgehead.)
-  - `KILN_THROUGH`: [["north bridge"], ["kiln link"]], one traffic chain each.
+  - `KILN_THROUGH`: [["north bridge"], ["kiln link"]] (no longer used by traffic: `TRAFFIC` lists every network route).
+    Since 4 Dec the north bridge starts at NB_J (the end of its old sweep, 55 m from the portal) and the kiln link at
+    LINK_J (its bend's third point, 11.3 m); their old starts are the ramps' (see THE JUNCTIONS).
 - `scripts/gantries.gd` - (2 Dec, "feels real") sign gantries over the highways (`world.gantries`, built after
   `roads.build()`, `light()` after the light pool is complete): on the ring, the east bridge and arterial, the north spur,
   the north bridge and the kiln link, two before each exit (a route that `diverge`s from it or `merge`s into it; LEAD
@@ -701,6 +723,10 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
     town to "southshore east" (690, 0, 885) at its back edge. A cable-stayed tower at z 556 (`towers`) carries the
     two 75 m spans over the SKIMMER's and the BARGEHAND's loops. `boat_clearance(points)` reads boats.gd ROUTES and
     KINDS (load(), not edited) and returns a circle per boat sample point near the route (room + column + 1 m).
+    Since 4 Dec the spur starts at SPUR_J (z 400 on x = -200) and runs straight down (6.5%) to the headland; "south spur off"
+    (from the ring's south-eastbound outer carriageway at the SW corner, a right turn down x = -206.25) and "south spur on"
+    (north from the spur's eastern half, a right turn east, merging along the ring's south side) meet it there; southshore.gd
+    LOW_DECK 5.6 opens its coast walls under it (it crosses the coast at about 4.4 m, through the invisible wall's 5 m top).
     `THROUGH` [["south spur"]] (the Downs road has no traffic): its own traffic chain (world.gd runs KILN_THROUGH + SouthRoutes.THROUGH); the
     arterial joins highways.gd `THROUGH` (the east bridge, the stub and the south arterial: one chain end to end).
   - roads.gd options added (old routes untouched): `clear_of` ([Vector2, radius]: a bent with a leg inside one is left
@@ -900,17 +926,26 @@ Y / C switches view in both. In the air X and (in JET) E do not ask to get out (
   KEEP covers both; kiln_ground.gd builds the kit pieces under it into nothing (`_kept`), so no RNG moves. Spots:
   noodle_bar, noodle_stool_a/b, noodle_cook, tally_booth, booth_guest, booth_side, booth_door, market_stall,
   market_lane, bar_front. Check: /home/claude/stests_market/use.gd (MARKET TEST: OK, prints Kiln ground's RNG state).
-- `scripts/traffic.gd` - scenery traffic on raised roads: PER_LANE_KM vehicles per lane-km as MultiMesh
-  instances (car and lorry, body plus lamp meshes), lanes from roads.gd `lane_offsets` (3 + 3 on the
-  highways), right-hand traffic, speed bands rising from the outer lane in (LANE_SPEED: outer, middle,
-  inner; lorries only in the outer lane), queueing behind the vehicle ahead and braking for the
-  player's vehicle. Eight invisible StaticBody3D boxes follow the vehicles nearest the player. One held
-  up beside the player's car for WEDGE_TIME drives on through it without its box (`_unwedge`).
-  `setup(world, "name")` for one route, or `setup(world, [names])` for routes joined end to end; an
-  open chain's vehicles run its length and come round out of sight (hidden in the first HIDE_START
-  100 m, where the bridge's diverge still tapers, the last HIDE_END and an unseen GAP). world.gd runs
-  four chains: the ring (about 90 vehicles), `Highways.THROUGH` (the east bridge and arterial, about 48) and one per
-  `Highways.KILN_THROUGH` entry (the north bridge about 24, the kiln link about 34).
+- `scripts/traffic.gd` - scenery traffic on raised roads (rewritten 4 Dec 2026, the junctions; the user: cars "just
+  disappear and reappear" and the joins made no sense for the way cars moved). ONE network (`world.Traffic`) over the
+  ring, highways.gd `TRAFFIC` and south_routes.gd `TRAFFIC`; MultiMesh instances (car and lorry, body plus lamp meshes)
+  as before. Lanes from roads.gd `lane_offsets` at their absolute offsets (a lane that no longer fits where a deck
+  narrows, FIT, is left before it ends); two-way routes keep right, `one_way` routes run all lanes along s; speed bands by
+  rank (LANE_SPEED, innermost fastest; lorries keep to the slow lane). Cars follow the next car in their lane (buckets
+  sorted each tick, `lead_of`), brake for the player's vehicle, change lanes with a gap check (LC_AHEAD / LC_BEHIND;
+  after SQUEEZE s stopped they push in) and are handed on, drifting from where they were to the new line over BLEND_TIME:
+  END TO END (`end_link`: a lane's end within MATCH of another lane's start, same heading: the bridge into the arterial, a
+  ramp onto one half of a highway, a highway's half onto a ramp), DIVERGE (`divs`: a one-way route that `diverge`s from a
+  network route takes cars from the lane beside it at the end of its run; cars decide EXIT_P, DECIDE m before, and move
+  over), MERGE (`mers`: a one-way route that `merge`s hands cars into the lane beside it from the start of its run,
+  rolling MERGE_ROLL m, when `_merge_clear` finds a speed-scaled gap; others queue), DEAD ENDS (a portal: the car runs on
+  RUNOFF m along the street, stops in a queue, and once the camera cannot see it (`_seen`: frustum and UNSEEN m) comes back
+  on a lane start nothing feeds (`starts_free`, `dead_spawn`) when that start is out of sight and clear). No hidden
+  stretches: nothing appears or vanishes in view. Eight invisible StaticBody3D boxes follow the vehicles nearest the
+  player; one held up beside the player's car for WEDGE_TIME drives on through it without its box (`_unwedge`).
+  `LOWLIGHT_TRAFFIC_STATS=1` prints every link. About 240 vehicles; ~1.7 ms a frame headless (was ~1.3).
+  Tests outside the repo: /home/claude/jtests (traffic_run.gd: headless `--fixed-fps 60 -s`, SECONDS, EYE/AT aim the
+  camera; fails on a car seen to jump on screen or stuck over 10 s; TRAFFIC RUN: OK).
   Bodies (detail round 2, 1 Dec 2026; were two boxes): `scripts/traffic_mesh.gd` builds a saloon (286 triangles: swept
   section, raked glasshouse with a B-pillar, mirrors, grille, 8-sided wheels with hubs) and a box lorry (560: cab with
   windscreen and mirrors, ribbed box, chassis, tank, six wheels); vertex colour white takes the instance paint. The

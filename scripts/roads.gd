@@ -57,6 +57,7 @@ const SPLICE_LEAD := 6       # sections handed back before that, so the redrawn 
 const SPLICE_CREST := 62.0   # m/s: a spliced tail's crest is gentle enough to hold a car at this speed
 const RUN_CREST := 58.0      # m/s: `round_runs` crests between two runs hold a car at this speed (_bridge_runs)
 const RUN_SAG := 30.0
+const JOIN_LEAD := 14.0     # join_half: metres along the met route's heading the last span runs straight
 const SPLICE_SHIFT := 14     # the merge run may start up to this many sections further along the ring for that
 const BENT_HALF := 7.0       # decks wider than twice this stand on two columns, not one
 const PIER := 1.8            # column size
@@ -164,6 +165,12 @@ const LEGACY_RING := {
 ##          loops on the south sea, so the bents there are left out and the deck spans over them).
 ## terrain: which terrain grades this "ground" route: grade(terrain, key) takes only the routes whose
 ##          `terrain` is key ("" by default: the Heights' routes).
+## one_way: (4 Dec 2026, the junctions) every lane runs the route's own way (s increasing); with `lane_w` the
+##          lanes sit side by side about `lane_shift` (metres right of the centre line), dashed between, solid edges.
+## join_half: {"route": name, "at": "end" | "start", "side": 1 | -1}: this route's last ("end") or first ("start")
+##          control point is put on the middle of one half (side 1 right, -1 left) of that route's first cross-section,
+##          with a point JOIN_LEAD metres back along its heading, so a one-way ramp half the width meets one side of a
+##          two-way highway's start edge to edge (the ramps off and on at a junction). That route must come earlier.
 ## open_ends: a "ground" route's graded runs are stamped with no round caps (terrain.gd `open_ends`), so
 ##          the ground past a run's end, under the deck it carries on as, keeps its own (lower) level.
 static func all() -> Array:
@@ -234,7 +241,7 @@ static func all() -> Array:
 		_legacy(Heights.road()),   # the causeway off the ring and the switchback up the Heights
 		Heights.channel(),    # the flood channel down the Heights' valley
 		Heights.dam_road(),   # across the top of the Heights' dam
-	] + Highways.routes() + Highways.kiln_routes() + KilnRoutes.routes() + SouthRoutes.routes()   # the east bridge, the Knot and their ramps, the north bridge, the kiln link and the causeway (expansion/highways.gd); Kiln's helix ramps (kiln_routes.gd); the south spur, the south arterial and the Downs road (south_routes.gd)
+	] + Highways.routes() + Highways.kiln_routes() + Highways.kiln_ramps() + KilnRoutes.routes() + SouthRoutes.routes()   # the east bridge, the Knot and their ramps, the north bridge, the kiln link and the causeway (expansion/highways.gd); Kiln's helix ramps (kiln_routes.gd); the south spur, the south arterial and the Downs road (south_routes.gd)
 
 
 static func _legacy(spec: Dictionary) -> Dictionary:
@@ -327,6 +334,8 @@ func _plan_route(spec: Dictionary, target := {}) -> Dictionary:
 	if spec.has("widths"):
 		for i in pts.size():
 			widths[i] = spec["widths"][i]
+	if spec.has("join_half"):
+		_join_half(spec, pts, widths)
 	var own := 0                        # first control point of the route's own (after a diverge's run)
 	if spec.has("diverge"):
 		own = _add_diverge(spec, pts, widths)
@@ -408,6 +417,26 @@ func _finish(spec: Dictionary, pos: PackedVector3Array, width: PackedFloat32Arra
 		"half": half, "s": dist, "open": PackedByteArray(), "flat": flat, "tilt": tilt,
 		"step": step, "length": step * (n if closed else n - 1), "graded": PackedByteArray(flat), "bare": PackedByteArray(flat),
 		"pylons": []}
+
+
+## `join_half` (see the route table): the end or start meets one half of another route's first cross-section, along
+## its heading, at its height.
+func _join_half(spec: Dictionary, pts: Array[Vector3], widths: Array[float]) -> void:
+	var opt: Dictionary = spec["join_half"]
+	var x := route(opt["route"])
+	var p0: Vector3 = (x["pos"] as PackedVector3Array)[0]
+	var p1: Vector3 = (x["pos"] as PackedVector3Array)[1]
+	var t := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z).normalized()
+	var rt: Vector3 = (x["right"] as PackedVector3Array)[0]
+	var at := p0 + rt * float(opt["side"]) * float(x["half"][0]) / 2.0
+	if opt["at"] == "end":
+		pts[pts.size() - 1] = at
+		pts.insert(pts.size() - 1, at - t * JOIN_LEAD)
+		widths.insert(widths.size() - 1, widths[widths.size() - 1])
+	else:
+		pts[0] = at
+		pts.insert(1, at - t * JOIN_LEAD)
+		widths.insert(1, widths[0])
 
 
 ## Replaces the last control point with a run of points alongside the route
@@ -1648,6 +1677,11 @@ static func lane_offsets(spec: Dictionary) -> Array[float]:
 			out.append(((2.0 * j + 1.0) / float(lanes) - 1.0) * half)
 		return out
 	var lw: float = spec["lane_w"]
+	if spec.get("one_way", false):
+		var shift: float = spec.get("lane_shift", 0.0)
+		for j in lanes:
+			out.append(shift + (float(j) - (lanes - 1) / 2.0) * lw)
+		return out
 	var mid: float = float(spec.get("median", 0.0)) / 2.0
 	var each := lanes / 2
 	for j in lanes:
@@ -1669,16 +1703,23 @@ func _laid_markings(seg: Dictionary, r: Dictionary, k: int, nk: int, v: Array) -
 	var mid: float = float(spec.get("median", 0.0)) / 2.0
 	var each: int = int(spec.get("lanes", 2)) / 2
 	var lines: Array = []                 # [offset, solid, side bit or -1]
-	if mid > 0.15:
+	if spec.get("one_way", false):
+		var offs := lane_offsets(spec)
+		for j in range(1, offs.size()):
+			lines.append([(offs[j - 1] + offs[j]) / 2.0, false, -1])
+		lines.append([offs[offs.size() - 1] + lw / 2.0, true, 0])
+		lines.append([offs[0] - lw / 2.0, true, 1])
+	elif mid > 0.15:
 		lines.append([mid - 0.12, true, -1])
 		lines.append([-(mid - 0.12), true, -1])
 	else:
 		lines.append([0.0, true, -1])
-	for j in range(1, each):
-		lines.append([mid + j * lw, false, -1])
-		lines.append([-(mid + j * lw), false, -1])
-	lines.append([mid + each * lw, true, 0])
-	lines.append([-(mid + each * lw), true, 1])
+	if not spec.get("one_way", false):
+		for j in range(1, each):
+			lines.append([mid + j * lw, false, -1])
+			lines.append([-(mid + j * lw), false, -1])
+		lines.append([mid + each * lw, true, 0])
+		lines.append([-(mid + each * lw), true, 1])
 	for line in lines:
 		var o: float = line[0]
 		var side: int = line[2]

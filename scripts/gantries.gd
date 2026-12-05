@@ -14,11 +14,15 @@ extends Node3D
 const Paint := preload("res://scripts/sign_paint.gd")
 const Doors := preload("res://scripts/doors.gd")
 
-const ROUTES := ["ring", "east bridge", "arterial south stub", "north spur stub", "north bridge", "kiln link"]
+const ROUTES := ["ring", "east bridge", "east bridge off", "arterial south stub", "north spur stub", "north bridge", "kiln link"]
 ## Where each exit leads, by the route that leaves.
 const PLACES := {
 	"east bridge": "SALTFLATS",
 	"north bridge": "KILN STACK",
+	"east bridge off": "SALTFLATS",       # (4 Dec 2026) the ramps off at each junction
+	"north bridge off": "KILN STACK",
+	"kiln link off": "KILN STACK",
+	"south spur off": "SOUTHSHORE",
 	"north ramp": "CROWN",
 	"harbour ramp": "HARBOUR",
 	"south ramp": "THE DOCKS",

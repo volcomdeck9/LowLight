@@ -165,16 +165,10 @@ func _ready() -> void:
 	plates = load("res://scripts/plates.gd").new()       # street name plates and door numbers (waits for physics)
 	add_child(plates)
 	plates.build(self)
-	var ring_traffic := Traffic.new()
-	ring_traffic.setup(self, "ring")
-	add_child(ring_traffic)
-	var through_traffic := Traffic.new()     # the east bridge and the arterial on to the Saltflats
-	through_traffic.setup(self, Roads.Highways.THROUGH)
-	add_child(through_traffic)
-	for chain in Roads.Highways.KILN_THROUGH + Roads.SouthRoutes.THROUGH:   # on to Kiln Stack; the south spur
-		var kiln_traffic := Traffic.new()
-		kiln_traffic.setup(self, chain)
-		add_child(kiln_traffic)
+	var traffic := Traffic.new()     # one network over the ring, the highways and their ramps (4 Dec 2026)
+	traffic.name = "Traffic"
+	traffic.setup(self, ["ring"] + Roads.Highways.TRAFFIC + Roads.SouthRoutes.TRAFFIC)
+	add_child(traffic)
 	_spawn_roommate()
 	make_offers()
 	combat = Combat.new()

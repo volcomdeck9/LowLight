@@ -20,6 +20,7 @@ extends Node3D
 ## Queries (outlands.gd): land_at, deck_at, covers, safe_at, on_road, edge, field, other, summon_spot, map_shapes,
 ## map_bounds, map_marks. `LOWLIGHT_SOUTH_STATS=1` prints build time and counts.
 
+const LOW_DECK := 5.6        # a deck crossing the coast lower than this opens the walls under it
 const Plan := preload("res://scripts/expansion/plan.gd")
 const Tex := preload("res://scripts/textures.gd")
 const STex := preload("res://scripts/expansion/southshore_tex.gd")
@@ -720,7 +721,9 @@ func _ground_box(sp: Vector2, row0: int, row1: int) -> void:
 
 ## Along every coast segment, every ~3 m: a seawall with a parapet (a low quay edge with bollards on the harbour
 ## side), a sand slope into the sea along the beach, nothing across the back edge; an invisible 6 m wall above
-## the coast all round except the back edge, opened where a road deck leaves the land low (none does today).
+## the coast all round except the back edge, opened where a road deck leaves the land under LOW_DECK (the south spur,
+## since the junctions of 4 Dec 2026 moved the start of its descent: it crosses the coast at about 4.4 m, through the
+## wall's top at 5 m).
 func _coast() -> void:
 	for sg in segs:
 		if sg[2]:
@@ -738,7 +741,7 @@ func _coast() -> void:
 			var mid := (a + b) / 2.0
 			if w.roads != null:
 				var low: float = w.roads.deck_height(Vector3(mid.x, 0.0, mid.y), 0.8)
-				if not is_nan(low) and low < 4.0:
+				if not is_nan(low) and low < LOW_DECK:
 					continue
 			var A := Vector3(a.x, 0.0, a.y)
 			var B := Vector3(b.x, 0.0, b.y)

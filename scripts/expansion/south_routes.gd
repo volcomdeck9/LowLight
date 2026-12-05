@@ -26,6 +26,7 @@ const LANDING := 22.0        # level run before a portal
 const SPUR_START := Vector3(-221.4, MID, 224.3)   # where the spur's diverge run ends, 25.5 m out from the ring's edge
 const SPUR_H0 := 58.0        # its heading there (degrees from +x toward +z: the ring there runs at about 50) ...
 const SPUR_X := -200.0       # ... and its right sweep turns round to south (90), ending on this line
+const SPUR_J := 400.0        # (4 Dec 2026) z where the spur proper starts and its ramps off and on the ring meet it
 const ART_X := 690.0         # the arterial runs straight south along this line
 const ART_WALL := 346.0      # just past the Saltflats' seawall (z 340): still level with the street
 const ART_UP := 512.0        # MIDLINE from here ...
@@ -39,23 +40,41 @@ const BOATS := "res://scripts/boats.gd"
 static func routes() -> Array:
 	var west: Vector3 = Plan.portal("southshore west")[1]
 	var east: Vector3 = Plan.portal("southshore east")[1]
-	var a0 := SPUR_H0 - 90.0
-	var spur_r := (SPUR_X - SPUR_START.x) / (1.0 - cos(deg_to_rad(a0)))
-	var c := Vector2(SPUR_START.x, SPUR_START.z) - Vector2.from_angle(deg_to_rad(a0)) * spur_r
-	var sweep := _arc(c, spur_r, a0, 0.0, 7.0)
-	sweep[sweep.size() - 1].y = MID    # level at 14 round the sweep, then down to the headland at an even grade
-	var spur_pts: Array = [SPUR_START] + sweep.slice(1) + [Vector3(west.x, FOOT, west.z - LANDING), Vector3(west.x, FOOT, west.z)]
-	var spur_w: Array = []
-	for i in spur_pts.size():
-		spur_w.append(HW if i < spur_pts.size() - 3 else END_W)
+	# (4 Dec 2026, the junctions) The spur proper starts at SPUR_J, where its ramps off and on the ring meet it, and
+	# runs straight down to the headland at an even grade.
+	var spur_pts: Array = [Vector3(SPUR_X, MID, SPUR_J), Vector3(SPUR_X, MID, SPUR_J + 14.0),
+		Vector3(west.x, FOOT, west.z - LANDING), Vector3(west.x, FOOT, west.z)]
+	var spur_w: Array = [HW, HW, END_W, END_W]
+	var off_pts: Array = [Vector3(-216.1, MID, 221.0), Vector3(-210.5, MID, 240.0), Vector3(-207.3, MID, 262.0),
+		Vector3(SPUR_X - HW / 4.0, MID, 290.0), Vector3(SPUR_X - HW / 4.0, MID, 340.0), Vector3(0, MID, 0)]
+	var on_pts: Array = [Vector3(0, MID, 0), Vector3(-193.5, MID, 370.0), Vector3(-190.0, MID, 345.0),
+		Vector3(-181.0, MID, 323.0), Vector3(-166.0, MID, 306.0), Vector3(-146.0, MID, 296.0), Vector3(-122.0, MID, 291.0),
+		Vector3(-112.0, MID, 289.0)]
 	var art_pts: Array = [Vector3(ART_X, FOOT, 300.0), Vector3(ART_X, FOOT, ART_WALL), Vector3(ART_X, MID, ART_UP),
 		Vector3(ART_X, MID, ART_DOWN), Vector3(ART_X, FOOT, east.z - LANDING), Vector3(ART_X, FOOT, east.z)]
 	return [
 		{
 			"name": "south spur", "width": HW, "lanes": Plan.HW_LANES, "lane_w": 3.5, "median": 1.0,
-			"diverge": "ring", "taper": 60.0, "grade": true, "bank": 6.0, "flat_ends": [false, true],
+			"grade": true, "bank": 6.0, "flat_ends": [true, true],
 			"pylons": 30.0, "lamps": 30.0, "light": "cool", "neon": 1,
 			"points": spur_pts, "widths": spur_w, "clear_of": boat_clearance(spur_pts),
+		},
+		# The junction with the ring (4 Dec 2026; highways.gd east_ramps tells the story): the ring's outer carriageway
+		# here runs south-east. OFF leaves it and turns right down onto the spur's western half; ON leaves the
+		# spur's eastern half going north, turns right and merges into it along the ring's south side going east.
+		{
+			"name": "south spur off", "width": HW / 2.0, "lanes": 3, "lane_w": 3.5, "one_way": true, "lane_shift": -0.5,
+			"diverge": "ring", "taper": 60.0, "grade": true, "bank": 6.0, "flat_ends": [false, true],
+			"join_half": {"route": "south spur", "at": "end", "side": 1},
+			"pylons": 30.0, "lamps": 30.0, "light": "cool", "neon": 1,
+			"points": off_pts, "clear_of": boat_clearance(off_pts),
+		},
+		{
+			"name": "south spur on", "width": HW / 2.0, "lanes": 3, "lane_w": 3.5, "one_way": true, "lane_shift": -0.5,
+			"merge": "ring", "taper": 60.0, "grade": true, "bank": 6.0, "flat_ends": [true, false],
+			"join_half": {"route": "south spur", "at": "start", "side": -1},
+			"pylons": 30.0, "lamps": 30.0, "light": "cool", "neon": 1,
+			"points": on_pts, "clear_of": boat_clearance(on_pts),
 		},
 		{
 			"name": "south arterial", "width": HW, "lanes": Plan.HW_LANES, "lane_w": 3.5, "median": 1.0,
@@ -100,3 +119,5 @@ static func _arc(c: Vector2, r: float, a0: float, a1: float, step: float) -> Arr
 
 ## Traffic chains (world.gd): the arterial joins the east bridge's through-line (Highways.THROUGH); the spur runs alone.
 const THROUGH := [["south spur"]]
+## (4 Dec 2026) Routes traffic.gd's network runs on (with highways.gd TRAFFIC and the ring).
+const TRAFFIC := ["south spur", "south spur off", "south spur on"]
