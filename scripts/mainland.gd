@@ -14,6 +14,7 @@ const AZ_FULL := 0.75          # radians either side of due east where the city 
 const AZ_EDGE := 1.55          # ... thinning out to nothing here
 const CELL := 70.0             # lot pitch, metres (radial and along the arc)
 const SECTORS := 18
+const MAX_FACES := 4
 const LAND_Y := 0.8            # the slab's top over the sea
 const TILE := 12.0             # metres per facade texture repeat
 const AMBIENT := Vector3(0.16, 0.14, 0.24)
@@ -35,8 +36,11 @@ func setup(world: Node) -> void:
 	rng.seed = SEED
 	centre = w.island.centre
 	var faces: Array = []
-	for k in w.island.by_zone["core"] + w.island.by_zone["mid"]:
-		faces.append(k)
+	var all_faces: Array = w.island.by_zone["core"] + w.island.by_zone["mid"]
+	# At 4-5.7 km in the smog a handful of faces reads the same as all of them, and each face is a draw call per
+	# sector (5 Dec 2026, perf: ~190 draws from downtown). Every MAX_FACES-th face, evenly through the list.
+	for i in mini(MAX_FACES, all_faces.size()):
+		faces.append(all_faces[i * all_faces.size() / mini(MAX_FACES, all_faces.size())])
 	_make_materials(faces)
 	_land()
 	_city(faces)

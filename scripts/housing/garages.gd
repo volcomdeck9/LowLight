@@ -783,6 +783,43 @@ func covers(p: Vector3) -> bool:
 	return false
 
 
+## Only the garage room he is in is drawn, with the vehicles kept in it (5 Dec 2026, perf). The rooms stand in a row
+## at INSIDE, inside the 7000 m far plane: all of them, and every car parked in them, were drawn from the city (about
+## 600 draw calls from the ward). Hidden rooms keep their collision.
+var _room_in := "?"
+var _hidden_cars := {}
+var _car_tick := 0
+
+
+func _show_rooms(p, car) -> void:
+	var here: Vector3 = car.global_position if car != null else p.global_position
+	var now := ""
+	for g: Dictionary in list:
+		if g["kind"] == "bay" and _inside(g, here):
+			now = str(g["id"])
+			break
+	_car_tick -= 1
+	if now == _room_in and _car_tick > 0:
+		return
+	_car_tick = 15
+	if now != _room_in:
+		_room_in = now
+		for g: Dictionary in list:
+			if g.has("root") and g["root"] is Node3D:
+				(g["root"] as Node3D).visible = str(g["id"]) == now
+	for c in w.cars:
+		if not is_instance_valid(c) or c == car:
+			continue
+		var g := garage_at(c.global_position)
+		var hide: bool = not g.is_empty() and g["kind"] == "bay" and str(g["id"]) != now
+		if hide and not _hidden_cars.has(c):
+			_hidden_cars[c] = true
+			c.visible = false
+		elif not hide and _hidden_cars.has(c):
+			_hidden_cars.erase(c)
+			c.visible = true
+
+
 func _inside(g: Dictionary, p: Vector3) -> bool:
 	if g["kind"] == "bay":
 		var l: Vector3 = p - (g["room"] as Vector3)
@@ -1006,6 +1043,7 @@ func _process(delta: float) -> void:
 	_cool = maxf(0.0, _cool - delta)
 	var p = homes.player
 	var car = p.vehicle
+	_show_rooms(p, car)
 	# Got out: parked if inside a garage of yours, else no longer kept anywhere.
 	if _last_vehicle != null and car == null:
 		var g := garage_at(_last_vehicle.global_position)

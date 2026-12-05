@@ -54,12 +54,16 @@ const POSES := ["idle_look", "idle_chill", "phone", "smoke", "eat", "rail_lean",
 
 var world
 var cat := {}
-var _scenes := {}     # path -> PackedScene
-var _textures := {}   # path -> Texture2D
-var _meshes := {}     # path -> Mesh
-var _body_mats := {}  # outfit id -> ShaderMaterial (shared)
-var _clips := {}      # body id -> {walks: [Animation], stand: Animation, scale: float}
-var _primed := {}     # body id -> true once its scene's shared library holds every clip (`_prime`)
+# Caches shared by every People instance (seven crowds and the cast each make one; 5 Dec 2026: each scaled
+# every clip again for every body, 50-200 ms hitches when a crowd met a body for the first time). Reset when
+# the world changes (NEW GAME reloads the scene).
+static var _for_world: Object = null
+static var _scenes := {}     # path -> PackedScene
+static var _textures := {}   # path -> Texture2D
+static var _meshes := {}     # path -> Mesh
+static var _body_mats := {}  # outfit id -> ShaderMaterial (shared)
+static var _clips := {}      # body id -> {walks: [Animation], stand: Animation, scale: float}
+static var _primed := {}     # body id -> true once its scene's shared library holds every clip (`_prime`)
 static var _clip_hips := -1.0
 static var _hero_poses := {}   # name -> Animation, as on the hero
 static var _hero_hips := -1.0
@@ -76,6 +80,27 @@ func _init(w) -> void:
 	world = w
 	if ResourceLoader.exists(CATALOGUE):
 		cat = (load(CATALOGUE) as Resource).get_meta("people", {})
+	if _for_world != w:
+		_for_world = w
+		_scenes = {}
+		_textures = {}
+		_meshes = {}
+		_body_mats = {}
+		_clips = {}
+		_primed = {}
+		_warm()
+
+
+## Scales and primes every body's clips once, at load, so no crowd pays for it in play.
+func _warm() -> void:
+	if not cat.has("bodies"):
+		return
+	for id: String in cat["bodies"]:
+		var model: Node3D = _scene(cat["bodies"][id]["scene"]).instantiate()
+		var found := model.find_children("*", "Skeleton3D", true, false)
+		if not found.is_empty():
+			_prime(id, model, _clips_for(id, found[0]))
+		model.free()
 
 
 ## One person: {model: Node3D (feet at its origin, unscaled), walks: [Animation], stand: Animation,

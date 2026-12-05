@@ -143,6 +143,7 @@ func _finish_setup() -> void:
 	order.assign(every.filter(func(id: String) -> bool: return not NO_GARAGE.has(id)))
 	garages.setup(self)
 	order.assign(every)
+	get_tree().create_timer(3.0).timeout.connect(_far_ranges)
 	var shot := OS.get_environment("LOWLIGHT_HOME")
 	if shot != "" and places.has(shot):
 		_debug_enter(shot)
@@ -158,6 +159,21 @@ func _finish_setup() -> void:
 		enter(home_id)
 	if OS.get_environment("LOWLIGHT_HOUSING_TEST") != "":
 		_self_test()
+
+
+## Street doors and garage fronts: 10-18 materials each, specks past FAR_PARTS, so they stop drawing there (5 Dec 2026,
+## perf). Run once everything is placed.
+const FAR_PARTS := 300.0
+
+
+func _far_ranges() -> void:
+	for n in get_parent().get_children():
+		var nm := String(n.name)
+		if not (nm.begins_with("HomeDoor_") or nm.begins_with("Garage_")):
+			continue
+		for m in n.find_children("*", "GeometryInstance3D", true, false):
+			if (m as GeometryInstance3D).visibility_range_end <= 0.0:
+				(m as GeometryInstance3D).visibility_range_end = FAR_PARTS
 
 
 func blocking() -> bool:
