@@ -14,3 +14,10 @@ Every CC BY asset must stay listed here (and in an in-game credits screen once t
 
 ## Animations
 - Hero animations: Mixamo (Adobe) and ActionForge (CC0).
+
+## Try-outs (branch try/psx-kit-test only; not used by the game, see KIT_TRY.md)
+- `addons/psx_visuals_gd4`: "PSX Visuals - GD4 Port" by snotbane and scolastico
+  (https://github.com/scolastico/psx_visuals_gd4), MIT for the port (its readme lists the original as Unlicense).
+  Licence: `addons/psx_visuals_gd4/LICENSE`.
+- `models/kits/kenney_city`: seven models from "Starter Kit City Builder" by Kenney
+  (https://github.com/KenneyNL/Starter-Kit-City-Builder), CC0 1.0. Note: `models/kits/kenney_city/LICENSE.txt`.

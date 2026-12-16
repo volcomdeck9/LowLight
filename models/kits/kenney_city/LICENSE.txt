@@ -1,0 +1,7 @@
+Seven models and their colour map from Kenney's "Starter Kit City Builder"
+https://github.com/KenneyNL/Starter-Kit-City-Builder (commit 4535092, 12 March 2026)
+
+From that repository's README: "Assets included in this package (2D sprites, 3D models and sound effects)
+are CC0 licensed" (https://creativecommons.org/publicdomain/zero/1.0/). Author: Kenney (www.kenney.nl).
+
+Used only by scenes/tests/kit_block.tscn (the kit try, 16 Dec 2026). Not used by the game.
