@@ -11,11 +11,18 @@ const ARMED_RUN := 4.4      # running with a gun out: the gun run clips are jogs
 const GRAVITY := 18.0
 ## On-foot momentum (1 Dec 2026; the user asked for smoother movement): speed eases toward what the stick asks for
 ## instead of jumping to it. Speeding up at ACCEL, slowing or turning back at DECEL (m/s per second); in the air only
-## AIR_ACCEL, so a running jump keeps its speed. Clips follow the speed actually moving (walk below SPRINT_CLIP_FROM).
+## AIR_ACCEL, so a running jump keeps its speed. Clips follow the speed actually moving (_gait: walk, jog, sprint).
 const ACCEL := 18.0          # still to full sprint in about a third of a second, to a walk in an eighth
 const DECEL := 30.0          # sprint to a stop in about 0.2 s (0.65 m)
 const AIR_ACCEL := 4.0
-const SPRINT_CLIP_FROM := 2.9   # m/s: faster than this the sprint plays, slower the walk
+## Gaits (17 Dec 2026): walk, jog ("run") and sprint, each played only at speeds its feet can match (hero.gd `move`
+## hurries or slows a clip 0.6 to 1.8 times): the walk covers up to about 2.9 m/s and the sprint from about 3.6, so
+## going straight from one to the other (at 2.9, as before) slid the feet in between. The jog (2.37 m/s natural)
+## now takes the speeds between, as he speeds up or slows down and on a half-pushed stick. GAIT_BAND either side of
+## each line, so a stick held near one does not flick between clips.
+const WALK_TOP := 2.6           # m/s: faster than this he jogs
+const JOG_TOP := 4.0            # and faster than this he sprints
+const GAIT_BAND := 0.2
 const BOOM_OUT := 5.0        # third-person camera: share per second it eases back out after a wall pushed it in
 const JUMP := 5.5
 const EYE_HEIGHT := 1.55
@@ -308,7 +315,7 @@ func _tick(delta: float) -> void:
 		elif moving:
 			# The plain walk everywhere. walk_rain (hunched, head down) was tried outdoors and dropped:
 			# it read as miserable, and flipping clips under every awning made the body jump.
-			hero.move(("sprint" if hero.has("sprint") else "run") if sp > SPRINT_CLIP_FROM else "walk", sp)
+			hero.move(_gait(sp), sp)
 		else:
 			hero.play("idle" if armed else _standing(), 1.0)
 			if still > next_fidget:
@@ -319,6 +326,18 @@ func _tick(delta: float) -> void:
 					perform(have[gesture_rng.randi() % have.size()])
 	_place_camera()
 	_update_focus()
+
+
+## The clip for moving at `sp` m/s on foot (gun put away): walk, jog or sprint, held a little past each line.
+func _gait(sp: float) -> String:
+	var fast := "sprint" if hero.has("sprint") else "run"
+	var mid := "run" if hero.has("run") else fast
+	var now: String = hero.clip
+	var walk_top := WALK_TOP + (GAIT_BAND if now == "walk" else -GAIT_BAND)
+	var jog_top := JOG_TOP + (GAIT_BAND if now == mid else -GAIT_BAND)
+	if sp <= walk_top:
+		return "walk"
+	return mid if sp <= jog_top else fast
 
 
 ## The body's heading (hero.rotation.y, in the player's frame) that faces along the way he is sliding.
