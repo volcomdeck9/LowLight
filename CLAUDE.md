@@ -37,7 +37,7 @@ One rule from a part's entry applies everywhere: a new CC BY asset gets a line i
 
 | File | Covers |
 |---|---|
-| `app.md` | `project.godot`, `main.tscn`, main.gd, title.gd, settings.gd, game.gd (the `Game` autoload: clock, money, health, reprint, saves, `BINDINGS`), music.gd, sfx.gd, feel.gd (camera shake and pad rumble) |
+| `app.md` | `project.godot`, `main.tscn`, main.gd, title.gd, settings.gd, game.gd (the `Game` autoload: clock, money, health, reprint, saves, `BINDINGS`), music.gd, sfx.gd, feel.gd (camera shake and pad rumble), storm.gd (lightning and thunder) |
 | `world.md` | world.gd (Tallow Ward, courier work, `summon_vehicle`), contracts.gd, heat.gd, patrol.gd, home.gd (the penthouse) |
 | `city_plan.md` | island.gd (lattice, districts, towers, the city plan audit), boulevards.gd, downtown.gd, upper.gd (the Crown deck), avenues.gd |
 | `city_dressing.md` | deck_fronts, facade_kit, street_kit, roof_kit, roof_pass, deco_kit, gantries, streets, plates, stalls, groundfloor, facades, facades_hd, detail, vending, textures, textures_hd, doors |

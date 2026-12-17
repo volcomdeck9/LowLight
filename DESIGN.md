@@ -85,6 +85,8 @@ owning homes and a piece of the city, on whichever side of the law you choose.
 - Game feel (17 Dec 2026): crashes and hard landings knock the camera, rumble the pad and make a sound by how hard
   they were; a slide and open ground rumble lightly; guns, blasts and getting hurt are felt; the chase camera widens
   with speed. CONTROLLER RUMBLE and CAMERA SHAKE can be switched off in SETTINGS.
+- Road sound (17 Dec 2026): tyres squeal through a drift, louder the wider the angle; passing traffic is heard, its
+  engines rising and falling as it goes by; thunder follows the lightning, seconds later the further off it struck.
 - Computer poker: five-card draw (Jacks or Better) for credits, bets of 5 to 50.
 - Nineteen drivable vehicles parked around the ward: thirteen ground vehicles (supercar, saloon, city pod, pickup,
   courier van, off-roader, muscle coupe, shuttle bus, buggy, motorcycle, the LANCE track car, the STRIX coupe and the

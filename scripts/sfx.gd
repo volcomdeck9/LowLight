@@ -9,6 +9,10 @@ extends Node
 ## need not know it exists; anything that wants a one-off can call `play(name)` or `play_at(name, p)`
 ## on the node main.gd names Sfx.
 ##
+## Also: tyre screech that follows the drift angle of the ground car he drives (`_tyres`), the engines of the
+## traffic nearest him (`_traffic`, with their pitch bent as they pass), and thunder after storm.gd's lightning
+## (`thunder`), later the further off it struck. Those three files are made by tools/make_sounds.py.
+##
 ## Levels: Game.audio master x sfx on the "SFX" bus (world sounds), master x ui on "UI" (menus) and master x
 ## ambience on "Ambience" (rain and the city hum, `_ambience`).
 ## The first set of files is Kenney's CC0 packs (see audio/sfx/SOURCES.md); swapping a sound is
@@ -80,6 +84,9 @@ const SOUNDS := {
 	"car_crash": ["weapons", ["impact_metal_*"], -3.0, 0.08, "SFX"],
 	"car_land": ["foot", ["impact_soft_heavy_000", "impact_soft_heavy_001", "impact_soft_heavy_002"], -4.0, 0.08, "SFX"],
 	"door_open": ["vehicles", ["door_open_000"], -10.0, 0.03, "SFX"],
+	# Thunder (storm.gd's `struck`; `thunder` plays it on its own player, so a menu sound never cuts it off).
+	"thunder_near": ["ambience", ["thunder_near_000", "thunder_near_001"], -1.0, 0.06, "Ambience"],
+	"thunder_far": ["ambience", ["thunder_far_000", "thunder_far_001", "thunder_far_002"], -4.0, 0.1, "Ambience"],
 	"door_close": ["vehicles", ["door_close_000"], -10.0, 0.03, "SFX"],
 }
 ## Engine loops for the vehicle the player is in: [file, dB at idle, dB at top speed, pitch at idle, at top].
@@ -96,6 +103,21 @@ const ENGINE_VOICE := {
 	"supercar": [1.1, 1.5], "saloon": [0.95, -1.5], "muscle coupe": [0.78, 2.5], "off-roader": [0.85, 1.0],
 	"pickup": [0.8, 1.0], "courier van": [0.75, 0.0], "shuttle bus": [0.6, 2.0],
 }
+## Tyre screech for a ground car sliding: [file, dB at full, pitch at the first of a slide, at full].
+const SCREECH := ["tyre_screech", -5.0, 0.88, 1.12]
+const SCREECH_FROM := 9.0     # degrees of drift angle before the tyres squeal...
+const SCREECH_FULL := 35.0    # ...and at full voice
+const SCREECH_PACE := Vector2(5.0, 15.0)   # m/s: silent under the first, full voice past the second
+const SCREECH_GRIP := 0.6     # share of the voice when sliding without the handbrake (pushing wide, spinning out)
+## Traffic engines: the TRAFFIC_VOICES nearest of traffic.gd's vehicles (it gives the ones within 60 m), on the
+## car engine file: [dB at a stop, dB at TRAFFIC_TOP, pitch at a stop, at TRAFFIC_TOP]. Heavy ones run lower, louder.
+const TRAFFIC := [-19.0, -10.0, 0.62, 1.3]
+const TRAFFIC_VOICES := 4
+const TRAFFIC_TOP := 30.0     # m/s
+const TRAFFIC_FADE := 0.4     # s to fade a voice in or out as cars come and go
+const SOUND_SPEED := 343.0    # m/s, for the pitch bend of a car going by
+const THUNDER_NEAR := 1500.0  # m: closer than this, a crack before the rumble
+const THUNDER_QUIET := 14.0   # dB down at storm.gd FAR
 ## Ambience loops on the "Ambience" bus, always running, faded to where the player is (`_ambience`):
 ## [file, dB] at full; each place sets a share of each.
 const AMBIENCE := {
@@ -132,6 +154,15 @@ var _wired := false
 var _hit_clock := 0.0        # limits how many hit sounds a burst makes
 var _amb := {}               # AMBIENCE name -> AudioStreamPlayer
 var amb_mix := {}            # name -> share now (0..1); tests read this
+var _screech: AudioStreamPlayer3D
+var screech_amount := 0.0    # 0..1, smoothed (tests read this)
+var _traffic_v: Array[AudioStreamPlayer3D] = []
+var _traffic_car := PackedInt32Array()     # traffic.gd vehicle index per voice, -1 free
+var _traffic_level := PackedFloat32Array() # each voice's fade, 0..1
+var traffic_heard := 0                     # voices sounding (tests read this)
+var _thunder: Array[AudioStreamPlayer] = []
+var _next_thunder := 0
+var _thunder_due: Array = []               # [seconds left, distance]
 
 
 func _ready() -> void:
@@ -163,6 +194,11 @@ func _ready() -> void:
 		add_child(p)
 		_amb[k] = p
 		amb_mix[k] = 0.0
+	for i in 2:
+		var t := AudioStreamPlayer.new()
+		t.bus = "Ambience"
+		add_child(t)
+		_thunder.append(t)
 
 
 ## Called once main.gd has built the world: the 3D players must live in the 3D view to be heard
@@ -183,6 +219,22 @@ func attach() -> void:
 	_engine.bus = "SFX"
 	_engine.unit_size = 10.0
 	holder.add_child(_engine)
+	_screech = AudioStreamPlayer3D.new()
+	_screech.bus = "SFX"
+	_screech.unit_size = 10.0
+	_screech.stream = _looped("%svehicles/%s.ogg" % [ROOT, SCREECH[0]])
+	holder.add_child(_screech)
+	var hum := _looped("%svehicles/%s.ogg" % [ROOT, ENGINES["ground"][0]])
+	for i in TRAFFIC_VOICES:
+		var v := AudioStreamPlayer3D.new()
+		v.bus = "SFX"
+		v.unit_size = 7.0
+		v.max_distance = 90.0
+		v.stream = hum
+		holder.add_child(v)
+		_traffic_v.append(v)
+		_traffic_car.append(-1)
+		_traffic_level.append(0.0)
 	var combat = main.world.combat
 	if combat != null and combat.weapons != null:
 		combat.weapons.fired.connect(_on_fired)
@@ -254,6 +306,17 @@ func _stream(path: String) -> AudioStream:
 	return _streams[path]
 
 
+## A looping copy of the file at `path`, or null.
+func _looped(path: String) -> AudioStream:
+	var s := _stream(path)
+	if s == null:
+		return null
+	s = s.duplicate()
+	if s is AudioStreamOggVorbis:
+		(s as AudioStreamOggVorbis).loop = true
+	return s
+
+
 func _process(delta: float) -> void:
 	var master := float(Game.audio["master"])
 	_level("SFX", master * float(Game.audio["sfx"]))
@@ -264,12 +327,16 @@ func _process(delta: float) -> void:
 	_hit_clock = maxf(0.0, _hit_clock - delta)
 	_screens()
 	_ambience(delta)
+	_thunder_clock(delta)
 	if main.title.visible:
 		_engine_off()
+		_traffic_off()
 		return
 	_feet(delta)
 	_guns()
 	_vehicle()
+	_tyres(delta)
+	_traffic(delta)
 
 
 func _level(bus: String, v: float) -> void:
@@ -487,3 +554,152 @@ func _engine_off() -> void:
 	if _engine != null and _engine.playing:
 		_engine.stop()
 	_engine_kind = ""
+	if _screech != null and _screech.playing:
+		_screech.stop()
+	screech_amount = 0.0
+
+
+# --- tyres ----------------------------------------------------------------------------------
+
+## The tyres of the ground car he drives squeal with its drift angle (car.gd `slip`) and speed: fuller with the
+## handbrake slide than when it only pushes wide; never on open ground (dirt does not squeal) or in the air.
+func _tyres(delta: float) -> void:
+	var car = main.player.vehicle
+	var want := 0.0
+	if car != null and _engine_kind == "ground" and not Game.paused and car.is_on_floor() and not bool(car.get("off_road")):
+		var angle := clampf((float(car.slip) - SCREECH_FROM) / (SCREECH_FULL - SCREECH_FROM), 0.0, 1.0)
+		var pace := Vector2(car.velocity.x, car.velocity.z).length()
+		want = angle * clampf((pace - SCREECH_PACE.x) / (SCREECH_PACE.y - SCREECH_PACE.x), 0.0, 1.0)
+		if not bool(car.sliding):
+			want *= SCREECH_GRIP
+	# Bites in quickly, lets go a little slower.
+	screech_amount = move_toward(screech_amount, want, delta * (10.0 if want > screech_amount else 5.0))
+	if _screech == null or _screech.stream == null:
+		return
+	if screech_amount < 0.01 or car == null:
+		if _screech.playing:
+			_screech.stop()
+		return
+	_screech.global_position = car.global_position
+	_screech.volume_db = float(SCREECH[1]) + linear_to_db(screech_amount)
+	_screech.pitch_scale = lerpf(SCREECH[2], SCREECH[3], screech_amount)
+	if not _screech.playing:
+		_screech.play(_rng.randf() * _screech.stream.get_length())
+		played["screech"] = int(played.get("screech", 0)) + 1
+		if log_events:
+			print("SFX screech")
+
+
+# --- traffic --------------------------------------------------------------------------------
+
+## Engines on the traffic nearest him. Each voice keeps its car while that car stays among the nearest, fading in
+## and out as cars come and go, and bends its pitch with how fast the car closes on or leaves him (Doppler).
+func _traffic(delta: float) -> void:
+	var tr = main.world.get_node_or_null("Traffic")
+	if tr == null or _traffic_v.is_empty() or _traffic_v[0].stream == null:
+		return
+	var ear: Vector3 = main.player.global_position
+	var ear_vel: Vector3 = main.player.velocity
+	if main.player.vehicle != null:
+		ear = main.player.vehicle.global_position
+		ear_vel = main.player.vehicle.velocity
+	var cam = main.view3d.get_camera_3d() if main.view3d != null else null
+	if cam != null:
+		ear = cam.global_position
+	var cars: Array = [] if Game.paused else tr.near_cars()
+	cars.sort_custom(func(a, b) -> bool: return ear.distance_squared_to(a[1]) < ear.distance_squared_to(b[1]))
+	var want := {}
+	for n in mini(TRAFFIC_VOICES, cars.size()):
+		want[int(cars[n][0])] = cars[n]
+	# Voices whose car is still wanted keep it; the rest fade out and come free.
+	for v in TRAFFIC_VOICES:
+		var id := _traffic_car[v]
+		if id != -1 and want.has(id):
+			continue
+		_traffic_level[v] = move_toward(_traffic_level[v], 0.0, delta / TRAFFIC_FADE)
+		if _traffic_level[v] <= 0.0:
+			_traffic_car[v] = -1
+			if _traffic_v[v].playing:
+				_traffic_v[v].stop()
+	# New cars take free voices.
+	for id in want:
+		if id in _traffic_car:
+			continue
+		for v in TRAFFIC_VOICES:
+			if _traffic_car[v] == -1:
+				_traffic_car[v] = id
+				_traffic_level[v] = 0.0
+				_traffic_v[v].play(_rng.randf() * _traffic_v[v].stream.get_length())
+				break
+	traffic_heard = 0
+	for v in TRAFFIC_VOICES:
+		var id := _traffic_car[v]
+		if id == -1:
+			continue
+		var p := _traffic_v[v]
+		if want.has(id):
+			_traffic_level[v] = move_toward(_traffic_level[v], 1.0, delta / TRAFFIC_FADE)
+			var row: Array = want[id]
+			var at: Vector3 = row[1]
+			var vel: Vector3 = row[2]
+			p.global_position = at
+			var share := clampf(vel.length() / TRAFFIC_TOP, 0.0, 1.0)
+			var heavy: bool = row[3]
+			var voice := 0.86 + 0.28 * float((id * 2654435761) % 1000) / 1000.0   # each car its own note
+			if heavy:
+				voice *= 0.68
+			var away := (at - ear).normalized()
+			var apart := (vel - ear_vel).dot(away)   # m/s it pulls away (negative: closing)
+			var bend := clampf(SOUND_SPEED / (SOUND_SPEED + apart), 0.8, 1.25)
+			p.pitch_scale = lerpf(TRAFFIC[2], TRAFFIC[3], share) * voice * bend
+			p.volume_db = lerpf(TRAFFIC[0], TRAFFIC[1], share) + (3.0 if heavy else 0.0) \
+				+ linear_to_db(maxf(_traffic_level[v], 0.0001))
+		else:
+			p.volume_db = TRAFFIC[0] + linear_to_db(maxf(_traffic_level[v], 0.0001))
+		if p.playing:
+			traffic_heard += 1
+
+
+func _traffic_off() -> void:
+	for v in _traffic_v.size():
+		if _traffic_v[v].playing:
+			_traffic_v[v].stop()
+		_traffic_car[v] = -1
+		_traffic_level[v] = 0.0
+	traffic_heard = 0
+
+
+# --- thunder --------------------------------------------------------------------------------
+
+## storm.gd's `struck`: lightning `distance` metres off. The thunder comes that many seconds later at the speed of
+## sound, and quieter and darker the further off it was.
+func thunder(distance: float) -> void:
+	_thunder_due.append([distance / SOUND_SPEED, distance])
+
+
+func _thunder_clock(delta: float) -> void:
+	var i := 0
+	while i < _thunder_due.size():
+		_thunder_due[i][0] -= delta
+		if _thunder_due[i][0] > 0.0:
+			i += 1
+			continue
+		var distance: float = _thunder_due[i][1]
+		_thunder_due.remove_at(i)
+		var s := _pick("thunder_near" if distance < THUNDER_NEAR else "thunder_far")
+		if s.is_empty():
+			continue
+		var far := clampf((distance - 500.0) / 4000.0, 0.0, 1.0)
+		# Indoors it comes through the glass; in a car through the roof.
+		var muffle := 0.0
+		if main != null and main.player != null:
+			if main.world.indoors(main.player.global_position):
+				muffle = -7.0
+			elif main.player.vehicle != null:
+				muffle = -4.0
+		var p := _thunder[_next_thunder]
+		_next_thunder = (_next_thunder + 1) % _thunder.size()
+		p.stream = s["stream"]
+		p.volume_db = float(s["db"]) - THUNDER_QUIET * far + muffle
+		p.pitch_scale = float(s["pitch"]) * lerpf(1.0, 0.85, far)
+		p.play()

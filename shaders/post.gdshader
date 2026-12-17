@@ -64,14 +64,11 @@ vec3 grade_colour(vec3 c) {
 	return max(x, vec3(0.0));
 }
 
-// The sky's lightning clock (sky.gdshader: same hash, slot length and odds; keep them in
-// step). Returns a single soft pulse at the start of a slot with a strike, so the frame
-// brightens once, gently, while the cloud flickers.
-float lightning(float time) {
-	float slot = floor(time / 7.0);
-	float t = fract(time / 7.0) * 7.0;
-	float strike = step(0.55, fract(sin(dot(vec2(slot, 4.0), vec2(127.1, 311.7))) * 43758.5453));
-	return strike * exp(-t * 9.0);
+// Seconds since the sky's last lightning strike began (storm.gd sets it, as it does sky.gdshader's; large:
+// none). A single soft pulse, so the frame brightens once, gently, while the cloud flickers.
+uniform float bolt_age = 99.0;
+float lightning() {
+	return exp(-bolt_age * 9.0);
 }
 
 void fragment() {
@@ -104,7 +101,7 @@ void fragment() {
 
 	if (flash > 0.0) {
 		// Indoors the flash comes in through the glass, weaker.
-		c.rgb += vec3(0.55, 0.6, 0.85) * flash * lightning(TIME) * smoothstep(0.6, 0.0, UV.y) * (0.4 + 0.6 * rain);
+		c.rgb += vec3(0.55, 0.6, 0.85) * flash * lightning() * smoothstep(0.6, 0.0, UV.y) * (0.4 + 0.6 * rain);
 	}
 	c.rgb *= 1.0 - vignette * dot(centred, centred) * 2.0;
 

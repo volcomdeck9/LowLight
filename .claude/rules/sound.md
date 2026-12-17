@@ -48,7 +48,22 @@ Sound effects (sfx.gd):
   `D:\Lowlight\Animations Lowlught\Sounds`; the built-in browser downloads straight into it.
 - Car knocks and landings: feel.gd plays "car_bump" (Kenney impact_generic_light), "car_crash" (impact_metal) and
   "car_land" with its shake and rumble.
-- Missing: tyres and drift screech, traffic and other cars' engines, thunder for the lightning, room sounds.
+- Tyres (`_tyres`, 17 Dec 2026): the ground car he drives squeals with car.gd `slip` past SCREECH_FROM 9 degrees, full
+  at SCREECH_FULL 35 and over SCREECH_PACE 15 m/s; SCREECH_GRIP 0.6 of that without the handbrake slide; never off road
+  or in the air. `screech_amount` (0..1) for tests.
+- Traffic (`_traffic`): TRAFFIC_VOICES 4 engine loops (the car file) on the traffic.gd vehicles nearest the camera,
+  from `near_cars()` (the ones with collision boxes, within 60 m). A voice keeps its car while it stays among the
+  nearest and fades in and out over TRAFFIC_FADE; pitch rises with speed, each car its own note, heavy ones lower and
+  3 dB louder, and the pitch bends with how fast the car closes or pulls away (Doppler, by hand: the cameras have no
+  doppler tracking on). `traffic_heard` for tests.
+- Thunder (`thunder`, `_thunder_clock`): storm.gd's `struck(distance)` queues it distance / 343 s later on its own two
+  players (Ambience bus): "thunder_near" (a crack, then the roll) under THUNDER_NEAR 1500 m, else "thunder_far", up to
+  THUNDER_QUIET 14 dB down and lower in pitch at 4.5 km; 7 dB down indoors, 4 in a vehicle.
+- Made here, not recorded: `vehicles/tyre_screech.ogg` and `ambience/thunder_*.ogg` come from tools/make_sounds.py
+  (shaped noise, fixed seeds; CC0). OpenGameArt was out of reach from the cloud computer. Swap in recordings any time.
+- Missing: other cars' tyres, air traffic engines, room sounds.
+- Test: /home/claude/feeltests/sound2.gd (LOWLIGHT_DRIVE=1 LOWLIGHT_NPCS=off LOWLIGHT_CAM="725,0,-280,0", headless,
+  `--fixed-fps 60`) slides the car, strikes near and far lightning and parks by the traffic; prints SOUND TEST: OK.
 - Test: /home/claude/stests/walk.gd (headless, `--fixed-fps 60 -s`) walks, runs, jumps and drives the phone, printing
   `sfx.played`. `LOWLIGHT_SFX_LOG=1` prints every sound with any other hook (LOWLIGHT_GUN, LOWLIGHT_FIGHT,
   LOWLIGHT_DRIVE). Headless uses the dummy audio driver: this proves what plays when, not how it sounds.

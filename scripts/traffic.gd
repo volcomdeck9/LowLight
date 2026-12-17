@@ -1023,6 +1023,18 @@ func _place_bodies(focus: Vector3) -> void:
 		bodies[b].global_transform = pose
 
 
+## The vehicles that have collision boxes this tick (the nearest to the player, within COLLIDE_RANGE), for
+## sfx.gd's traffic engines: [[vehicle index, position, velocity, heavy], ...].
+func near_cars() -> Array:
+	var out := []
+	for b in BODIES:
+		if body_kind[b] == -1:
+			continue
+		var i := near_i[b]
+		var pose: Transform3D = pose_now[i]
+		out.append([i, pose.origin, pose.basis.z * speed[i], bool(fleet_heavy[vmodel[i]])])
+	return out
+
 # --- drawing ------------------------------------------------------------------------
 
 func _process(delta: float) -> void:

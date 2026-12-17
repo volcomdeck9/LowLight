@@ -10,6 +10,7 @@ paths:
   - "scripts/music.gd"
   - "scripts/sfx.gd"
   - "scripts/feel.gd"
+  - "scripts/storm.gd"
 ---
 # The app shell: project settings, main, title, settings, the Game autoload
 
@@ -41,6 +42,9 @@ what is where.
   `kick(trauma, weak, strong, time)` from anywhere. Settings CONTROLLER RUMBLE (`Game.rumble_on`) and CAMERA SHAKE
   (`Game.shake_on`), both saved. The ground and hover chase camera widens with speed (car.gd CHASE_FOV 65 + CHASE_FOV_RUSH
   11 x speed squared, as flight.gd does in JET). The SETTINGS lists (phone and title) scroll, SET_ROWS 9 at once.
+- `scripts/storm.gd` - (17 Dec 2026) main.gd's child Storm: when lightning strikes and how far off. Sets `bolt_age` and
+  `bolt_at` on main.gd's `sky_material` and `post_material` and emits `struck(distance)`, which sfx.gd's `thunder`
+  hears. `strike(distance)` for tests. No strikes with LOWLIGHT_SHOT.
 - `scripts/game.gd` - autoload `Game`: clock (a day is about 24 real minutes, `MINUTES_PER_SECOND` 1; no 02:00 cutoff:
   an empty energy bar for EXHAUST_GRACE game minutes passes you out), credits (the wallet: lost on a reprint) and `bank`
   (safe; `deposit` / `withdraw` with the phone's BANK_FEE, `pay_bill` takes wallet then bank: rent and debt), `health`
