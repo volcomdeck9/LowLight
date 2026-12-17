@@ -96,6 +96,10 @@ gr_bl_pos={
 "value": Vector4(0, 0, 0, 0)
 }
 
+[physics]
+
+common/physics_interpolation=true
+
 [rendering]
 
 renderer/rendering_method.deck="mobile"

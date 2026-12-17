@@ -226,6 +226,7 @@ func _make_cig(world) -> void:
 			hand = b
 	cig = Node3D.new()
 	cig.visible = false
+	cig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved to the hand every frame (_process)
 	add_child(cig)
 	var paper: ShaderMaterial = world.mat(Tex.noise(RandomNumberGenerator.new(), Color(0.92, 0.9, 0.86), 0.02))
 	var filter: ShaderMaterial = world.mat(Tex.noise(RandomNumberGenerator.new(), Color(0.78, 0.52, 0.28), 0.05))

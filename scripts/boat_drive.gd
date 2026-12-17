@@ -253,7 +253,22 @@ var _far_skip := 0
 var _lit := false   # relit at least once
 
 
+## Smooth motion (17 Dec 2026): drawn between physics ticks, as car.gd; a jump between ticks is drawn at once.
+var _tick_at := Vector3.INF
+
+
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+
+
 func _physics_process(delta: float) -> void:
+	if _tick_at != Vector3.INF and global_position.distance_squared_to(_tick_at) > 1.0:
+		reset_physics_interpolation()
+	_boat_tick(delta)
+	_tick_at = global_position
+
+
+func _boat_tick(delta: float) -> void:
 	if Game.paused:
 		return
 	# Performance (4 Dec 2026): far off and tied up, nobody sees the surge and swing tick by tick, nor its relight

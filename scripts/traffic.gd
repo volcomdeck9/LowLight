@@ -1026,10 +1026,12 @@ func _place_bodies(focus: Vector3) -> void:
 # --- drawing ------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	# Physics runs at a fixed rate, drawing may not: carry each vehicle on a little by the time since the last tick
-	# so its motion stays smooth.
+	# Physics runs at a fixed rate, drawing may not: each vehicle is drawn between its last two ticks, by the share of
+	# a tick since the last one, so its motion stays smooth. Between, not past the last tick (17 Dec 2026, was carried
+	# on ahead of it): the player and the vehicles physics moves are drawn between their ticks too (physics
+	# interpolation), so traffic beside you keeps its true gap instead of running a tick ahead (a third of a metre at 20 m/s).
 	var t0 := Time.get_ticks_usec()
-	var ahead := Engine.get_physics_interpolation_fraction() / float(Engine.physics_ticks_per_second)
+	var ahead := (Engine.get_physics_interpolation_fraction() - 1.0) / float(Engine.physics_ticks_per_second)
 	var cam := get_viewport().get_camera_3d()
 	drawer.begin(cam.global_position if cam != null else Vector3(0, -1e6, 0))
 	for i in count:

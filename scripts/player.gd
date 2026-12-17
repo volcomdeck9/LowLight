@@ -31,6 +31,17 @@ const FREE_BACK := 9.0     # how fast the camera swings back behind him when fre
 const FREE_NECK := 2.0     # first person: how far round (rad) the head turns in free look
 
 var cam: Camera3D
+## Smooth motion (17 Dec 2026): physics runs at 60 ticks a second and the screen at whatever the display does, so the
+## body is drawn between its last two ticks (physics interpolation, project.godot) and the camera follows that drawn
+## place every frame (_process). The camera is its own node in the world (top_level): where it sits relative to him is
+## `cam_pos` / `cam_rot` (his frame: the boom, first-person bob, pitch and free look), set as before. A mouse or stick
+## turn lands in `turn` at once (the view turns that frame) and goes into his heading at the next tick, so his body
+## turns smoothly too instead of in steps between ticks.
+var cam_pos := Vector3(0.0, EYE_HEIGHT, 0.0)
+var cam_rot := Vector3.ZERO
+var turn := 0.0              # heading turned by look() and not yet given to the body (applied in _physics_process)
+var _tick_at := Vector3.INF  # where the last tick left him: a move bigger than TELEPORT since then is a teleport
+const TELEPORT := 1.0        # m (a fall at 50 m/s moves 0.83 m a tick)
 var pitch := 0.0
 var free_yaw := 0.0         # free look (hold the "free_look" control): the camera's turn away from his heading
 var bob := 0.0
@@ -86,8 +97,11 @@ func _ready() -> void:
 	add_child(cs)
 	body_shape = cs
 
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON   # main.gd turns it off for the rest of the world
+	process_priority = -10   # the camera is placed before anything that draws from it (foot.gd's gun in first person)
 	cam = Camera3D.new()
-	cam.position.y = EYE_HEIGHT
+	cam.top_level = true
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed every frame in _process
 	cam.fov = FOV
 	cam.near = 0.05
 	cam.far = 7000.0
@@ -121,10 +135,13 @@ func look(rel: Vector2) -> void:
 		# The camera swings round on its own; his heading (and the way he walks) stays put.
 		free_yaw -= rel.x * 0.0025
 		free_yaw = wrapf(free_yaw, -PI, PI) if third else clampf(free_yaw, -FREE_NECK, FREE_NECK)
+	elif Game.paused:
+		rotate_y(-rel.x * 0.0025)   # no ticks while paused (placing furniture): turn him now
 	else:
-		rotate_y(-rel.x * 0.0025)
+		turn -= rel.x * 0.0025
 	pitch = clampf(pitch - rel.y * 0.0025, -1.4, 1.4)
-	cam.rotation = Vector3(pitch, free_yaw, 0.0)
+	cam_rot = Vector3(pitch, free_yaw, 0.0)
+	_frame_camera()
 
 
 ## Free look: held, mouse and right stick move the camera only. Not with a gun out (he and the
@@ -142,10 +159,37 @@ func _free_tick(delta: float) -> void:
 	free_yaw = lerp_angle(free_yaw, 0.0, 1.0 - exp(-FREE_BACK * delta))
 	if absf(free_yaw) < 0.002:
 		free_yaw = 0.0
-	cam.rotation = Vector3(pitch, free_yaw, 0.0)
+	cam_rot = Vector3(pitch, free_yaw, 0.0)
 
 
 func _physics_process(delta: float) -> void:
+	if _tick_at != Vector3.INF and global_position.distance_to(_tick_at) > TELEPORT:
+		reset_physics_interpolation()   # put somewhere since the last tick: draw him there, not on the way
+	if turn != 0.0:
+		rotate_y(turn)
+		turn = 0.0
+	_tick(delta)
+	_tick_at = global_position
+
+
+func _process(_delta: float) -> void:
+	if _tick_at != Vector3.INF and global_position.distance_to(_tick_at) > TELEPORT:
+		reset_physics_interpolation()
+		_tick_at = global_position
+	_frame_camera()
+
+
+## Puts the camera where the body is drawn this frame (between ticks), turned by his heading plus any turn not yet
+## given to the body, at `cam_pos` / `cam_rot` in his frame.
+func _frame_camera(now := false) -> void:
+	if cam == null or vehicle != null or not is_inside_tree():
+		return
+	var at := global_position if now else get_global_transform_interpolated().origin
+	var heading := Basis(Vector3.UP, rotation.y + turn)
+	cam.global_transform = Transform3D(heading, at) * Transform3D(Basis.from_euler(cam_rot), cam_pos)
+
+
+func _tick(delta: float) -> void:
 	if Game.paused:
 		return
 	var jump_now := jump_pressed
@@ -408,7 +452,7 @@ func _place_camera() -> void:
 	var aim: float = foot.aim if foot != null else 0.0
 	cam.fov = lerpf(FOV, foot.zoom(), aim) if aim > 0.0 else FOV
 	if not third or hero == null:
-		cam.position = Vector3(0.0, EYE_HEIGHT + sin(bob) * 0.04, 0.0)
+		cam_pos = Vector3(0.0, EYE_HEIGHT + sin(bob) * 0.04, 0.0)
 		return
 	# Over the right shoulder, pulled in if a wall is in the way.
 	var pivot := Vector3(0.0, 1.5, 0.0)
@@ -427,7 +471,7 @@ func _place_camera() -> void:
 		reach = clampf((hit.position - from).length() / arm.length() - 0.08, 0.1, 1.0)
 	# Pulled in at once (never through the wall), eased back out, so passing a post or a corner does not pop the view.
 	boom_reach = reach if reach < boom_reach else minf(reach, boom_reach + (1.0 - boom_reach) * minf(1.0, BOOM_OUT * get_physics_process_delta_time()) + 0.002)
-	cam.position = pivot + arm * boom_reach
+	cam_pos = pivot + arm * boom_reach
 
 
 func _update_focus() -> void:
@@ -458,10 +502,14 @@ func exit_vehicle() -> void:
 	rotation.y = car.rotation.y + PI  # face the way the car is pointing
 	pitch = 0.0
 	free_yaw = 0.0
-	cam.rotation = Vector3.ZERO
+	turn = 0.0
+	cam_rot = Vector3.ZERO
 	velocity = Vector3.ZERO
 	body_shape.disabled = false
+	reset_physics_interpolation()
 	car.leave()
+	_place_camera()
+	_frame_camera(true)
 	cam.current = true
 
 

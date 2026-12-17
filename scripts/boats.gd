@@ -183,6 +183,9 @@ func _physics_process(delta: float) -> void:
 			b["t"] = fposmod(float(b["t"]) + float(b["speed"]) * delta / _route_length(r), 1.0)
 		_place(b, delta)
 		var body: Node3D = b["body"]
+		if not b.has("drawn"):
+			b["drawn"] = true
+			body.reset_physics_interpolation()   # first placed: drawn there, not slid in from the origin
 		# Performance (4 Dec 2026): a boat over RELIGHT_RANGE from the eye keeps its last lighting.
 		b["relight"] = float(b["relight"]) - delta
 		if b["relight"] <= 0.0 and (not b.has("lit") or eye.distance_to(body.global_position) < RELIGHT_RANGE):
@@ -317,6 +320,7 @@ func _make(kind: String, index: int) -> Dictionary:
 	var body := AnimatableBody3D.new()
 	body.name = "Boat%d_%s" % [index, kind]
 	body.sync_to_physics = false
+	body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON   # moved in the tick, drawn between ticks
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(float(k["beam"]), float(k["deck"]) + float(k["keel"]) + 1.0, float(k["len"]) * 0.9)
 	var cs := CollisionShape3D.new()

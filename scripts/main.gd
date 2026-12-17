@@ -118,6 +118,11 @@ var back_down := -1.0   # s a pad's Back has been held (-1 up; -2 held and alrea
 
 
 func _ready() -> void:
+	# Physics interpolation (project.godot) is on for what physics moves at 60 ticks a second and is drawn between ticks:
+	# the player, vehicles and boats opt in (player.gd, car.gd, boat_drive.gd, boats.gd). Everything else here moves in
+	# _process or not at all, so it stays off for the rest of the tree: a node moved every frame outside the ticks
+	# would otherwise be drawn up to a tick behind, unevenly.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var container := SubViewportContainer.new()
 	container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	# LOWLIGHT_RES="w,h" overrides the 3D view's size, for comparison pictures.
@@ -911,8 +916,9 @@ func _debug_screenshot() -> void:
 	var side := OS.get_environment("LOWLIGHT_SIDE")   # degrees: looks at the player from another side (pictures of the pose)
 	if side != "" and player.third and player.vehicle == null:
 		var round_him := Basis(Vector3.UP, deg_to_rad(float(side)))
-		player.cam.position = Vector3(0.0, 1.25, 0.0) + round_him * Vector3(0.0, 0.1, 2.4)
-		player.cam.rotation = Vector3(0.0, deg_to_rad(float(side)), 0.0)
+		player.cam_pos = Vector3(0.0, 1.25, 0.0) + round_him * Vector3(0.0, 0.1, 2.4)
+		player.cam_rot = Vector3(0.0, deg_to_rad(float(side)), 0.0)
+		player._frame_camera(true)
 	var path := OS.get_environment("LOWLIGHT_SHOT")
 	if path == "":
 		return
