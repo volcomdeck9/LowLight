@@ -8,8 +8,8 @@ what is in). DESIGN.md describes what is built; where it and this file differ, t
 - Violence is in, against people too, and gore is allowed. Civilians and street traffic can be hurt (user, 30 Nov
   2026); hurting them builds Law heat.
 - Start in the slums, at the water: a squat on Kiln Stack's natural west shore (the rubble bank under the stack),
-  so the climb is literally upward and the sea is on the doorstep. The biggest penthouse is an end goal (the current
-  start in the Harbour Tower lease will change).
+  so the climb is literally upward and the sea is on the doorstep. The biggest penthouse is an end goal (built 1 Dec:
+  NEW GAME starts in the squat; the Harbour Tower lease comes later).
 - Fishing is in: a street-tier way to eat and earn (sell the catch at the fish markets), and a calm verb between jobs.
 - Interiors: the user grades them F (boxes; good ideas, bad execution). Backlog.
 - Story: a main spine in three acts plus an open sandbox. Chapters unlock by how far you have risen, not by time.
@@ -298,10 +298,10 @@ MESSAGES is the phone's `mail` app.
 ### Build plan
 Each chunk is one push with tests and pictures. Chunks 1-5 can start now; 6-8 wait on Foundation (contracts, wallet,
 slum start), heat, reprint and working on-foot combat (GAMEPLAY build order 1-2).
-Status 16 Dec 2026 (.claude/rules/story.md): 1-3 built. In part: 4 (MESSAGES lists the cast's texts and dates; no people
-cards, MEET, MARK or pager strip), 6 (ASK, JOB, THREATEN; HIRE is a stub, no crew or retainers), 7 (a date moves them to flirting,
-then seeing; no partners or jealousy yet) and 8 (THE CATCH, from the nets to the junk car). 5 not started: the save has a place for
-deeds, but nothing records or spreads them.
+Status 16 Dec 2026 (.claude/rules/story.md): 1-3 built. In part: 4 (MESSAGES lists the cast's texts and dates; no
+people cards, MEET, MARK or pager strip), 6 (ASK, JOB, THREATEN; HIRE is a stub, no crew or retainers), 7 (a date
+moves them to flirting, then seeing; no partners or jealousy yet) and 8 (THE CATCH, from the nets to the junk car).
+5 not started: the save has a place for deeds, but nothing records or spreads them.
 1. State: cast.gd with the seven, `Game.social` with save and load, defaults, a headless test (old save loads, save
    round trip, new member added). No visuals. Small.
 2. The cast in the world: the seven at their round spots on Kiln with fixed looks, moving by the clock, MAP marks for

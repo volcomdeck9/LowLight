@@ -32,8 +32,8 @@ owning homes and a piece of the city, on whichever side of the law you choose.
 ## Also built
 - The look, third pass (in progress): a clean picture since 88cc46f (the user's call after the first playtest):
   no chunky pixels, wobble, dither or scanlines; the 3D view is drawn at the window's own size with smooth edges
-  (1280x960 to start on PC, any screen shape; the Steam Deck fills its 1280x800 screen). Surfaces are repainted at up to 512x512 and props may use ~500
-  triangles: every building face, ground floors, interiors and vending machines are done; furniture, street
+  (1280x960 to start on PC, any screen shape; the Steam Deck fills its 1280x800 screen). Surfaces are repainted at
+  up to 512x512 and props may use ~500 triangles: every building face, ground floors, interiors and vending machines are done; furniture, street
   surfaces and walls, stalls and vehicle skins are next. The cockpit was redone in the clean style on 30 Nov and is
   a 3D model with live screens since 3 Dec.
 - Ground floors: every building's street-facing bottom storey is dressed as street life (groundfloor.gd): shopfronts,
@@ -86,8 +86,8 @@ owning homes and a piece of the city, on whichever side of the law you choose.
 - Nineteen drivable vehicles parked around the ward: thirteen ground vehicles (supercar, saloon, city pod, pickup,
   courier van, off-roader, muscle coupe, shuttle bus, buggy, motorcycle, the LANCE track car, the STRIX coupe and the
   MARSHAL sport saloon) and six aircraft (HALCYON, PETREL, ARCLIGHT, HALBERD, SCYTHE, HARROW). They are free and
-  always there for now; fuel is not modelled, and only the aircraft carry hull damage (air combat). Act 1 adds a twentieth, the
-  DREGS, a junk car bought from Miren's garage.
+  always there for now; fuel is not modelled, and only the aircraft carry hull damage (air combat). Act 1 adds a
+  twentieth, the DREGS, a junk car bought from Miren's garage.
 - Street people (the user's bought Ink Ribbon character pack) walk and stand about in Tallow Ward, the old city,
   downtown, Kiln Stack, the Saltflats and Southshore. The original girl is in the penthouse, standing by the bed.
 - A hover car (HALCYON) outside the apartment: rolls on four thruster pods, which fold flat
@@ -117,7 +117,8 @@ owning homes and a piece of the city, on whichever side of the law you choose.
   goes to the street below and a tube to Tallow Ward.
 - The loop: take a contract (three on the computer's JOBS screen, or a random one from any amber
   terminal), carry it across the island, beat the express clock for +50%, get paid. 22 drop
-  points at the time (33 now), three of them reachable only by air. Deliveries raise your rank (five ranks, +15% fees
+  points at the time (33 by 29 Nov, more since in the new districts), three of them reachable only by
+  air. Deliveries raise your rank (five ranks, +15% fees
   each). Money goes on rent, food and instalments on the lease; paying off 4,000 cr ends the rent.
 - Atmosphere pass: glowing kerb lines per district, a lit coastline, rooftop clutter and neon,
   twice the street lamps, hover traffic threading the streets, a far city across the water.
@@ -137,10 +138,10 @@ owning homes and a piece of the city, on whichever side of the law you choose.
   warm lamps slung low and neon on the tower bases. Eight landing pads hang off the towers between
   28 m and 145 m; two have lifts down to the deck, four are air-only drop points, and two more drop
   points are on the deck.
-- Air combat, opt-in: the two aircraft have a second flight mode, JET (arcade jet-fighter flight for a
-  pad: bank and pull, triggers for speed, bumpers for rudder, a boost), and carry a cannon, homing
+- Air combat, opt-in: the aircraft (two at the time, six now) have a second flight mode, JET (arcade jet-fighter
+  flight for a pad: bank and pull, triggers for speed, bumpers for rudder, a boost), and carry a cannon, homing
   missiles and decoy flares. Unmanned machines (TICK drones, VANE interceptors, the CARAPACE gunship)
-  only appear for a combat contract taken on the home computer, or the test hook.
+  appear for a combat contract, Law heat while you fly high (see Air combat below), or the test hook.
 
 - Tutorial tips: the first time you can use something (a terminal, a car, an aircraft off the ground, JET mode,
   the phone), a card slides in with what it is for and its controls for the keyboard or the pad; on a pad a small
@@ -189,7 +190,8 @@ Corps run the Law. At Law heat 2 or more while you drive, their driverless BAILI
 up to four at heat 5. They come on behind you out of sight, follow the way you drove and cut straight at you once
 close. Outrun them or break the line of sight and they stop coming; the heat then cools. Stop with one beside you for
 four seconds and you are busted: a fine of 150 cr a heat level, the heat cleared. Ramming one adds heat. While you
-drive only cars come; on foot, squads come on foot instead (Guns on foot, above). Still to come: gang cars for Street heat, the tow drone, spotter drones,
+drive only cars come; on foot, squads come on foot instead (Guns on foot, above).
+Still to come: gang cars for Street heat, the tow drone, spotter drones,
 EMP, road barriers, traffic lights turning, your bounty on the holograms.
 
 ## Housing
