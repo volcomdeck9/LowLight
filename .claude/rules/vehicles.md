@@ -215,3 +215,11 @@ what is where.
   nose out of the door (with no hangar, `_park_on_pad` puts it on the upper.gd landing pad nearest the penthouse with no
   lift and no courier drop). Layout dump with SKIP_VEHICLES=1: only moving things differ.
   The cockpit status screen draws each craft's own pods from their positions (cockpit.gd), no longer a fixed four.
+
+## Smooth motion (17 Dec 2026)
+car.gd opts into physics interpolation (`_init`): the body, its shell, the cockpit camera and the top-level chase
+camera (all moved in the tick) are drawn between the last two ticks, so off 60 Hz or on an uneven frame the car and
+the view no longer step. `_physics_process` treats a move of over TELEPORT (1 m) since the last tick as a teleport
+(`reset_physics_interpolation`), then runs `_drive_tick` (what was `_physics_process`). Measured at 144 frames a
+second (/home/claude/motion/smooth.gd, LOWLIGHT_DRIVE=1): the chase camera's frame-to-frame change 1.99 -> 0.004 of
+its step, the body against the camera 20.5 -> 0.03 mm a frame. boat_drive.gd does the same (`_boat_tick`).

@@ -54,3 +54,8 @@ what is where.
 - `scripts/fleet_parked.gd` - (5 Dec 2026) `world` child "ParkedCars": draws boulevards.gd `parked_cars` through a
   Drawer (model within NEAR 55 m, cheap body to FAR 450 m, redrawn when the camera moves MOVE 3 m) and relights the
   models from the island pool. Story cars (Miren's, the Clinkers') are their own props and unchanged.
+
+## Drawn between ticks (17 Dec 2026)
+traffic.gd `_process` draws each vehicle between its last two ticks (`ahead` = (interpolation fraction - 1) / tick
+rate) rather than carried on past the last one: the player and the vehicles physics moves are drawn between their
+ticks too (physics interpolation, CLAUDE.md), so traffic beside you keeps its true gap.

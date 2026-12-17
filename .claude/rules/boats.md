@@ -90,3 +90,7 @@ what is where.
     Test: /home/claude/bdtests/drive.gd (headless `--fixed-fps 60 -s`, LOWLIGHT_MARINA=zephran: throttle, slide,
     reverse, step off onto the spine).
   - Tips: boat_board (the moored boats), boat, boat_view (helm view), boat_slide.
+
+## Drawn between ticks (17 Dec 2026)
+boats.gd's boats (moved in `_physics_process`) opt into physics interpolation (`_make`) and are reset once when first
+placed; boat_drive.gd's boats opt in too (`_init`, `_boat_tick`, a jump of over 1 m between ticks drawn at once).

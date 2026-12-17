@@ -52,7 +52,13 @@ const TELEPORT := 1.0        # m (a fall at 50 m/s moves 0.83 m a tick)
 var pitch := 0.0
 var free_yaw := 0.0         # free look (hold the "free_look" control): the camera's turn away from his heading
 var bob := 0.0
-var boom_reach := 1.0       # the third-person camera's share of its arm, eased (_place_camera)
+var boom_reach := 1.0       # the third-person camera's share of its arm behind him, eased (_place_camera)
+var side_share := 1.0       # and of its reach out to his shoulder
+var cam_close := false      # the camera is so close behind him that his head is hidden
+const CLOSE_IN := 0.85      # m from his head: hide it nearer than this
+const CLOSE_OUT := 1.05     # and show it again past this
+const CAM_RADIUS := 0.2     # m: the third-person lens keeps this far from walls
+var _cam_ball: PhysicsShapeQueryParameters3D
 var focus: Object = null
 var vehicle = null  # the car being driven, if any
 var body_shape: CollisionShape3D
@@ -285,7 +291,7 @@ func _tick(delta: float) -> void:
 		bob += delta * sp * 1.8
 	if hero != null:
 		# First person with a gun out: his arms hold it in view (the head is shrunk away, hero.gd `headless`).
-		hero.headless = not third and armed
+		hero.headless = (not third and armed) or (third and cam_close)
 		hero.visible = third or hero.headless or fishing
 		if armed or fishing or (foot != null and foot.punch > 0.0):
 			# Gun out (or throwing a punch): he faces where the camera looks and steps sideways and backwards.
@@ -480,17 +486,55 @@ func _place_camera() -> void:
 	var narrow := minf(1.0, tan(deg_to_rad(cam.fov * 0.5)) / tan(deg_to_rad(22.5)))
 	var arm := Basis(Vector3.UP, free_yaw) * Basis(Vector3.RIGHT, pitch) * (Vector3(SHOULDER, 0.2, BOOM) if aim <= 0.0
 		else Vector3(lerpf(SHOULDER, AIM_SHOULDER * narrow, aim), 0.2 * lerpf(1.0, narrow, aim), lerpf(BOOM, AIM_BOOM, aim)))
-	var from := global_position + pivot
-	var to := from + global_transform.basis * arm
-	var query := PhysicsRayQueryParameters3D.create(from, to)
+	# Two legs (17 Dec 2026): out to the shoulder, then back, each swept with a ball the size of CAM_RADIUS so the
+	# lens never comes nearer a wall than that (the near plane cut into walls with a bare ray). A wall behind him (a
+	# small room) shortens only the back leg, so he stays off to the left of the frame instead of his head filling it;
+	# a wall at his side shortens the shoulder leg. If that bent path leaves something between his head and the lens
+	# (a corner, a shelf), it falls back to the straight arm. Pulled in at once (never through the wall), eased back
+	# out, so passing a post or a corner does not pop the view.
+	var side := Vector3(arm.x, arm.y, 0.0)
+	var back := arm - side
+	var b := global_transform.basis
+	var head := global_position + pivot
+	var side_reach := _cam_sweep(head, b * side)
+	var back_reach := _cam_sweep(head + b * side * side_reach, b * back)
+	var lens := head + b * (side * side_reach + back * back_reach)
+	if _cam_blocked(head, lens):
+		side_reach = 0.0
+		back = arm
+		back_reach = _cam_sweep(head, b * arm)
+	var ease := minf(1.0, BOOM_OUT * get_physics_process_delta_time())
+	side_share = side_reach if side_reach < side_share else minf(side_reach, side_share + (1.0 - side_share) * ease + 0.002)
+	boom_reach = back_reach if back_reach < boom_reach else minf(back_reach, boom_reach + (1.0 - boom_reach) * ease + 0.002)
+	cam_pos = pivot + side * side_share + back * boom_reach
+	# Very close behind him (a cupboard of a room), his head is shrunk away (hero.gd `headless`) so it does not fill
+	# the screen; the band stops it flicking.
+	var gap := (cam_pos - pivot).length()
+	cam_close = gap < CLOSE_IN or (cam_close and gap < CLOSE_OUT)
+
+
+## Share (0 to 1) of `motion` a ball of CAM_RADIUS can move from `from` before it touches anything but him.
+func _cam_sweep(from: Vector3, motion: Vector3) -> float:
+	if motion.length() < 0.001:
+		return 1.0
+	if _cam_ball == null:
+		_cam_ball = PhysicsShapeQueryParameters3D.new()
+		var ball := SphereShape3D.new()
+		ball.radius = CAM_RADIUS
+		_cam_ball.shape = ball
+		_cam_ball.exclude = [get_rid()]
+		_cam_ball.collision_mask = 1   # solid things only: layer 2 is the boxes that make furniture usable (housing build.gd LAYER_USE), which the old camera ray bumped into
+	_cam_ball.transform = Transform3D(Basis.IDENTITY, from)
+	_cam_ball.motion = motion
+	var safe := get_world_3d().direct_space_state.cast_motion(_cam_ball)
+	return safe[0]
+
+
+## Whether something stands on the straight line from his head to the lens.
+func _cam_blocked(from: Vector3, to: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1)
 	query.exclude = [get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var reach := 1.0
-	if not hit.is_empty():
-		reach = clampf((hit.position - from).length() / arm.length() - 0.08, 0.1, 1.0)
-	# Pulled in at once (never through the wall), eased back out, so passing a post or a corner does not pop the view.
-	boom_reach = reach if reach < boom_reach else minf(reach, boom_reach + (1.0 - boom_reach) * minf(1.0, BOOM_OUT * get_physics_process_delta_time()) + 0.002)
-	cam_pos = pivot + arm * boom_reach
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 func _update_focus() -> void:
