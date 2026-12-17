@@ -231,3 +231,10 @@ what is where.
     computer's palette; it only paints what homes.gd holds.
   Known gaps: its help lines name controls in their own text (they follow `Game.using_pad` but do not go through
   `Game.prompt_key`), and the test suite lives in the game script rather than beside it.
+
+## Fixtures are solid (17 Dec 2026)
+The listing's bed and fridge (build.gd `_fixtures`) were only use boxes on layer 2: he walked through them and the
+camera sat inside them. `_solid` gives each a layer-1 box like a catalogue prop (92% of its footprint) carrying the use
+box's tip, prompt and action. Not where the piece stands on the door block: in five listings the fridge or bed is on
+the way in (unit4c and sumproom: the fridge half in front of the door; corp, hostel, houseboat: the bed), and those
+stay walk-through until their layouts are fixed. Check: /home/claude/interior/fixtures.gd (headless) lists them.

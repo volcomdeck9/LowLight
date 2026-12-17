@@ -114,3 +114,12 @@ what is where.
 - `tools/extract_stand.gd` - makes `models/anims/stand.res`, her standing pose.
 - `tools/extract_walks.gd` - turns Mixamo walk FBX files into small on-the-spot loops in
   `models/anims/`. The source FBX files are not in the repo.
+
+## The third-person camera indoors (17 Dec 2026)
+`_place_camera` sweeps a ball of CAM_RADIUS (0.2 m) against layer 1 only, in two legs: out to the shoulder, then back
+(`side_share`, `boom_reach`, each pulled in at once and eased out at BOOM_OUT). The old single ray also hit layer 2,
+the furniture's use boxes (housing build.gd LAYER_USE), and in a small flat pulled in until his head filled the
+screen. A wall behind him now shortens only the back leg, so he stays left of frame; if the bent path leaves something
+between his head and the lens it falls back to the straight arm. Nearer than CLOSE_IN (0.85 m, back out past
+CLOSE_OUT) his head is shrunk away (`cam_close` -> hero.gd `headless`). Test: /home/claude/interior/cam.gd
+(`LOWLIGHT_HOME=<id>`, headless): sixteen headings, "CAM TEST: OK" when the lens is never behind a wall.
