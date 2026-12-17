@@ -75,6 +75,10 @@ const SOUNDS := {
 	"fish_snap": ["weapons", ["impact_plate_light_000", "impact_plate_light_002"], -2.0, 0.05, "SFX"],
 	"fish_land": ["ui", ["confirmation_002"], -4.0, 0.0, "UI"],
 	# Vehicles.
+	# The player's vehicle knocking into things and landing (feel.gd plays these with its shake and rumble).
+	"car_bump": ["weapons", ["impact_generic_light_*"], -6.0, 0.1, "SFX"],
+	"car_crash": ["weapons", ["impact_metal_*"], -3.0, 0.08, "SFX"],
+	"car_land": ["foot", ["impact_soft_heavy_000", "impact_soft_heavy_001", "impact_soft_heavy_002"], -4.0, 0.08, "SFX"],
 	"door_open": ["vehicles", ["door_open_000"], -10.0, 0.03, "SFX"],
 	"door_close": ["vehicles", ["door_close_000"], -10.0, 0.03, "SFX"],
 }

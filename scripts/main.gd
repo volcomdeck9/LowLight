@@ -10,6 +10,7 @@ const FlightHud := preload("res://scripts/flight_hud.gd")
 const Homes := preload("res://scripts/housing/homes.gd")
 const Music := preload("res://scripts/music.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Feel := preload("res://scripts/feel.gd")
 const Tips := preload("res://scripts/tips.gd")
 const Title := preload("res://scripts/title.gd")
 const FishingUI := preload("res://scripts/fishing_ui.gd")
@@ -99,6 +100,7 @@ var cross: Label   # the crosshair (foot_hud.gd draws the gun's reticle instead 
 var foot_hud: Control   # foot_hud.gd
 var music: Node    # music.gd: the user's tracks by mood
 var sfx: Node      # sfx.gd: sound effects (menus, feet, guns, engines)
+var feel: Node     # feel.gd: camera shake and controller rumble
 var title: Control  # title.gd: the start screen
 var talk: Control   # talk.gd: the talk ring and conversations
 var act1: Node3D    # act1.gd: THE CATCH
@@ -267,6 +269,11 @@ func _ready() -> void:
 	add_child(sfx)
 	sfx.attach()
 	world.fishing.sfx = sfx
+	feel = Feel.new()
+	feel.name = "Feel"
+	feel.main = self
+	add_child(feel)
+	feel.attach()
 
 
 func _label(size: int, colour: Color) -> Label:

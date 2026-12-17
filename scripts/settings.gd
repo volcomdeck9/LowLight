@@ -1,5 +1,5 @@
 extends RefCounted
-## The game settings (sound, flight, LIGHTING HIGH / LOW, DISPLAY full screen / window), shared by the title screen and the phone's SETTINGS app so both show and
+## The game settings (sound, flight, rumble and shake, LIGHTING HIGH / LOW, DISPLAY full screen / window), shared by the title screen and the phone's SETTINGS app so both show and
 ## change the same things. Every change is saved at once (Game.save_game).
 ## A row is [id, label, kind]: "switch" flips on use or left/right, "slider" steps by STEP
 ## with left/right (use steps up and wraps to 0 past the top).
@@ -12,6 +12,8 @@ const ROWS := [
 	["ambience", "RAIN AND CITY VOLUME", "slider"],
 	["invert_y", "INVERT Y (JET)", "switch"],
 	["assist", "JET ASSIST", "switch"],
+	["rumble", "CONTROLLER RUMBLE", "switch"],
+	["shake", "CAMERA SHAKE", "switch"],
 	["lighting", "LIGHTING", "switch"],
 	["display", "DISPLAY", "switch"],
 ]
@@ -23,6 +25,8 @@ static func is_on(id: String) -> bool:
 		"music": return Game.music_on
 		"invert_y": return Game.invert_y
 		"assist": return Game.flight_assist
+		"rumble": return Game.rumble_on
+		"shake": return Game.shake_on
 		"lighting": return Game.lighting_high
 		"display": return Game.fullscreen
 	return false
@@ -55,6 +59,12 @@ static func change(id: String, kind: String, dir: int) -> void:
 			"music": Game.music_on = not Game.music_on
 			"invert_y": Game.invert_y = not Game.invert_y
 			"assist": Game.flight_assist = not Game.flight_assist
+			"rumble":
+				Game.rumble_on = not Game.rumble_on
+				if Game.rumble_on and Game.using_pad:
+					for id in Input.get_connected_joypads():
+						Input.start_joy_vibration(id, 0.3, 0.5, 0.2)   # a nudge, so you know it is on
+			"shake": Game.shake_on = not Game.shake_on
 			"lighting": Game.lighting_high = not Game.lighting_high   # lighting.gd follows it next frame
 			"display":
 				Game.fullscreen = not Game.fullscreen

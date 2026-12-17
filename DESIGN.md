@@ -76,6 +76,9 @@ then work your way up from courier to owning homes and a piece of the city.
   machine) in nine colourways, repainted with invented drinks, dishes and posters (no real brands).
 - Gamepad support alongside keyboard and mouse: analog stick and trigger driving, right-stick look,
   menus and poker playable with the pad alone, and prompts that show pad button names while a pad is in use.
+- Game feel (17 Dec 2026): crashes and hard landings knock the camera, rumble the pad and make a sound by how hard
+  they were; a slide and open ground rumble lightly; guns, blasts and getting hurt are felt; the chase camera widens
+  with speed. CONTROLLER RUMBLE and CAMERA SHAKE can be switched off in SETTINGS.
 - Computer poker: five-card draw (Jacks or Better) for credits, bets of 5 to 50.
 - Ten drivable vehicles parked around the ward (supercar, saloon, city pod, pickup,
   courier van, off-roader, muscle coupe, shuttle bus, buggy, motorcycle; eleven ground vehicles and two
