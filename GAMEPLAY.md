@@ -1,15 +1,15 @@
-# DUSKRUN (was LOWLIGHT) - gameplay blueprint (30 Nov 2026)
+# LOWLIGHT - gameplay blueprint (30 Nov 2026)
 
 Worked out with the user in a design exercise, working backwards from feeling to systems (MDA, nested loops, economy
-map). Status: agreed direction, not built. Where DESIGN.md or CLAUDE.md still describe a peaceful world or a start in
-the Harbour Tower penthouse, this file is the direction for new work.
+map). Status: agreed direction, partly built since 1 Dec 2026 ("Build order" and the people "Build plan" below say
+what is in). DESIGN.md describes what is built; where it and this file differ, this file is the direction for new work.
 
 ## Decisions
 - Violence is in, against people too, and gore is allowed. Civilians and street traffic can be hurt (user, 30 Nov
   2026); hurting them builds Law heat.
 - Start in the slums, at the water: a squat on Kiln Stack's natural west shore (the rubble bank under the stack),
-  so the climb is literally upward and the sea is on the doorstep. The biggest penthouse is an end goal (the current
-  start in the Harbour Tower lease will change).
+  so the climb is literally upward and the sea is on the doorstep. The biggest penthouse is an end goal (built 1 Dec:
+  NEW GAME starts in the squat; the Harbour Tower lease comes later).
 - Fishing is in: a street-tier way to eat and earn (sell the catch at the fish markets), and a calm verb between jobs.
 - Interiors: the user grades them F (boxes; good ideas, bad execution). Backlog.
 - Story: a main spine in three acts plus an open sandbox. Chapters unlock by how far you have risen, not by time.
@@ -23,10 +23,10 @@ the Harbour Tower penthouse, this file is the direction for new work.
 - Always night: the city never sees day (user, 30 Nov 2026). The clock still runs (shops, rounds, rent, overnight).
 - Losing property: raids damage or shut a business for some days and impound vehicles (pay to recover). Outright
   seizure only at extreme debt or heat.
-- People and interactions: designed with the user on 30 Nov 2026 (the last section of this file). Not built.
-- Title and city (user, 30 Nov 2026): the game is DUSKRUN (one word); the city is Dusk, and "the run" is what you do
-  there (racing rep can be your standing on the run). Replaces the working title LOWLIGHT. Renaming code, repo, window
-  title and title screen is a separate job, not done yet.
+- People and interactions: designed with the user on 30 Nov 2026 (the last section of this file). Partly built.
+- Title and city (user, 30 Nov 2026): the game was to be DUSKRUN (one word), the city Dusk, and "the run" what you do
+  there (racing rep can be your standing on the run). The user scrapped the rename on 3 Dec: the code and the repo stay
+  LOWLIGHT, and so does the title screen. Whether DUSKRUN or Dusk survive as names is not settled.
 - Open: more factions later, first or third person.
 
 ## 1. Fantasy and feelings
@@ -121,12 +121,16 @@ Each system owns one thing; state lives in `Game` and the save; old saves must k
 12. Difficulty: multipliers on reprint cost, heat aggression, losses and pay.
 New basics this needs: a wallet and bank split; human enemies with AI on foot, in cars and in the air.
 
-## Build order (proposed)
-1. Foundation: the contract framework, reputation, wallet and bank, reprint, the 24-minute day, the slum start.
-2. Pursuit: heat and ground pursuit (Law first), then hover and air pursuit; human enemies on foot.
-3. People: the relationship model, contacts and introductions, tier gates and licences; Act 1 with the hook.
-4. Ownership: businesses, crew overnight jobs, raids, impound.
-5. The top: the sky tier, Acts 2 and 3, status costs, partners' storylines, racing side events.
+## Build order (proposed; status 16 Dec 2026)
+1. Foundation: the contract framework, reputation, wallet and bank, reprint, the 24-minute day, the slum start. Built.
+2. Pursuit: heat and ground pursuit (Law first), then hover and air pursuit; human enemies on foot. Built: squads on
+   foot, the BAILIFF patrol cars, machines after you in the air; no enemies in vehicles yet.
+3. People: the relationship model, contacts and introductions, tier gates and licences; Act 1 with the hook. Partly
+   built: the cast, bond, trust and reputation, the talk ring, Act 1 (see the people build plan); no tier gates or
+   licences.
+4. Ownership: businesses, crew overnight jobs, raids, impound. Only the raid is in (high heat at bedtime takes half
+   the wallet).
+5. The top: the sky tier, Acts 2 and 3, status costs, partners' storylines, racing side events. Not started.
 Alongside: the texture repaint, the interior rework, sound effects.
 
 ## 6. Stress test (what to watch)
@@ -139,9 +143,10 @@ Alongside: the texture repaint, the interior rework, sound effects.
 - A story rusher: chapters gate on the rise, so the story paces itself.
 
 ## People and interactions (designed 30 Nov 2026)
-Worked through with the user step by step. Status: agreed design, not built. Replaces the "starting direction" that
-stood here. On-foot combat is not usable yet (user, 30 Nov 2026), so nothing here may depend on it until it is fixed:
-THREATEN works on who the person is, never on a drawn gun, and fights that start from a conversation wait for it.
+Worked through with the user step by step. Status: agreed design, partly built (the build plan at the end says
+which chunks). Replaces the "starting direction" that stood here. On-foot combat was not usable on 30 Nov (user), so
+nothing here was made to depend on it: THREATEN works on who the person is, never on a drawn gun. On-foot combat was
+rebuilt on 1 Dec (.claude/rules/combat.md); fights that start from a conversation are still not built.
 
 ### The cast (Act 1, Kiln Stack's west shore and the Kiln Sump)
 Seven named people. The hook is THE CATCH: the case's three buyers are Veya (Street), Pike (Law) and Keel Corp through
@@ -293,6 +298,10 @@ MESSAGES is the phone's `mail` app.
 ### Build plan
 Each chunk is one push with tests and pictures. Chunks 1-5 can start now; 6-8 wait on Foundation (contracts, wallet,
 slum start), heat, reprint and working on-foot combat (GAMEPLAY build order 1-2).
+Status 16 Dec 2026 (.claude/rules/story.md): 1-3 built. In part: 4 (MESSAGES lists the cast's texts and dates; no
+people cards, MEET, MARK or pager strip), 6 (ASK, JOB, THREATEN; HIRE is a stub, no crew or retainers), 7 (a date
+moves them to flirting, then seeing; no partners or jealousy yet) and 8 (THE CATCH, from the nets to the junk car).
+5 not started: the save has a place for deeds, but nothing records or spreads them.
 1. State: cast.gd with the seven, `Game.social` with save and load, defaults, a headless test (old save loads, save
    round trip, new member added). No visuals. Small.
 2. The cast in the world: the seven at their round spots on Kiln with fixed looks, moving by the clock, MAP marks for
