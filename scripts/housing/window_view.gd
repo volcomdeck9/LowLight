@@ -57,6 +57,7 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	vp = SubViewport.new()
+	vp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # viewports start ON (main.gd)
 	vp.name = "CityView"
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	vp.msaa_3d = Viewport.MSAA_DISABLED

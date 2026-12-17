@@ -62,6 +62,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS    # the menu is used while the game is paused
 	stage = SubViewport.new()
+	stage.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # viewports start ON (main.gd)
 	stage.size = Vector2i(760, 440)
 	stage.own_world_3d = true
 	stage.transparent_bg = true

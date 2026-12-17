@@ -152,6 +152,9 @@ func _ready() -> void:
 	add_child(container)
 
 	var view := SubViewport.new()
+	# A viewport starts with physics interpolation ON whatever its parent says (17 Dec 2026: the whole world was being
+	# drawn between ticks, and everything moved in _process with it unevenly). Off here; the movers turn it on.
+	view.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	view.size = view_size
 	# Smooth edges (the hard pixels went on 29 Nov); 2x on the Steam Deck (4 Dec 2026: its 7" 1280x800 screen hides the difference).
