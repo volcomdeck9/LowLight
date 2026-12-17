@@ -23,8 +23,8 @@ file under `paths` above; the index in CLAUDE.md says what is where.
   long drifts), the FLATS STRAIGHT (x = 720, 612 m, loop to loop), superblock roads (`GRID_ROADS`: x = 600 south of
   z = -120, x = 840, z = -120, z = 120 west of the Straight; the 480/960 and ±240 lines are left out because they
   would run 26-66 m beside the loop, and x = 600 north of -120 because the north spur comes down over it), and a
-  street through each plan.PORTALS point (`PORTAL_STREETS`; north and south end at barriers on the seawall:
-  bridgeheads for pieces 2 and 3). Markings (edge lines, dashed lanes, double amber centre) stop at junctions; sodium
+  street through each plan.PORTALS point (`PORTAL_STREETS`; north and south ended at barriers on the seawall:
+  bridgeheads for pieces 2 and 3; both run on through it now, so there are none). Markings (edge lines, dashed lanes, double amber centre) stop at junctions; sodium
   lamps every 46 m alternating sides (half as many, dimmer, in the Sump), none where a highway deck passes under 13 m.
   Collision: per 120 m area (`AREA`, the superblock pitch), one StaticBody3D with run-length ground boxes, the wall,
   lamp posts and every solid prop. Batches per material per area per visibility tier (`FAR` always drawn, `MID`
@@ -37,7 +37,8 @@ file under `paths` above; the index in CLAUDE.md says what is where.
   Saltflats: the right-hand outside lane of the nearest road, clear of junctions, cars and low decks), `map_shapes`,
   `map_bounds`, `map_marks`. `LOWLIGHT_FLATS_STATS=1` prints build time, triangles per tier and structure counts.
   Piece 2: `PORTAL_STREETS` "flats north" now runs from (600, -306) to (600, -345), out through the seawall; its bridgehead
-  barriers and lamp are gone (only "flats south" keeps them). `_seawall` leaves out every wall segment (parapet,
+  barriers and lamp are gone. (`_bridgeheads` builds them only for "flats south" with no road deck at its end; since
+  piece 3 one is there, so no barriers are built.) `_seawall` leaves out every wall segment (parapet,
   outer face, invisible wall, lamp-dot) where a road deck lower than 4 m crosses it (`w.roads.deck_height`, reach
   0.8 m): the causeway's opening, about 16 m. There the ground's collision runs on to the wall's outer face under the
   deck (`_low_deck`; it stopped up to 4 m short and left a 0.7 m hole in the causeway's west lane).

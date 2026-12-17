@@ -62,8 +62,7 @@ file under `paths` above; the index in CLAUDE.md says what is where.
   is the phone's PRACTICE DRONES row. Own RNG, at most 16 live. combat.gd lists `list` as team-1 targets.
 - `scripts/stray.gd` - one street machine: harmless (no guns, no body), wanders in ray-tested hops inside a leash round its
   home, darts away when hit (`flinch`), neighbours scatter.
-- On-foot combat (1 Dec 2026, branch foot-combat, first pass; supersedes "No ground pursuit yet" above and "Street machines do
-  not shoot and the player has no health on foot" below). `scripts/enemies.gd` (`world.enemies`): armed enemies, street
+- On-foot combat (1 Dec 2026, first pass, merged). `scripts/enemies.gd` (`world.enemies`): armed enemies, street
   people as targets, the player as their target, gore, ground pursuit spawns. Every body is a weapons.gd target with
   "tall" (a capsule from the feet: `_strike` finds the nearest along the round, `hit_at` / `hit_dir`) and "flesh" (blood,
   no spark); head shots over HEAD_FROM x HEAD_MULT. Teams: player 0, enemies 1, street people 3 (anyone's rounds hurt
@@ -94,7 +93,8 @@ file under `paths` above; the index in CLAUDE.md says what is where.
   Hooks: `LOWLIGHT_ENEMY_CROUCH=1`, `LOWLIGHT_ENEMY_DEAD=1`. Test: /home/claude/ctests_fc/rough.gd (headless
   `--fixed-fps 60 -s`: cheat row, grid and paths, cover, vest, bodies lying with arms down, ground pursuit on foot and
   in a car arriving and leaving; ROUGH TEST: OK).
-  heat.gd `_ground`: Law or Street 2+ on foot or in a ground vehicle (below PURSUIT_ALT, outdoors) brings up to
+  heat.gd `_ground`: Law or Street 2+ outdoors and below PURSUIT_ALT, on foot or in anything but a ground vehicle on its
+  wheels (that gets patrol.gd's cars instead, world.md; since 5 Dec `driving()` skips the squads) brings up to
   GROUND_SQUAD[level] of that side, topped up every GROUND_GAP s, 26-44 m off behind him; under 1 they leave
   (`clear(side, true)`: only squads heat.gd sent). `enemies.hunting()` keeps the heat from cooling; shooting while
   enemies are up adds no shot heat. foot.gd: `HANDLING` recoil/bloom per gun, spread from the hip and moving
@@ -123,8 +123,9 @@ file under `paths` above; the index in CLAUDE.md says what is where.
 - A gun for the hand: an entry in weapons.gd `WEAPONS` (kind gun; `pellets` for a scattergun) and, under the same id, in
   foot.gd `GUNS`, `ORDER` and `SHAPES`. A street machine: strays.gd `STRAYS` and `PARTS`. A pest site: strays.gd `SITES`
   (check it with /home/claude/ftests/strays/sites.gd: solid ground, outdoors, open air).
-- Street machines do not shoot and the player has no health on foot. Guns on foot can also hit an air-combat machine in range.
-- Today it is opt-in and machines-only: nothing spawns without a contract or the test hook; the world is never in
-  `targets`; rounds stop on geometry. The direction has changed (30 Nov 2026, GAMEPLAY.md): violence against people
-  is in and gore is allowed; heat and pursuit will spawn enemies without a contract. Civilians and street traffic can
-  be hurt (user, 30 Nov 2026). No flashes over large parts of the screen (hit flash is the frame edge only).
+- Street machines (strays) do not shoot; enemies on foot do, and the player has health (`Game.hurt`, reprint). Guns on
+  foot hit only `street` targets (strays, enemies, street people), never an air-combat machine (strays.gd entry above).
+- Air combat stays opt-in: no machine spawns without a contract, heat (aircraft pursuit, world.md heat.gd) or the test
+  hook. Violence against people is in and gore is allowed (GAMEPLAY.md, 30 Nov 2026): street people can be shot
+  (enemies.gd); street traffic cannot be hurt yet, though the user wants it (user, 30 Nov 2026). The world is never in
+  `targets`; rounds stop on geometry. No flashes over large parts of the screen (hit flash is the frame edge only).

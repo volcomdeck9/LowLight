@@ -1,6 +1,6 @@
 extends Control
-## Entry point. Renders the 3D world at 960x720 inside a SubViewport, scales it
-## up with hard pixels, and draws a sharp HUD on top.
+## Entry point. Renders the 3D world inside a SubViewport at the window's own size (at most MAX_VIEW_H
+## tall, 4x MSAA; 29 Nov 2026: it was 960x720 scaled up with hard pixels), and draws a sharp HUD on top.
 
 const World := preload("res://scripts/world.gd")
 const Player := preload("res://scripts/player.gd")

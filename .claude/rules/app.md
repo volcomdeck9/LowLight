@@ -25,7 +25,8 @@ file under `paths` above; the index in CLAUDE.md says what is where.
 - `scripts/title.gd` - the title screen over the live city at start (skipped under LOWLIGHT_SHOT or headless unless
   LOWLIGHT_TITLE=1): CONTINUE, NEW GAME (asks twice; `Game.reset_game`, save, reload the scene, `skip_once` skips the
   title once; settings, cheats and learned tips are kept), SETTINGS, QUIT. Pauses the game; main.gd forwards keys (pads as keys, Start = Enter).
-- `scripts/settings.gd` - the settings rows (music switch, music and master volume, invert Y, JET assist, LIGHTING, DISPLAY) shared by the
+- `scripts/settings.gd` - the settings rows (music switch, music, master, effects and rain-and-city volumes, invert Y, JET assist,
+  LIGHTING, DISPLAY) shared by the
   title screen and the phone; add a setting here and both show it. Each change saves.
 - `scripts/music.gd` - the music player: the user's tracks in `audio/music/<mood>/`, chosen by place (see Sound).
 - `scripts/sfx.gd` - sound effects (main.gd's child Sfx): menus, footsteps, guns, hits, blasts, the player's engine (see Sound).

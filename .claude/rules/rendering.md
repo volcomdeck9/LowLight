@@ -29,8 +29,9 @@ file under `paths` above; the index in CLAUDE.md says what is where.
   ships, the planet's shadow); 1-3 share the galaxy band (`galaxy`) and fine starfield (`starfield`). The phone's
   CHEATS row NIGHT SKY cycles them in play (not saved); `LOWLIGHT_SKY=n` for pictures. Sky-only pictures in a few
   seconds: /home/claude/skytests/sky_shot.gd (STYLE, VIEWS="yaw,pitch;...", OUT).
-- `shaders/post.gdshader` - rain streaks (off indoors), then 15-bit colour and dithering, all on a chunky
-  320x240 grid (`grid`) that does not follow the view's resolution.
+- `shaders/post.gdshader` - the full-screen pass: the grade, then thin rain streaks (off indoors) on a grid three times
+  finer than `grid` (320x240). 15-bit colour, the ordered dither, scanlines and blocky rain on the chunky grid run only
+  with `retro` (off; the 29 Nov clean picture).
   Screen touches set by vfx.gd: `fringe` (red/blue split toward the corners), `flash` (the sky's
   lightning lights the top of the frame; its clock copies sky.gdshader's), `vignette`, `scanlines`.
 - `scripts/mainland.gd` - (4 Dec 2026) the far megacity east across the water as geometry (`Mainland`, made after
@@ -72,8 +73,9 @@ file under `paths` above; the index in CLAUDE.md says what is where.
   exhaust_shot.gd frames a craft from behind-quarter (CAR, MODE hover|jet|boost, SIDE, OUT). Tune in its const block; `set_enabled(name, on)` switches one effect;
   `sheltered(p)` says where the deck keeps the rain off. Add an effect: a name in `EFFECTS`, a `_build_`
   function called from `setup`, a branch in `set_enabled`. Add steam vents in `_plan_emitters`.
-- `shaders/vfx_*.gdshader` - the effects' shaders, all sharing `vfx_common.gdshaderinc` (ps1's vertex snap and
-  smog, a Bayer dither): `vfx_puff` (puffs moved by the shader from their birth time: one of four noise wisps from vfx_steam.gd
+- `shaders/vfx_*.gdshader` - the effects' shaders, all sharing `vfx_common.gdshaderinc` (ps1's smog; its vertex snap
+  and the 240-row chunky cell only with `VFX_RETRO`, off; `vfx_bayer` on `vfx_cell` is a screen-door dither on the
+  view's own pixels, used by vfx_flame's ragged tip and vfx_holo's scan lines): `vfx_puff` (puffs moved by the shader from their birth time: one of four noise wisps from vfx_steam.gd
   `smoke_tex`, turned and lit top-left, read twice counter-turning so the detail churns, thin parts eroded as it ages,
   smooth alpha, soft edges against the scene's depth (`skip_vertex_transform`: VERTEX is the billboard in view space);
   the instance basis carries size, rise and spread),
@@ -116,7 +118,7 @@ holds and this adds to it.
   discarded, and alpha no longer marks self-lit pixels, only `emission` does). A separate variant because a discard
   anywhere in a shader costs every material using it early depth testing. A material made by hand for a cut-out sets
   `shader = world.SHADER_CUT` and `alpha_cut`. Normal maps, grain and grime work on cut-outs as on any material.
-- `scripts/settings.gd` - ... rows now end with LIGHTING (HIGH / LOW, `Game.lighting_high`).
+- `scripts/settings.gd` - ... the LIGHTING row (HIGH / LOW, `Game.lighting_high`), second to last, before DISPLAY.
 - `scripts/game.gd` - ... `lighting_high` (saved; saves without it load HIGH). `CHEAT_DEFAULTS` has `perf`.
 - `scripts/main.gd` - ... the performance readout (`perf`, top right, CHEATS: PERF READOUT): FPS and 1% low over the
   last PERF_WINDOW 5 s, frame time and CPU process time, draw calls and primitives of the 3D view
@@ -257,7 +259,7 @@ proud of their frames. homes.gd `_in_container` keeps a home's door off island.g
 built, AABB; `_discard` trims it).
 
 ### Not done yet
-- Alpha cut-out trees: ps1.gdshader reads alpha as "self-lit". Needs e.g. `uniform float alpha_cut = 0.0;` (when > 0:
-  discard where tex.a < alpha_cut and do not treat alpha as self-lit). Then crowns can be crossed cards.
+- Alpha cut-out trees: the cut-out material exists (world.gd `alpha_cut`, ps1_cut.gdshader, above), but the trees are
+  still clumps; crowns could now be crossed cards.
 - Still neon on purpose: the ward's signs (`WARD_NEON`, its accent), kiln.gd / saltflats.gd seawall dots (one in three a
   small sodium lamp since the neon clean-up; the rest dark fittings).

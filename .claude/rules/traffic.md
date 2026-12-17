@@ -12,8 +12,9 @@ file under `paths` above; the index in CLAUDE.md says what is where.
 
 - `scripts/traffic.gd` - scenery traffic on raised roads (rewritten 4 Dec 2026, the junctions; the user: cars "just
   disappear and reappear" and the joins made no sense for the way cars moved). ONE network (`world.Traffic`) over the
-  ring, highways.gd `TRAFFIC` and south_routes.gd `TRAFFIC`; MultiMesh instances (car and lorry, body plus lamp meshes)
-  as before. Lanes from roads.gd `lane_offsets` at their absolute offsets (a lane that no longer fits where a deck
+  ring, highways.gd `TRAFFIC` and south_routes.gd `TRAFFIC`; drawn as MultiMesh instances of fleet_kit.gd's models
+  (its `Drawer`: the model within NEAR_MODEL 65 m, traffic_mesh.gd's cheap body beyond; before 5 Dec stand-in saloon, lorry
+  and kei boxes). Lanes from roads.gd `lane_offsets` at their absolute offsets (a lane that no longer fits where a deck
   narrows, FIT, is left before it ends); two-way routes keep right, `one_way` routes run all lanes along s; speed bands by
   rank (LANE_SPEED, innermost fastest; lorries keep to the slow lane). Cars follow the next car in their lane (buckets
   sorted each tick, `lead_of`), brake for the player's vehicle, change lanes with a gap check (LC_AHEAD / LC_BEHIND;

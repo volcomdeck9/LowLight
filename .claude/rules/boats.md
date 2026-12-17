@@ -12,7 +12,7 @@ paths:
 Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
 file under `paths` above; the index in CLAUDE.md says what is where.
 
-- `scripts/boats.gd` - `world.boats` (30 Nov 2026, experimental branch; the user asked for "a few futuristic boats"): four
+- `scripts/boats.gd` - `world.boats` (30 Nov 2026, built on a branch, now in main; the user asked for "a few futuristic boats"): four
   invented designs built in code (since the 1 Dec rebuild with boat_kit.gd, see below): SKIMMER hydrofoil water taxi,
   BARGEHAND crewless container barge, NETWINCH night trawler, WARDEN patrol hydrofoil (`KINDS`: size, speed, colours).
   Seven boats on ellipse loops (`ROUTES`); `_clear_route` checks every route at start (open water with room either side,

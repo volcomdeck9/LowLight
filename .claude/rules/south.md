@@ -19,7 +19,7 @@ file under `paths` above; the index in CLAUDE.md says what is where.
   BARGEHAND's loop (north coast z ~726) and the Downs went behind it (south), not west; the highways keep every column
   out of the loops (`clear_of`) and span them. All seven boats still run (land.gd prints "boats: 7 of 7").
   - `scripts/expansion/south_routes.gd` - the routes (roads.gd `all()` appends `routes()` last):
-    "south spur" (3+3, 25 m) diverges from the ring's SW corner going south-east on its outer edge (the side the
+    "south spur" (3+3, 25 m; as first built: since 4 Dec it starts at SPUR_J, below) diverged from the ring's SW corner going south-east on its outer edge (the side the
     anticlockwise lanes use, so right-hand traffic takes it; run 60 m ending at SPUR_START), a right sweep of about
     141 m round to south, straight south on x = -200 at 14 (the corridor between the SKIMMER's west tip and the
     WARDEN's east tip), down at 4.4% onto the west headland, narrowing to 16 m, to "southshore west" (-200, 0, 640).
@@ -33,8 +33,8 @@ file under `paths` above; the index in CLAUDE.md says what is where.
     (from the ring's south-eastbound outer carriageway at the SW corner, a right turn down x = -206.25) and "south spur on"
     (north from the spur's eastern half, a right turn east, merging along the ring's south side) meet it there; southshore.gd
     LOW_DECK 5.6 opens its coast walls under it (it crosses the coast at about 4.4 m, through the invisible wall's 5 m top).
-    `THROUGH` [["south spur"]] (the Downs road has no traffic): its own traffic chain (world.gd runs KILN_THROUGH + SouthRoutes.THROUGH); the
-    arterial joins highways.gd `THROUGH` (the east bridge, the stub and the south arterial: one chain end to end).
+    `THROUGH` [["south spur"]] (the Downs road has no traffic) was its own traffic chain; since the 4 Dec traffic rewrite
+    nothing reads it or highways.gd `THROUGH`: traffic.gd runs one network over `TRAFFIC` (traffic.md).
   - roads.gd options added (old routes untouched): `clear_of` ([Vector2, radius]: a bent with a leg inside one is left
     out), `terrain` (`grade(terrain, key)` grades only the "ground" routes whose `terrain` is key; the Heights call it
     with "", the Downs with "downs"), `open_ends` (a ground route's graded runs are stamped with no round caps:

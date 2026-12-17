@@ -33,7 +33,8 @@ file under `paths` above; the index in CLAUDE.md says what is where.
   FINE_PER_LEVEL a level). Crimes: guns fired on foot in the open outside a pest contract or practice (SHOT_HEAT, up to
   2), hot cargo (Street-side contract flavours) scanned by patrol drones (SCAN_EVERY / SCAN_CHANCE: Law +1), evidence
   runs (Street +1). Pursuit: Law 2+ while flying above PURSUIT_ALT spawns WAVES through combat.gd `spawn` with
-  `combat.pursuit` set (downing one: Law +0.5; they peel away under heat 1). No ground pursuit yet. HUD heat bars.
+  `combat.pursuit` set (downing one: Law +0.5; they peel away under heat 1). Ground pursuit on foot is `_ground`
+  (combat.md, on-foot combat). HUD heat bars.
   Driving a ground vehicle (`driving()`: on its wheels, not an aircraft, boat or road car in HOVER), Law 2+ sends patrol
   cars (below) and no one on foot from either side (`_ground` skips while driving; on foot it is as before).
 - `scripts/patrol.gd` - (5 Dec 2026; the user: cars only for now, no foot interaction; corps that suck the life out of

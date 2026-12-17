@@ -21,8 +21,8 @@ Steam Deck > Export Project (needs the 4.5 export templates installed). Headless
 puts the HEAD commit id into every export as res://BUILD_ID, so the HUD shows it; it reads loose refs and packed-refs.
 Test an export: run the file from a folder with no .git, `--headless --quit-after 300`, then a LOWLIGHT_SHOT under xvfb with
 `--resolution 1280x800` (the build id bottom-left must be HEAD's). `main.gd deck()`; `LOWLIGHT_DECK=1` tries it in the editor, run with
-`--resolution 1280x800`. Full screen at 1280x800, canvas 1536x960 (keep height), 3D view 1280x800 with 2x MSAA (4 Dec 2026; 4x elsewhere) on the Mobile renderer (project.godot `rendering_method.deck="mobile"`: no Godot light nodes are used, so Forward+ buys nothing; pictures matched within about one level in 255), post grid 320x200, ps1.gdshader
-widens `snap_res` to match; the computer, housing board and cockpit stay 1280-wide (4:3) and centred. The PC build is unchanged.
+`--resolution 1280x800`. Full screen at 1280x800, canvas 1536x960 (keep height), 3D view 1280x800 with 2x MSAA (4 Dec 2026; 4x elsewhere) on the Mobile renderer (project.godot `rendering_method.deck="mobile"`: no Godot light nodes are used, so Forward+ buys nothing; pictures matched within about one level in 255), post grid 320x200 (it only spaces the
+rain now; ps1.gdshader widens `snap_res` to match, which matters only under `retro`); the computer, housing board and cockpit stay 1280-wide (4:3) and centred. The PC build is unchanged.
 `tools/layout_dump.gd` lists every mesh in the world; run it before and after touching generation to prove nothing moved. `LOWLIGHT_PC=1` opens the computer, `LOWLIGHT_PC=jobs` / `poker` open those modules and
 `LOWLIGHT_PAD=1` shows pad prompts and help line from the start,
 `LOWLIGHT_PHONE=1` pulls up the phone (`LOWLIGHT_PHONE=garage` / `map` / `arms` / `tips` / `cheats` opens that app),

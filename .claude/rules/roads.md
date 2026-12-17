@@ -106,7 +106,8 @@ file under `paths` above; the index in CLAUDE.md says what is where.
     (720, 0, 90), facing east.
   - "knot flyover" (12 m): diverges from the bridge's north edge at x = 455..500, a 56 m left sweep to
     north, merges into the spur's west side at z = -58..-108. Bridge to spur and back.
-  - "flats west ramp" (9 m): diverges from the inside of the bridge's quarter turn on a 60 m circle,
+  - "flats west ramp" (9 m): diverges from "east bridge off" (since 4 Dec; it was the inside of the bridge's old
+    quarter turn) on a 60 m circle,
     crosses the Perimeter Loop's west side at 7.4 m (headroom 5.6 m), turns south at 34 m radius beside
     it (the portal is only 9 m east of the Loop's carriageway, so the turn cannot be wider), touches
     the ground at z = 103, north of the street on z = 120, and runs on under the street surface to the
@@ -115,17 +116,18 @@ file under `paths` above; the index in CLAUDE.md says what is where.
   Over the Knot's centre, about (590, 75), four levels stack: ground 0, the loop's run east at 8-9,
   the bridge/arterial at 18, the spur at 27 (least headroom anywhere 7.8 m). Each ramp's last span runs
   along its portal's heading and its last 22 m (LANDING) are level at -0.08, so it meets the street
-  flush. `THROUGH` names the routes the arterial traffic runs along.
+  flush. `THROUGH` named the routes the arterial traffic ran along; since the 4 Dec traffic rewrite nothing reads it
+  (traffic.gd runs one network over `TRAFFIC`, traffic.md).
   Piece 2 (Kiln):
   - Kiln's portals (plan.KILN_PORTALS) give the heading a street LEAVES the district along (the opposite of
     plan.PORTALS' convention, where the heading is the way you drive off the ramp). Piece 2's routes arrive the
     other way: their last spans lie on the portal street's line and end at the portal (`_into`).
-  - "north bridge" (3+3, 25 m): diverges from the ring's north side (outer edge) going east, run 60 m over
+  - "north bridge" (3+3, 25 m; as first built: since 4 Dec it starts at NB_J, below): diverged from the ring's north side (outer edge) going east, run 60 m over
     x -96..-33 (z about -250..-265, on the end of the ring's NW corner); a 147 m left sweep (centre (-63.3, -408.4))
     round to heading 18, a 55 m straight on the line of Kiln's deck street u = 0, narrowing to 16 m
     (KILN_STREET: the third lanes end) over its last 45 m; level at 14 throughout; ends at "kiln mid south"
     (93.03, 14, -415.44). 273 m.
-  - "kiln link" (3+3, 25 m): diverges from the north spur stub's west side going north (run z -112..-157, just past
+  - "kiln link" (3+3, 25 m; as first built: since 4 Dec it starts at LINK_J, below): diverged from the north spur stub's west side going north (run z -112..-157, just past
     where the knot flyover merges in), leaves it at about 11 m, 156 m straight NNW over the Saltflats' north-west
     corner and the seawall, a 240 m left bend (centre (303.7, -254.7)) over the water and over the causeway
     (headroom about 10 m), 50 m straight on Kiln's deck street v = 0, narrowing to 16 m; climbs gently (under 1%)

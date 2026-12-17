@@ -34,7 +34,8 @@ file under `paths` above; the index in CLAUDE.md says what is where.
   which follows the nose at HOVER_DRIFT_GRIP (HOVER_GRIP_BACK once let go), at most HOVER_DRIFT_MAX off it; sliding
   costs speed; scored like the cars (`_hover_score`) but kept in its own best (`Game.best_hover_drift`; Left Ctrl only), rear-pod marks on the ground (`_hover_marks`). Not drifting,
   the hover code runs exactly as before (traces byte-identical). HOVER down is `hover_down` (Shift, LB), not `sprint`; HOVER up is `hover_up` (Space, RB), not `jump`; the drift is A (30 Nov evening; it was RB, with A up). Its textures
-  (`car_skin`, `car_glass`, `car_tail`, `car_wheel` in textures.gd) match the mesh's UVs.
+  are vehicle_tex.gd's (`VTex.skin` and the rest), laid to the mesh's UVs; textures.gd's old `car_skin`, `car_glass`
+  painters are still called only for the random numbers they draw.
 - car.gd lamps (1 Dec 2026, `_lamps`, every physics tick and on `leave`): parked, a vehicle's "lamp" parts are dark
   (glow LAMP_GLOW[0]) and its "tail" parts dim; with a driver the headlamps light and throw a beam (a wide, flat cone
   from the nose, BEAM_STRENGTH over BEAM_REACH m, dipped BEAM_DIP), and braking (brake held while rolling forward, or
@@ -90,7 +91,9 @@ file under `paths` above; the index in CLAUDE.md says what is where.
   not taper); lathed wheels (`wheel_mesh(r, wd, style)`, 24 sides, shared per size and rim style: stepped lip, deep dish,
   five wheel nuts, tyre with shoulders and a sidewall bulge; "spoke" and "turbine" rims are open, 3D spokes or pitched
   blades over a brake disc deep in the barrel, with a caliper on the steering pivot from car.gd). `facet` craft keep their own body section but get this greenhouse. All pods are
-  ducted fans (`_nacelle`). No random numbers. Road cars come to about 2,500-2,800 triangles, facet craft ~6,500.
+  ducted fans (`_nacelle`). No random numbers. Road cars came to about 2,500-2,800 triangles, facet craft ~6,500 (30 Nov).
+  With the cabins, lamps and boxy bodies since, tools/showroom.gd STATS=1 (16 Dec 2026) counts road cars at 11,500-17,700
+  (LANCE lowest, RIDGE highest), DUNE RAT 7,700, KESTREL 4,300 and the six aircraft at 16,200-18,900 (PETREL highest).
 - Boxy bodies (4 Dec 2026; the user found the swollen fenders and drooping beak noses unnatural and pointed at the
   period's 80s Italian wedge sports cars, given a cyberpunk take; original shapes only, never a real car): every
   contoured body is BOXY unless its recipe's contour says `"boxy": false` (car_contour.gd `params`): no fender swell or
@@ -187,11 +190,13 @@ file under `paths` above; the index in CLAUDE.md says what is where.
   LANCE 50, VESPER GT 46, STRIX 44, KESTREL 44, BASTION 40, MARSHAL 38, MERIDIAN 34, DUNE RAT 33, RIDGE 30, BRUNT 29, CARRIER 26, PIP 25,
   LOOP 9 21; hover cars in the air 40-54, on their pods 18-30. Each road car has its own `grip` (26 loose to 34 planted)
   and `slide`, so the BASTION, DUNE RAT and the work vehicles step out sooner and the LANCE, PIP and VESPER hold on. All vehicles are
-  original designs with invented names; do not copy real cars or use real brand names. The last three (ARCLIGHT,
-  HALBERD, SCYTHE, parked along the street west of the ward's centre at z = -2.4) are `facet` craft: car.gd builds
+  original designs with invented names; do not copy real cars or use real brand names. ARCLIGHT,
+  HALBERD and SCYTHE (entries 14-16, parked along the street west of the ward's centre at z = -2.4; HARROW, below, is
+  the fourth) are `facet` craft: car.gd builds
   them hard-edged (`_half_ring(..., facet)`: light chamfers, chined sill, shoulder crease, spine; `_canopy_ring`;
   flat-shaded panels via `_skin_mesh(..., flat)`; twice the stations along the body) with ducted fans for pods
-  (`_nacelle`: faceted shroud, lit fan face, seven blades that turn), about 7,000 triangles each. A recipe's `seed`
+  (`_nacelle`: faceted shroud, lit fan face, seven blades that turn), about 7,000 triangles each when added (about 17,000
+  now, car_shape.gd entry). A recipe's `seed`
   gives it its own RNG, so adding one draws nothing from the world's (the other vehicles are untouched: layout dump
   identical). Add another such craft with `"facet": true` and a fresh seed; append it, since `LOWLIGHT_DRIVE` and
   main.gd's `cars[10]` (HALCYON) go by index.
