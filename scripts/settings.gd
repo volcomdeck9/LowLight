@@ -62,8 +62,8 @@ static func change(id: String, kind: String, dir: int) -> void:
 			"rumble":
 				Game.rumble_on = not Game.rumble_on
 				if Game.rumble_on and Game.using_pad:
-					for id in Input.get_connected_joypads():
-						Input.start_joy_vibration(id, 0.3, 0.5, 0.2)   # a nudge, so you know it is on
+					for pad in Input.get_connected_joypads():
+						Input.start_joy_vibration(pad, 0.3, 0.5, 0.2)   # a nudge, so you know it is on
 			"shake": Game.shake_on = not Game.shake_on
 			"lighting": Game.lighting_high = not Game.lighting_high   # lighting.gd follows it next frame
 			"display":
