@@ -29,8 +29,8 @@ LT / RMB or K aims, B / R reloads, D-pad right / F picks the next gun. While a g
 Y / C switches view in both. In the air X and (in JET) E do not ask to get out (`main._weapon_hands`).
 
 ## Where the details are
-The rest of the notes are in `.claude/rules/`, one file per part of the game (moved there word for word on 16 Dec 2026,
-so a session no longer loads all ~290 KB). Claude Code loads a file when Claude reads or edits one of the paths in
+The rest of the notes are in `.claude/rules/`, one file per part of the game (moved there on 16 Dec 2026, so a
+session no longer loads all ~290 KB, and corrected that day where they contradicted the code). Claude Code loads a file when Claude reads or edits one of the paths in
 its header. Any other agent, or a task that only runs Godot: read the file for that part first. Add new notes to the
 file for the part they concern (or a new file with its own `paths`), and keep this file to what every session needs.
 One rule from a part's entry applies everywhere: a new CC BY asset gets a line in CREDITS.md (combat.md, foot.gd).

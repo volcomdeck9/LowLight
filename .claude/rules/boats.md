@@ -9,8 +9,9 @@ paths:
 ---
 # Boats and the marinas
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - `scripts/boats.gd` - `world.boats` (30 Nov 2026, built on a branch, now in main; the user asked for "a few futuristic boats"): four
   invented designs built in code (since the 1 Dec rebuild with boat_kit.gd, see below): SKIMMER hydrofoil water taxi,

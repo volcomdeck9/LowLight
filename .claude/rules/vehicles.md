@@ -15,8 +15,9 @@ paths:
 ---
 # Vehicles: building, driving, flying, cabins and the fleet
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - `scripts/car.gd` - builds and drives one vehicle from a recipe: body and canopy skinned
   from cross-section tables (shapes from car_shape.gd, textures from vehicle_tex.gd), shared neon trim, chase camera. Ground cars keep momentum

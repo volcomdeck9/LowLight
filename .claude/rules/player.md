@@ -15,8 +15,9 @@ paths:
 ---
 # The player on foot, his body, gestures and the hero tools
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - `scripts/player.gd` - player controller with a third-person camera (default) and a
   first-person one, interaction raycast, getting in and out of vehicles. Free look (`free_look` held): `look()` turns

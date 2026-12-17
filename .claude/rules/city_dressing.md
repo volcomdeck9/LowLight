@@ -23,8 +23,9 @@ paths:
 ---
 # The old city's dressing: facades, street and roof kits, signs, stalls, ground floors
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - `scripts/deck_fronts.gd` - (1 Dec 2026) ground floors on the Crown's deck (y = 12): where a downtown tier or slab wall
   meets a raised street or plaza (points 0.7 m out are `upper.on_deck` and outside every tower part), groundfloor.gd's

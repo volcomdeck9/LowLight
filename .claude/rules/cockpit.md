@@ -6,8 +6,9 @@ paths:
 ---
 # The flight HUD and the cockpit
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - `scripts/flight_hud.gd` - the flight display for the outside view, and the host for the cockpit layer. Clean redo
   (3 Dec 2026, branch cockpit): window resolution in the computer's "Exosuit Command Deck" style (dark chamfered

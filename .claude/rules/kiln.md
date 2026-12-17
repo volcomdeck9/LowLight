@@ -5,8 +5,9 @@ paths:
 ---
 # Kiln Stack
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - `scripts/expansion/kiln.gd` - Kiln Stack's land and ground level (expansion piece 2; the decks over it are
   kiln_decks.gd, met only through plan.gd). Everything is laid out in Kiln's turned frame (local u, v: `Plan.kiln_world`

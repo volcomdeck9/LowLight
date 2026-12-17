@@ -5,8 +5,9 @@ paths:
 ---
 # The sea
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - `scripts/sea.gd` + `shaders/sea.gdshader` - the sea (30 Nov 2026; in main since 1 Dec): built by island.gd `_sea()`
   and kept as `world.island.sea` (the old scrolling texture is still painted and dropped for its RNG draws; the

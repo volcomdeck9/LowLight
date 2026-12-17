@@ -8,8 +8,9 @@ paths:
 ---
 # The old city's plan: island, boulevards, downtown avenues, the Crown deck, the curves
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - `scripts/island.gd` - everything outside the ward, on the same 28 m street lattice
   (cells -6..11 on each axis): the land mask and coast, seawall, sea, three district types

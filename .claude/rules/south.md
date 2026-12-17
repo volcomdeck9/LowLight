@@ -10,8 +10,9 @@ paths:
 ---
 # Southshore, the Downs, the south arterial and spur
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - Piece 3 (1 Dec 2026): SOUTHSHORE, THE DOWNS, THE SOUTH ARTERIAL and THE SOUTH SPUR. Decisions: plan.gd's old
   footprints (a strip at z ~490 and the Downs at (-520, 430)) lay on four of boats.gd's loops (both SKIMMERs, the

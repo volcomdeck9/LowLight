@@ -16,8 +16,9 @@ paths:
 ---
 # Rendering: shaders, the grit pass, effects, the mainland and LOD
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - `shaders/ps1.gdshader` - the surface shader: smooth filtered texture, vertex lighting, the driven vehicle's headlight beam and brake glow (`lamp_px`, see car.gd lamps) (vertex snap and affine UVs only with `retro`), smog (thinner with
   height; lit pixels carry further), optional texture scroll; since 30 Nov per-pixel lights, normals, grain, grime and wet

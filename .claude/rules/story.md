@@ -10,8 +10,9 @@ paths:
 ---
 # The story: places, the cast, talk and Act 1
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - `scripts/story/west_shore.gd` - the start: Kiln's natural west shore round local (u -290, v 8), in its own frame (x along
   the shore, z to sea; `coast_z`). Nell Harrow's shack on blocks and stilts (cot, stove and pot (eat 4 cr), mending bench

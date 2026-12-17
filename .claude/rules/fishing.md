@@ -8,8 +8,9 @@ paths:
 ---
 # Fishing
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - Fishing (30 Nov 2026, built on a branch, now in main; the user asked for fishing in the spirit of Nivalis, all of it invented):
   - `scripts/fishing.gd` - `world.fishing`: the mode. On foot, rod owned, at open water's edge (`world.terrain_at` NAN

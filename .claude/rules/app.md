@@ -12,8 +12,9 @@ paths:
 ---
 # The app shell: project settings, main, title, settings, the Game autoload
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - `project.godot` - window is 1280x960 to start, resizable, stretch aspect "expand": the canvas is never smaller than 1280x960 and widens
   (or deepens) to the screen's shape, so every menu laid out for 1280x960 fits and centres. The 3D view renders at the window's own

@@ -7,8 +7,9 @@ paths:
 ---
 # Scenery traffic and parked cars
 
-Moved word for word from CLAUDE.md on 16 Dec 2026. Claude Code loads this file when Claude reads or edits a
-file under `paths` above; the index in CLAUDE.md says what is where.
+Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day where it contradicted the code).
+Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
+what is where.
 
 - `scripts/traffic.gd` - scenery traffic on raised roads (rewritten 4 Dec 2026, the junctions; the user: cars "just
   disappear and reappear" and the joins made no sense for the way cars moved). ONE network (`world.Traffic`) over the
