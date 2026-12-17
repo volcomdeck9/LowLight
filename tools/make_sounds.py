@@ -11,8 +11,10 @@ It writes:
   a tyre's stick-slip whine) over a hiss. sfx.gd fades and pitches it with the drift angle.
 - audio/sfx/ambience/thunder_near_000..001.ogg  a crack, then a rolling rumble (about 7 s).
 - audio/sfx/ambience/thunder_far_000..002.ogg   rumble only, darker and softer (about 6 to 8 s).
+- audio/sfx/ambience/room_hum.ogg  an 8 s seamless loop of a room at night: air handling, a faint mains hum and a
+  fridge-like drone that swells a little. sfx.gd plays it indoors under the rain on the glass.
 
-Fixed seeds: running it again makes the same files.
+Fixed seeds: running it again makes the same sounds (the ogg bytes differ, so only commit a file you meant to change).
 """
 import os
 import subprocess
@@ -87,6 +89,17 @@ def thunder(rng, near, length):
     return out / np.max(np.abs(out)) * 0.9
 
 
+def room(rng):
+    n = RATE * 8
+    t = np.arange(n) / RATE
+    air = shaped(n, rng, lambda f: (f > 30.0) / np.maximum(f, 60.0) ** 0.7 * np.exp(-(f / 900.0) ** 2))
+    # Whole cycles in 8 s, so the hum loops without a seam.
+    hum = 0.5 * np.sin(2 * np.pi * 60.0 * t) + 0.3 * np.sin(2 * np.pi * 120.0 * t) + 0.12 * np.sin(2 * np.pi * 180.0 * t)
+    drone = shaped(n, rng, lambda f: band(f, 112.0, 6.0) + 0.5 * band(f, 224.0, 9.0))
+    out = air * (0.85 + 0.15 * slow(n, rng, 0.5)) + 0.18 * hum + 0.35 * drone * (0.6 + 0.4 * slow(n, rng, 0.4))
+    return out / np.max(np.abs(out)) * 0.8
+
+
 def write(path, samples):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     pcm = (np.clip(samples, -1.0, 1.0) * 32767.0).astype("<i2")
@@ -107,6 +120,7 @@ def main():
         write("audio/sfx/ambience/thunder_near_%03d.ogg" % i, thunder(np.random.default_rng(300 + i), True, 7.0))
     for i in range(3):
         write("audio/sfx/ambience/thunder_far_%03d.ogg" % i, thunder(np.random.default_rng(400 + i), False, 6.0 + i))
+    write("audio/sfx/ambience/room_hum.ogg", room(np.random.default_rng(812)))
 
 
 if __name__ == "__main__":

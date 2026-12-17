@@ -86,7 +86,8 @@ owning homes and a piece of the city, on whichever side of the law you choose.
   they were; a slide and open ground rumble lightly; guns, blasts and getting hurt are felt; the chase camera widens
   with speed. CONTROLLER RUMBLE and CAMERA SHAKE can be switched off in SETTINGS.
 - Road sound (17 Dec 2026): tyres squeal through a drift, louder the wider the angle; passing traffic is heard, its
-  engines rising and falling as it goes by; thunder follows the lightning, seconds later the further off it struck.
+  engines rising and falling as it goes by; thunder follows the lightning, seconds later the further off it struck;
+  rooms have a quiet hum of their own under the rain on the glass.
 - Computer poker: five-card draw (Jacks or Better) for credits, bets of 5 to 50.
 - Nineteen drivable vehicles parked around the ward: thirteen ground vehicles (supercar, saloon, city pod, pickup,
   courier van, off-roader, muscle coupe, shuttle bus, buggy, motorcycle, the LANCE track car, the STRIX coupe and the
@@ -238,7 +239,7 @@ the docks, the Crown, the Heights hillside, or a sky-high deck. The sill plate
 opens and closes the blinds. A lamp plate by the door cycles the room through
 neon, warm, blackout, and party. Blackout kills the built-in lights and leaves
 anything you placed, and the dark show homes keep a lantern or a screen so a
-visit is not pitch black. Homes play the `home` music; there are no room sounds
+visit is not pitch black. Homes play the `home` music over a quiet room hum (17 Dec)
 yet. If a node named Ambience appears and has `room(id, mood, service)`,
 entering and changing the lights will call it.
 
@@ -269,7 +270,7 @@ free.
 ## Next steps, in order
 1. Finish the 512 repaint and reshaping: furniture, wall screens and posters, street surfaces and walls,
    stalls and markets, roofs, vehicle skins, signs, terrain.
-2. Sound effects: in (menus, feet, guns, engines, rain, city hum); still to come: tyres, traffic, thunder, room sounds.
+2. Sound effects: in (menus, feet, guns, engines, rain, city hum); tyres, traffic, thunder and a room hum indoors since 17 Dec; still to come: sounds for things in a room.
 3. Tune by hand: jet controls, combat difficulty, gun feel and aim assist.
 4. Guns, next: ammo to buy, enemies in vehicles, real death animations.
 5. Shop interiors and an inventory: buy goods low, sell high between vendors.

@@ -43,7 +43,7 @@ Sound effects (sfx.gd):
 - Levels: master x sfx on the "SFX" bus, master x ui on "UI". EFFECTS VOLUME is on the SETTINGS screens.
 - Ambience (`AMBIENCE`, `_ambience`): rain and the city hum loop on the "Ambience" bus (master x ambience, RAIN AND CITY
   VOLUME on SETTINGS), mixed by place: open air, under the Crown's deck (`vfx.sheltered`: rain further off), indoors
-  (`world.indoors`: rain on the glass, city faint), in a vehicle (both lower, the city fading above 40 m). Mix in `amb_mix`.
+  (`world.indoors`: rain on the glass, city faint, and since 17 Dec the "room" loop: air, mains hum, a fridge), in a vehicle (both lower, the city fading above 40 m). Mix in `amb_mix`.
 - Sources other than Kenney: OpenGameArt CC0 (rain, city hum, car engine). The user's PC keeps the originals in
   `D:\Lowlight\Animations Lowlught\Sounds`; the built-in browser downloads straight into it.
 - Car knocks and landings: feel.gd plays "car_bump" (Kenney impact_generic_light), "car_crash" (impact_metal) and
@@ -59,9 +59,10 @@ Sound effects (sfx.gd):
 - Thunder (`thunder`, `_thunder_clock`): storm.gd's `struck(distance)` queues it distance / 343 s later on its own two
   players (Ambience bus): "thunder_near" (a crack, then the roll) under THUNDER_NEAR 1500 m, else "thunder_far", up to
   THUNDER_QUIET 14 dB down and lower in pitch at 4.5 km; 7 dB down indoors, 4 in a vehicle.
-- Made here, not recorded: `vehicles/tyre_screech.ogg` and `ambience/thunder_*.ogg` come from tools/make_sounds.py
+- Made here, not recorded: `vehicles/tyre_screech.ogg`, `ambience/thunder_*.ogg` and `ambience/room_hum.ogg` come from tools/make_sounds.py
   (shaped noise, fixed seeds; CC0). OpenGameArt was out of reach from the cloud computer. Swap in recordings any time.
-- Missing: other cars' tyres, air traffic engines, room sounds.
+- Missing: other cars' tyres, air traffic engines, sounds for things in a room (a kettle, a door, a screen).
+  Test for the room loop: /home/claude/feeltests/room.gd (headless) puts him in the penthouse and out; ROOM TEST: OK.
 - Test: /home/claude/feeltests/sound2.gd (LOWLIGHT_DRIVE=1 LOWLIGHT_NPCS=off LOWLIGHT_CAM="725,0,-280,0", headless,
   `--fixed-fps 60`) slides the car, strikes near and far lightning and parks by the traffic; prints SOUND TEST: OK.
 - Test: /home/claude/stests/walk.gd (headless, `--fixed-fps 60 -s`) walks, runs, jumps and drives the phone, printing

@@ -124,6 +124,7 @@ const AMBIENCE := {
 	"rain_out": ["rain_out", -8.0],    # rain in the open
 	"rain_in": ["rain_in", -6.0],      # rain on the glass, heard indoors
 	"city": ["city_hum", 0.0],         # the city's hum (a quiet file, so 0 dB)
+	"room": ["room_hum", -16.0],       # a room at night: air, mains hum, a fridge (indoors and in a bought home)
 }
 const AMB_FADE := 1.2        # s to settle into a new place's mix
 const STRIDE_WALK := 0.75    # m between footsteps walking; a little longer running (`_stride`)
@@ -406,15 +407,15 @@ func _input(event: InputEvent) -> void:
 func _ambience(delta: float) -> void:
 	var p = main.player
 	var at: Vector3 = p.global_position
-	var want := {"rain_out": 1.0, "rain_in": 0.0, "city": 1.0}
+	var want := {"rain_out": 1.0, "rain_in": 0.0, "city": 1.0, "room": 0.0}
 	var vfx = main.world.vfx
 	if main.world.indoors(at):
-		want = {"rain_out": 0.0, "rain_in": 1.0, "city": 0.15}
+		want = {"rain_out": 0.0, "rain_in": 1.0, "city": 0.15, "room": 1.0}
 	elif vfx != null and vfx.sheltered(at):
-		want = {"rain_out": 0.3, "rain_in": 0.0, "city": 1.0}
+		want = {"rain_out": 0.3, "rain_in": 0.0, "city": 1.0, "room": 0.0}
 	elif p.vehicle != null:
 		var high := clampf((at.y - 40.0) / 160.0, 0.0, 1.0)   # the city falls away as you climb
-		want = {"rain_out": 0.55, "rain_in": 0.0, "city": 0.6 * (1.0 - high) + 0.1}
+		want = {"rain_out": 0.55, "rain_in": 0.0, "city": 0.6 * (1.0 - high) + 0.1, "room": 0.0}
 	var k := minf(1.0, delta / AMB_FADE)
 	for name in _amb:
 		var share: float = lerpf(float(amb_mix[name]), float(want[name]), k)
