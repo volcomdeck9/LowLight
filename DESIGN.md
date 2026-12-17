@@ -239,8 +239,8 @@ the docks, the Crown, the Heights hillside, or a sky-high deck. The sill plate
 opens and closes the blinds. A lamp plate by the door cycles the room through
 neon, warm, blackout, and party. Blackout kills the built-in lights and leaves
 anything you placed, and the dark show homes keep a lantern or a screen so a
-visit is not pitch black. Homes play the `home` music over a quiet room hum (17 Dec)
-yet. If a node named Ambience appears and has `room(id, mood, service)`,
+visit is not pitch black. Homes play the `home` music over a quiet room hum (17 Dec).
+If a node named Ambience appears and has `room(id, mood, service)`,
 entering and changing the lights will call it.
 
 In decorate mode, G buys a finish for one surface of one room: concrete, tile,
