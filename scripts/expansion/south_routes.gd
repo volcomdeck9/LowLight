@@ -117,7 +117,7 @@ static func _arc(c: Vector2, r: float, a0: float, a1: float, step: float) -> Arr
 	return out
 
 
-## Traffic chains (world.gd): the arterial joins the east bridge's through-line (Highways.THROUGH); the spur runs alone.
+## Traffic chains, read by nothing since the 4 Dec traffic rewrite (traffic.gd runs one network over TRAFFIC).
 const THROUGH := [["south spur"]]
 ## (4 Dec 2026) Routes traffic.gd's network runs on (with highways.gd TRAFFIC and the ring).
 const TRAFFIC := ["south spur", "south spur off", "south spur on"]
