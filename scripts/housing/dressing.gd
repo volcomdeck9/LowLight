@@ -300,7 +300,7 @@ static func _corp() -> Array:
 		H(0.4, -2.1, "poster_static"),
 		F(-2.2, 2.4, "book_stack"),
 		# clutter (5 Dec, measured spots: tools/dress_placer.py)
-		F(0.34, 2.64, "corner_tree", 0),
+		F(-0.25, 2.64, "corner_tree", 0),   # off the door panels (18 Dec)
 		F(0.94, 2.89, "umbrella_stand", 0),
 		F(-3.31, -1.73, "coat_rack", 90),
 		F(-3.19, 2.94, "book_stack", 0),
@@ -333,7 +333,7 @@ static func _duplex() -> Array:
 		# clutter (5 Dec, measured spots: tools/dress_placer.py)
 		F(-2.31, 3.74, "corner_tree", 0),
 		F(0.64, 3.99, "umbrella_stand", 0),
-		F(-0.13, 3.91, "coat_rack", 0),
+		F(-0.42, 3.91, "coat_rack", 0),   # off the door panels (18 Dec)
 		F(-3.44, 4.09, "book_stack", 90),
 		F(0.28, 3.98, "bonsai", 0),
 		F(-0.91, 4.00, "candles", 0),
