@@ -51,6 +51,12 @@ const FAR := 0
 const MID := 1
 const NEAR := 2
 const RANGE := [0.0, 700.0, 340.0]
+## Far copies of the MID tier (18 Dec 2026): seen from further than SWAP, the MID batches of MERGE x MERGE areas are drawn
+## as one mesh per material and zone (lit by the lights nearest the group's centre) instead of one per area, through
+## Godot's visibility parents (the per-area meshes are the far copy's children). From the boulevard that is about 500
+## fewer draws of Kiln, nearly all of them a sign or a shutter a few pixels wide in the smog.
+const MERGE := 2
+const SWAP := 320.0
 const SUMP := 0              # zones: under the Midline's footprint, ...
 const WELL := 1              # ... in a light well (open to the sky), ...
 const OUTER := 2             # ... and the outer streets
@@ -500,7 +506,7 @@ func build() -> void:
 
 func light() -> void:
 	for p in parts:
-		island._light_materials(p["mats"], p["centre"], AREA * 0.71 + 24.0, w.MAX_LIGHTS)
+		island._light_materials(p["mats"], p["centre"], p.get("reach", AREA * 0.71 + 24.0), w.MAX_LIGHTS)
 
 
 func _materials() -> void:
@@ -955,9 +961,14 @@ func _vents() -> void:
 # --- commit ----------------------------------------------------------------------------------
 
 func _commit() -> void:
+	var far := {}   # Vector2i group -> {"st": {k: SurfaceTool}, "kids": {k: [MeshInstance3D]}, "centres": [Vector3]}
 	for id in batches:
 		var b: Dictionary = batches[id]
 		var by_zone := {}
+		var gid := Vector2i(floori(float(id.x) / MERGE), floori(float(id.y) / MERGE))
+		if not far.has(gid):
+			far[gid] = {"st": {}, "kids": {}, "centres": []}
+		far[gid]["centres"].append(b["centre"])
 		for k: String in b["st"]:
 			var key := k.get_slice("#", 0)
 			var tier := int(k.get_slice("#", 1))
@@ -977,9 +988,50 @@ func _commit() -> void:
 				mi.visibility_range_end = RANGE[tier]
 				mi.visibility_range_end_margin = 40.0
 			add_child(mi)
+			if tier == MID:
+				var g: Dictionary = far[gid]
+				if not g["st"].has(k):
+					var fst := SurfaceTool.new()
+					fst.begin(Mesh.PRIMITIVE_TRIANGLES)
+					g["st"][k] = fst
+					g["kids"][k] = []
+				(g["st"][k] as SurfaceTool).append_from(mi.mesh, 0, Transform3D.IDENTITY)
+				g["kids"][k].append(mi)
 			if not by_zone.has(zone):
 				by_zone[zone] = []
 			by_zone[zone].append(m)
 		for zone in by_zone:
 			parts.append({"mats": by_zone[zone], "centre": b["centre"]})
 	batches.clear()
+	for gid in far:
+		var g: Dictionary = far[gid]
+		var centre := Vector3.ZERO
+		for c: Vector3 in g["centres"]:
+			centre += c
+		centre /= float(g["centres"].size())
+		var by_zone := {}
+		for k: String in g["st"]:
+			var zone := int(k.get_slice("#", 2))
+			var d: Dictionary = island.defs[k.get_slice("#", 0)]
+			var m := ShaderMaterial.new()
+			m.shader = w.SHADER
+			m.set_shader_parameter("albedo_tex", d["tex"])
+			m.set_shader_parameter("tint", d["tint"])
+			m.set_shader_parameter("emission", d["emission"])
+			m.set_shader_parameter("fog_color", w.FOG)
+			m.set_shader_parameter("ambient", AMBIENTS[zone])
+			var mi := MeshInstance3D.new()
+			mi.name = "KilnFar"
+			mi.mesh = (g["st"][k] as SurfaceTool).commit()
+			mi.material_override = m
+			mi.visibility_range_begin = SWAP
+			mi.visibility_range_end = RANGE[MID]
+			mi.visibility_range_end_margin = 40.0
+			add_child(mi)
+			for kid: MeshInstance3D in g["kids"][k]:
+				kid.visibility_parent = kid.get_path_to(mi)
+			if not by_zone.has(zone):
+				by_zone[zone] = []
+			by_zone[zone].append(m)
+		for zone in by_zone:
+			parts.append({"mats": by_zone[zone], "centre": centre, "reach": AREA * MERGE * 0.71 + 24.0})

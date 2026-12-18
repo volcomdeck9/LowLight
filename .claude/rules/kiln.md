@@ -110,3 +110,6 @@ what is where.
   turns 6.45 m (headroom 5.65 with roads.gd's 0.8 m slab).
   Sections every 1.5 m (`sample`; since round 2 of the road audit), so the deck's quads on the 8 m corners are not
   twisted into creases; the inner lane on a corner climbs about 15% (the corner's own geometry, unchanged).
+- Far copies (18 Dec 2026): the MID / MIDT tiers are also drawn as merged far meshes per 2 x 2 areas, swapped in at 320 m
+  through visibility parents (performance.md, "Kiln far copies"). A new batch tier or zone keeps working; a new
+  per-area material parameter must be set on the far copy's material too (kiln.gd / kiln_decks.gd `_commit`).
