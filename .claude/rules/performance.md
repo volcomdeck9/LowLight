@@ -30,3 +30,16 @@ not fishing, game.gd 0.29, sfx.gd 0.27; the rest under 0.25 each. Draws in one f
 xvfb, /home/claude/perf/draws.gd): boulevard 2320 draw calls (850k triangles), the Crown 3488 (1.33M), the highrise
 flat 269 (246k). Nothing was cut on these numbers: the draw calls are the likely cost on a real GPU, and need the
 frame times from a real machine first.
+
+## Benchmark (18 Dec 2026)
+CHEATS: RUN BENCHMARK (bench.gd, made by phone.gd's "bench" row; on foot and outdoors) stands the player at five
+fixed places (boulevard, Crown deck, Spire streets, the Flats Straight, a free camera 420 m over the city), settles
+2.5 s, then times 5 s with V-Sync off and no frame cap: average, p95, p99 and worst frame, the 3D view's GPU and render
+CPU time, and the most draw calls and triangles seen. Shown on screen 45 s, printed, and appended to
+user://benchmark.txt with the build id, the graphics adapter, the lighting setting and the view size; V-Sync, the frame
+cap, tips and the player's spot are put back. Here (no GPU, llvmpipe) it only proves it runs; numbers from a real machine
+decide what to cut. Probe: /home/claude/perf/benchprobe.gd (headless or xvfb).
+Census of what is drawn (/home/claude/perf/census.gd, headless, frustum-tested): looking north down the boulevard,
+1424 of 2122 instances in view are Kiln's (kiln.gd 963, kiln_decks.gd 461), 300 to 600 m away, 684 of them under
+100 triangles; each is one draw with its own material (per batch, key, tier and zone, for the batch's nearest lights),
+so merging them is not pixel-identical and was not done unasked.
