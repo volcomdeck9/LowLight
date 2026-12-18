@@ -61,7 +61,7 @@ const SQUASH_MAX := 0.25   # m: ...up to this, twice that for a hard landing
 const SETTLE := 0.3        # s after a landing in which the car stays planted (no bounce)
 const HARD_LANDING := 12.0 # m/s into the ground: a heavy landing, which costs speed
 const HARD_KEEP := 0.75    # share of the speed kept through a hard landing
-const CEILING := 600.0     # aircraft cannot climb above this; the Spire's beacon is at 273 m
+const CEILING := 3000.0    # aircraft cannot climb above this (600 until 18 Dec: the user hit it); the Spire's beacon is at 273 m
 
 var world
 var spec := {}

@@ -69,6 +69,62 @@ static func build(s, item: Dictionary) -> bool:
 			_crates(s)
 		"house_shrine":
 			_shrine(s)
+		"remote":
+			_remote(s)
+		"lighter":
+			_lighter(s)
+		"chopsticks":
+			_chopsticks(s)
+		"magazine":
+			_magazine(s)
+		"beer_bottle":
+			_bottle(s, Vector3.ZERO, "smoked", 0.24, 0.032, "metal")
+			s.cbox("sheet", Vector3(0, 0.08, 0.031), Vector3(0.04, 0.05, 0.003), 0.0)
+		"sock":
+			_sock(s)
+		"cigarette_pack":
+			_cig_pack(s)
+		"pill_bottle":
+			_pill_bottle(s)
+		"pot_herb":
+			_pot(s, 0.1, 0.065, "rust")
+			s.blades("plant", Vector3(0, 0.09, 0), Vector3(0.06, 0.12, 0.06), 9)
+			s.clump("plant_dark", Vector3(0.0, 0.13, 0.0), Vector3(0.045, 0.035, 0.045), 3)
+		"spray_can":
+			_spray(s)
+		"tumbler":
+			_tumbler(s)
+		"cigar_box":
+			_cigar_box(s)
+		"mug_tall":
+			_tall_mug(s)
+		"tea_glass":
+			_tea_glass(s)
+		"notebook":
+			_notebook(s)
+		"cable_tangle":
+			_tangle(s)
+		"holo_frame":
+			_holo_frame(s)
+		"coin_dish":
+			_coin_dish(s)
+		"tea_light":
+			s.lathe(METAL, Vector3.ZERO, [Vector2(0, 0), Vector2(0.03, 0), Vector2(0.032, 0.018), Vector2(0.028, 0.018), Vector2(0, 0.014)], 10)
+			s.cyl("fabric_sand", Vector3(0, 0.003, 0), Vector3(0, 0.015, 0), 0.028, 0.028, 10, 1)
+			s.lathe("glow_amber", Vector3(0, 0.017, 0), [Vector2(0, 0), Vector2(0.006, 0.006), Vector2(0.005, 0.015), Vector2(0, 0.026)], 6)
+		"book_open":
+			_book_open(s)
+		"photo_frame":
+			_photo_frame(s)
+		"rice_bowl":
+			_rice_bowl(s)
+		"book_upright":
+			s.within(_rot(Vector3.BACK, PI * 0.5, Vector3(0, 0.11, 0)), func() -> void:
+				_book(s, Vector3.ZERO, Vector3(0.21, 0.05, 0.15), 0.0, "wine"))
+		"vinyl_stack":
+			_vinyl(s)
+		"ashtray_tin":
+			_ashtray(s)
 		"fern_pot":
 			_fern(s)
 		"shoe_rack":
@@ -675,3 +731,144 @@ static func _workbench(s) -> void:
 	s.within(_rot(Vector3.RIGHT, 0.6, Vector3(0.1, 1.3, -0.08)), func() -> void:
 		s.lathe("dark", Vector3.ZERO, [Vector2(0.07, -0.08), Vector2(0.072, -0.075), Vector2(0.04, 0.0), Vector2(0.02, 0.02)], 8)
 		s.cyl("glow_amber", Vector3(0, -0.03, 0), Vector3(0, -0.075, 0), 0.03, 0.05, 8, 1))
+
+
+# --- tabletop clutter --------------------------------------------------------------------
+
+static func _remote(s) -> void:
+	# 0.05 x 0.14 x 0.02: a worn remote, rubber buttons, a dead red LED
+	s.cbox("plastic", Vector3(0, 0.009, 0), Vector3(0.045, 0.018, 0.14), 0.006)
+	for k in 3:
+		for j in 2:
+			s.cbox("rubber", Vector3(-0.009 + float(j) * 0.018, 0.019, -0.02 + float(k) * 0.022), Vector3(0.012, 0.004, 0.012), 0.0)
+	s.cyl("fabric_wine", Vector3(0, 0.017, 0.045), Vector3(0, 0.021, 0.045), 0.008, 0.008, 8, 1)
+	s.cbox("dark", Vector3(0, 0.012, -0.068), Vector3(0.02, 0.006, 0.004), 0.0)
+
+static func _lighter(s) -> void:
+	s.cbox("teal", Vector3(0, 0.028, 0), Vector3(0.024, 0.056, 0.012), 0.0045)
+	s.cbox(METAL, Vector3(0, 0.062, 0), Vector3(0.022, 0.012, 0.011), 0.0)
+	s.cyl("dark", Vector3(0.004, 0.07, -0.003), Vector3(0.004, 0.07, 0.003), 0.004, 0.004, 6, 2)
+
+static func _chopsticks(s) -> void:
+	for k in 2:
+		var x := -0.006 + float(k) * 0.012
+		s.cyl("wood", Vector3(x, 0.006, -0.075), Vector3(x + float(k) * 0.004, 0.006, 0.075), 0.004, 0.0025, 5, 2)
+	s.cbox("plastic", Vector3(0, 0.005, -0.065), Vector3(0.03, 0.01, 0.018), 0.0)   # the rest
+
+static func _magazine(s) -> void:
+	s.within(_yaw(0.12, Vector3.ZERO), func() -> void:
+		s.cbox("sheet", Vector3(0, 0.004, 0), Vector3(0.2, 0.008, 0.15), 0.0)
+		s.cbox("fabric_wine", Vector3(0, 0.0085, 0), Vector3(0.2, 0.003, 0.15), 0.0)
+		s.cbox("teal", Vector3(-0.05, 0.0105, 0.02), Vector3(0.07, 0.003, 0.09), 0.0)
+		s.cbox("sheet", Vector3(0.096, 0.012, 0.0), Vector3(0.012, 0.006, 0.148), 0.0))   # the curl of the corner pages
+
+static func _sock(s) -> void:
+	s.tube("fabric_ink", [Vector3(-0.03, 0.012, -0.07), Vector3(-0.01, 0.014, -0.02), Vector3(0.02, 0.013, 0.02), Vector3(0.0, 0.012, 0.06)], 0.014, 6)
+	s.rbox("fabric_ink", Vector3(-0.012, 0.012, 0.065), Vector3(0.05, 0.022, 0.035), 0.01, 1)
+
+static func _cig_pack(s) -> void:
+	s.cbox("sheet", Vector3(0, 0.04, 0), Vector3(0.055, 0.08, 0.022), 0.0)
+	s.cbox("fabric_wine", Vector3(0, 0.025, 0.0115), Vector3(0.055, 0.03, 0.003), 0.0)
+	s.within(_rot(Vector3.RIGHT, -1.1, Vector3(0, 0.08, -0.011)), func() -> void:   # the lid flipped open
+		s.cbox("sheet", Vector3(0, 0.0, 0.011), Vector3(0.055, 0.004, 0.022), 0.0))
+	for k in 3:
+		s.cyl("fabric_sand", Vector3(-0.015 + float(k) * 0.015, 0.06, 0), Vector3(-0.015 + float(k) * 0.015, 0.088 - float(k % 2) * 0.008, 0), 0.0045, 0.0045, 5, 1)
+
+static func _pill_bottle(s) -> void:
+	s.lathe("gold", Vector3.ZERO, [Vector2(0, 0), Vector2(0.026, 0), Vector2(0.027, 0.075), Vector2(0, 0.075)], 10)
+	s.cyl("sheet", Vector3(0, 0.02, 0), Vector3(0, 0.06, 0), 0.0275, 0.0275, 10, 0)
+	s.cyl("enamel", Vector3(0, 0.075, 0), Vector3(0, 0.095, 0), 0.03, 0.029, 10, 1)
+
+static func _spray(s) -> void:
+	s.lathe("hazard", Vector3.ZERO, [Vector2(0, 0), Vector2(0.03, 0.002), Vector2(0.032, 0.012), Vector2(0.032, 0.13), Vector2(0.024, 0.148), Vector2(0.012, 0.152), Vector2(0, 0.152)], 10)
+	s.cyl("rust", Vector3(0, 0.002, 0), Vector3(0, 0.03, 0), 0.0325, 0.0325, 10, 0)    # rust creeping up from the rim
+	s.cyl("dark", Vector3(0, 0.15, 0), Vector3(0, 0.175, 0), 0.012, 0.011, 8, 1)
+	s.cbox("dark", Vector3(0, 0.168, 0.012), Vector3(0.008, 0.006, 0.006), 0.0)
+
+static func _tumbler(s) -> void:
+	s.lathe("glass", Vector3.ZERO, [Vector2(0, 0), Vector2(0.036, 0), Vector2(0.038, 0.012), Vector2(0.04, 0.1), Vector2(0.036, 0.1), Vector2(0.034, 0.016), Vector2(0, 0.016)], 10)
+	s.cyl("wood", Vector3(0, 0.016, 0), Vector3(0, 0.035, 0), 0.034, 0.035, 10, 1)       # two fingers of something brown
+
+static func _cigar_box(s) -> void:
+	s.cbox("wood_dark", Vector3(0, 0.025, 0), Vector3(0.2, 0.05, 0.12), 0.005)
+	s.within(_rot(Vector3.RIGHT, -0.35, Vector3(0, 0.05, -0.06)), func() -> void:
+		s.cbox("wood_dark", Vector3(0, 0.004, 0.06), Vector3(0.2, 0.008, 0.12), 0.0)
+		s.cbox("gold", Vector3(0, 0.009, 0.06), Vector3(0.08, 0.003, 0.05), 0.0))
+	for k in 4:
+		s.cyl("wood", Vector3(-0.07 + float(k) * 0.045, 0.045, -0.05), Vector3(-0.07 + float(k) * 0.045, 0.045, 0.05), 0.009, 0.009, 6, 1)
+
+static func _tall_mug(s) -> void:
+	s.lathe("enamel", Vector3.ZERO, [Vector2(0, 0), Vector2(0.04, 0), Vector2(0.042, 0.005), Vector2(0.042, 0.16), Vector2(0.037, 0.16), Vector2(0.036, 0.012), Vector2(0, 0.012)], 12)
+	s.cyl("dark", Vector3(0, 0.14, 0), Vector3(0, 0.145, 0), 0.036, 0.036, 12, 1)
+	s.tube("enamel", [Vector3(0.042, 0.13, 0), Vector3(0.068, 0.12, 0), Vector3(0.07, 0.06, 0), Vector3(0.042, 0.045, 0)], 0.007, 5)
+
+static func _tea_glass(s) -> void:
+	s.lathe("glass", Vector3(0, 0.012, 0), [Vector2(0, 0), Vector2(0.026, 0), Vector2(0.02, 0.03), Vector2(0.03, 0.075), Vector2(0.027, 0.075), Vector2(0.018, 0.03), Vector2(0.023, 0.004), Vector2(0, 0.004)], 10)
+	s.lathe("rust", Vector3(0, 0.016, 0), [Vector2(0, 0), Vector2(0.022, 0), Vector2(0.018, 0.028), Vector2(0.026, 0.06), Vector2(0, 0.06)], 10)
+	s.lathe("brass", Vector3.ZERO, [Vector2(0, 0), Vector2(0.045, 0), Vector2(0.048, 0.008), Vector2(0.046, 0.012), Vector2(0, 0.012)], 12)   # the saucer
+
+static func _notebook(s) -> void:
+	s.cbox("ink", Vector3(0, 0.0015, 0), Vector3(0.15, 0.003, 0.115), 0.0)
+	s.cbox("sheet", Vector3(0.003, 0.012, 0), Vector3(0.144, 0.018, 0.11), 0.0)
+	s.cbox("ink", Vector3(0, 0.0225, 0), Vector3(0.15, 0.003, 0.115), 0.0)
+	s.cbox("fabric_wine", Vector3(0.05, 0.022, 0.055), Vector3(0.005, 0.003, 0.03), 0.0)    # a ribbon marker hanging out
+	s.cyl("dark", Vector3(-0.073, 0.012, -0.05), Vector3(-0.073, 0.012, 0.05), 0.003, 0.003, 4, 0)   # elastic
+
+static func _tangle(s) -> void:
+	# 0.4 x 0.3 x 0.08: a knot of chargers and leads, a brick and a plug
+	s.tube("dark", [Vector3(-0.17, 0.006, -0.1), Vector3(-0.05, 0.02, -0.12), Vector3(0.06, 0.01, -0.04), Vector3(-0.02, 0.03, 0.03), Vector3(-0.12, 0.008, 0.06), Vector3(0.0, 0.012, 0.12), Vector3(0.15, 0.006, 0.08)], 0.005, 4)
+	s.tube("rubber", [Vector3(-0.1, 0.006, 0.12), Vector3(-0.03, 0.02, 0.0), Vector3(0.05, 0.03, -0.02), Vector3(0.12, 0.012, -0.1), Vector3(0.18, 0.006, -0.04)], 0.005, 4)
+	s.tube("plastic", [Vector3(-0.18, 0.006, 0.02), Vector3(-0.08, 0.025, -0.04), Vector3(0.02, 0.04, 0.05), Vector3(0.1, 0.02, 0.1)], 0.004, 4)
+	s.cbox("dark", Vector3(0.06, 0.018, 0.0), Vector3(0.07, 0.036, 0.045), 0.006)        # a power brick
+	s.cbox("glow_green", Vector3(0.09, 0.03, 0.023), Vector3(0.006, 0.004, 0.003), 0.0)
+	s.cbox("plastic", Vector3(-0.17, 0.012, -0.1), Vector3(0.03, 0.024, 0.03), 0.0)
+	s.cbox(METAL, Vector3(-0.17, 0.012, -0.122), Vector3(0.012, 0.004, 0.014), 0.0)
+
+static func _holo_frame(s) -> void:
+	s.cbox("dark", Vector3(0, 0.01, 0), Vector3(0.11, 0.02, 0.055), 0.0045)
+	s.within(_rot(Vector3.RIGHT, -0.18, Vector3(0, 0.02, 0)), func() -> void:
+		s.frame(METAL, Vector3(0, 0.07, 0.0), 0.1, 0.12, 0.008, 0.012, 0.0)
+		s.cbox("screen", Vector3(0, 0.07, 0.0), Vector3(0.086, 0.106, 0.004), 0.0))
+	s.cbox("glow_cyan", Vector3(0.04, 0.013, 0.028), Vector3(0.006, 0.004, 0.003), 0.0)
+
+static func _coin_dish(s) -> void:
+	s.lathe("brass", Vector3.ZERO, [Vector2(0, 0), Vector2(0.045, 0), Vector2(0.058, 0.018), Vector2(0.054, 0.02), Vector2(0.042, 0.006), Vector2(0, 0.006)], 12)
+	for k in 5:
+		var a := float(k) * 2.1
+		s.cyl("gold" if k % 2 == 0 else METAL, Vector3(cos(a) * 0.022, 0.006 + float(k) * 0.0015, sin(a) * 0.018), Vector3(cos(a) * 0.022, 0.009 + float(k) * 0.0015, sin(a) * 0.018), 0.011, 0.011, 8, 1)
+	s.cbox(METAL, Vector3(0.02, 0.014, -0.015), Vector3(0.045, 0.004, 0.012), 0.0)   # a key
+
+static func _book_open(s) -> void:
+	for side: float in [-1.0, 1.0]:
+		s.within(_rot(Vector3.BACK, side * -0.08, Vector3.ZERO), func() -> void:
+			s.cbox("ink", Vector3(side * 0.07, 0.0015, 0), Vector3(0.14, 0.003, 0.2), 0.0)
+			s.cbox("sheet", Vector3(side * 0.068, 0.009, 0), Vector3(0.132, 0.012, 0.19), 0.0)
+			s.cyl("sheet", Vector3(side * 0.004, 0.012, -0.095), Vector3(side * 0.004, 0.012, 0.095), 0.006, 0.006, 5, 0))
+
+static func _photo_frame(s) -> void:
+	s.within(_rot(Vector3.RIGHT, -0.22, Vector3(0, 0, 0.01)), func() -> void:
+		s.frame("wood_dark", Vector3(0, 0.075, 0.01), 0.11, 0.15, 0.014, 0.012, 0.0)
+		s.cbox("sheet", Vector3(0, 0.075, 0.008), Vector3(0.085, 0.125, 0.003), 0.0)
+		s.cbox("teal", Vector3(0, 0.06, 0.0095), Vector3(0.06, 0.05, 0.003), 0.0))
+	s.cbox("wood_dark", Vector3(0, 0.05, -0.016), Vector3(0.012, 0.1, 0.004), 0.0)   # the strut
+
+static func _rice_bowl(s) -> void:
+	s.lathe("enamel", Vector3.ZERO, [Vector2(0, 0), Vector2(0.03, 0), Vector2(0.032, 0.008), Vector2(0.06, 0.035), Vector2(0.068, 0.07), Vector2(0.063, 0.07), Vector2(0.055, 0.04), Vector2(0, 0.02)], 12)
+	s.lathe("fabric_sand", Vector3(0, 0.03, 0), [Vector2(0, 0.045), Vector2(0.03, 0.04), Vector2(0.062, 0.035), Vector2(0, 0.0)], 10)   # the rice, heaped
+	s.cyl("wood", Vector3(-0.05, 0.07, 0.02), Vector3(0.08, 0.08, -0.02), 0.004, 0.003, 5, 1)
+	s.cyl("wood", Vector3(-0.05, 0.07, 0.03), Vector3(0.08, 0.075, 0.0), 0.004, 0.003, 5, 1)
+
+static func _vinyl(s) -> void:
+	# 0.3 x 0.3 x 0.08: sleeves stacked a little askew, a record half out of the top one
+	for k in 4:
+		s.within(_yaw(float((k * 37) % 7 - 3) * 0.03, Vector3(0, 0.008 + float(k) * 0.012, 0)), func() -> void:
+			s.cbox(["ink", "fabric_wine", "sheet", "teal"][k], Vector3.ZERO, Vector3(0.3, 0.01, 0.3), 0.0))
+	s.cyl("dark", Vector3(0.09, 0.054, 0.0), Vector3(0.09, 0.056, 0.0), 0.145, 0.145, 16, 2)
+	s.cyl("gold", Vector3(0.09, 0.056, 0.0), Vector3(0.09, 0.057, 0.0), 0.045, 0.045, 10, 1)
+
+static func _ashtray(s) -> void:
+	s.lathe(METAL, Vector3.ZERO, [Vector2(0, 0), Vector2(0.05, 0), Vector2(0.06, 0.02), Vector2(0.057, 0.022), Vector2(0.047, 0.006), Vector2(0, 0.006)], 12)
+	s.clump("dark", Vector3(0.0, 0.008, 0.0), Vector3(0.035, 0.006, 0.035), 4)          # ash
+	for k in 3:
+		var a := float(k) * 2.4 + 0.3
+		s.cyl("fabric_sand", Vector3(cos(a) * 0.02, 0.01, sin(a) * 0.02), Vector3(cos(a) * 0.065, 0.022, sin(a) * 0.065), 0.0045, 0.0045, 5, 1)

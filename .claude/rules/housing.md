@@ -206,6 +206,9 @@ what is where.
     origin, front +z, about 500 triangles (the coat rack, corner tree and lockers run to about 650). Anything thinner than
     3 mm vanishes (`cbox` skips boxes under 2 mm). The aquarium has no front face: a lit `water` back, ends and surface
     behind the steel edges, so the weed, rock and build.gd's "fish" animation show.
+    Second batch (18 Dec): 25 tabletop things (remote, lighter, chopsticks, magazine, beer bottle, sock, cigarettes, pill
+    bottle, herb pot, spray can, tumbler, cigar box, tall mug, tea glass, notebook, cable tangle, holo frame, coin dish,
+    tea light, open and upright books, photo frame, rice bowl, records, ashtray), 44 to 354 triangles.
   - `fitout.gd` - each home's built-in fit-out, replacing the listings' `dress` boxes (no longer drawn; the vat house's
     troughs and grow panels are read from them). `STYLE`: "neo" (ordinary homes, neo-Tokyo: laminate, steel, white
     tile, enamel shades and paper lanterns, a genkan at the door), "deco" (corp, duplex, highrise, skyhold, villa,
