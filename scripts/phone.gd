@@ -93,6 +93,7 @@ const ARM_H := 59.0                         # ARMS: a gun's row height...
 const ARM_LAST_H := 44.0                    # ...and the practice row's
 const ARM_ROWS := 6                         # gun rows on screen at once (the list scrolls)
 const TIP_ROWS := 13                        # TIPS app rows on screen at once
+const SET_ROWS := 9                         # SETTINGS rows on screen at once (the list scrolls; ten ran into the footer)
 
 var world: Node3D          # set by main.gd
 var player: Node3D         # set by main.gd
@@ -114,6 +115,7 @@ var fish_tab := 0          # FISH app: 0 the journal, 1 the cooler
 var fish_pick := 0         # ...its selected row
 var fish_top := 0          # ...and the first row shown
 var setting := 0           # selected row in SETTINGS: settings.gd's ROWS, then QUIT TO TITLE
+var setting_top := 0       # first SETTINGS row shown
 var to_title: Callable     # set by main.gd: opens the title screen
 var sky: ShaderMaterial    # set by main.gd: the sky, for the NIGHT SKY cheat (tries the looks; not saved)
 var tile := 0              # selected tile on the home screen
@@ -265,6 +267,8 @@ func handle_input(event: InputEvent) -> void:
 		elif use or left or right:
 			var r: Array = Settings.ROWS[setting]
 			Settings.change(str(r[0]), str(r[2]), -1 if left else (1 if right else 0))
+		setting_top = clampi(setting_top, setting - SET_ROWS + 1, setting)
+		setting_top = clampi(setting_top, 0, maxi(0, rows - SET_ROWS))
 	elif app == "tips":
 		var count: int = (tips.TIPS.size() if tips != null else 0) + 2
 		if back:
@@ -1289,9 +1293,10 @@ func _draw_settings() -> void:
 	draw_rect(Rect2(p + Vector2(16, 46.5), Vector2(34, 3)), CYAN)
 	var list := p + Vector2(12, 60)
 	var rows := Settings.ROWS.size() + 1
-	for i in rows:
+	for n in mini(SET_ROWS, rows):
+		var i := setting_top + n
 		var chosen := i == setting
-		var r := Rect2(list + Vector2(0, 52.0 * float(i)), Vector2(w - 24.0, 46.0))
+		var r := Rect2(list + Vector2(0, 52.0 * float(n)), Vector2(w - 24.0, 46.0))
 		if chosen:
 			_module(r, 8.0, CYAN_BG, CYAN, 1.5)
 			draw_rect(Rect2(r.position, Vector2(3, r.size.y - 8.0)), CYAN)
@@ -1311,6 +1316,11 @@ func _draw_settings() -> void:
 			draw_rect(bar, PANEL2)
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * Settings.level(id), bar.size.y)), CYAN if chosen else CYAN2)
 			_t(MONO, r.position + Vector2(0, 20), Settings.text(id, kind), 12, FG, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+	if rows > SET_ROWS:   # where the shown rows sit in the whole list (as CHEATS)
+		var track := Rect2(p.x + w - 9.0, list.y, 3, 52.0 * SET_ROWS - 6.0)
+		draw_rect(track, LINE)
+		var span := track.size.y * float(SET_ROWS) / float(rows)
+		draw_rect(Rect2(track.position + Vector2(0, (track.size.y - span) * float(setting_top) / float(rows - SET_ROWS)), Vector2(3, span)), CYAN)
 	_t(MONO, Vector2(SCREEN.position.x, SCREEN.end.y - 52.0), "MUSIC ON/OFF ANYWHERE: %s" % Game.prompt_key("music_toggle").to_upper(), 10, MUTE, HORIZONTAL_ALIGNMENT_CENTER, w)
 	_hints("[D-PAD] SELECT  [<>] ADJUST  [B] BACK" if Game.using_pad else "[W/S] SELECT  [A/D] ADJUST  [ESC] BACK")
 

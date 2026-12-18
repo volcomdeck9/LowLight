@@ -100,6 +100,8 @@ var kills := 0
 # Flight settings (flight.gd), saved with the game.
 var invert_y := false        # pushing the stick forward lifts the nose
 var flight_assist := true    # JET mode rolls back to wings-level when the stick is let go
+var rumble_on := true        # SETTINGS: CONTROLLER RUMBLE (feel.gd: crashes, landings, slides, guns, blasts, hurt)
+var shake_on := true         # SETTINGS: CAMERA SHAKE (feel.gd; off for anyone the motion bothers)
 # Sound levels per bus, 0..1, saved with the game. "master" and "music" drive music.gd; the
 # others wait for sound effects. No screen sets them yet.
 const AUDIO_DEFAULTS := {"master": 0.8, "music": 0.5, "sfx": 1.0, "ambience": 1.0, "ui": 1.0}
@@ -818,7 +820,7 @@ func save_game() -> void:
 		"credits": credits, "bank": bank, "base": base, "heat": heat, "health": health, "reprints": reprints, "debt": debt, "day": day, "minutes": minutes,
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
-		"invert_y": invert_y, "flight_assist": flight_assist,
+		"invert_y": invert_y, "flight_assist": flight_assist, "rumble_on": rumble_on, "shake_on": shake_on,
 		"best_drift": best_drift, "best_hover_drift": best_hover_drift, "poker_wins": poker_wins, "drops": drops,
 		"housing": housing, "audio": audio, "music_on": music_on, "lighting_high": lighting_high, "fullscreen": fullscreen, "cheats": cheats, "hero_look": hero_look, "cigs": cigs,
 		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pest_down": pest_down, "hulls": hulls, "pests_won": pests_won, "strays_down": strays_down,
@@ -860,6 +862,8 @@ func load_game() -> void:
 	kills = int(data.get("kills", kills))
 	invert_y = bool(data.get("invert_y", invert_y))
 	flight_assist = bool(data.get("flight_assist", flight_assist))
+	rumble_on = bool(data.get("rumble_on", rumble_on))
+	shake_on = bool(data.get("shake_on", shake_on))
 	best_drift = int(data.get("best_drift", best_drift))
 	best_hover_drift = int(data.get("best_hover_drift", best_hover_drift))
 	poker_wins = int(data.get("poker_wins", poker_wins))
