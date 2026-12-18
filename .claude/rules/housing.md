@@ -209,6 +209,9 @@ what is where.
     Second batch (18 Dec): 25 tabletop things (remote, lighter, chopsticks, magazine, beer bottle, sock, cigarettes, pill
     bottle, herb pot, spray can, tumbler, cigar box, tall mug, tea glass, notebook, cable tangle, holo frame, coin dish,
     tea light, open and upright books, photo frame, rice bowl, records, ashtray), 44 to 354 triangles.
+    Third batch (18 Dec): 29 more (cell battery to fish food, plus radio, speaker stack and the arcade cabinet, whose
+    side panels are one `poly` fanned from the top back corner). What is left on the catalogue's box rules is mostly
+    posters (flat by nature), bookcase, filing, shelf_open, bar_back, hydro_rack and holo_frame_wide.
   - `fitout.gd` - each home's built-in fit-out, replacing the listings' `dress` boxes (no longer drawn; the vat house's
     troughs and grow panels are read from them). `STYLE`: "neo" (ordinary homes, neo-Tokyo: laminate, steel, white
     tile, enamel shades and paper lanterns, a genkan at the door), "deco" (corp, duplex, highrise, skyhold, villa,
