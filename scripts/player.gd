@@ -11,11 +11,18 @@ const ARMED_RUN := 4.4      # running with a gun out: the gun run clips are jogs
 const GRAVITY := 18.0
 ## On-foot momentum (1 Dec 2026; the user asked for smoother movement): speed eases toward what the stick asks for
 ## instead of jumping to it. Speeding up at ACCEL, slowing or turning back at DECEL (m/s per second); in the air only
-## AIR_ACCEL, so a running jump keeps its speed. Clips follow the speed actually moving (walk below SPRINT_CLIP_FROM).
+## AIR_ACCEL, so a running jump keeps its speed. Clips follow the speed actually moving (_gait: walk, jog, sprint).
 const ACCEL := 18.0          # still to full sprint in about a third of a second, to a walk in an eighth
 const DECEL := 30.0          # sprint to a stop in about 0.2 s (0.65 m)
 const AIR_ACCEL := 4.0
-const SPRINT_CLIP_FROM := 2.9   # m/s: faster than this the sprint plays, slower the walk
+## Gaits (17 Dec 2026): walk, jog ("run") and sprint, each played only at speeds its feet can match (hero.gd `move`
+## hurries or slows a clip 0.6 to 1.8 times): the walk covers up to about 2.9 m/s and the sprint from about 3.6, so
+## going straight from one to the other (at 2.9, as before) slid the feet in between. The jog (2.37 m/s natural)
+## now takes the speeds between, as he speeds up or slows down and on a half-pushed stick. GAIT_BAND either side of
+## each line, so a stick held near one does not flick between clips.
+const WALK_TOP := 2.6           # m/s: faster than this he jogs
+const JOG_TOP := 4.0            # and faster than this he sprints
+const GAIT_BAND := 0.2
 const BOOM_OUT := 5.0        # third-person camera: share per second it eases back out after a wall pushed it in
 const JUMP := 5.5
 const EYE_HEIGHT := 1.55
@@ -31,10 +38,27 @@ const FREE_BACK := 9.0     # how fast the camera swings back behind him when fre
 const FREE_NECK := 2.0     # first person: how far round (rad) the head turns in free look
 
 var cam: Camera3D
+## Smooth motion (17 Dec 2026): physics runs at 60 ticks a second and the screen at whatever the display does, so the
+## body is drawn between its last two ticks (physics interpolation, project.godot) and the camera follows that drawn
+## place every frame (_process). The camera is its own node in the world (top_level): where it sits relative to him is
+## `cam_pos` / `cam_rot` (his frame: the boom, first-person bob, pitch and free look), set as before. A mouse or stick
+## turn lands in `turn` at once (the view turns that frame) and goes into his heading at the next tick, so his body
+## turns smoothly too instead of in steps between ticks.
+var cam_pos := Vector3(0.0, EYE_HEIGHT, 0.0)
+var cam_rot := Vector3.ZERO
+var turn := 0.0              # heading turned by look() and not yet given to the body (applied in _physics_process)
+var _tick_at := Vector3.INF  # where the last tick left him: a move bigger than TELEPORT since then is a teleport
+const TELEPORT := 1.0        # m (a fall at 50 m/s moves 0.83 m a tick)
 var pitch := 0.0
 var free_yaw := 0.0         # free look (hold the "free_look" control): the camera's turn away from his heading
 var bob := 0.0
-var boom_reach := 1.0       # the third-person camera's share of its arm, eased (_place_camera)
+var boom_reach := 1.0       # the third-person camera's share of its arm behind him, eased (_place_camera)
+var side_share := 1.0       # and of its reach out to his shoulder
+var cam_close := false      # the camera is so close behind him that his head is hidden
+const CLOSE_IN := 0.85      # m from his head: hide it nearer than this
+const CLOSE_OUT := 1.05     # and show it again past this
+const CAM_RADIUS := 0.2     # m: the third-person lens keeps this far from walls
+var _cam_ball: PhysicsShapeQueryParameters3D
 var focus: Object = null
 var vehicle = null  # the car being driven, if any
 var body_shape: CollisionShape3D
@@ -86,8 +110,11 @@ func _ready() -> void:
 	add_child(cs)
 	body_shape = cs
 
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON   # main.gd turns it off for the rest of the world
+	process_priority = -10   # the camera is placed before anything that draws from it (foot.gd's gun in first person)
 	cam = Camera3D.new()
-	cam.position.y = EYE_HEIGHT
+	cam.top_level = true
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed every frame in _process
 	cam.fov = FOV
 	cam.near = 0.05
 	cam.far = 7000.0
@@ -121,10 +148,13 @@ func look(rel: Vector2) -> void:
 		# The camera swings round on its own; his heading (and the way he walks) stays put.
 		free_yaw -= rel.x * 0.0025
 		free_yaw = wrapf(free_yaw, -PI, PI) if third else clampf(free_yaw, -FREE_NECK, FREE_NECK)
+	elif Game.paused:
+		rotate_y(-rel.x * 0.0025)   # no ticks while paused (placing furniture): turn him now
 	else:
-		rotate_y(-rel.x * 0.0025)
+		turn -= rel.x * 0.0025
 	pitch = clampf(pitch - rel.y * 0.0025, -1.4, 1.4)
-	cam.rotation = Vector3(pitch, free_yaw, 0.0)
+	cam_rot = Vector3(pitch, free_yaw, 0.0)
+	_frame_camera()
 
 
 ## Free look: held, mouse and right stick move the camera only. Not with a gun out (he and the
@@ -142,10 +172,37 @@ func _free_tick(delta: float) -> void:
 	free_yaw = lerp_angle(free_yaw, 0.0, 1.0 - exp(-FREE_BACK * delta))
 	if absf(free_yaw) < 0.002:
 		free_yaw = 0.0
-	cam.rotation = Vector3(pitch, free_yaw, 0.0)
+	cam_rot = Vector3(pitch, free_yaw, 0.0)
 
 
 func _physics_process(delta: float) -> void:
+	if _tick_at != Vector3.INF and global_position.distance_to(_tick_at) > TELEPORT:
+		reset_physics_interpolation()   # put somewhere since the last tick: draw him there, not on the way
+	if turn != 0.0:
+		rotate_y(turn)
+		turn = 0.0
+	_tick(delta)
+	_tick_at = global_position
+
+
+func _process(_delta: float) -> void:
+	if _tick_at != Vector3.INF and global_position.distance_to(_tick_at) > TELEPORT:
+		reset_physics_interpolation()
+		_tick_at = global_position
+	_frame_camera()
+
+
+## Puts the camera where the body is drawn this frame (between ticks), turned by his heading plus any turn not yet
+## given to the body, at `cam_pos` / `cam_rot` in his frame.
+func _frame_camera(now := false) -> void:
+	if cam == null or vehicle != null or not is_inside_tree():
+		return
+	var at := global_position if now else get_global_transform_interpolated().origin
+	var heading := Basis(Vector3.UP, rotation.y + turn)
+	cam.global_transform = Transform3D(heading, at) * Transform3D(Basis.from_euler(cam_rot), cam_pos)
+
+
+func _tick(delta: float) -> void:
 	if Game.paused:
 		return
 	var jump_now := jump_pressed
@@ -234,7 +291,7 @@ func _physics_process(delta: float) -> void:
 		bob += delta * sp * 1.8
 	if hero != null:
 		# First person with a gun out: his arms hold it in view (the head is shrunk away, hero.gd `headless`).
-		hero.headless = not third and armed
+		hero.headless = (not third and armed) or (third and cam_close)
 		hero.visible = third or hero.headless or fishing
 		if armed or fishing or (foot != null and foot.punch > 0.0):
 			# Gun out (or throwing a punch): he faces where the camera looks and steps sideways and backwards.
@@ -264,7 +321,7 @@ func _physics_process(delta: float) -> void:
 		elif moving:
 			# The plain walk everywhere. walk_rain (hunched, head down) was tried outdoors and dropped:
 			# it read as miserable, and flipping clips under every awning made the body jump.
-			hero.move(("sprint" if hero.has("sprint") else "run") if sp > SPRINT_CLIP_FROM else "walk", sp)
+			hero.move(_gait(sp), sp)
 		else:
 			hero.play("idle" if armed else _standing(), 1.0)
 			if still > next_fidget:
@@ -275,6 +332,18 @@ func _physics_process(delta: float) -> void:
 					perform(have[gesture_rng.randi() % have.size()])
 	_place_camera()
 	_update_focus()
+
+
+## The clip for moving at `sp` m/s on foot (gun put away): walk, jog or sprint, held a little past each line.
+func _gait(sp: float) -> String:
+	var fast := "sprint" if hero.has("sprint") else "run"
+	var mid := "run" if hero.has("run") else fast
+	var now: String = hero.clip
+	var walk_top := WALK_TOP + (GAIT_BAND if now == "walk" else -GAIT_BAND)
+	var jog_top := JOG_TOP + (GAIT_BAND if now == mid else -GAIT_BAND)
+	if sp <= walk_top:
+		return "walk"
+	return mid if sp <= jog_top else fast
 
 
 ## The body's heading (hero.rotation.y, in the player's frame) that faces along the way he is sliding.
@@ -408,7 +477,7 @@ func _place_camera() -> void:
 	var aim: float = foot.aim if foot != null else 0.0
 	cam.fov = lerpf(FOV, foot.zoom(), aim) if aim > 0.0 else FOV
 	if not third or hero == null:
-		cam.position = Vector3(0.0, EYE_HEIGHT + sin(bob) * 0.04, 0.0)
+		cam_pos = Vector3(0.0, EYE_HEIGHT + sin(bob) * 0.04, 0.0)
 		return
 	# Over the right shoulder, pulled in if a wall is in the way.
 	var pivot := Vector3(0.0, 1.5, 0.0)
@@ -417,17 +486,55 @@ func _place_camera() -> void:
 	var narrow := minf(1.0, tan(deg_to_rad(cam.fov * 0.5)) / tan(deg_to_rad(22.5)))
 	var arm := Basis(Vector3.UP, free_yaw) * Basis(Vector3.RIGHT, pitch) * (Vector3(SHOULDER, 0.2, BOOM) if aim <= 0.0
 		else Vector3(lerpf(SHOULDER, AIM_SHOULDER * narrow, aim), 0.2 * lerpf(1.0, narrow, aim), lerpf(BOOM, AIM_BOOM, aim)))
-	var from := global_position + pivot
-	var to := from + global_transform.basis * arm
-	var query := PhysicsRayQueryParameters3D.create(from, to)
+	# Two legs (17 Dec 2026): out to the shoulder, then back, each swept with a ball the size of CAM_RADIUS so the
+	# lens never comes nearer a wall than that (the near plane cut into walls with a bare ray). A wall behind him (a
+	# small room) shortens only the back leg, so he stays off to the left of the frame instead of his head filling it;
+	# a wall at his side shortens the shoulder leg. If that bent path leaves something between his head and the lens
+	# (a corner, a shelf), it falls back to the straight arm. Pulled in at once (never through the wall), eased back
+	# out, so passing a post or a corner does not pop the view.
+	var side := Vector3(arm.x, arm.y, 0.0)
+	var back := arm - side
+	var b := global_transform.basis
+	var head := global_position + pivot
+	var side_reach := _cam_sweep(head, b * side)
+	var back_reach := _cam_sweep(head + b * side * side_reach, b * back)
+	var lens := head + b * (side * side_reach + back * back_reach)
+	if _cam_blocked(head, lens):
+		side_reach = 0.0
+		back = arm
+		back_reach = _cam_sweep(head, b * arm)
+	var ease := minf(1.0, BOOM_OUT * get_physics_process_delta_time())
+	side_share = side_reach if side_reach < side_share else minf(side_reach, side_share + (1.0 - side_share) * ease + 0.002)
+	boom_reach = back_reach if back_reach < boom_reach else minf(back_reach, boom_reach + (1.0 - boom_reach) * ease + 0.002)
+	cam_pos = pivot + side * side_share + back * boom_reach
+	# Very close behind him (a cupboard of a room), his head is shrunk away (hero.gd `headless`) so it does not fill
+	# the screen; the band stops it flicking.
+	var gap := (cam_pos - pivot).length()
+	cam_close = gap < CLOSE_IN or (cam_close and gap < CLOSE_OUT)
+
+
+## Share (0 to 1) of `motion` a ball of CAM_RADIUS can move from `from` before it touches anything but him.
+func _cam_sweep(from: Vector3, motion: Vector3) -> float:
+	if motion.length() < 0.001:
+		return 1.0
+	if _cam_ball == null:
+		_cam_ball = PhysicsShapeQueryParameters3D.new()
+		var ball := SphereShape3D.new()
+		ball.radius = CAM_RADIUS
+		_cam_ball.shape = ball
+		_cam_ball.exclude = [get_rid()]
+		_cam_ball.collision_mask = 1   # solid things only: layer 2 is the boxes that make furniture usable (housing build.gd LAYER_USE), which the old camera ray bumped into
+	_cam_ball.transform = Transform3D(Basis.IDENTITY, from)
+	_cam_ball.motion = motion
+	var safe := get_world_3d().direct_space_state.cast_motion(_cam_ball)
+	return safe[0]
+
+
+## Whether something stands on the straight line from his head to the lens.
+func _cam_blocked(from: Vector3, to: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1)
 	query.exclude = [get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	var reach := 1.0
-	if not hit.is_empty():
-		reach = clampf((hit.position - from).length() / arm.length() - 0.08, 0.1, 1.0)
-	# Pulled in at once (never through the wall), eased back out, so passing a post or a corner does not pop the view.
-	boom_reach = reach if reach < boom_reach else minf(reach, boom_reach + (1.0 - boom_reach) * minf(1.0, BOOM_OUT * get_physics_process_delta_time()) + 0.002)
-	cam.position = pivot + arm * boom_reach
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 func _update_focus() -> void:
@@ -458,10 +565,14 @@ func exit_vehicle() -> void:
 	rotation.y = car.rotation.y + PI  # face the way the car is pointing
 	pitch = 0.0
 	free_yaw = 0.0
-	cam.rotation = Vector3.ZERO
+	turn = 0.0
+	cam_rot = Vector3.ZERO
 	velocity = Vector3.ZERO
 	body_shape.disabled = false
+	reset_physics_interpolation()
 	car.leave()
+	_place_camera()
+	_frame_camera(true)
 	cam.current = true
 
 

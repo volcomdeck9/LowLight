@@ -169,6 +169,13 @@ One rule from a part's entry applies everywhere: a new CC BY asset gets a line i
 - World generation uses fixed RNG seeds (world, detail, island and facades each have their
   own) so the island is identical every run and adding to one does not reshuffle another.
 - Game state lives only in `Game`. Add new stats there and to save/load.
+- Physics interpolation (17 Dec 2026, project.godot) is on only where it is opted into: main.gd turns it off for the
+  tree, and the player, car.gd, boat_drive.gd and boats.gd's boats turn it on (they move in `_physics_process` and are
+  drawn between their last two ticks). Something new that physics moves and the player watches opts in the same way;
+  anything moved in `_process` stays off (drawn between ticks, a per-frame move lands unevenly). After a teleport call
+  `reset_physics_interpolation()` (the player and vehicles also treat a jump of over 1 m between ticks as one). The
+  player's camera is top-level and placed every frame (player.gd `_frame_camera`): set `cam_pos` / `cam_rot`, not
+  `cam.position` / `cam.rotation`.
 - Roads must stay drivable by the slowest vehicle: grades at most 10% (bus keeps over 90% of its top speed),
   changes of grade eased (a crest that drops away faster than ROAD_LAUNCH, 9 m/s at the car's speed, throws
   cars off it), banks at most 35 degrees and only where cars ride them at speed.

@@ -24,9 +24,21 @@ what is where.
   `free_yaw` instead of the body (full circle in third person, FREE_NECK in first), `_free_tick` eases it back.
   Momentum on foot (1 Dec 2026): horizontal speed eases toward the stick's ask (ACCEL 18 up, DECEL 30 down or turning
   back, AIR_ACCEL 4 in the air, so a running jump keeps its speed); clips and their rate follow the speed he really
-  moves at (sprint above SPRINT_CLIP_FROM 2.9 m/s, walk below), and coasting to a stop he faces the way he slides
+  moves at (17 Dec 2026, `_gait`: walk to WALK_TOP 2.6 m/s, jog, the "run" clip, to JOG_TOP 4.0, sprint above, each
+  held GAIT_BAND 0.2 past its line; before, walk and sprint met at 2.9 and the feet slid up to 0.72 m/s between,
+  where neither clip can be played fast or slow enough), and coasting to a stop he faces the way he slides
   (`_travel_heading`). The third-person boom pulls in at once for a wall and eases back out (BOOM_OUT, `boom_reach`).
-- `scripts/hero.gd` - the player's stand-in body (`models/hero.scn`): idle, walk, run, sprint and
+  Smooth motion (17 Dec 2026): he is drawn between physics ticks (physics interpolation, opted in here) and the camera
+  is a top-level node `_frame_camera` places every frame from where his body is drawn, at `cam_pos` / `cam_rot` in
+  his frame (what `_place_camera`, `look` and free look set). A turn from `look` lands in `turn`: in the view at once,
+  in his heading at the next tick (`_physics_process`, then `_tick` does the rest; paused, `look` turns him at once).
+  foot.gd draws the third-person gun at his drawn place (`_gun_local`); hero.gd's cigarette is not interpolated (moved
+  every frame). Test: /home/claude/motion/smooth.gd (`--fixed-fps 144`, SMOOTH_TURN=1 sweeps the view; on open ground
+  `LOWLIGHT_CAM="725,1.5,-280,0"`; LOWLIGHT_DRIVE=1 drives): the camera's step changes under 0.1 of itself a frame and
+  the body shakes against it under 2 mm. Gait tests: gaits.gd (worst foot slide above 1 m/s), gait.gd (feet over a
+  change; its slide numbers are noisy and only for comparing).
+- `scripts/hero.gd` - (gait changes, 17 Dec 2026: `stride` holds where in each walking loop the left foot is furthest
+  ahead, `_measure_stride`; `play` starts a new gait at the same moment of the stride as the old one) the player's stand-in body (`models/hero.scn`): idle, walk, run, sprint and
   jump clips (running plays "sprint": the user's Mixamo Sprint, 1 Dec 2026, natural pace about 6 m/s, player.gd SPRINT 6.2; "run" is kept for the jump's height and as the
   fallback; with a gun out he runs at ARMED_RUN 4.4 with the gun run clips), turned to face the way he moves, plus the gesture clips below (`has`, `once`). Feet on the floor
   (`_plant`, a SkeletonModifier3D run before the arm posing): each clip's height (`ground`) eases over the pose
@@ -102,3 +114,12 @@ what is where.
 - `tools/extract_stand.gd` - makes `models/anims/stand.res`, her standing pose.
 - `tools/extract_walks.gd` - turns Mixamo walk FBX files into small on-the-spot loops in
   `models/anims/`. The source FBX files are not in the repo.
+
+## The third-person camera indoors (17 Dec 2026)
+`_place_camera` sweeps a ball of CAM_RADIUS (0.2 m) against layer 1 only, in two legs: out to the shoulder, then back
+(`side_share`, `boom_reach`, each pulled in at once and eased out at BOOM_OUT). The old single ray also hit layer 2,
+the furniture's use boxes (housing build.gd LAYER_USE), and in a small flat pulled in until his head filled the
+screen. A wall behind him now shortens only the back leg, so he stays left of frame; if the bent path leaves something
+between his head and the lens it falls back to the straight arm. Nearer than CLOSE_IN (0.85 m, back out past
+CLOSE_OUT) his head is shrunk away (`cam_close` -> hero.gd `headless`). Test: /home/claude/interior/cam.gd
+(`LOWLIGHT_HOME=<id>`, headless): sixteen headings, "CAM TEST: OK" when the lens is never behind a wall.

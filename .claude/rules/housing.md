@@ -231,3 +231,16 @@ what is where.
     computer's palette; it only paints what homes.gd holds.
   Known gaps: its help lines name controls in their own text (they follow `Game.using_pad` but do not go through
   `Game.prompt_key`), and the test suite lives in the game script rather than beside it.
+
+## Fixtures are solid (17 Dec 2026)
+The listing's bed and fridge (build.gd `_fixtures`) were only use boxes on layer 2: he walked through them and the
+camera sat inside them. `_solid` gives each a layer-1 box like a catalogue prop (92% of its footprint) carrying the use
+box's tip, prompt and action. Not where the piece stands on the door block (`door_block`): such a piece stays
+walk-through, so keep it off the way in.
+
+18 Dec 2026, layouts fixed (the user: design calls follow the AAA games he cites, so the way in is always clear, as in
+Shenmue's house or V's flat): unit4c and sumproom have the fridge ending the kitchen run (fitout kitchen shortened to
+-2.13..-0.33); corp's bed has its head to the north wall in the window corner (its bonsai and fern moved to the south-east
+corner); the hostel bed is in the far corner; the houseboat's bed is under the south window. No listing's bed or fridge is
+on the door block now (villa's fridge stands beside the door, touching the block but not the spawn). A new listing keeps
+its fixtures off the door block: a headless check that the fixtures' footprints miss `door_block` catches it.

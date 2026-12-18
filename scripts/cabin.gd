@@ -412,6 +412,7 @@ static func _fittings(c: Dictionary, canopy: Array, hub: Vector3, axis: Vector3,
 static func _decal_sheet(shell: Node3D) -> Texture2D:
 	if _sheet == null or not is_instance_valid(_sheet):
 		var vp := SubViewport.new()
+		vp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # viewports start ON (main.gd)
 		vp.size = Vector2i(1024, 1024)
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		var draw := Decals.new()
@@ -581,6 +582,7 @@ static func _rim(a: float, u: Vector3, v: Vector3) -> Vector3:
 
 static func _screen(car, w, shell: Node3D, mode: String, px: Vector2i, at: Vector3, size: Vector2, n: Vector3, up: Vector3) -> void:
 	var vp := SubViewport.new()
+	vp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # viewports start ON (main.gd)
 	vp.size = px
 	vp.transparent_bg = false
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE

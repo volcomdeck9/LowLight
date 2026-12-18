@@ -197,6 +197,7 @@ var _meshes := {}            # id -> ArrayMesh
 var _spots := {}             # id -> {"muzzle", "fore", "view"}: from the model, or SHAPES for the box fallback
 var _shown := ""             # the id `_mesh` is showing
 var _placed := false         # the gun has been put somewhere since it was drawn
+var _gun_local := Transform3D()   # third person: the gun in the player's frame, as last posed in his hand (physics tick)
 var _stale := false          # a menu had the input: wait for the gun controls to be let go
 var _trigger := false        # the fire control is held (and the game has the input)
 var _cool := 0.0             # s until the next round; runs below zero by the part of a tick left over, so the rate is exact
@@ -832,6 +833,7 @@ func _show(id: String, at: Transform3D) -> void:
 	_gun.global_transform = at
 	_gun.visible = true
 	_placed = true
+	_gun_local = w.player.global_transform.affine_inverse() * at
 	flash_local = w.player.global_transform.affine_inverse() * (at * (_spots[id]["muzzle"] as Vector3))
 	if w.player.third:
 		muzzle_local = flash_local
@@ -847,3 +849,6 @@ func _process(_delta: float) -> void:
 		_show(id, _view_transform(id))
 	elif not _placed:
 		_gun.visible = false   # until the body has been posed once
+	else:
+		# Posed in his hand at the tick; drawn where his body is drawn this frame (between ticks), so it stays in the hand.
+		_gun.global_transform = p.get_global_transform_interpolated() * _gun_local

@@ -228,6 +228,7 @@ static func _bar(st: SurfaceTool, lit: SurfaceTool, a: Vector3, b: Vector3, eye:
 ## A live screen: a SubViewport with cockpit.gd drawing one panel, shown on a quad facing `n`.
 static func _screen(car, w, root: Node3D, part: String, px: Vector2i, at: Vector3, size: Vector2, n: Vector3, up: Vector3) -> Control:
 	var vp := SubViewport.new()
+	vp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # viewports start ON (main.gd)
 	vp.size = px
 	vp.transparent_bg = false
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED

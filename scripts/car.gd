@@ -1592,9 +1592,26 @@ func kmh() -> int:
 const REST_TICKS := 30
 var _rest := 0
 var _rest_at := Vector3(0.0, -1.0e6, 0.0)
+## Smooth motion (17 Dec 2026): a vehicle is drawn between its last two physics ticks (physics interpolation), with
+## its chase camera (moved in the tick too). Put somewhere else between ticks (a summon, a warp, a garage) by more
+## than TELEPORT, it is drawn there at once rather than sliding across; the places that move one also say so
+## (reset_physics_interpolation), this catches any that do not.
+const TELEPORT := 1.0
+var _tick_at := Vector3.INF
+
+
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON   # main.gd turns it off for the rest of the world
 
 
 func _physics_process(delta: float) -> void:
+	if _tick_at != Vector3.INF and global_position.distance_squared_to(_tick_at) > TELEPORT * TELEPORT:
+		reset_physics_interpolation()
+	_drive_tick(delta)
+	_tick_at = global_position
+
+
+func _drive_tick(delta: float) -> void:
 	if Game.paused:
 		return
 	_lamps()

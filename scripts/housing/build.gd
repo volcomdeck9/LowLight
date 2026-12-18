@@ -529,6 +529,7 @@ static func _fixtures(home: Dictionary) -> void:
 			use.set_meta("tip", "bed")
 			use.set_meta("prompt", func() -> String: return host.bed_prompt(id))
 			use.set_meta("action", func() -> void: host.sleep_here(id))
+		_solid(home, node, use, b["at"], float(b.get("yaw", 0.0)), w, d, 0.55)
 		_block_yaw(home, b["at"], w, d, float(b.get("yaw", 0.0)), 0.0, 0.7)
 	if spec.has("fridge"):
 		var f: Dictionary = spec["fridge"]
@@ -539,6 +540,7 @@ static func _fixtures(home: Dictionary) -> void:
 			use.set_meta("tip", "food")
 			use.set_meta("prompt", func() -> String: return host.fridge_prompt(id))
 			use.set_meta("action", func() -> void: host.fridge_use(id))
+		_solid(home, node, use, f["at"], float(f.get("yaw", 0.0)), 0.75, 0.7, 1.65)
 		_block_yaw(home, f["at"], 0.75, 0.7, float(f.get("yaw", 0.0)), 0.0, 1.7)
 	_panels(home)
 
@@ -885,6 +887,37 @@ static func _use_box(parent: Node3D, pos: Vector3, size: Vector3) -> StaticBody3
 	body.add_child(cs)
 	parent.add_child(body)
 	return body
+
+
+## The listing's bed and fridge were only use boxes (layer 2), so he walked through them and the camera sat inside
+## them (17 Dec 2026). Now each is solid like a catalogue prop (make_prop: 92% of its footprint), carrying the use
+## box's prompt so the player's ray finds it either way. Not where it stands on the way in (the door block): five
+## listings put the fridge or bed there (unit4c, sumproom, corp, hostel, houseboat), and a solid one would trap him
+## at the door; those stay walk-through until their layouts are fixed.
+static func _solid(home: Dictionary, node: Node3D, use: StaticBody3D, at: Vector3, yaw_deg: float, w: float, d: float, h: float) -> void:
+	var db: Dictionary = home.get("door_block", {})
+	if not db.is_empty():
+		var swapped := int(round(fposmod(yaw_deg, 360.0))) % 180 == 90
+		var fw := d if swapped else w
+		var fd := w if swapped else d
+		var mine := Rect2(at.x - fw * 0.5, at.z - fd * 0.5, fw, fd)
+		var door := Rect2(float(db["x"]) - float(db["w"]) * 0.5, float(db["z"]) - float(db["d"]) * 0.5, float(db["w"]), float(db["d"]))
+		if mine.intersects(door) and absf(at.y - float(db["y"])) < 1.0:
+			return
+	var body := StaticBody3D.new()
+	body.collision_layer = LAYER_WORLD
+	body.collision_mask = 1
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(w * 0.92, h, d * 0.92)
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.position.y = h * 0.5
+	body.add_child(cs)
+	if use != null:
+		for key in ["tip", "prompt", "action"]:
+			if use.has_meta(key):
+				body.set_meta(key, use.get_meta(key))
+	node.add_child(body)
 
 
 static func _block_yaw(home: Dictionary, at: Vector3, w: float, d: float, yaw_deg: float, y: float, h: float) -> void:

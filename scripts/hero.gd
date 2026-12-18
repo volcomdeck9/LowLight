@@ -85,6 +85,11 @@ const LOOKS := [
 ]
 const Normals := preload("res://scripts/normals.gd")
 const CIG_GRIP := Vector3(0.0, 0.085, 0.025)   # from the hand bone, metres in the bone's frame
+## Gait changes (17 Dec 2026): each walking loop's stride point (`stride`, _measure_stride) lines the new loop up with
+## the old, so the feet stay in step through the blend.
+const STRIDE_SAMPLES := 48
+var stride := {}             # clip -> share of its length where the left foot is furthest ahead
+var _feet := [-1, -1]
 
 
 func setup(world) -> void:
@@ -124,10 +129,13 @@ func setup(world) -> void:
 		else:
 			mi.material_override = material
 
+	_feet = [_bone_ending("LeftFoot"), _bone_ending("RightFoot")]
 	for name in anim.get_animation_list():
 		ground[name] = _measure_ground(name)
 		# How fast each clip's feet cover ground at this body's size.
 		pace[name] = float(anim.get_animation(name).get_meta("speed", 0.0)) * scale_factor
+		if pace[name] > 0.05 and anim.get_animation(name).loop_mode != Animation.LOOP_NONE:
+			stride[name] = _measure_stride(name)
 	ground["jump"] = ground["run"]   # feet are off the floor for most of it; stand where the run stands
 	_extra_mats = extra_mats
 	if Game.hero_look != 0:
@@ -226,6 +234,7 @@ func _make_cig(world) -> void:
 			hand = b
 	cig = Node3D.new()
 	cig.visible = false
+	cig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved to the hand every frame (_process)
 	add_child(cig)
 	var paper: ShaderMaterial = world.mat(Tex.noise(RandomNumberGenerator.new(), Color(0.92, 0.9, 0.86), 0.02))
 	var filter: ShaderMaterial = world.mat(Tex.noise(RandomNumberGenerator.new(), Color(0.78, 0.52, 0.28), 0.05))
@@ -273,6 +282,33 @@ func _process(_delta: float) -> void:
 	cig.global_transform = Transform3D(basis * Basis(Vector3.RIGHT, PI / 2.0), bone.origin + basis * CIG_GRIP)
 
 
+## Where in a walking loop (0 to 1 of its length) the left foot is furthest ahead of the right: the same moment of the
+## stride in every gait, so a change of gait carries on from it instead of starting the new clip from its top (which
+## restarted the stride: a skipped or doubled step at every walk-to-run). The model faces +Z.
+func _measure_stride(name: String) -> float:
+	if _feet[0] < 0 or _feet[1] < 0:
+		return 0.0
+	anim.play(name)
+	var length := anim.current_animation_length
+	var best := -INF
+	var at := 0.0
+	for i in STRIDE_SAMPLES:
+		anim.seek(length * float(i) / STRIDE_SAMPLES, true)
+		var ahead := (to_model * skeleton.get_bone_global_pose(_feet[0]).origin).z \
+			- (to_model * skeleton.get_bone_global_pose(_feet[1]).origin).z
+		if ahead > best:
+			best = ahead
+			at = float(i) / STRIDE_SAMPLES
+	return at
+
+
+func _bone_ending(suffix: String) -> int:
+	for b in skeleton.get_bone_count():
+		if skeleton.get_bone_name(b).ends_with(suffix):
+			return b
+	return -1
+
+
 ## Lowest point the feet reach in a clip, so the soles sit on the ground.
 func _measure_ground(name: String) -> float:
 	anim.play(name)
@@ -294,8 +330,15 @@ func play(name: String, rate: float) -> void:
 	anim.speed_scale = rate
 	if name == clip:
 		return
+	# From one gait to another (walk, sprint, the gun walks and runs): start the new loop at the same moment of the
+	# stride, so the feet carry on through the blend.
+	var step := NAN
+	if stride.has(name) and stride.has(clip) and anim.current_animation == clip and anim.current_animation_length > 0.0:
+		step = fposmod(anim.current_animation_position / anim.current_animation_length - float(stride[clip]), 1.0)
 	clip = name
 	anim.play(name, 0.18)
+	if not is_nan(step):
+		anim.seek(fposmod(step + float(stride[name]), 1.0) * anim.current_animation_length)
 	_ease_base(name, 0.18)
 
 
