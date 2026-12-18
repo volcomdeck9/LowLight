@@ -13,6 +13,9 @@ const Shape := preload("res://scripts/car_shape.gd")
 const Contour := preload("res://scripts/car_contour.gd")
 const VTex := preload("res://scripts/vehicle_tex.gd")
 
+signal bumped(hit: float)     # m/s of speed lost into something in one tick, past BUMP_SIGNAL (feel.gd: shake, rumble, sound)
+signal landed(impact: float)  # m/s into the ground at a touchdown from a jump or a drop (feel.gd)
+
 const REVERSE_SPEED := 7.0
 const BRAKE := 22.0
 const COAST := 3.0
@@ -61,6 +64,10 @@ const SQUASH_MAX := 0.25   # m: ...up to this, twice that for a hard landing
 const SETTLE := 0.3        # s after a landing in which the car stays planted (no bounce)
 const HARD_LANDING := 12.0 # m/s into the ground: a heavy landing, which costs speed
 const HARD_KEEP := 0.75    # share of the speed kept through a hard landing
+const BUMP_SIGNAL := 2.5   # m/s lost in one tick that counts as a knock (`bumped`)
+const BUMP_GAP := 0.25     # s: knocks closer than this are one (a scrape along a wall is not a drum roll)
+const CHASE_FOV := 65.0    # the chase camera's field of view standing still...
+const CHASE_FOV_RUSH := 11.0   # ...and degrees more at top speed (times speed squared), as flight.gd does in JET
 const CEILING := 3000.0    # aircraft cannot climb above this (600 until 18 Dec: the user hit it); the Spire's beacon is at 273 m
 
 var world
@@ -125,6 +132,7 @@ var view_yaw := 0.0        # where the chase camera is looking from
 var look := Vector2.ZERO   # right-stick look while driving or in HOVER (yaw, pitch in rad), eased; JET has its own (flight.gd)
 var seat_rest := Vector3.ZERO   # the seat / cockpit camera's resting rotation, which `look` turns away from
 var driver: Node3D = null
+var _bump_clock := 0.0
 ## A driver with no body (patrol.gd's corp units): {throttle, steer, handbrake} read in place of the pad while
 ## nobody is in the seat. Empty for every other vehicle.
 var ai := {}
@@ -518,7 +526,7 @@ func build(w, rng: RandomNumberGenerator, recipe: Dictionary) -> void:
 
 	cam = Camera3D.new()
 	cam.top_level = true
-	cam.fov = 65.0
+	cam.fov = CHASE_FOV
 	cam.near = 0.05
 	cam.far = 7000.0
 	add_child(cam)
@@ -1748,7 +1756,12 @@ func _drive_tick(delta: float) -> void:
 	var start_vy := velocity.y
 	move_and_slide()
 	vel = Vector3(velocity.x, 0.0, velocity.z)
-	if vel.length() < planar.length() - 0.05:
+	var lost := planar.length() - vel.length()
+	_bump_clock = maxf(0.0, _bump_clock - delta)
+	if lost > BUMP_SIGNAL and _bump_clock <= 0.0:
+		_bump_clock = BUMP_GAP
+		bumped.emit(lost)
+	if lost > 0.05:
 		vel *= 0.9  # scraping or hitting a wall costs speed
 	if grounded:
 		_keep_or_launch(start_y, start_vy, delta)
@@ -1909,6 +1922,7 @@ func _land(vy: float, planar: Vector3) -> void:
 	_settle_clock = SETTLE
 	var impact := maxf(-Vector3(planar.x, vy, planar.z).dot(get_floor_normal()), 0.0)
 	var hard := impact > HARD_LANDING
+	landed.emit(impact)
 	vel = planar * (HARD_KEEP if hard else 1.0)
 	shell.position.y -= minf(SQUASH * impact, SQUASH_MAX) * (2.0 if hard else 1.0)
 
@@ -2149,6 +2163,9 @@ func _follow_camera(delta: float) -> void:
 	var target := focus + frame.basis.z * 2.0
 	if not cam.global_position.is_equal_approx(target):
 		cam.look_at(target, Vector3.UP)
+	# Speed shows as a wider view (17 Dec 2026, the polish pass): the street streams past the edges at the top end.
+	var rush := clampf(Vector2(velocity.x, velocity.z).length() / maxf(max_speed, 1.0), 0.0, 1.15)
+	cam.fov = lerpf(cam.fov, CHASE_FOV + CHASE_FOV_RUSH * rush * rush, 1.0 - exp(-3.0 * delta))
 
 
 const LAMP_GLOW := [0.25, 1.6, 1.6]     # the headlamp parts' glow: parked, driving, braking (was 0.85 always)

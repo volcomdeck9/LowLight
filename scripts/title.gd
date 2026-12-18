@@ -29,6 +29,8 @@ var page := "main"      # "main" or "settings"
 var armed := false      # NEW GAME pressed once
 var pick := 0
 var row := 0            # selected settings row (the last is BACK)
+var row_top := 0        # first settings row shown (SET_ROWS at once: the list scrolls above the hint line)
+const SET_ROWS := 9
 var build_id := ""
 var clock := 0.0
 
@@ -104,6 +106,7 @@ func handle_input(event: InputEvent) -> void:
 				"settings":
 					page = "settings"
 					row = 0
+					row_top = 0
 				"quit":
 					Game.save_game()
 					get_tree().quit()
@@ -120,6 +123,8 @@ func handle_input(event: InputEvent) -> void:
 		elif row < Settings.ROWS.size() and (use or left or right):
 			var r: Array = Settings.ROWS[row]
 			Settings.change(str(r[0]), str(r[2]), -1 if left else (1 if right else 0))
+		row_top = clampi(row_top, row - SET_ROWS + 1, row)
+		row_top = clampi(row_top, 0, maxi(0, rows - SET_ROWS))
 	queue_redraw()
 
 
@@ -197,9 +202,10 @@ func _draw_settings(at: Vector2) -> void:
 	_t(HEAD, at + Vector2(0, 0), "SETTINGS", 22, AMBER)
 	var list := at + Vector2(0, 20)
 	var count := Settings.ROWS.size() + 1
-	for i in count:
+	for n in mini(SET_ROWS, count):
+		var i := row_top + n
 		var chosen := i == row
-		var r := Rect2(list + Vector2(0, 50.0 * float(i)), Vector2(520, 42))
+		var r := Rect2(list + Vector2(0, 50.0 * float(n)), Vector2(520, 42))
 		if chosen:
 			_module(r, 9.0, CYAN_BG, CYAN, 2.0)
 			draw_rect(Rect2(r.position, Vector2(4, r.size.y - 9.0)), CYAN)

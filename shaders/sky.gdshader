@@ -18,6 +18,9 @@ uniform vec3 planet_dir = vec3(-0.55, 0.42, -0.72);
 uniform vec3 moon_dir = vec3(0.62, 0.62, 0.48);
 uniform float cloud_cover = 0.52;
 uniform int style = 0;
+// Lightning (storm.gd): seconds since the last strike began (large: none) and where in the cloud deck it is.
+uniform float bolt_age = 99.0;
+uniform vec2 bolt_at = vec2(0.0);
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -252,11 +255,10 @@ void sky() {
 	float cloud = smoothstep(1.0 - cover, 1.0 - cover + 0.32, fbm(cp));
 	float under = fbm(cp * 2.3 + 9.0);
 	vec3 cc = mix(vec3(0.03, 0.025, 0.06), mix(cloud_lit, glow * 0.6, exp(-up * 3.5)), under * (0.35 + 0.65 * exp(-up * 2.2)));
-	// Lightning: a brief double flicker a few times a minute, in one patch of cloud.
-	float slot = floor(TIME / 7.0);
-	float t = fract(TIME / 7.0) * 7.0;
-	float strike = step(0.55, hash(vec2(slot, 4.0))) * (step(t, 0.07) + step(0.16, t) * step(t, 0.22));
-	vec2 where = (vec2(hash(vec2(slot, 1.0)), hash(vec2(slot, 2.0))) - 0.5) * 9.0;
+	// Lightning: a brief double flicker in one patch of cloud. storm.gd decides when and where (a few times a
+	// minute), so its thunder can follow.
+	float strike = step(bolt_age, 0.07) + step(0.16, bolt_age) * step(bolt_age, 0.22);
+	vec2 where = bolt_at;
 	cc += vec3(0.65, 0.7, 1.0) * strike * exp(-length(cp - vec2(TIME * 0.006, TIME * 0.0035) - where) * 0.9) * (0.4 + under);
 	col = mix(col, cc, cloud * smoothstep(0.02, 0.16, up) * 0.92);
 

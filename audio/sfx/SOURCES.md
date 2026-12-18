@@ -15,6 +15,8 @@ supplies or chooses better ones. To replace a sound, drop the new file in and ch
 | ambience/rain_out.ogg, rain_in.ogg | "Rain (loopable)" by Ylmir, CC0 (1.ogg as is; 2.ogg low-passed and lowered for indoors) | opengameart.org/content/rain-loopable |
 | ambience/city_hum.ogg | "Scifi City - Ambient Loop" by TinyWorlds (busy_cyberworld.ogg), CC0 | opengameart.org/node/82668 |
 
+| vehicles/tyre_screech.ogg, ambience/thunder_near_*.ogg, thunder_far_*.ogg, room_hum.ogg | Made for LowLight from shaped noise by tools/make_sounds.py (17 Dec 2026), CC0 | this repo |
+
 OpenGameArt files were downloaded 29 Nov 2026 with the browser on the user's PC into
 `D:\Lowlight\Animations Lowlught\Sounds`, which keeps the untouched originals.
 

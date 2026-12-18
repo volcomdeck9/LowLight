@@ -30,11 +30,14 @@ what is where.
   ships, the planet's shadow); 1-3 share the galaxy band (`galaxy`) and fine starfield (`starfield`). The phone's
   CHEATS row NIGHT SKY cycles them in play (not saved); `LOWLIGHT_SKY=n` for pictures. Sky-only pictures in a few
   seconds: /home/claude/skytests/sky_shot.gd (STYLE, VIEWS="yaw,pitch;...", OUT).
+  Lightning (17 Dec 2026): storm.gd (main.gd's child Storm) decides when (a chance every 7 s, 45% strike, as the
+  shaders' own clock did) and sets `bolt_age` (s since the strike; 99 none) on this and post.gdshader and `bolt_at`
+  (where in the cloud deck) here, so sfx.gd can play the thunder. LOWLIGHT_SHOT pictures get no strikes.
 - `shaders/post.gdshader` - the full-screen pass: the grade, then thin rain streaks (off indoors) on a grid three times
   finer than `grid` (320x240). 15-bit colour, the ordered dither, scanlines and blocky rain on the chunky grid run only
   with `retro` (off; the 29 Nov clean picture).
   Screen touches set by vfx.gd: `fringe` (red/blue split toward the corners), `flash` (the sky's
-  lightning lights the top of the frame; its clock copies sky.gdshader's), `vignette`, `scanlines`.
+  lightning lights the top of the frame), `vignette`, `scanlines`.
 - `scripts/mainland.gd` - (4 Dec 2026) the far megacity east across the water as geometry (`Mainland`, made after
   the marina): ~3,000 plain towers (1-3 tiers, island facade textures read from `island.defs`, a red beacon over
   150 m) on a land slab in an arc round due east, R_IN 4000 to R_OUT 5700 m from `island.centre`, always outside
