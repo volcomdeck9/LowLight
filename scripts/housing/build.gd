@@ -14,6 +14,7 @@ const SHADER := preload("res://shaders/ps1.gdshader")
 const LAYER_WORLD := 1
 const LAYER_USE := 2
 const THICK := 0.14
+const FALLOFF := 0.45       # per-pixel lamps nearer inverse square (ps1_body `falloff`): pools, darker far walls
 const LIGHT_RADIUS := 6.5    # an interior lamp's reach (the city's is 16-20): pools of light, darker corners between
 
 static var _tex := {}
@@ -47,6 +48,7 @@ static func make_home(world, spec: Dictionary, origin: Vector3, host) -> Diction
 	_fixtures(home)
 	# The listing's old dress boxes are replaced by the fit-out (fitout.gd): kitchens, shelving, services, fittings.
 	Fitout.build(home, func(key: String) -> ShaderMaterial: return _mat(home, key))
+	_panels(home)   # after the fit-out, so the consoles find the wall beside the door that the kitchen and shelves leave free
 	if spec.has("pool"):
 		var p: Dictionary = spec["pool"]
 		_box(root, _mat(home, "water"), Vector3(p["x"], 0.1, p["z"]), Vector3(p["w"], 0.12, p["d"]), false)
@@ -512,6 +514,10 @@ static func _entry_use(home: Dictionary, room: Dictionary, g: Dictionary, t: flo
 	}
 	home["blocked"].append(door_block)
 	home["door_block"] = door_block
+	home["entry_wall"] = {"p": p2, "in": inward, "dir": ((g["b"] as Vector2) - (g["a"] as Vector2)).normalized(),
+		"y": float(room["y"]), "h": float(room["h"]),
+		"x0": float(room["x"]) - float(room["w"]) * 0.5, "x1": float(room["x"]) + float(room["w"]) * 0.5,
+		"z0": float(room["z"]) - float(room["d"]) * 0.5, "z1": float(room["z"]) + float(room["d"]) * 0.5}
 
 
 static func _fixtures(home: Dictionary) -> void:
@@ -542,7 +548,6 @@ static func _fixtures(home: Dictionary) -> void:
 			use.set_meta("action", func() -> void: host.fridge_use(id))
 		_solid(home, node, use, f["at"], float(f.get("yaw", 0.0)), 0.75, 0.7, 1.65)
 		_block_yaw(home, f["at"], 0.75, 0.7, float(f.get("yaw", 0.0)), 0.0, 1.7)
-	_panels(home)
 
 
 ## The listing's bed, shaped: a frame on short legs (a low stepped plinth in the rich homes), a mattress, a duvet
@@ -596,6 +601,12 @@ static func _fridge_shape(home: Dictionary, node: Node3D) -> void:
 	s.commit(node, func(key: String) -> ShaderMaterial: return _mat(home, key))
 
 
+## The door's two consoles (decorate, and the home's own menu), mounted flat on the wall beside the door at hand
+## height (18 Dec 2026, Sergio: "the standing kiosks are dumb"; door panels as in Cyberpunk 2077's flats). They go on
+## the left of the door as you walk in, where nothing else is (the switch and intercom are on the right, fitout.gd
+## `_details`), else on the right past the intercom, else on a side wall just round the corner from the door, else one
+## above the other where there is room for only one; a stretch with a window, a doorway, a kitchen run or a shelf in
+## front is skipped. The mood lamp stands on the other side of the door.
 static func _panels(home: Dictionary) -> void:
 	var host = home["host"]
 	if host == null:
@@ -605,29 +616,187 @@ static func _panels(home: Dictionary) -> void:
 	var yaw: float = home["spawn_yaw"]
 	# To the player's right as they walk in: local +X of the facing basis.
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var floor_y := spawn.y - 0.1
+	var found := _panel_spots(home, right)
+	var spots: Array = found.get("spots", [])
+	var side := float(found.get("side", 1.0))
+	var face: Vector3 = found.get("face", Vector3.ZERO)
+	var on_wall := not spots.is_empty()
+	var stack := bool(found.get("stack", false))
+	if not on_wall:
+		push_warning("Housing: %s has no free wall beside the door for its consoles" % id)
+		spots = [spawn + right * 0.7, spawn + right * 1.25]
 	for i in 2:
-		var at := spawn + right * (0.7 + float(i) * 0.55)
-		at.y = 1.15
-		var body := _box(home["root"], _mat(home, "trim" if i == 0 else "screen"), at, Vector3(0.28, 0.48, 0.28), true, LAYER_USE)
+		var at: Vector3 = spots[i]
+		var body: Node3D
+		if on_wall:
+			at.y = floor_y + PANEL_Y + ((-0.18 if i == 0 else 0.2) if stack else 0.0)
+			var sz := Vector3(0.36, 0.32, 0.12) if absf(face.z) > 0.5 else Vector3(0.12, 0.32, 0.36)
+			body = _box(home["root"], _mat(home, "trim" if i == 0 else "screen"), at + face * 0.06, sz, true, LAYER_USE)
+		else:
+			at.y = floor_y + 1.15
+			body = _box(home["root"], _mat(home, "trim" if i == 0 else "screen"), at, Vector3(0.28, 0.48, 0.28), true, LAYER_USE)
 		if body == null:
 			continue
+		body.set_meta("tip", "decorate")
 		if i == 0:
-			body.set_meta("tip", "decorate")
 			body.set_meta("prompt", func() -> String: return host.panel_prompt(id))
 			body.set_meta("action", func() -> void: host.panel_use(id))
 		else:
-			body.set_meta("tip", "decorate")
 			body.set_meta("prompt", func() -> String: return host.home_prompt(id))
 			body.set_meta("action", func() -> void: host.home_use(id))
-		_stand(home, body, "panel" if i == 0 else "terminal", -right)
-	var lamp_at := spawn - right * 0.75
-	lamp_at.y = 1.15
+		if on_wall:
+			_wall_unit(home, body, at, face, "panel" if i == 0 else "terminal")
+			# keep catalogue furniture from covering the panel (a shoe rack under it is fine)
+			var foot := at + face * 0.14
+			home["blocked"].append({"x": foot.x, "z": foot.z, "w": 0.4 if absf(face.z) > 0.5 else 0.28,
+				"d": 0.28 if absf(face.z) > 0.5 else 0.4, "y": at.y - 0.2, "h": 0.4})
+		else:
+			_stand(home, body, "panel" if i == 0 else "terminal", -right)
+	var lamp_at := spawn - right * side * 0.75
+	lamp_at.y = floor_y + 1.15
 	var lamp := _box(home["root"], _mat(home, "glow_amber"), lamp_at, Vector3(0.22, 0.36, 0.22), true, LAYER_USE)
 	if lamp != null:
 		lamp.set_meta("tip", "lights")
 		lamp.set_meta("prompt", func() -> String: return host.mood_prompt(id))
 		lamp.set_meta("action", func() -> void: host.cycle_mood(id))
-		_stand(home, lamp, "lamp", right)
+		_stand(home, lamp, "lamp", right * side)
+
+
+const PANEL_Y := 1.36      # the consoles' centre above the floor
+const PANEL_GAP := 0.4     # centre to centre (the units are 0.36 wide)
+
+
+## Two free places for the consoles: {"spots": [wall-face points], "face": the way they look, "side": the door's
+## side they are on, +1 right / -1 left as you walk in}, or {} when no wall near the door has room. Tried in order:
+## the door's wall to the left, to the right past the switch, then the side walls round the corner, left and right.
+## A place is free where the wall is solid there (not past its end, no window or doorway) and nothing stands in front
+## of it at hand height.
+static func _panel_spots(home: Dictionary, right: Vector3) -> Dictionary:
+	var ew: Dictionary = home.get("entry_wall", {})
+	if ew.is_empty():
+		return {}
+	var p: Vector2 = ew["p"]
+	var inn: Vector2 = ew["in"]
+	var r2 := Vector2(right.x, right.z)
+	var tries: Array = []   # [wall normal, a point on the wall line, the way along it, first offset, last offset, side]
+	tries.append([inn, p, -r2, 0.9, 2.8, -1.0])
+	tries.append([inn, p, r2, 1.3, 2.8, 1.0])
+	for side: float in [-1.0, 1.0]:
+		# the corner on that side: how far the room runs from the door to its side wall
+		var w := r2 * side
+		var reach := 0.0
+		if absf(w.x) > 0.5:
+			reach = (float(ew["x1"]) - p.x) if w.x > 0.0 else (p.x - float(ew["x0"]))
+		else:
+			reach = (float(ew["z1"]) - p.y) if w.y > 0.0 else (p.y - float(ew["z0"]))
+		if reach > 2.4:
+			continue   # the side wall is too far from the door to read as beside it
+		tries.append([-w, p + w * reach, inn, 0.45, 1.8, side])
+	for t: Array in tries:
+		var n: Vector2 = t[0]
+		var off := float(t[3])
+		while off <= float(t[4]) + 0.001:
+			var pts: Array = []
+			for k in 2:
+				var q: Vector2 = (t[1] as Vector2) + (t[2] as Vector2) * (off + float(k) * PANEL_GAP)
+				if not _wall_free(home, n, float(ew["y"]), q):
+					break
+				pts.append(q)
+			if pts.size() == 2:
+				var spots: Array = []
+				for q: Vector2 in pts:
+					var f := q + n * (THICK * 0.5 + 0.004)
+					spots.append(Vector3(f.x, 0.0, f.y))
+				return {"spots": spots, "face": Vector3(n.x, 0.0, n.y), "side": float(t[5])}
+			off += 0.05
+	# No room for two side by side (a door hard by a corner of glass, a kitchen run beside it): one above the other.
+	for t: Array in tries:
+		var n: Vector2 = t[0]
+		var off := float(t[3]) - 0.04
+		while off <= float(t[4]) + 0.001:
+			var q: Vector2 = (t[1] as Vector2) + (t[2] as Vector2) * off
+			if _wall_free(home, n, float(ew["y"]), q, 0.18, 0.02):   # the unit's own width, tight to a corner
+				var f := q + n * (THICK * 0.5 + 0.004)
+				var at := Vector3(f.x, 0.0, f.y)
+				return {"spots": [at, at], "face": Vector3(n.x, 0.0, n.y), "side": float(t[5]), "stack": true}
+			off += 0.05
+	return {}
+
+
+## True where the wall with inner normal `inn` through `q` (on the room's edge) is solid for a console's width at hand
+## height, with nothing in front of it (the doorway's own clear box excepted).
+static func _wall_free(home: Dictionary, inn: Vector2, floor_y: float, q: Vector2, half := 0.2, margin := 0.06) -> bool:
+	var face := q + inn * (THICK * 0.5)
+	var solid := false
+	for w: Dictionary in home["walls"]:
+		if (w["in"] as Vector2).distance_to(inn) > 0.01 or absf(float(w["floor_y"]) - floor_y) > 0.05:
+			continue
+		var a: Vector2 = w["a"]
+		var b: Vector2 = w["b"]
+		if absf((face - a).dot(inn)) > 0.03:
+			continue
+		var run_len := a.distance_to(b)
+		var d := (b - a).normalized()
+		var t := (face - a).dot(d)
+		if t < half + margin or t > run_len - half - margin:
+			continue
+		var hit := false
+		for h: Dictionary in w["holes"]:
+			if t + half > float(h["t0"]) - 0.06 and t - half < float(h["t1"]) + 0.06:
+				hit = true
+		if not hit:
+			solid = true
+			break
+	if not solid:
+		return false
+	var across := Vector2(inn.y, -inn.x).abs()
+	var lo := face - across * half
+	var hi := face + inn * 0.4 + across * half
+	var box_min := Vector2(minf(lo.x, hi.x), minf(lo.y, hi.y))
+	var box_max := Vector2(maxf(lo.x, hi.x), maxf(lo.y, hi.y))
+	for bl: Dictionary in home["blocked"]:
+		if bl == home.get("door_block"):
+			continue
+		var by := float(bl["y"])
+		if by > floor_y + PANEL_Y + 0.25 or by + float(bl["h"]) < floor_y + 0.9:
+			continue
+		var bx := float(bl["x"])
+		var bz := float(bl["z"])
+		var hw := float(bl["w"]) * 0.5
+		var hd := float(bl["d"]) * 0.5
+		if bx + hw > box_min.x and bx - hw < box_max.x and bz + hd > box_min.y and bz - hd < box_max.y:
+			return false
+	return true
+
+
+## A console mounted flat on the wall at `at` (the wall's face, its centre height), looking along `face`: a dark back
+## plate, a rounded lacquer (deco, with a brass bezel) or enamel housing, a lit screen and a status LED. The use box
+## stays as the target, hidden.
+static func _wall_unit(home: Dictionary, body: Node3D, at: Vector3, face: Vector3, kind: String) -> void:
+	for c in body.get_children():
+		if c is MeshInstance3D:
+			(c as MeshInstance3D).visible = false
+	var s := Shapes.new()
+	var z := face.normalized()
+	var x := Vector3.UP.cross(z).normalized()
+	s.xf = Transform3D(Basis(x, Vector3.UP, z), at)
+	var style := str(Fitout.STYLE.get(str(home["id"]), "neo"))
+	var deco := style == "deco"
+	s.rbox("dark", Vector3(0, 0, 0.008), Vector3(0.36, 0.32, 0.016), 0.006, 1)
+	s.rbox("lacquer" if deco else "enamel", Vector3(0, 0, 0.034), Vector3(0.32, 0.27, 0.04), 0.014, 2)
+	if deco:
+		s.frame("brass", Vector3(0, 0.016, 0.055), 0.29, 0.2, 0.012, 0.006, 0.0)
+	else:
+		s.cbox("dark", Vector3(0, 0.016, 0.053), Vector3(0.28, 0.19, 0.004), 0.0)
+	s.cbox("screen" if kind == "terminal" else "screen_amber", Vector3(0, 0.016, 0.056), Vector3(0.26, 0.17, 0.004), 0.0)
+	s.cbox("dark", Vector3(-0.04, -0.103, 0.055), Vector3(0.15, 0.016, 0.004), 0.0)
+	s.cbox("glow_green" if kind == "terminal" else "glow_cyan", Vector3(0.12, -0.103, 0.056), Vector3(0.016, 0.016, 0.004), 0.0)
+	if style == "works" or style == "ruin":
+		# surface-run cable up to the ceiling, as the rest of the wiring in these homes
+		var top := float(home["entry_wall"]["y"]) + float(home["entry_wall"]["h"]) - at.y
+		s.cyl("steel", Vector3(0.1, 0.135, 0.012), Vector3(0.1, top - 0.03, 0.012), 0.011, 0.011, 6, 0)
+	s.commit(home["root"], func(key: String) -> ShaderMaterial: return _mat(home, key))
 
 
 ## What the door's use boxes look like (the boxes stay as the targets, hidden): a console on a post with a lit face
@@ -1107,6 +1276,7 @@ static func _bind(home: Dictionary, m: ShaderMaterial) -> void:
 	m.set_shader_parameter("light_col", home["light_col"])
 	m.set_shader_parameter("light_count", home["light_n"])
 	m.set_shader_parameter("light_radius", LIGHT_RADIUS)
+	m.set_shader_parameter("falloff", FALLOFF)
 
 
 ## The base light a material gets with no lamp near (5 Dec 2026). The mood (homes.gd `_apply_mood`) writes

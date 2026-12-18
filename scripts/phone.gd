@@ -70,7 +70,7 @@ const CHEATS := [
 	["jobs", "UNLOCK ALL JOBS", "do"], ["warp", "WARP TO WAYPOINT", "do"], ["guns", "ALL GUNS", "do"], ["cast", "MEET THE CAST", "do"],
 	["ammo", "INFINITE AMMO", "switch"], ["boost", "INFINITE BOOST", "switch"],
 	["armour", "INVINCIBLE AIRCRAFT", "switch"], ["needs", "NO HUNGER / FATIGUE", "switch"],
-	["perf", "PERF READOUT", "switch"], ["body", "UNKILLABLE ON FOOT", "switch"], ["die", "DIE (TEST REPRINT)", "do"], ["enemies", "SPAWN ENEMIES", "do"], ["heat_law", "+1 LAW HEAT", "do"], ["heat_clear", "CLEAR HEAT", "do"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"],
+	["perf", "PERF READOUT", "switch"], ["bench", "RUN BENCHMARK", "do"], ["body", "UNKILLABLE ON FOOT", "switch"], ["die", "DIE (TEST REPRINT)", "do"], ["enemies", "SPAWN ENEMIES", "do"], ["heat_law", "+1 LAW HEAT", "do"], ["heat_clear", "CLEAR HEAT", "do"], ["targets", "PRACTICE TARGETS", "targets"], ["sky", "NIGHT SKY", "sky"],
 	["fishkit", "GIVE ROD + BAIT", "do"], ["bite", "INSTANT BITE", "switch"], ["fishlog", "FILL FISH JOURNAL", "do"],
 	["marina", "WARP TO MARINA", "do"], ["marina_flats", "WARP TO FLATS MARINA", "do"], ["hangar", "WARP TO HANGAR", "do"],
 	["outfit0", "OUTFIT 1", "outfit"], ["outfit1", "OUTFIT 2", "outfit"], ["outfit2", "OUTFIT 3", "outfit"],
@@ -644,6 +644,17 @@ func _cheat(id: String, kind: String) -> void:
 				note = _warp_hangar()
 				if note == "":
 					close()
+					return
+			"bench":   # bench.gd: times frames at a few fixed places, shows and saves the result
+				if player == null or player.vehicle != null or world == null or world.indoors(player.global_position):
+					note = "ON FOOT AND OUTDOORS ONLY"
+				else:
+					var main_node = get_tree().root.get_node_or_null("Main")
+					var b = preload("res://scripts/bench.gd").new()
+					b.main = main_node
+					main_node.add_child(b)
+					close()
+					b.start.call_deferred()
 					return
 			"warp":
 				if not has_waypoint:

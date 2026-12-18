@@ -68,7 +68,7 @@ const BUMP_SIGNAL := 2.5   # m/s lost in one tick that counts as a knock (`bumpe
 const BUMP_GAP := 0.25     # s: knocks closer than this are one (a scrape along a wall is not a drum roll)
 const CHASE_FOV := 65.0    # the chase camera's field of view standing still...
 const CHASE_FOV_RUSH := 11.0   # ...and degrees more at top speed (times speed squared), as flight.gd does in JET
-const CEILING := 600.0     # aircraft cannot climb above this; the Spire's beacon is at 273 m
+const CEILING := 3000.0    # aircraft cannot climb above this (600 until 18 Dec: the user hit it); the Spire's beacon is at 273 m
 
 var world
 var spec := {}

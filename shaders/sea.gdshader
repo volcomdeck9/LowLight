@@ -43,6 +43,13 @@ uniform sampler2D shore_tex : hint_default_white, filter_linear, repeat_disable;
 // every light in the pool splatted where it stands (half-float, mipmapped).
 uniform sampler2D light_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform vec4 map_rect = vec4(0.0, 0.0, 1.0, 1.0);
+
+// The light map read with its edge faded out: a coarse mip read from high up (the ceiling is 3 km since 18 Dec)
+// would otherwise clamp its border texels into bright bands running off across the sea.
+vec3 light_at(vec2 uv, float lod) {
+	vec2 e = min(uv, 1.0 - uv);
+	return textureLod(light_tex, uv, lod).rgb * smoothstep(0.0, 0.03, min(e.x, e.y));
+}
 // A soft tiling noise (512 px): gusts and bends the ripples, breaks up the foam.
 uniform sampler2D noise_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
 // Up to eight ripples (sea.gd `ripple`): x, z, birth time, strength.
@@ -256,7 +263,7 @@ void fragment() {
 	float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 3.6);   // rough water mirrors more at middling angles than glass
 	vec3 r = reflect(-v, n);
 	vec2 map_uv = (p.xz - map_rect.xy) / map_rect.zw;
-	vec3 local = textureLod(light_tex, map_uv, 3.0).rgb;   // lamp light falling here
+	vec3 local = light_at(map_uv, 3.0);   // lamp light falling here
 	vec3 body = mix(deep_color, murk_color, (1.0 - smoothstep(0.0, 10.0, metres)) * shore_on);
 	body += murk_color * local * 2.0;
 	vec3 mirror = sky_mirror(vec3(r.x, abs(r.y) + 0.035, r.z));
@@ -282,7 +289,7 @@ void fragment() {
 		vec2 q = p.xz + sight * reach + vec2(-sight.y, sight.x) * (slope.x * sight.y - slope.y * sight.x) * reach * 1.5
 			+ slope * reach * 0.6;
 		// What the softer level spread sideways is given back: a smear is long, not wide.
-		streaks += textureLod(light_tex, (q - map_rect.xy) / map_rect.zw, lod).rgb * (exp2(lod) * gap * 0.25 / (1.0 + reach / 110.0));
+		streaks += light_at((q - map_rect.xy) / map_rect.zw, lod) * (exp2(lod) * gap * 0.25 / (1.0 + reach / 110.0));
 	}
 	// Brightest where a facet tips the right way; the faces between stay dark, so the column is broken by the waves.
 	float glint = 0.3 + 1.6 * smoothstep(-0.09, 0.13, -tilt);
@@ -392,5 +399,8 @@ void fragment() {
 	float mean_height = max((p.y + eye.y) * 0.5, 0.0);
 	float thickness = exp(-mean_height / fog_height);
 	float fog = 1.0 - exp(-max(dist - fog_start, 0.0) * thickness / fog_length);
+	// Seen from high up (the ceiling is 3 km) the smog over the water is thin and the mesh's edge, 7 km out, would
+	// stand against the sky: the last few kilometres fade into the horizon colour the sky meets.
+	fog = max(fog, smoothstep(3800.0, 6600.0, dist));
 	ALBEDO = mix(col, fog_color, fog * mix(1.0, 0.3, fresnel)) + shine * (1.0 - fog * 0.45);
 }

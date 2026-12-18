@@ -26,7 +26,9 @@ what is where.
   sharp streaks from the six per-pixel lights on HIGH), six short wind ripples (plain sines bent and gusted by one soft
   noise: a normal-map texture read as cracked paving, do not bring one back), rain rings within 38 m, foam within about
   4 m of land, and the city's smog (same maths and `fog_color`, but thinned to 30% on the mirrored share so the far sea
-  carries the horizon's glow and the sea meets the sky at a visible line). The sea may be brighter than the old flat one. A district added outside the map's square
+  carries the horizon's glow and the sea meets the sky at a visible line). Since the 3 km ceiling (18 Dec) the light map is read through `light_at`, which fades the map's
+  last 3% to black (a coarse mip seen from high up clamped its border into bright bands across the sea), and the fog
+  reaches full from 3.8 to 6.6 km whatever the height, so the mesh's 7 km edge never stands against the sky. The sea may be brighter than the old flat one. A district added outside the map's square
   needs `MAP_ORIGIN` / `MAP_SIZE` widened; new land anywhere needs its script in `STAMP_FILES` or the cached shore
   map goes stale. `LOWLIGHT_SEA_STATS=1` prints the bake times.
   1 Dec 2026 (boats-drive): each wave is Stokes-shaped, sin - sharp * cos(2x) (WAVES[4] = WAVE_SHARP: narrow crests,

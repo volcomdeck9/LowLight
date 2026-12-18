@@ -177,7 +177,8 @@ what is where.
     the rest chamfered) plus per-piece extras (`_extras`: books on bookcases and shelves, back cushions on sofas,
     pulls on storage and kitchen pieces), cached per id. Every piece keeps its size, footprint, id and price, so saved
     layouts load unchanged. build.gd `make_prop` uses it (one MeshInstance3D per material); the listing's bed and fridge
-    (`bed_geometry`, `_fridge_shape`), the door's consoles and mood lamp (`_stand`, the use boxes kept and hidden),
+    (`bed_geometry`, `_fridge_shape`), the door's consoles (`_wall_unit`, on the wall since 18 Dec: see the end of this file) and mood lamp (`_stand`, the
+    use boxes kept and hidden),
     platform railings (`_rail_side`: posts, rails, glass in deco; the collision box as before) and ramps (`_ramp`: the
     slope stays the walking surface, drawn as a stair of treads, risers, stringers and handrails) are drawn with it.
     The wall-top lit line round every room is now a plain moulding. (5 Dec, `interiors-furniture`) Also `rbox` (rounded
@@ -197,6 +198,20 @@ what is where.
     deco, steel elsewhere, rust in the squat), fx_wood (lacquer / timber / steel in works), fx_trim, fx_shell
     (lacquer / enamel). No random numbers (hashes). Pictures: `tools/furn_showroom.gd` (no city, a few seconds: one
     tile per piece and style, IDS, STYLES, STATS=1); costs per home: `tools/furn_count.gd` (loads the city).
+  - `propmodels.gd` - (18 Dec, `polish/interiors`) the small things and clutter, reached from furniture.gd's default
+    branch: about 34 models for the props most placed by dressing.gd (laundry, towels, books, umbrella stand, coat rack,
+    bucket, cable coil, beer, takeaway, noodles, pizza box, teapot, mugs, notes, pocket terminal, plants in pots,
+    corner tree, bonsai, candles, trophy, statue, toolbox, go bag, crates, shrine) and six bigger pieces (fern pot, shoe
+    rack, aquarium, lockers, battery rack, workbench). Same rules as furniture.gd: inside w x d x h, base centre at the
+    origin, front +z, about 500 triangles (the coat rack, corner tree and lockers run to about 650). Anything thinner than
+    3 mm vanishes (`cbox` skips boxes under 2 mm). The aquarium has no front face: a lit `water` back, ends and surface
+    behind the steel edges, so the weed, rock and build.gd's "fish" animation show.
+    Second batch (18 Dec): 25 tabletop things (remote, lighter, chopsticks, magazine, beer bottle, sock, cigarettes, pill
+    bottle, herb pot, spray can, tumbler, cigar box, tall mug, tea glass, notebook, cable tangle, holo frame, coin dish,
+    tea light, open and upright books, photo frame, rice bowl, records, ashtray), 44 to 354 triangles.
+    Third batch (18 Dec): 29 more (cell battery to fish food, plus radio, speaker stack and the arcade cabinet, whose
+    side panels are one `poly` fanned from the top back corner). What is left on the catalogue's box rules is mostly
+    posters (flat by nature), bookcase, filing, shelf_open, bar_back, hydro_rack and holo_frame_wide.
   - `fitout.gd` - each home's built-in fit-out, replacing the listings' `dress` boxes (no longer drawn; the vat house's
     troughs and grow panels are read from them). `STYLE`: "neo" (ordinary homes, neo-Tokyo: laminate, steel, white
     tile, enamel shades and paper lanterns, a genkan at the door), "deco" (corp, duplex, highrise, skyhold, villa,
@@ -244,3 +259,36 @@ Shenmue's house or V's flat): unit4c and sumproom have the fridge ending the kit
 corner); the hostel bed is in the far corner; the houseboat's bed is under the south window. No listing's bed or fridge is
 on the door block now (villa's fridge stands beside the door, touching the block but not the spawn). A new listing keeps
 its fixtures off the door block: a headless check that the fixtures' footprints miss `door_block` catches it.
+
+## The door's consoles are on the wall (18 Dec 2026)
+The user: "the standing kiosks are dumb". build.gd `_panels` now mounts the two consoles (decorate, and the home's own
+menu; tip `decorate`) flat on the wall at hand height (centre `PANEL_Y` 1.36 m, `PANEL_GAP` 0.4 apart, 0.36 x 0.32,
+`_wall_unit`: a dark back plate, an enamel housing or lacquer with a brass bezel in deco, the lit screen, an LED; works
+and ruin homes run a cable up to the ceiling), as the door panels in Cyberpunk 2077's flats. `_panel_spots` tries, in
+order: the door's wall to the left as he walks in (the switch and intercom are on the right, fitout.gd `_details`),
+the right past the intercom (from 1.3 m), the side walls round the corner (when the corner is within 2.4 m of the
+door), then one console above the other where only one fits (spireapex, kilncrown: glass corners, the kitchen beside
+the door). `_wall_free` needs a solid run of wall (`home["walls"]`: no window or doorway hole) and no `blocked` box in
+front between 0.9 and 1.6 m, so `_panels` runs after `Fitout.build`. Each console adds a small `blocked` box over its
+face only (a shoe rack under it is fine; a tall piece in front is not), and the mood lamp still stands on the floor on
+the other side of the door. `home["entry_wall"]` keeps the door's wall (point, normal, direction, room bounds). A
+listing with no free place falls back to the old floor spots with a warning ("has no free wall beside the door"): all
+26 interiors find a wall now; a new listing should too.
+
+## Light through the windows, lamp pools (18 Dec 2026)
+The survey before: every lamp (radius 6.5) lit a 4 m room evenly, the windows threw no light, the neon ambient was
+bright in the pale flats. Now (on LIGHTING HIGH only; LOW is unchanged):
+- homes.gd `_push_window_light` puts the four largest windows of the home he is in into the globals gr_wc0-3 (pane
+  centre, strength by mood: neon 1.45, warm 0.9, blackout 1.9, party 1.1), gr_wu0-3 (half extents along and up),
+  gr_wd0-3 (the light's direction: into the room and down at 0.8, skewed a little per window from a hash of its
+  anchor; w = 1 when the blinds are shut) and gr_wk0-3 (the city's colour, cooled and mixed 35% toward white; w = the
+  pane count, from width / 1.1 m). `_clear_window_light` zeroes them on the way out. ps1_body.gdshaderinc
+  `window_pass` traces each pixel back along the direction to the pane and draws the patch: soft edges that widen with
+  distance, the mullions' shadows, the blinds' bands (0.085 m apart, sharper than the patch edge) and a rain dapple.
+- Lamps fall off faster: build.gd `FALLOFF` 0.45 sets the materials' `falloff` uniform, which bends the per-pixel
+  falloff toward inverse-square (capped at 2x near the lamp), so there is a pool under the pendant and the corners go
+  dark. 0 elsewhere (the city keeps the old curve).
+- `_apply_mood` "neon" scales the room ambient down to 0.72 in the pale flats (by the neutral's red, 0.18 to 0.4).
+Checked (mean luminance of the same view): highrise .276 to .264, family .272 to .287, studio .214 to .216, corp .251
+to .238, with p10 down and p90 up (more contrast). Cost on software rendering (llvmpipe, corp): about 3 to 5% a frame.
+

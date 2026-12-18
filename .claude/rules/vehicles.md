@@ -223,3 +223,6 @@ the view no longer step. `_physics_process` treats a move of over TELEPORT (1 m)
 (`reset_physics_interpolation`), then runs `_drive_tick` (what was `_physics_process`). Measured at 144 frames a
 second (/home/claude/motion/smooth.gd, LOWLIGHT_DRIVE=1): the chase camera's frame-to-frame change 1.99 -> 0.004 of
 its step, the body against the camera 20.5 -> 0.03 mm a frame. boat_drive.gd does the same (`_boat_tick`).
+- Flight ceiling (18 Dec 2026, the user hit the old one): car.gd `CEILING` 3000 m (was 600; bogey.gd's copy matches,
+  enemies turn down 50 m under it). HOVER and JET both level off there (a climb from 2960 tops out at 3001 to 3002 m).
+  Above about 1 km the smog thins to nothing (its height falloff), so the island reads as a lit map on black water.

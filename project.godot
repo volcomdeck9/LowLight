@@ -83,6 +83,70 @@ gr_lc5={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+gr_wc0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wc1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wc2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wc3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wu0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wu1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wu2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wu3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wd0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wd1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wd2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wd3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wk0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wk1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wk2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+gr_wk3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 gr_hl_pos={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

@@ -8,6 +8,7 @@ extends RefCounted
 ## timber), fx_trim (brass / dark piping), fx_shell (lacquer / enamel appliance bodies).
 ## Budget: about 500 triangles a piece (tools/furn_showroom.gd STATS=1 prints them). No random numbers.
 
+const Props := preload("res://scripts/housing/propmodels.gd")
 const METAL := "fx_metal"
 const WOOD := "fx_wood"
 const TRIM := "fx_trim"
@@ -132,7 +133,7 @@ static func build(s, item: Dictionary) -> bool:
 		"sling_chair":
 			_sling(s)
 		_:
-			return false
+			return Props.build(s, item)   # the small things and clutter (propmodels.gd)
 	return true
 
 

@@ -65,6 +65,27 @@ global uniform vec4 gr_lc5;
 // The driven vehicle's lamps (car.gd `_lamps`), on both lighting settings. Headlights: a cone from the nose,
 // gr_hl_pos = (position, strength), gr_hl_dir = (beam direction, reach in metres). Brake lights: a short red
 // glow behind the tail, gr_bl_pos = (position, strength). Strength 0 switches each off.
+// City light through a bought home's windows (18 Dec 2026, interiors pass), LIGHTING HIGH only: up to four panes,
+// each cast into the room as a shaped patch (frame, mullions, blind slats, rain running down the glass) that softens
+// with distance. Set every frame by homes.gd `_push_window_light`; strength (wc.w) 0 = off.
+//   wc: pane centre, strength   wu: half the pane along the wall, half its height
+//   wd: direction the light travels (into the room), blinds 0/1   wk: colour, mullion count
+global uniform vec4 gr_wc0;
+global uniform vec4 gr_wc1;
+global uniform vec4 gr_wc2;
+global uniform vec4 gr_wc3;
+global uniform vec4 gr_wu0;
+global uniform vec4 gr_wu1;
+global uniform vec4 gr_wu2;
+global uniform vec4 gr_wu3;
+global uniform vec4 gr_wd0;
+global uniform vec4 gr_wd1;
+global uniform vec4 gr_wd2;
+global uniform vec4 gr_wd3;
+global uniform vec4 gr_wk0;
+global uniform vec4 gr_wk1;
+global uniform vec4 gr_wk2;
+global uniform vec4 gr_wk3;
 global uniform vec4 gr_hl_pos;
 global uniform vec4 gr_hl_dir;
 global uniform vec4 gr_bl_pos;
@@ -95,6 +116,10 @@ uniform vec3 light_pos[MAX_LIGHTS];
 uniform vec3 light_col[MAX_LIGHTS];
 uniform int light_count = 0;
 uniform float light_radius = 20.0;
+// Per-pixel lights only (LIGHTING HIGH): 0 = the city's smooth falloff; above 0, nearer to a real lamp's inverse
+// square, hotter close up and weaker far off, unchanged at about 2.2 m (a ceiling lamp's pool on the floor).
+// Interiors set it (housing build.gd `FALLOFF`, 18 Dec 2026) so a room has lit pools and darker corners.
+uniform float falloff = 0.0;
 
 // --- Effects set by vfx.gd. Every default leaves the surface exactly as it was. ---
 // Wet ground: the lights in `light_pos` mirrored in the surface as streaks that run
@@ -251,6 +276,52 @@ vec3 wet_reflection(vec3 p, vec3 eye) {
 		sum += light_col[i] * w / (1.0 + dm * 0.04);
 	}
 	return sum;
+}
+
+// How much of a window's light reaches p (0..1): p traced back along the light to the pane's plane, then the pane's
+// shape there. The edges soften with the distance travelled, so slats far from the glass blur into an even grey.
+float window_pass(vec3 p, vec4 wc, vec4 wu, vec4 wd, vec4 wk, float tm, out float travel) {
+	vec3 dir = wd.xyz;
+	vec3 along = wu.xyz;
+	float hw = length(along);
+	vec3 ax = along / max(hw, 0.001);
+	vec3 into = normalize(cross(ax, vec3(0.0, 1.0, 0.0)));
+	if (dot(into, dir) < 0.0) {
+		into = -into;
+	}
+	float depth = dot(p - wc.xyz, into);
+	float dn = dot(dir, into);
+	travel = depth / max(dn, 0.05);
+	if (depth < 0.02 || travel > 9.0) {
+		return 0.0;
+	}
+	vec3 q = p - dir * travel - wc.xyz;
+	float x = dot(q, ax);
+	float y = q.y;
+	float hh = wu.w;
+	float soft = 0.015 + 0.035 * travel;
+	float m = smoothstep(0.0, soft, hw - 0.08 - abs(x)) * smoothstep(0.0, soft, hh - 0.08 - abs(y));
+	if (m <= 0.0) {
+		return 0.0;
+	}
+	float panes = max(wk.w, 1.0);
+	float u = (x / (2.0 * hw) + 0.5) * panes;
+	float to_bar = abs(fract(u + 0.5) - 0.5) * 2.0 * hw / panes;   // metres to the nearest mullion
+	if (panes > 1.5) {
+		m *= smoothstep(0.0, soft, to_bar - 0.025);
+	}
+	if (wd.w > 0.5) {
+		// Blind slats 8.5 cm apart, tilted open: about half the light comes through, in bands.
+		// The slats sit right at the glass and the city's light is hard: their edges stay sharper than the frame's.
+		float band = abs(fract(y / 0.085) - 0.5) * 0.085;
+		float open_w = 0.021;
+		float sb = 0.003 + 0.008 * travel;
+		m *= mix(0.5, smoothstep(open_w + sb, open_w - sb, band), clamp(1.0 - sb / 0.035, 0.0, 1.0));
+	}
+	// Rain on the glass: thin runs and beads drifting down, their shadows dappling the patch.
+	float r = value_noise(vec2(x * 11.0, y * 4.0 + tm * 0.9)) * value_noise(vec2(x * 23.0 + 5.0, y * 9.0 + tm * 1.7));
+	m *= 1.0 - 0.45 * smoothstep(0.18, 0.5, r) * (1.0 - clamp(soft / 0.25, 0.0, 1.0));
+	return m;
 }
 
 void vertex() {
@@ -447,6 +518,9 @@ void fragment() {
 			vec3 l = to_light / max(d, 0.001);
 			float att = 1.0 - d / light_radius;
 			att *= att;
+			if (falloff > 0.0) {
+				att *= min((1.0 + falloff * 5.0) / (1.0 + falloff * d * d), 2.0);
+			}
 			// Wrapped like the vertex light so a light handed over between the two keeps its brightness...
 			float ndl = dot(nn, l);
 			float diff = 0.25 + 0.75 * max(ndl, 0.0);
@@ -458,6 +532,22 @@ void fragment() {
 			if (spec_k > 0.0 && ndl > 0.0) {
 				float s = pow(max(dot(nn, normalize(l + eye)), 0.0), spec_p);
 				shine_px += c * s * spec_k;
+			}
+		}
+		// City light through the windows of the home the player is in.
+		vec4 wc[4] = vec4[](gr_wc0, gr_wc1, gr_wc2, gr_wc3);
+		vec4 wu[4] = vec4[](gr_wu0, gr_wu1, gr_wu2, gr_wu3);
+		vec4 wd[4] = vec4[](gr_wd0, gr_wd1, gr_wd2, gr_wd3);
+		vec4 wk[4] = vec4[](gr_wk0, gr_wk1, gr_wk2, gr_wk3);
+		for (int i = 0; i < 4; i++) {
+			if (wc[i].w <= 0.0) {
+				continue;
+			}
+			float travel;
+			float m = window_pass(v_world, wc[i], wu[i], wd[i], wk[i], TIME, travel);
+			if (m > 0.0) {
+				float ndl = max(dot(nn, -wd[i].xyz), 0.0);
+				lit_px += wk[i].rgb * wc[i].w * m * ndl / (1.0 + 0.06 * travel * travel);
 			}
 		}
 	}

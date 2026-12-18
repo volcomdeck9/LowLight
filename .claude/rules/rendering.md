@@ -141,7 +141,8 @@ holds and this adds to it.
   fading out between 8 and 25 m); and on both settings wall grime (`grime`, `grime_floor`: darkening over the first
   1.6 m above the floor with an uneven splash line, and faint vertical streaks; never on self-lit pixels) and wet
   ground (`wet`): darker, puddles from world-space noise that are darker still and flat (no bump), highlights from the
-  per-pixel lights in their own colour, and the mirrored-light streaks as before. Roofed ground (`dry_mask` red below
+  per-pixel lights in their own colour, and the mirrored-light streaks as before. Interiors add (18 Dec 2026) light through up to four windows
+  (`window_pass`, globals gr_wc/wu/wd/wk 0-3, set by homes.gd: housing.md) and a steeper lamp falloff (`falloff`). Roofed ground (`dry_mask` red below
   `dry_below`, green from there to `dry_below2`) keeps SHELTER_DAMP (0.4) of the wetness and no puddles.
   Puddles (3 Dec 2026; the user: the puddle pattern "repeats the same literally everywhere": it was painted into
   the road tile) come only from `puddle_at` (world space: a warped three-octave noise, and a slow `cover` field so some

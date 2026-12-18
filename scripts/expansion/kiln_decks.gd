@@ -45,6 +45,10 @@ const FAR := 0
 const MIDT := 1
 const NEAR := 2
 const RANGE := [0.0, 650.0, 320.0]
+## Far copies of the MIDT tier (18 Dec 2026), as kiln.gd's: from further than SWAP, the MIDT batches of MERGE x MERGE
+## areas of one level are one mesh per material (lit by the lights nearest the group's centre), through visibility parents.
+const MERGE := 2
+const SWAP := 320.0
 const AMBIENT := [Vector3(0.24, 0.21, 0.34), Vector3(0.30, 0.27, 0.40), Vector3(0.42, 0.44, 0.52)]   # under, Midline, Skyline
 const WARM := [Color(1.0, 0.62, 0.32), Color(0.85, 0.92, 1.0), Color(1.0, 0.72, 0.42)]   # sodium, tube, sodium
 const COOL := Color(0.8, 0.9, 0.96)
@@ -530,15 +534,14 @@ func stats() -> String:
 
 func light() -> void:
 	for p in parts:
-		_light_mats(p["mats"], p["centre"], p["level"])
+		_light_mats(p["mats"], p["centre"], p["level"], p.get("reach", AREA * 0.71 + 30.0))
 
 
 ## The nearest lights in 3D (height counted double), so a level's batches are lit by their own level's lamps.
-func _light_mats(mats: Array, at: Vector3, level: int) -> void:
+func _light_mats(mats: Array, at: Vector3, level: int, reach: float) -> void:
 	var found: Array = []
 	var pos: Array = island.lights_pos
 	var col: Array = island.lights_col
-	var reach := AREA * 0.71 + 30.0
 	for i in pos.size():
 		var q: Vector3 = pos[i]
 		var dx := q.x - at.x
@@ -979,9 +982,14 @@ func map_marks() -> Array:
 # --- commit ----------------------------------------------------------------------------------------
 
 func _commit() -> void:
+	var far := {}   # Vector3i group (x, z, level) -> {"st": {k: SurfaceTool}, "kids": {k: [MeshInstance3D]}, "centres": [Vector3]}
 	for id in batches:
 		var b: Dictionary = batches[id]
 		var mats: Array = []
+		var gid := Vector3i(floori(float(id.x) / MERGE), floori(float(id.y) / MERGE), id.z)
+		if not far.has(gid):
+			far[gid] = {"st": {}, "kids": {}, "centres": [], "level": b["level"]}
+		far[gid]["centres"].append(b["centre"])
 		for k: String in b["st"]:
 			var key := k.get_slice("#", 0)
 			var tier := int(k.get_slice("#", 1))
@@ -1000,6 +1008,15 @@ func _commit() -> void:
 				mi.visibility_range_end = RANGE[tier]
 				mi.visibility_range_end_margin = 40.0
 			add_child(mi)
+			if tier == MIDT:
+				var g: Dictionary = far[gid]
+				if not g["st"].has(k):
+					var fst := SurfaceTool.new()
+					fst.begin(Mesh.PRIMITIVE_TRIANGLES)
+					g["st"][k] = fst
+					g["kids"][k] = []
+				(g["st"][k] as SurfaceTool).append_from(mi.mesh, 0, Transform3D.IDENTITY)
+				g["kids"][k].append(mi)
 			mats.append(m)
 		var faces: PackedVector3Array = b["faces"]
 		if not faces.is_empty():
@@ -1011,3 +1028,32 @@ func _commit() -> void:
 			b["body"].add_child(cs)
 		parts.append({"mats": mats, "centre": b["centre"], "level": b["level"]})
 	batches.clear()
+	for gid in far:
+		var g: Dictionary = far[gid]
+		if g["st"].is_empty():
+			continue
+		var centre := Vector3.ZERO
+		for c: Vector3 in g["centres"]:
+			centre += c
+		centre /= float(g["centres"].size())
+		var mats: Array = []
+		for k: String in g["st"]:
+			var d: Dictionary = island.defs[k.get_slice("#", 0)]
+			var m := ShaderMaterial.new()
+			m.shader = w.SHADER
+			m.set_shader_parameter("albedo_tex", d["tex"])
+			m.set_shader_parameter("tint", d["tint"])
+			m.set_shader_parameter("emission", d["emission"])
+			m.set_shader_parameter("fog_color", w.FOG)
+			m.set_shader_parameter("ambient", AMBIENT[g["level"]])
+			var mi := MeshInstance3D.new()
+			mi.mesh = (g["st"][k] as SurfaceTool).commit()
+			mi.material_override = m
+			mi.visibility_range_begin = SWAP
+			mi.visibility_range_end = RANGE[MIDT]
+			mi.visibility_range_end_margin = 40.0
+			add_child(mi)
+			for kid: MeshInstance3D in g["kids"][k]:
+				kid.visibility_parent = kid.get_path_to(mi)
+			mats.append(m)
+		parts.append({"mats": mats, "centre": centre, "level": g["level"], "reach": AREA * MERGE * 0.71 + 30.0})

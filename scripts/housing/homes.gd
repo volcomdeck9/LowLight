@@ -69,6 +69,7 @@ var nudge := Vector2.ZERO
 var _flick := {}
 var _taken: Array[Vector2] = []
 var _anim_t := 0.0
+var _win_lit := false   # the window light globals are set (cleared once on leaving)
 var _seated := false
 var tokens := {}
 var stock := {}
@@ -1930,8 +1931,11 @@ func _process(delta: float) -> void:
 	if inside_id != "" and places.has(inside_id):
 		_animate(places[inside_id], delta)
 		_push_live_lights(places[inside_id])
+		_push_window_light(places[inside_id])
 		Shade.sync(places[inside_id])   # contact shadows follow placed, moved and wandering pieces
 		_windows(places[inside_id])
+	elif _win_lit:
+		_clear_window_light()
 	if ui == "place":
 		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 		if look.length() > 0.15:
@@ -2699,6 +2703,53 @@ func _push_live_lights(home: Dictionary) -> void:
 	home["live_n"] = n
 
 
+## The city's light thrown through the windows (18 Dec 2026, interiors pass): each open pane casts a shaped patch
+## into the room, slanting down and a little across, with the frame, the mullions and the rain on the glass in it;
+## closed blinds cut it into bands (Blade Runner's flat). Drawn per pixel on LIGHTING HIGH only
+## (ps1_body.gdshaderinc `window_pass`); LOW keeps the point glow from `_push_live_lights`.
+func _push_window_light(home: Dictionary) -> void:
+	var mood := str(home.get("mood", "neon"))
+	var strength: float = {"neon": 1.45, "warm": 0.9, "blackout": 1.9, "party": 1.1}.get(mood, 1.45)
+	var city: Color = home["spec"]["look"]["city"]
+	var cool := Vector3(city.r, city.g, city.b).lerp(Vector3(0.6, 0.75, 1.0), 0.55)
+	cool = cool / maxf(cool.dot(Vector3(0.3, 0.5, 0.2)), 0.05)
+	cool = cool.lerp(Vector3.ONE, 0.35)   # mostly white: the colour is the room's, the light the city's
+	var root: Node3D = home["root"]
+	var wins: Array = home.get("windows", [])
+	# The biggest panes first: four is all the shader takes.
+	var order: Array = range(wins.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		return float(wins[a]["ww"]) * float(wins[a]["hh"]) > float(wins[b]["ww"]) * float(wins[b]["hh"]))
+	for slot in 4:
+		if slot >= order.size():
+			RenderingServer.global_shader_parameter_set("gr_wc%d" % slot, Vector4.ZERO)
+			continue
+		var win: Dictionary = wins[order[slot]]
+		var ww := float(win["ww"])
+		var hh := float(win["hh"])
+		var along := Vector3(1, 0, 0) if str(win["axis"]) == "x" else Vector3(0, 0, 1)
+		var into: Vector3 = -(win["out"] as Vector3)
+		# Each window slants its own way across the room (fixed per window, from its place).
+		var anchor: Vector3 = win["anchor"]
+		var skew := (fposmod(anchor.x * 3.7 + anchor.z * 5.3, 1.0) - 0.5) * 0.7
+		var dir := (into + Vector3(0, -0.8, 0) + along * skew).normalized()
+		var centre := root.global_transform * anchor
+		var panes := clampf(roundf(ww / 1.1), 1.0, 5.0)
+		var blinds := 0.0 if bool(win.get("open", true)) else 1.0
+		var col := cool * strength
+		RenderingServer.global_shader_parameter_set("gr_wc%d" % slot, Vector4(centre.x, centre.y, centre.z, strength))
+		RenderingServer.global_shader_parameter_set("gr_wu%d" % slot, Vector4(along.x * ww * 0.5, 0.0, along.z * ww * 0.5, hh * 0.5))
+		RenderingServer.global_shader_parameter_set("gr_wd%d" % slot, Vector4(dir.x, dir.y, dir.z, blinds))
+		RenderingServer.global_shader_parameter_set("gr_wk%d" % slot, Vector4(col.x, col.y, col.z, panes))
+	_win_lit = true
+
+
+func _clear_window_light() -> void:
+	for slot in 4:
+		RenderingServer.global_shader_parameter_set("gr_wc%d" % slot, Vector4.ZERO)
+	_win_lit = false
+
+
 ## Where a window's city glow stands: 0.7 m inside the glass, a little under its middle (world position, cached).
 func _window_glow(home: Dictionary, win: Dictionary) -> Vector3:
 	if not win.has("glow_at"):
@@ -2833,7 +2884,9 @@ func _apply_mood(home: Dictionary) -> void:
 	var look: Dictionary = home["spec"]["look"]
 	var neutral: Color = Build.neutral_ambient(look["ambient"])
 	var trim: Color = look["trim"]
-	var room := neutral * 0.6
+	# A bright listing's base light is pulled down (18 Dec 2026, interiors pass) so its lamps and the light through
+	# its windows shape the room, as in Shenmue's and Cyberpunk 2077's flats; dark ones (den, squat) keep theirs.
+	var room := neutral * (0.6 * lerpf(1.0, 0.72, smoothstep(0.18, 0.4, neutral.r)))
 	var wash := trim
 	var k := 0.07
 	var trim_tint := trim
