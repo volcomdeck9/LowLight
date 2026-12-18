@@ -198,6 +198,14 @@ what is where.
     deco, steel elsewhere, rust in the squat), fx_wood (lacquer / timber / steel in works), fx_trim, fx_shell
     (lacquer / enamel). No random numbers (hashes). Pictures: `tools/furn_showroom.gd` (no city, a few seconds: one
     tile per piece and style, IDS, STYLES, STATS=1); costs per home: `tools/furn_count.gd` (loads the city).
+  - `propmodels.gd` - (18 Dec, `polish/interiors`) the small things and clutter, reached from furniture.gd's default
+    branch: about 34 models for the props most placed by dressing.gd (laundry, towels, books, umbrella stand, coat rack,
+    bucket, cable coil, beer, takeaway, noodles, pizza box, teapot, mugs, notes, pocket terminal, plants in pots,
+    corner tree, bonsai, candles, trophy, statue, toolbox, go bag, crates, shrine) and six bigger pieces (fern pot, shoe
+    rack, aquarium, lockers, battery rack, workbench). Same rules as furniture.gd: inside w x d x h, base centre at the
+    origin, front +z, about 500 triangles (the coat rack, corner tree and lockers run to about 650). Anything thinner than
+    3 mm vanishes (`cbox` skips boxes under 2 mm). The aquarium has no front face: a lit `water` back, ends and surface
+    behind the steel edges, so the weed, rock and build.gd's "fish" animation show.
   - `fitout.gd` - each home's built-in fit-out, replacing the listings' `dress` boxes (no longer drawn; the vat house's
     troughs and grow panels are read from them). `STYLE`: "neo" (ordinary homes, neo-Tokyo: laminate, steel, white
     tile, enamel shades and paper lanterns, a genkan at the door), "deco" (corp, duplex, highrise, skyhold, villa,
