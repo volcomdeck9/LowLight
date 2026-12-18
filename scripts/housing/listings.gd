@@ -107,7 +107,7 @@ static func _unit() -> Dictionary:
 		"windows": [_W(0, "e", -0.4, 1.5, 0.95, 1.05)],
 		"lights": [_L(-0.8, 2.2, 0.2, Color(1.0, 0.72, 0.45), 0.7), _L(1.4, 1.8, -1.6, Color(1.0, 0.35, 0.6), 0.4)],
 		"bed": {"at": Vector3(-1.15, 0, -1.6), "yaw": 0, "w": 1.4, "d": 2.05},
-		"fridge": {"at": Vector3(1.55, 0, 2.05), "yaw": 180},
+		"fridge": {"at": Vector3(0.08, 0, 2.42), "yaw": 180},   # end of the kitchen run, clear of the door (18 Dec)
 		"dress": [
 			_D(Vector3(1.2, 0.9, 2.65), Vector3(1.3, 0.8, 0.5), "cabinet"),
 			_D(Vector3(1.2, 1.35, 2.6), Vector3(1.4, 0.06, 0.55), "stone"),
@@ -287,7 +287,7 @@ static func _corp() -> Dictionary:
 		"entry": {"room": 0, "side": "s", "along": 1.8},
 		"windows": [_W(0, "e", 0.0, 3.2, 0.55, 1.7), _W(0, "w", -0.5, 1.8, 0.7, 1.3)],
 		"lights": [_L(0, 2.4, 0.5, Color(0.7, 0.85, 1.0), 0.65), _L(0, 2.3, -3.3, Color(0.4, 0.9, 1.0), 0.4)],
-		"bed": {"at": Vector3(2.4, 0, 2.2), "yaw": 90, "w": 1.55, "d": 2.1},
+		"bed": {"at": Vector3(2.6, 0, -1.35), "yaw": 0, "w": 1.55, "d": 2.1},   # head to the north wall, clear of the door (18 Dec)
 		"fridge": {"at": Vector3(-3.1, 0, 2.5), "yaw": 0},
 		"dress": [
 			_D(Vector3(0, 0.74, -3.3), Vector3(1.6, 0.06, 0.6), "stone"),
@@ -494,7 +494,7 @@ static func _hostel() -> Dictionary:
 		"entry": {"room": 0, "side": "s", "along": 2.4},
 		"windows": [_W(0, "n", -2.0, 0.8, 1.2, 0.5), _W(0, "n", 1.6, 0.8, 1.2, 0.5)],
 		"lights": [_L(-2, 2.1, 0, Color(0.6, 0.85, 1.0), 0.4), _L(2, 2.1, 0, Color(1.0, 0.75, 0.4), 0.35)],
-		"bed": {"at": Vector3(3.2, 0, -0.2), "yaw": 0, "w": 0.9, "d": 1.9},
+		"bed": {"at": Vector3(3.6, 0, -0.65), "yaw": 0, "w": 0.9, "d": 1.9},   # in the far corner, clear of the door (18 Dec)
 		"dress": [_D(Vector3(0, 2.4, -1.55), Vector3(6.0, 0.05, 0.06), "trim")],
 	}
 
@@ -517,7 +517,7 @@ static func _houseboat() -> Dictionary:
 		"entry": {"room": 0, "side": "w", "along": 0.0},
 		"windows": [_W(0, "n", 0.0, 1.6, 0.9, 0.7), _W(0, "s", -0.6, 1.4, 0.9, 0.7)],
 		"lights": [_L(-1.5, 1.9, 0, Color(1.0, 0.7, 0.35), 0.55), _L(3.2, 1.5, 0, Color(1.0, 0.55, 0.2), 0.4)],
-		"bed": {"at": Vector3(-2.6, 0, -0.3), "yaw": 90, "w": 1.3, "d": 1.9},
+		"bed": {"at": Vector3(-1.6, 0, 0.92), "yaw": 90, "w": 1.3, "d": 1.9},   # under the south window, clear of the door (18 Dec)
 		"dress": [
 			_D(Vector3(-0.8, 2.2, 0), Vector3(4.0, 0.05, 0.06), "trim"),
 		],

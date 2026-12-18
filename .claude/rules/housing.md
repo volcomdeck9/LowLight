@@ -235,6 +235,12 @@ what is where.
 ## Fixtures are solid (17 Dec 2026)
 The listing's bed and fridge (build.gd `_fixtures`) were only use boxes on layer 2: he walked through them and the
 camera sat inside them. `_solid` gives each a layer-1 box like a catalogue prop (92% of its footprint) carrying the use
-box's tip, prompt and action. Not where the piece stands on the door block: in five listings the fridge or bed is on
-the way in (unit4c and sumproom: the fridge half in front of the door; corp, hostel, houseboat: the bed), and those
-stay walk-through until their layouts are fixed. Check: /home/claude/interior/fixtures.gd (headless) lists them.
+box's tip, prompt and action. Not where the piece stands on the door block (`door_block`): such a piece stays
+walk-through, so keep it off the way in.
+
+18 Dec 2026, layouts fixed (the user: design calls follow the AAA games he cites, so the way in is always clear, as in
+Shenmue's house or V's flat): unit4c and sumproom have the fridge ending the kitchen run (fitout kitchen shortened to
+-2.13..-0.33); corp's bed has its head to the north wall in the window corner (its bonsai and fern moved to the south-east
+corner); the hostel bed is in the far corner; the houseboat's bed is under the south window. No listing's bed or fridge is
+on the door block now (villa's fridge stands beside the door, touching the block but not the spawn). A new listing keeps
+its fixtures off the door block: a headless check that the fixtures' footprints miss `door_block` catches it.

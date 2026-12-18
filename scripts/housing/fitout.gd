@@ -65,7 +65,7 @@ static func _plans() -> Dictionary:
 			{"k": "hooks", "room": 0, "side": "w", "at": 1.55},
 		],
 		"unit4c": [
-			{"k": "kitchen", "room": 0, "side": "s", "a": [-2.13, 0.42], "sink": -0.35, "hob": -1.5, "upper": true},
+			{"k": "kitchen", "room": 0, "side": "s", "a": [-2.13, -0.33], "sink": -0.85, "hob": -1.6, "upper": true},   # the fridge ends the run
 			{"k": "ac", "room": 0, "side": "n", "at": -0.9},
 			{"k": "pipes", "room": 0, "side": "w", "a": [-2.7, 2.0], "n": 2},
 			{"k": "laundry", "from": Vector3(1.95, 2.05, -1.9), "to": Vector3(1.95, 2.05, 1.0)},
