@@ -1030,6 +1030,7 @@ func _commit() -> void:
 			add_child(mi)
 			for kid: MeshInstance3D in g["kids"][k]:
 				kid.visibility_parent = kid.get_path_to(mi)
+			mi.set_meta("far_kids", g["kids"][k])   # garage_cut.gd unlinks them while it swaps a mesh
 			if not by_zone.has(zone):
 				by_zone[zone] = []
 			by_zone[zone].append(m)

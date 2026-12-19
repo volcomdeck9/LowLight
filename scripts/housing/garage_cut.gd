@@ -111,8 +111,25 @@ static func _cut_mesh(mi: MeshInstance3D, recesses: Array) -> bool:
 		out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(s))
 	if any:
 		out.resource_name = src.resource_name
-		mi.mesh = out
+		_swap_mesh(mi, out)
 	return any
+
+
+## Gives mi its new mesh. A batch drawn far off as part of a merged copy (lod.gd, kiln.gd `visibility_parent`) leaves
+## that link while its mesh changes (the engine refuses a new base inside a visibility link), and the merged copy, cut
+## the same way when it is collected, lets go of its children likewise.
+static func _swap_mesh(mi: MeshInstance3D, mesh: Mesh) -> void:
+	var parent := mi.visibility_parent
+	var kids: Array = []
+	for k in mi.get_meta("far_kids", []):
+		if is_instance_valid(k):
+			kids.append([k, (k as GeometryInstance3D).visibility_parent])
+			(k as GeometryInstance3D).visibility_parent = NodePath("")
+	mi.visibility_parent = NodePath("")
+	mi.mesh = mesh
+	mi.visibility_parent = parent
+	for pair in kids:
+		(pair[0] as GeometryInstance3D).visibility_parent = pair[1]
 
 
 ## Returns the arrays with the recesses cut out, or [] if no triangle meets one.
