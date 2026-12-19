@@ -54,3 +54,20 @@ over the Kiln and inside on the Midline (/home/claude/perf/kd/shots.sh) differ f
 of the old build differ from each other (rain, steam). MERGE 3 or a SWAP of 400 to 420 saved fewer draws from the
 boulevard (more groups stay near). What is left: Kiln's FAR tier (about 370 draws in that view) and the many material
 keys (one draw each per area); an atlas would cut those, a larger change.
+
+## Your PC's benchmark, and the old city's far copies (19 Dec 2026)
+The user's run (RTX 3070, build f3921af, LIGHTING HIGH, 2548x1322, V-Sync off): average 11.7 to 20.7 ms a frame,
+p99 25 to 30, GPU only 3 to 6 ms and the view's render CPU 2 to 7, draws 4700 to 5800. So the processor is the limit:
+game code (headless here 6 ms a frame at the boulevard, median; /home/claude/perf/split3.gd ranks it: traffic.gd 1.5 ms,
+car.gd 1.0 over 19 nodes, main.gd 0.8, the rest under 0.5 each, about +-0.4 noise) plus preparing the draws.
+Godot's separate render thread (`rendering/driver/threads/thread_model=2`) was tried: 4.5 still calls it experimental
+and it crashed at start here, so it stays off. Note: `Performance.TIME_PROCESS` (the readout's CPU figure) is the whole
+frame, drawing included, not script time.
+lod.gd `_far_copies` (after its walk) gives the island's chunk batches the Kiln treatment: per GROUP x GROUP chunks,
+material key and lod tier, one merged mesh from SWAP 320 m, its material a copy of the first child's lit by the union
+of the children's lights (nearest MAX_LIGHTS to the group's centre). 595 far copies over 1668 batches. Draws: the Flats
+Straight looking at the city 5482 -> 4715; the Crown and the boulevard unchanged (the city around you is within 320 m).
+Pictures (flats, from the air, from the east shore: /home/claude/perf/hl/shots.sh) differ from the old build only in
+the searchlights' sweep (time since start) and scattered far pixels of street light. garage_cut.gd swaps meshes after
+this: `_swap_mesh` unlinks a batch from its far copy (meta "far_kids" on the copy) while it does, else the engine logs
+"dep_instance->array_index == -1" (88 of them at start). `LOWLIGHT_HLOD=off` leaves the island's far copies out.
