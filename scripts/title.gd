@@ -51,6 +51,12 @@ static func wanted() -> bool:
 	return OS.get_environment("LOWLIGHT_SHOT") == "" and DisplayServer.get_name() != "headless"
 
 
+## The main page's rows. With no game started yet there is nothing to CONTINUE: it used to be offered anyway and led
+## into the old penthouse start, past the squat and the whole of Act 1.
+func _rows() -> Array:
+	return MAIN if Game.begun else MAIN.slice(1)
+
+
 func open() -> void:
 	page = "main"
 	pick = 0
@@ -86,14 +92,14 @@ func handle_input(event: InputEvent) -> void:
 		if up or down:
 			armed = false
 		if up:
-			pick = (pick + MAIN.size() - 1) % MAIN.size()
+			pick = (pick + _rows().size() - 1) % _rows().size()
 		elif down:
-			pick = (pick + 1) % MAIN.size()
+			pick = (pick + 1) % _rows().size()
 		elif use:
-			match str(MAIN[pick][0]):
+			match str(_rows()[pick][0]):
 				"continue": close()
 				"new":
-					if not armed:
+					if not armed and Game.begun:   # nothing to lose before the first game
 						armed = true
 					else:
 						# Day 1 again: credits, lease, homes, guns and jobs reset; settings, cheats and learned
@@ -110,7 +116,7 @@ func handle_input(event: InputEvent) -> void:
 				"quit":
 					Game.save_game()
 					get_tree().quit()
-		elif back:
+		elif back and Game.begun:
 			close()
 	else:
 		var rows := Settings.ROWS.size() + 1
@@ -183,7 +189,8 @@ func _draw() -> void:
 
 
 func _draw_main(at: Vector2) -> void:
-	for i in MAIN.size():
+	var rows := _rows()
+	for i in rows.size():
 		var chosen := i == pick
 		var r := Rect2(at + Vector2(0, ROW_H * float(i)), Vector2(340, ROW_H - 10.0))
 		if chosen:
@@ -193,7 +200,7 @@ func _draw_main(at: Vector2) -> void:
 				draw_rect(Rect2(r.end.x - 26, r.position.y + 16, 10, 12), CYAN)
 		else:
 			draw_line(Vector2(r.position.x + 8, r.end.y + 4), Vector2(r.end.x - 60, r.end.y + 4), LINE)
-		var label: String = NEW_ARMED if armed and str(MAIN[i][0]) == "new" else MAIN[i][1]
+		var label: String = NEW_ARMED if armed and str(rows[i][0]) == "new" else rows[i][1]
 		_t(HEAD, r.position + Vector2(20, 31), label, 24, FG if chosen else Color(FG, 0.7))
 		_t(MONO, r.position + Vector2(-22, 29), "%02d" % (i + 1), 11, MAGENTA if chosen else LINE2)
 

@@ -5,6 +5,8 @@ signal message(text: String)
 signal slept(passed_out: bool)
 ## REPRINT (GAMEPLAY.md): the player died; main.gd moves him to the clinic's printer (story site "reprint_wake").
 signal reprinted(cause: String, lost: int)
+## Evicted: the save has just been reset to day 1. main.gd saves it and rebuilds the scene, as NEW GAME does.
+signal evicted
 
 const SAVE_PATH := "user://save.json"
 const Cast := preload("res://scripts/cast.gd")
@@ -87,6 +89,7 @@ var has_parcel := false
 var parcel_pay := 0
 var parcel_bonus := 0     # extra paid if the parcel arrives before the express clock runs out
 var parcel_clock := 0.0   # seconds left on the express clock
+var parcel_drop := ""          # name of the drop point it is for (world.gd finds the point again after a load)
 var parcel_flavour := "mail"   # contracts.gd FLAVOURS id: the fiction, the side and its reputation
 var run_style := 0.0           # drift points scored while carrying (car.gd `note_style`): the run score's style
 var paused := false
@@ -378,13 +381,15 @@ func owns_home() -> bool:
 
 
 ## `express` is how many seconds the bonus stays on offer.
-func take_parcel(pay: int, bonus := 0, express := 0.0, flavour := "mail") -> void:
+func take_parcel(pay: int, bonus := 0, express := 0.0, flavour := "mail", drop := "") -> void:
 	has_parcel = true
+	parcel_drop = drop
 	parcel_flavour = flavour
 	run_style = 0.0
 	parcel_pay = pay
 	parcel_bonus = bonus
 	parcel_clock = express
+	save_game()
 
 
 func deliver_parcel() -> void:
@@ -543,15 +548,19 @@ func sleep(passed_out := false) -> void:
 
 	if debt >= EVICT_DEBT:
 		reset_game()
+		save_game()
 		message.emit("Evicted. The city spits you back out at day 1.")
-	else:
-		message.emit("Day %d. %s" % [day, note])
+		evicted.emit()
+		return
+	message.emit("Day %d. %s" % [day, note])
 	slept.emit(passed_out)
 	save_game()
 
 
 func reset_game() -> void:
+	begun = true
 	credits = 60
+	cigs = 0
 	bank = 0
 	base = "squat"
 	heat = {"law": 0.0, "street": 0.0}
@@ -574,6 +583,9 @@ func reset_game() -> void:
 	parcel_pay = 0
 	parcel_bonus = 0
 	parcel_clock = 0.0
+	parcel_drop = ""
+	parcel_flavour = "mail"
+	run_style = 0.0
 	sortie = -1
 	sortie_pay = 0
 	sorties_won = 0
@@ -811,12 +823,20 @@ func toggle_music() -> void:
 
 ## Test hooks that force state (LOWLIGHT_ACT1) set this: the session plays from memory and never writes the save.
 var no_save := false
+## False until a game has been started (NEW GAME): the title screen then has nothing to CONTINUE. Settings changed
+## there write a save too, so the file existing is not enough. Saves from before this key count as started.
+var begun := false
+const SAVE_TMP := SAVE_PATH + ".tmp"   # written in full first, then renamed over the save
+const SAVE_BAK := SAVE_PATH + ".bak"   # the save before this one: read if the save itself is damaged
 
 
 func save_game() -> void:
 	if no_save:
 		return
 	var data := {
+		"begun": begun,
+		"parcel": {"pay": parcel_pay, "bonus": parcel_bonus, "clock": parcel_clock, "flavour": parcel_flavour,
+			"style": run_style, "drop": parcel_drop} if has_parcel else {},
 		"credits": credits, "bank": bank, "base": base, "heat": heat, "health": health, "reprints": reprints, "debt": debt, "day": day, "minutes": minutes,
 		"hunger": hunger, "energy": energy, "deliveries": deliveries, "lease_paid": lease_paid,
 		"sortie": sortie, "sortie_pay": sortie_pay, "sorties_won": sorties_won, "kills": kills,
@@ -826,20 +846,51 @@ func save_game() -> void:
 		"guns": guns, "pest": pest, "pest_pay": pest_pay, "pest_down": pest_down, "hulls": hulls, "pests_won": pests_won, "strays_down": strays_down,
 		"tips": tips, "tips_on": tips_on, "social": social, "fishing": fishing, "garages": garages, "gift_items": gift_items,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data))
+	# Never write over the only copy: a crash or a full disk half way would lose the game. The new save is written
+	# beside the old one, the old one is kept as SAVE_BAK, and only then does the new one take its place.
+	var f := FileAccess.open(SAVE_TMP, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(data))
+	var written := f.get_error() == OK
+	f.close()
+	if not written:
+		return
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.copy_absolute(SAVE_PATH, SAVE_BAK)
+	DirAccess.rename_absolute(SAVE_TMP, SAVE_PATH)
+
+
+## A save file's contents, or {} if it is missing or damaged.
+func _read_save(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
+		return {}
+	return json.data
 
 
 func load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	var data := _read_save(SAVE_PATH)
+	if data.is_empty():
+		if FileAccess.file_exists(SAVE_PATH):   # damaged: set it aside (never copied over the good one) and go back one
+			DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".bad")
+			data = _read_save(SAVE_BAK)
+		else:   # none, unless the game died between the last two steps of a save
+			data = _read_save(SAVE_TMP)
+	if data.is_empty():
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if f == null:
-		return
-	var data = JSON.parse_string(f.get_as_text())
-	if typeof(data) != TYPE_DICTIONARY:
-		return
+	begun = bool(data.get("begun", true))
+	var job = data.get("parcel", {})
+	has_parcel = typeof(job) == TYPE_DICTIONARY and str(job.get("drop", "")) != ""
+	if has_parcel:
+		parcel_pay = int(job.get("pay", 0))
+		parcel_bonus = int(job.get("bonus", 0))
+		parcel_clock = maxf(0.0, float(job.get("clock", 0.0)))
+		parcel_flavour = str(job.get("flavour", "mail"))
+		run_style = maxf(0.0, float(job.get("style", 0.0)))
+		parcel_drop = str(job["drop"])
 	credits = int(data.get("credits", credits))
 	bank = maxi(0, int(data.get("bank", 0)))
 	health = clampf(float(data.get("health", 100.0)), 1.0, 100.0)

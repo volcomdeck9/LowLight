@@ -36,3 +36,8 @@ what is where.
   gusted streaks, out to 150 m); `hull(key, pos, bow, half_len, half_beam, speed)` marks a hull for this frame and the
   shader (`hull_a` / `hull_b`, the 8 nearest the camera) foams its waterline and draws its wake (centre wash and the
   Kelvin V arms, longer with speed); `glitter` breaks the light columns into sharp glints near the eye.
+  23 Dec 2026 (audit): as the island pool grew the light columns ran together and the harbour read as pale sand, from
+  the air most of all. In the shader: `tame` takes the distance give-back off again past about 85 m and on steep views;
+  `STREAK_FULL` (0.20) limits what many lamps add up to BEFORE the waves break it up, so a dense shore keeps its facets
+  (sparse lamps are hardly touched). Raise STREAK_FULL for a brighter harbour, not `streak_gain`. The shore foam is torn
+  by the noise and its lamp light is limited, so it is no longer a solid grey sheet by a lit quay.

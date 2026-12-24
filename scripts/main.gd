@@ -84,7 +84,10 @@ var player: CharacterBody3D
 var stats: Label
 var prompt: Label
 var toast: Label
-var toast_time := 0.0
+var toasts: Array = []        # messages on screen, oldest first: {"text", "left" (s)}
+const TOAST_TIME := 4.0       # s a message stays
+const TOAST_STEP := 0.7       # s more for each one already up when it arrives, so a burst can be read
+const TOAST_MAX := 5
 var frames := 0
 var drift_clock := 0.0
 var build_id := "?"
@@ -233,6 +236,8 @@ func _ready() -> void:
 	phone.player = player
 	Game.message.connect(_show_toast)
 	Game.reprinted.connect(_on_reprinted)
+	Game.evicted.connect(_on_evicted)
+	Game.slept.connect(_on_slept)   # before housing.setup: homes.gd then finds him out of his vehicle
 	# The talk ring (talk.gd) and Act 1, THE CATCH (act1.gd: objective line, beacons, the case, the junk car).
 	act1 = load("res://scripts/act1.gd").new()
 	world.add_child(act1)
@@ -419,9 +424,27 @@ func _build_id() -> String:
 	return baked if baked != "" else "?"
 
 
+## Messages stack, newest last: one action often sends several at once (paid, style, rank up), and each used to
+## replace the one before it, so only the last was ever seen. The same text again only renews its time.
 func _show_toast(text: String) -> void:
-	toast.text = text
-	toast_time = 4.0
+	var up := toasts.filter(func(t: Dictionary) -> bool: return t["text"] != text)
+	up.append({"text": text, "left": TOAST_TIME + TOAST_STEP * up.size()})
+	toasts = up.slice(maxi(0, up.size() - TOAST_MAX))
+
+
+func _toast_tick(delta: float) -> void:
+	var longest := 0.0
+	for t in toasts:
+		t["left"] = float(t["left"]) - delta
+		longest = maxf(longest, float(t["left"]))
+	toasts = toasts.filter(func(t: Dictionary) -> bool: return float(t["left"]) > 0.0)
+	if not toasts.is_empty():
+		toast.text = "\n".join(toasts.map(func(t: Dictionary) -> String: return str(t["text"])))
+		# Centred under the top edge, but below the status lines when the text is wide enough to run into them.
+		var left := (size.x - toast.get_minimum_size().x) * 0.5
+		var clash := left < stats.position.x + stats.get_minimum_size().x + 16.0
+		toast.offset_top = maxf(110.0, stats.position.y + stats.get_minimum_size().y + 10.0) if clash else 110.0
+	toast.modulate.a = clampf(longest, 0.0, 1.0)
 
 
 ## The key a pad event stands for in a menu, as an event; null if it stands for none.
@@ -629,8 +652,7 @@ func _process(delta: float) -> void:
 	_place_help(flying and player.vehicle.in_cockpit)
 
 	_street_tick(delta)
-	toast_time = maxf(0.0, toast_time - delta)
-	toast.modulate.a = clampf(toast_time, 0.0, 1.0)
+	_toast_tick(delta)
 
 	_debug_screenshot()
 	if OS.get_environment("LOWLIGHT_TIPS_TEST") != "":
@@ -711,8 +733,8 @@ func _help_line(driving: bool, flying: bool) -> String:
 		if flying and not player.vehicle.is_on_floor():
 			return _air_help(player.vehicle)
 		if flying:
-			return "L-stick steer   R-stick look   RT/LT thrust   %s up   %s down   RB drift   %s view   %s phone   %s get out (stopped on the ground)" % [
-				k.call("hover_up"), k.call("hover_down"), k.call("camera"), k.call("phone"), k.call("interact")]
+			return "L-stick steer   R-stick look   RT/LT thrust   %s up   %s down   %s drift   %s view   %s phone   %s get out (stopped on the ground)" % [
+				k.call("hover_up"), k.call("hover_down"), k.call("hover_drift"), k.call("camera"), k.call("phone"), k.call("interact")]
 		if driving and player.vehicle.get("boat") == true:
 			return "L-stick steer   R-stick look   RT throttle   LT reverse   %s power slide   %s view   %s phone   %s step off (alongside)" % [
 				k.call("jump"), k.call("camera"), k.call("phone"), k.call("interact")]
@@ -789,7 +811,8 @@ func _air_help(car) -> String:
 			return "L-stick pitch/roll  RT/LT speed  LB/RB yaw  A boost  %s  R-stick look, click hover  D-pad up phone" % arms
 		return "W/S pitch   A/D roll   Q/E yaw   Shift/Ctrl speed   %s boost   %s   %s hover   %s phone" % [k.call("fly_boost"), arms, k.call("fly_mode"), k.call("phone")]
 	if Game.using_pad:
-		return "L-stick steer  R-stick look  RT/LT thrust  A up  LB down  RB drift  %s  R-stick click jet  D-pad up phone" % arms
+		return "L-stick steer  R-stick look  RT/LT thrust  %s up  %s down  %s drift  %s  R-stick click jet  D-pad up phone" % [
+			k.call("hover_up"), k.call("hover_down"), k.call("hover_drift"), arms]
 	return "W/S thrust   A/D turn   Space up   Shift down   Ctrl drift   %s   %s jet   %s phone" % [arms, k.call("fly_mode"), k.call("phone")]
 
 
@@ -959,6 +982,50 @@ func _debug_screenshot() -> void:
 	if done:
 		get_viewport().get_texture().get_image().save_png(path)
 		get_tree().quit()
+
+
+## Quitting by closing the window saves, as QUIT on the title screen does.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		Game.save_game()
+
+
+## Evicted (Game.sleep): the save is already back at day 1. The world is rebuilt from it, as NEW GAME does: the old
+## scene still holds the penthouse, the homes and the vehicles he has just lost.
+func _on_evicted() -> void:
+	Game.paused = true
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(black)
+	var words := _label(30, Color(1.0, 0.9, 0.4))
+	words.text = "EVICTED\n\nThe city spits you back out at day 1."
+	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	await get_tree().create_timer(2.5).timeout
+	Title.skip_once = true
+	Game.paused = false
+	get_tree().reload_current_scene()
+
+
+## Passing out at the controls: he is found and brought home (his own home if he has set one: homes.gd moves him on
+## there), and the vehicle is set down on a street nearby instead of flying on with him asleep in it.
+func _on_slept(passed_out: bool) -> void:
+	var car = player.vehicle
+	if not passed_out or car == null:
+		return
+	player.exit_vehicle()
+	var bed = null
+	if not Game.has_penthouse() and world.story != null:
+		bed = world.story.spot("squat_bed")
+	if bed is Vector4:
+		world.teleport(Vector3(bed.x, bed.y + 0.05, bed.z), bed.w + PI)
+	else:
+		world.teleport(world.spawn_point, world.spawn_yaw)
+	player.reset_physics_interpolation()
+	if car.get("boat") != true:
+		world.summon_vehicle.call_deferred(car)
 
 
 ## Death: the player wakes at the clinic's printer (story/clinic.gd's "reprint_wake"; the penthouse if that site is not

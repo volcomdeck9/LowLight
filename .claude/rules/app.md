@@ -57,3 +57,10 @@ what is where.
   fees, the express clock, the lease buy-out (the goal), save file, and the input table
   `BINDINGS` (key and pad inputs per action). `Game.prompt_key(action)` names the control for
   the device in use ("E" or "X"); use it for any text that mentions a key.
+- 23 Dec 2026 (audit). Saves: `save_game` writes save.json.tmp, copies the old save to save.json.bak, then renames;
+  `load_game` falls back to the .bak if save.json is damaged (that file is kept as save.json.bad). To clear a save delete
+  save.json and .tmp. Closing the window saves. The carried parcel is saved ("parcel", with its drop point's name:
+  names must stay unique; world.gd `_find_saved_drop`). `Game.begun`: false until NEW GAME (saves without the key count
+  as begun); the title hides CONTINUE until then. Messages stack (main.gd `_show_toast`, TOAST_MAX 5): send each fact as
+  its own `Game.message`. Eviction emits `Game.evicted` and main.gd rebuilds the scene as NEW GAME does. Passing out at
+  the controls takes him home and sets the vehicle down by a street (main.gd `_on_slept`).

@@ -89,6 +89,7 @@ const float RIPPLE_SPEED[6] = float[](2.3, 1.9, 1.6, 1.4, 1.15, 0.95);
 const float RIPPLE_SLOPE[6] = float[](0.050, 0.045, 0.040, 0.034, 0.028, 0.022);
 const float RIPPLE_BEND[6] = float[](3.0, 4.0, 5.0, 6.0, 7.0, 8.5);
 const float STREAK_REACH = 300.0;   // metres a light's column runs toward the viewer
+const float STREAK_FULL = 0.20;     // the brightest the lamps' columns get together, before the waves break them up
 const float TAU2 = 6.2831853;
 // The waves: direction (unit), length (m), period (s), height (m). sea.gd WAVES must match.
 const int WAVE_COUNT = 4;
@@ -280,6 +281,11 @@ void fragment() {
 	// No straight term (it drew rows) and only a turn or two of phase across the noise (more draws contour rings).
 	float wander = 0.5 + 0.5 * sin(fine * 6.5 + bend * 7.5 + gust * 4.0 + t * 0.9);
 	float view_lod = max(log2(dist * 0.012), 0.0);   // a column as wide as a few hundredths of the distance to the eye
+	// (23 Dec 2026) Giving the sideways spread back is right for a few lone lamps, but over a whole lit city the blurred
+	// map does not dim as it is read coarser, so far water grew brighter with distance until the harbour read as pale
+	// sand from the air. Past the near water (view_lod 0, under about 85 m) most of the give-back is taken off again,
+	// and more where the eye looks down on it: a column is long only at a glancing angle.
+	float tame = exp2(-0.8 * view_lod) * mix(1.0, 0.45, smoothstep(0.08, 0.45, v.y) * smoothstep(80.0, 300.0, dist));
 	vec3 streaks = vec3(0.0);
 	for (int i = 0; i < steps; i++) {
 		float f = (float(i) + wander) / count;
@@ -296,7 +302,11 @@ void fragment() {
 	float graze = pow(1.0 - clamp(v.y, 0.0, 1.0), 1.5);
 	// Far columns are thin on screen and sit in the smog: they are lifted so the harbour still carries them.
 	float far_lift = 1.0 + min(dist / 130.0, 2.2);
-	vec3 shine = streaks * glint * (0.35 + 0.65 * graze) * 0.10 * far_lift * streak_gain;
+	streaks *= (0.35 + 0.65 * graze) * 0.10 * far_lift * tame * streak_gain;
+	// Off a dense shore hundreds of lamps add up here. Held down before the waves break it up, not only after: the
+	// limit below comes too late for that, and turned every such stretch into one flat pale sheet with no facets.
+	streaks /= 1.0 + dot(streaks, vec3(0.3, 0.5, 0.2)) / STREAK_FULL;
+	vec3 shine = streaks * glint;
 
 	// The six per-pixel lights: a sharp streak on the sight line to each one's mirror image (as on wet streets).
 	if (high) {
@@ -338,7 +348,7 @@ void fragment() {
 		float band = 1.0 - smoothstep(0.2, width, metres);
 		foam = smoothstep(0.42, 0.85, band * 0.9 + (n1 * 0.6 + n2 * 0.4 - 0.5) * 0.9 + band * band * 0.35);
 		float lap = exp(-pow((metres - width - 0.6 - n1) * 2.2, 2.0)) * smoothstep(0.3, 0.65, n2);
-		foam = clamp(foam + lap * 0.45, 0.0, 1.0);
+		foam = clamp(foam + lap * 0.45, 0.0, 1.0) * mix(0.3, 1.0, smoothstep(0.36, 0.62, n1 * 0.45 + n2 * 0.55));   // torn, never a sheet
 	}
 	foam = clamp(foam + clamp(ripple_lift, 0.0, 1.0) * 0.25, 0.0, 1.0);
 
@@ -390,7 +400,9 @@ void fragment() {
 		float hull_foam = max(ring, max(wash, arms)) * smoothstep(0.2, 0.7, churn * 0.7 + 0.45 - back * 0.004);
 		foam = max(foam, clamp(hull_foam, 0.0, 0.9));
 	}
-	vec3 foam_lit = foam_color * (vec3(0.95, 0.95, 1.0) + local * 14.0);
+	vec3 foam_lamp = local * 14.0;
+	foam_lamp /= 1.0 + dot(foam_lamp, vec3(0.3, 0.5, 0.2));   // under a lit quay it brightens, it does not glare
+	vec3 foam_lit = foam_color * (vec3(0.75, 0.75, 0.8) + foam_lamp * 0.7);
 	col = mix(col, foam_lit, foam * 0.85);
 	shine *= 1.0 - foam * 0.6;
 

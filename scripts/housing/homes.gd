@@ -3620,6 +3620,6 @@ func _same_save(a: Dictionary, b: Dictionary) -> bool:
 
 
 func _wipe_save() -> void:
-	var path := ProjectSettings.globalize_path(Game.SAVE_PATH)
-	if FileAccess.file_exists(Game.SAVE_PATH):
-		DirAccess.remove_absolute(path)
+	for path in [Game.SAVE_PATH, Game.SAVE_TMP, Game.SAVE_BAK]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

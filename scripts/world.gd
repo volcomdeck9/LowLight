@@ -773,13 +773,27 @@ func accept_sortie() -> bool:
 
 func _start(job: Dictionary) -> void:
 	target_drop = job["drop"]
-	Game.take_parcel(job["pay"], job["bonus"], job["time"], str(job.get("flavour", "mail")))
+	Game.take_parcel(job["pay"], job["bonus"], job["time"], str(job.get("flavour", "mail")), str(target_drop.name))
+	_mark_drop()
+	Game.message.emit("%s for %s. Pays %d cr, +%d inside %d s." % [Contracts.label(str(job.get("flavour", "mail"))).capitalize(),
+		target_drop.name, job["pay"], job["bonus"], int(job["time"])])
+
+
+func _mark_drop() -> void:
 	marker.position = target_drop.position + Vector3(0.0, 1.6, 0.0)
 	marker.visible = true
 	beam.position = target_drop.position + Vector3(0.0, 132.0, 0.0)
 	beam.visible = true
-	Game.message.emit("%s for %s. Pays %d cr, +%d inside %d s." % [Contracts.label(str(job.get("flavour", "mail"))).capitalize(),
-		target_drop.name, job["pay"], job["bonus"], int(job["time"])])
+
+
+## A parcel carried over from the save: finds its drop point by name. Some districts add their points a few frames
+## after the world is built, so `delivery_hint` asks until it is there.
+func _find_saved_drop() -> void:
+	for d in drop_points:
+		if str(d.name) == Game.parcel_drop:
+			target_drop = d
+			_mark_drop()
+			return
 
 
 func _drop_prompt(drop: Node3D) -> String:
@@ -801,6 +815,8 @@ func _drop_use(drop: Node3D) -> void:
 
 ## HUD line for the active delivery, with a rough direction relative to the player.
 func delivery_hint(player: Node3D) -> String:
+	if Game.has_parcel and target_drop == null and Game.parcel_drop != "":
+		_find_saved_drop()
 	if not Game.has_parcel or target_drop == null:
 		if marker.visible:  # parcel lost overnight
 			marker.visible = false

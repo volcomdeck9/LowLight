@@ -11,6 +11,15 @@ Moved from CLAUDE.md on 16 Dec 2026 (word for word, then corrected that day wher
 Claude Code loads this file when Claude reads or edits a file under `paths` above; the index in CLAUDE.md says
 what is where.
 
+In the repo since 23 Dec 2026 (the /home/claude/... folders named below were scratch space and are gone in a new
+session: keep new tests in `tools/tests/`). Headless, each with its own `XDG_DATA_HOME` (they write and reset the save):
+`XDG_DATA_HOME=/tmp/x godot --headless --path . --fixed-fps 60 -s tools/tests/<name>.gd`
+- `rules.gd`: saves (parcel, damaged file), messages, gift and favour answers, pad help, passing out, eviction ("LOGIC DONE bad=0").
+- `act1.gd`: THE CATCH played through its conversations for each buyer, the title without a save ("LOGIC2 DONE bad=0").
+- `sweep.gd`: every phone app, vehicle, home and delivery point, the cast's ring, heat and a reprint; grep it for SCRIPT ERROR.
+- `shots.gd` (xvfb, `--rendering-driver opengl3`, no `--headless`): many pictures from one boot. SHOTS=<file of
+  `name|ex,ey,ez|ax,ay,az|fov` lines> OUT=<folder> HOLD=<frames each, 6 is enough>. Run nothing else beside it (memory).
+
 `LOWLIGHT_SHOT=/tmp/out.png LOWLIGHT_CAM="x,y,z,yaw" godot --path . --rendering-driver opengl3`
 saves a frame after 60 frames (`LOWLIGHT_FRAMES=n` to change that) and quits. `LOWLIGHT_RES="320,240"` sets the 3D
 view's size and `LOWLIGHT_BOX_NEAR="x,z,r[,x,z,r...]"` prints every island `_box` drawn within r of each point (what a picture

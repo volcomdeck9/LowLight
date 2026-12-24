@@ -62,6 +62,7 @@ const DATES := {
 		"replies": [{"t": "It is better.", "bond": 8}, {"t": "Take me out on the boat sometime.", "bond": 6, "trust": 4}]},
 }
 const DATE_NEAR := 6.0
+const SHAKE_DAYS := 7      # days before THREATEN gets anything more out of the same person
 const DATE_LATE := 1.5
 
 ## Every action the ring can hold, in ring order (clockwise from the top).
@@ -357,7 +358,9 @@ func reply(i: int) -> void:
 			_buy(what.substr(4))
 			return
 		if what.begins_with("gift_") or what.begins_with("ask_"):
-			ends = _local(what)
+			if not _local(what):
+				_end_convo()
+			return   # their answer is up: the next press goes back to the ring
 		elif act1 != null:
 			ends = act1.act(what)
 	if ends:
@@ -485,7 +488,7 @@ static func _favour_label(f: String) -> String:
 		"loaner_car": "Lend me a car.", "sea_ride": "A ride by sea."}.get(f, f.capitalize() + ".")
 
 
-## Gifts and favours. Returns true if the ring should close.
+## Gifts and favours. Returns true if they answered (the answer is then on screen), false if it came to nothing.
 func _local(what: String) -> bool:
 	var st := person(who)
 	var spec: Dictionary = Cast.PEOPLE[who]
@@ -534,7 +537,7 @@ func _local(what: String) -> bool:
 			_bond(1)
 		gifts[tag] = Game.day
 		_say([answer])
-		return false
+		return true
 	# ask_<favour>
 	var f := what.substr(4)
 	st["favours_used"] = int(st.get("favours_used", 0)) + 1
@@ -546,7 +549,7 @@ func _local(what: String) -> bool:
 		"bed", "backup", "introduction", "loaner_car", "sea_ride":
 			st["favours_used"] = int(st["favours_used"]) - 1   # not built yet: does not spend the favour
 	_say([str((lines.get("ask", {}) as Dictionary).get(f, "Not now."))])
-	return false
+	return true
 
 
 ## THREATEN: the weak-willed (nerve under 0.5) give something up; everyone thinks less of you (-20 bond). The rest
@@ -557,8 +560,12 @@ func _threaten() -> void:
 	var nerve := float(Cast.PEOPLE[who]["traits"].get("nerve", 0.5))
 	_bond(-20)
 	var st := person(who)
+	var shaken := int(st["flags"].get("threatened", -SHAKE_DAYS))   # the day of the last threat
 	st["flags"]["threatened"] = Game.day
 	if nerve <= 0.5 and str(lines.get("cave", "")) != "":
+		if Game.day - shaken < SHAKE_DAYS:   # it pays once a week: it used to pay every time, without end
+			_say(["You've had what there was. There isn't any more."])
+			return
 		if who == "gus":
 			Game.credits += 40
 		_say([str(lines["cave"])])

@@ -75,7 +75,7 @@ what is where.
   and DATE_LATE after it and `play_date` runs the scene (+bond, dates, state flirting/seeing); missed: -6 and a text;
   cast_sim.gd `date_pins` holds them at the place), THREATEN (-20 bond; nerve 0.5 or under with a "cave" line gives
   something up; the rest refuse: -30 bond and -10 trust in all, Pike adds Law heat 1, Veya Street heat 1; hidden for Pike
-  on patrol). Gifts are bought at the odds-and-ends crate by Nell's fish stall (story/market.gd `_gift_crate`, tip
+  on patrol). What someone answers to a gift or a favour stays up until the next press; THREATEN pays once in SHAKE_DAYS (7). Gifts are bought at the odds-and-ends crate by Nell's fish stall (story/market.gd `_gift_crate`, tip
   "gifts") through `open_shop` (`GIFTS`: tag, what, price). The conversation box is sized to its wrapped lines. D-pad or a stick
   flick picks (keys WASD), A / E chooses, B / Esc leaves; main.gd sends it every event raw while `talk.is_open`; time stops
   (Game.paused). Conversations: talk_lines.gd nodes (1-4 lines, 2-3 replies with hidden bond/trust/next/do); the first
