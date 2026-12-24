@@ -207,6 +207,12 @@ def signs():
         if i == 2: d.polygon([(0, 192), (90, 90), (166, 90), (256, 192)], fill=(60, 74, 84)); [d.rectangle([x, 60, x + 34, 118], fill=(34, 44, 54)) for x in (10, 52, 172, 214)]; d.ellipse([112, 84, 128, 100], fill=f); d.rectangle([110, 100, 130, 136], fill=f)
         a = np.asarray(im.filter(ImageFilter.GaussianBlur(.8)), float) / 255; yy, xx = np.mgrid[0:192, 0:256]; a = (a + .035) * (.72 + .28 * np.sin(yy * np.pi * .66))[..., None] * (1 - .5 * (((xx / 128 - 1) ** 2 + (yy / 96 - 1) ** 2) / 2))[..., None]
         Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).save(f"{OUT}/crt_{'abc'[i]}.png")
+    r = np.random.default_rng(400); a = np.ones((512, 768, 3)) * (.95, .80, .56); yy, xx = np.mgrid[0:512, 0:768]   # a shop seen through its window
+    for sh in range(4):
+        y0 = 70 + sh * 92; a[y0 + 70:y0 + 78] *= .25; x = 10
+        while x < 745: w = int(r.integers(14, 40)); h = int(r.integers(26, 66)); a[y0 + 70 - h:y0 + 70, x:x + w] *= r.random(3) * .75 + .12; x += w + int(r.integers(2, 10))
+    a[:58] *= .5; a[455:] *= .2; a[150:470, 560:650] *= .16; a[100:160, 580:628] *= .2; a *= (.65 + .35 * np.exp(-((xx - 380) / 300.) ** 2))[..., None]
+    Image.fromarray((np.clip(gaussian_filter(a, (1.6, 1.6, 0)), 0, 1) * 255).astype(np.uint8)).save(f"{OUT}/shopfront.png")
     # paper lantern skins: a mark, lighter at the middle, ribs come from the model
     for i, (bg, fg) in enumerate([((.95, .20, .08), (.12, .02, .01)), ((1., .72, .38), (.30, .06, .03))]):
         r = np.random.default_rng(160 + i); im = Image.new("RGB", (1024, 512), tuple(int(c * 255) for c in bg)); d = ImageDraw.Draw(im)

@@ -20,4 +20,14 @@ Kiln's night market, on its own, loaded by nothing in the game. Open `rehaul/mar
 - Light kinds (build.py `light`): spot (stall lamps, shadows near), lane and fill (skip the lanterns, layer 2; no hot
   reflections), leak (a shade's spill). Clearcoat ignores `light_specular`: not on big flat faces.
 - Standing people use the pack idles or "stand"; the hero's idle_look / idle_chill splay these bodies' legs.
-- Not measured on a real graphics card yet: about 7,500 draw calls and 10 M triangles a frame with shadows at the gate.
+- Scripts (24 Dec 2026): market.gd (materials, lights, air, quality, read-out), walker.gd (player and camera: its constants
+  are the feel), folk.gd (vendors, diners, browsers, talkers, walkers; arms and heads posed by SkeletonModifier3D over a
+  clip), street.gd (vans, rain), noises.gd (sound; `source/sounds.py` makes the files), cloth.gdshader (moving cloth).
+- HIGH / LOW is F2 or pad Back (`quality`); SLICE_LOW=1 starts in LOW, SLICE_VAN=<x> stands a van in view for a picture.
+  A picture line `name|tp|x,z,degrees|0` is the player's own camera.
+- Draw calls: things cast no shadow themselves; `_shade` gives each a one-piece shadow-only copy. At the gate that took
+  7,500 draws to about 1,950 and 10 M triangles to 7 M. Not measured on a real graphics card yet.
+- Custom shaders in Forward+ deadlock Godot 4.5 on a machine with 4 or fewer worker threads (first frame, 0% CPU): in a
+  2-core container put `[threading] worker_pool/max_threads=16` in an untracked override.cfg.
+- Test: `tools/tests/market_walk.gd` (headless, `--fixed-fps 60 -s`): walks, hurries, bumps the stalls, follows the
+  walkers for 90 s; ends "MARKET OK".

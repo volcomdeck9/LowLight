@@ -1,14 +1,21 @@
 extends Node3D
 ## THE REHAUL TEST PIECE: Kiln's night market rebuilt with Godot's own lighting (real lights, shadows, wet reflections,
 ## fog) and modelled props, to compare with the market in the game. Nothing in the game loads this; open market.tscn
-## and press F6. Walk: WASD or left stick, look: mouse or right stick, Shift / LB hurry, Esc frees the mouse.
+## and press F6. WASD or left stick walks, mouse or right stick looks, Shift / LB hurries, C / Y swaps first and third
+## person, F2 / pad Back swaps HIGH and LOW, F3 hides the read-out, Esc frees the mouse.
+## The player and camera are walker.gd, the people folk.gd, the vans and rain street.gd, the sound noises.gd.
 ## The models and the lights' places come from source/build.py (Blender), the materials from source/textures.py; this
 ## script gives every material name its look (`_look`), places the lights, steam, people and walls, and sets the air.
-## Pictures: SLICE_SHOTS=<file of name|x,y,z|at x,y,z|fov lines> SLICE_OUT=<folder> saves each and quits.
+## Pictures: SLICE_SHOTS=<file of name|x,y,z|at x,y,z|fov lines> SLICE_OUT=<folder> saves each and quits. A line
+## `name|tp|x,z,degrees|0` is the game's own view of the player standing there.
 
 const DIR := "res://rehaul/market/"
-const People := preload("res://scripts/people.gd")
 const PS1 := preload("res://shaders/ps1.gdshader")
+const Walker := preload("res://rehaul/market/walker.gd")
+const Folk := preload("res://rehaul/market/folk.gd")
+const Street := preload("res://rehaul/market/street.gd")
+const Noises := preload("res://rehaul/market/noises.gd")
+const CLOTH := preload("res://rehaul/market/cloth.gdshader")
 ## Tiling materials: texture set, metres a tile covers, tint, normal strength, roughness scale.
 const TILED := {
 	"paving": ["paving", 4.0, "ffffff", 1.0, 1.0], "asphalt": ["asphalt", 4.0, "ffffff", 1.0, 1.0],
@@ -51,7 +58,8 @@ const PLAIN := {
 ## Self-lit: texture ("" for a plain colour), colour, strength.
 const LIT := {
 	"bulb": ["", "ffd49a", 9.0], "lamp_sodium": ["", "ffb060", 7.0], "tube_cold": ["", "dcf0ff", 2.6], "crt_a": ["crt_a", "ffffff", 2.2],
-	"crt_b": ["crt_b", "ffffff", 2.2], "crt_c": ["crt_c", "ffffff", 2.2], "shade_in": ["", "ffd8a4", 0.9],
+	"crt_b": ["crt_b", "ffffff", 2.2], "crt_c": ["crt_c", "ffffff", 2.2], "shade_in": ["", "ffd8a4", 0.9], "bulb_red": ["", "ff4030", 3.0], "vend_glow": ["", "dcecff", 1.3], "lamp_head": ["", "fff0d0", 6.0],
+	"lamp_tail": ["", "ff2010", 2.2], "shopfront": ["shopfront", "ffffff", 0.8],
 	"lantern_0": ["lantern_0", "ffffff", 1.25], "lantern_1": ["lantern_1", "ffffff", 1.0],
 	"sign_0": ["sign_0", "ffffff", 1.25], "sign_1": ["sign_1", "ffe8c8", 0.55], "sign_2": ["sign_2", "ffffff", 1.5], "sign_3": ["sign_3", "ffffff", 0.95],
 	"sign_4": ["sign_4", "e8f0ff", 0.5], "blade_0": ["blade_0", "ffffff", 1.4], "blade_1": ["blade_1", "ffffff", 1.6], "blade_2": ["blade_2", "ffffff", 0.5],
@@ -74,12 +82,17 @@ class Stand:
 		return m
 
 var _mats := {}
-var _walkers: Array = []      # [node, direction along z, speed]
-var _body: CharacterBody3D
-var _cam: Camera3D
-var _head := Vector3(0.0, 1.62, 0.0)
-var _pitch := 0.0
-var _bob := 0.0
+var player: CharacterBody3D
+var folk: Node3D
+var noises: Node
+var high := true
+var _lights: Array[Light3D] = []      # those that cast shadows on HIGH
+var _swing: Array = []                # lanterns: [node, where it hangs, drop, phase]
+var _readout: Label
+var _times: PackedFloat32Array = []
+var _frames := 0
+var _cover: ColorRect
+var _cam: Camera3D                    # pictures only
 var _shots: Array = []
 var _shot := -1
 var _wait := 0
@@ -90,26 +103,58 @@ func _ready() -> void:
 	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "models/market.json"))
 	var model: Node3D = (load(DIR + "models/market.glb") as PackedScene).instantiate()
 	add_child(model)
+	var vans: Array = []
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var was := mi.mesh.surface_get_material(i)
 			mi.set_surface_override_material(i, look(was.resource_name if was != null else "concrete"))
-		if mi.name.begins_with("lantern"):
+		var n := String(mi.name)
+		if n.begins_with("lantern"):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.layers = 2      # the lights that stand for the lanterns do not fall on the lanterns
+			var drop := 0.95 if n.begins_with("lantern_big") else 0.36
+			if mi.position.z < 5.0:
+				_swing.append([mi, mi.position + Vector3.UP * drop, drop, mi.position.z * 0.7 + mi.position.x * 1.3])
+			else:
+				mi.visible = false   # the two the strings are copied from
+		elif n.begins_with("van_"):
+			vans.append(mi)
+		else:
+			_shade(mi, n)
 	_air()
 	for l: Dictionary in plan["lights"]:
 		_light(l)
 	for s: Dictionary in plan["steam"]:
 		_steam(_v(s["p"]), float(s["s"]))
 	_walls(plan["boxes"])
-	_people(plan["people"])
-	_player()
+	Noises.bus()
+	var stand := Stand.new()
+	player = Walker.new()
+	add_child(player)
+	player.position = Vector3(0.0, 0.05, 1.2)
+	player.setup(stand, _dress)
+	folk = Folk.new()
+	add_child(folk)
+	folk.setup(stand, _dress, plan["people"], plan["boxes"])
+	folk.player = player
+	var street := Street.new()
+	add_child(street)
+	street.setup(vans, Noises.loop(DIR + "sounds/tyres.ogg"))
+	noises = Noises.new()
+	add_child(noises)
+	noises.setup(plan)
+	noises.player = player
+	player.stepped.connect(noises.step)
+	_hud()
+	quality(OS.get_environment("SLICE_LOW") == "")
 	var list := OS.get_environment("SLICE_SHOTS")
 	if list != "":
 		for line in FileAccess.get_file_as_string(list).split("\n", false):
 			_shots.append(line.split("|"))
 		_shot = 0
+		player.frozen = true
+		_cover.visible = false
+		_readout.visible = false
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -126,8 +171,78 @@ func _tex(n: String) -> Texture2D:
 
 func look(n: String) -> Material:
 	if not _mats.has(n):
-		_mats[n] = _look(n)
+		_mats[n] = _cloth(n) if n.begins_with("canvas") or n.begins_with("noren") else _look(n)
 	return _mats[n]
+
+
+## Awnings and door curtains, which move (cloth.gdshader).
+func _cloth(n: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = CLOTH
+	var curtain := n.begins_with("noren")
+	m.set_shader_parameter("albedo_tex", _tex(n) if curtain else _tex(n + "_c"))
+	m.set_shader_parameter("normal_tex", _tex("cloth_n") if curtain else _tex(n + "_n"))
+	m.set_shader_parameter("orm_tex", _tex("cloth_o") if curtain else _tex(n + "_o"))
+	m.set_shader_parameter("tile", 1.0 if curtain else 2.0)
+	m.set_shader_parameter("hang_top", 2.18 if curtain else 2.24)
+	m.set_shader_parameter("hang_low", 1.72 if curtain else 1.96)
+	m.set_shader_parameter("sway", 0.035 if curtain else 0.016)
+	return m
+
+
+## Shadows cost a draw for every material on a thing, every lamp, whenever someone walks by. So the thing itself casts
+## none, and a plain copy of it, all one piece, casts them instead.
+func _shade(mi: MeshInstance3D, n: String) -> void:
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for skip in ["ground", "street", "lot", "marks", "kerb", "drains", "wires", "deck", "tenement", "end", "shops", "blade"]:
+		if n.begins_with(skip):
+			return
+	var verts := PackedVector3Array()
+	var index := PackedInt32Array()
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i)
+		var mat := m.resource_name if m != null else ""
+		if LIT.has(mat) or GLASS.has(mat) or mat in ["tea_a", "tea_b", "tea_c", "tea_d", "tea_e", "tag", "fin", "eye", "pcb", "broth"]:
+			continue
+		var a := mi.mesh.surface_get_arrays(i)
+		var base := verts.size()
+		verts.append_array(a[Mesh.ARRAY_VERTEX])
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		if base > 0:
+			for k in idx.size():
+				idx[k] += base
+		index.append_array(idx)
+	if verts.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var s := MeshInstance3D.new()
+	s.mesh = mesh
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	mi.add_child(s)
+
+
+## Gives a body from the game Godot's own materials in place of ps1.gdshader's.
+func _dress(model: Node3D) -> void:
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var old := mi.material_override as ShaderMaterial
+		if old == null:
+			continue
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = old.get_shader_parameter("albedo_tex")
+		var t = old.get_shader_parameter("tint")
+		m.albedo_color = t if t is Color else Color.WHITE
+		m.roughness = 0.72
+		m.metallic_specular = 0.35
+		m.rim_enabled = true        # the edge light that skin, hair and cloth catch
+		m.rim = 0.35
+		m.rim_tint = 0.6
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		mi.material_override = m
 
 
 ## One material by name: tiling, plain, self-lit, printed or glass (the tables above).
@@ -284,13 +399,15 @@ func _light(d: Dictionary) -> void:
 		o.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 		l = o
 	l.light_color = Color(d["c"][0], d["c"][1], d["c"][2])
-	l.light_energy = float(d["e"]) * LIGHT_K
+	l.light_energy = float(d["e"]) * LIGHT_K * float({"spot": 0.7, "leak": 0.6}.get(d["k"], 1.0))   # the stalls' lamps, kept off the top of the scale: skin sits right under them
 	l.light_size = d["z"]
 	l.light_volumetric_fog_energy = {"lane": 0.35, "fill": 0.12, "leak": 0.3, "spot": 0.8}.get(d["k"], 0.6)
 	l.light_specular = {"lane": 0.25, "fill": 0.0, "leak": 0.0, "spot": 0.45}.get(d["k"], 0.5)
 	if d["k"] == "lane" or d["k"] == "fill":
 		l.light_cull_mask = 1
 	l.shadow_enabled = d["s"]
+	if l.shadow_enabled:
+		_lights.append(l)
 	l.shadow_bias = 0.04
 	l.shadow_normal_bias = 1.0
 	l.shadow_blur = 1.4
@@ -384,68 +501,6 @@ func look_steam() -> StandardMaterial3D:
 
 # --- people, walls, the walker -------------------------------------------------------------------
 
-func _people(list: Array) -> void:
-	if not People.available():
-		return
-	var maker = People.new(Stand.new())
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4711
-	for d: Dictionary in list:
-		var who: Dictionary = maker.person(rng)
-		while who["outfit"].contains("scrubs") or who["outfit"].contains("guard") or who["outfit"].contains("flight"):
-			(who["model"] as Node).free()      # market clothes only
-			who = maker.person(rng)
-		var model: Node3D = who["model"]
-		var skel: Skeleton3D = model.get_node("Skeleton3D")
-		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-			var old := mi.material_override as ShaderMaterial
-			var m := StandardMaterial3D.new()
-			m.albedo_texture = old.get_shader_parameter("albedo_tex")
-			var t = old.get_shader_parameter("tint")
-			m.albedo_color = t if t is Color else Color.WHITE
-			m.roughness = 0.78
-			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			mi.material_override = m
-		var holder := Node3D.new()
-		add_child(holder)
-		holder.add_child(model)
-		var tall := 0.0
-		var low := INF
-		for b in skel.get_bone_count():
-			var y := skel.get_bone_global_rest(b).origin.y
-			tall = maxf(tall, y)
-			low = minf(low, y)
-		var s := (1.62 if who["sex"] == "f" else 1.74) / maxf(tall - low, 0.01) * rng.randf_range(0.97, 1.03)
-		model.scale = Vector3.ONE * s
-		holder.position = _v(d["p"])
-		holder.rotation.y = deg_to_rad(180.0 + float(d["f"]))
-		var anim: AnimationPlayer = model.find_children("*", "AnimationPlayer", true, false)[0]
-		if d["a"] == "walk":
-			var i: int = People.walk_choices(who["sex"])[0]
-			anim.play("walk_%d" % i)
-			anim.seek(rng.randf() * anim.current_animation_length, true)
-			var pace := float((who["walks"][i] as Animation).get_meta("speed", 1.2)) * s
-			_walkers.append([holder, -1.0 if absf(float(d["f"])) < 90.0 else 1.0, pace])
-		else:
-			var calm := ["stand", "pose_pk_m_idle" if who["sex"] == "m" else "pose_pk_f_idle", "pose_pk_g_weight_shift", "pose_pk_sad_idle", "pose_pk_g_lengthy_head_nod"]
-			var pick: String = calm[rng.randi() % calm.size()]
-			anim.play(pick if anim.has_animation(pick) else "stand")
-			anim.seek(rng.randf() * anim.current_animation_length, true)
-		_ground(model, skel, anim)
-
-
-## Feet on the floor: the clips stand at their own height, so the lowest foot over a stride is measured.
-func _ground(model: Node3D, skel: Skeleton3D, anim: AnimationPlayer) -> void:
-	var at := anim.current_animation_position
-	var low := INF
-	for i in 12:
-		anim.seek(anim.current_animation_length * i / 12.0, true)
-		for b in skel.get_bone_count():
-			low = minf(low, (model.transform * skel.transform * skel.get_bone_global_pose(b)).origin.y)
-	model.position.y -= low
-	anim.seek(at, true)
-
-
 func _walls(list: Array) -> void:
 	var body := StaticBody3D.new()
 	add_child(body)
@@ -457,77 +512,92 @@ func _walls(list: Array) -> void:
 		body.add_child(c)
 		c.position = p
 	add.call(Vector3(0, -0.5, -20), Vector3(40, 1, 60))
-	add.call(Vector3(0, 2, 1.7), Vector3(40, 6, 0.2))       # the kerb: the street is only scenery
+	add.call(Vector3(0, 2, 1.75), Vector3(40, 6, 0.1))      # the kerb: the street is only scenery
+	add.call(Vector3(-9.0, 2, -6), Vector3(3.2, 6, 17))
+	add.call(Vector3(9.0, 2, -6), Vector3(3.2, 6, 17))
 	for b: Dictionary in list:
 		add.call(_v(b["p"]), _v(b["d"]))
 
 
-func _player() -> void:
-	_body = CharacterBody3D.new()
-	var c := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = 0.28
-	cap.height = 1.75
-	c.shape = cap
-	c.position.y = 0.9
-	_body.add_child(c)
-	_body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
-	add_child(_body)
-	_body.position = Vector3(0.0, 0.05, 1.0)
-	_cam = Camera3D.new()
-	_cam.fov = 68.0
-	_cam.near = 0.05
-	_cam.far = 120.0
-	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(_cam)
-	_cam.make_current()
+func _hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_readout = Label.new()
+	_readout.position = Vector2(18, 14)
+	_readout.add_theme_font_size_override("font_size", 20)
+	_readout.add_theme_constant_override("outline_size", 6)
+	_readout.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	layer.add_child(_readout)
+	_cover = ColorRect.new()      # up while the first frames build their shaders
+	_cover.color = Color.BLACK
+	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_cover)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+
+
+## HIGH is the full picture. LOW keeps the same lights and look and drops what costs most: the fine bounce light, far
+## shadows, half the fog, and a fifth of the pixels each way (sharpened back up).
+func quality(best: bool) -> void:
+	high = best
+	env.ssil_enabled = best
+	env.ssao_enabled = true
+	env.ssr_max_steps = 400 if best else 96
+	env.volumetric_fog_length = 48.0 if best else 28.0
+	RenderingServer.environment_set_volumetric_fog_volume_size(64 if best else 48, 64 if best else 32)
+	var vp := get_viewport()
+	vp.msaa_3d = Viewport.MSAA_4X if best else Viewport.MSAA_2X
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if best else Viewport.SCALING_3D_MODE_FSR
+	vp.scaling_3d_scale = 1.0 if best else 0.78
+	vp.positional_shadow_atlas_size = 8192 if best else 4096
+	for i in _lights.size():
+		_lights[i].shadow_enabled = best or _lights[i] is SpotLight3D
+		_lights[i].distance_fade_shadow = 17.0 if best else 8.0
+	_times.clear()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_turn(event.relative * 0.0022)
+		player.look_by(event.relative * Walker.MOUSE, false)
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event.is_action_pressed("ui_cancel"):
+	elif event.is_action_pressed("ui_cancel") and event is InputEventKey:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-
-
-func _turn(by: Vector2) -> void:
-	_body.rotation.y -= by.x
-	_pitch = clampf(_pitch - by.y, -1.35, 1.35)
-
-
-func _physics_process(delta: float) -> void:
-	var want := Input.get_vector("move_left", "move_right", "walk_forward", "walk_back")
-	var pace := 4.6 if Input.is_action_pressed("sprint") else 2.3
-	var goal := _body.basis * Vector3(want.x, 0.0, want.y) * pace
-	var v := _body.velocity
-	v.x = move_toward(v.x, goal.x, (13.0 if want != Vector2.ZERO else 17.0) * delta)
-	v.z = move_toward(v.z, goal.z, (13.0 if want != Vector2.ZERO else 17.0) * delta)
-	v.y = -0.5 if _body.is_on_floor() else v.y - 18.0 * delta
-	_body.velocity = v
-	_body.move_and_slide()
+	elif event.is_action_pressed("camera"):
+		player.first = not player.first
+	elif (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2) \
+			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_BACK):
+		quality(not high)
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+		_readout.visible = not _readout.visible
 
 
 func _process(delta: float) -> void:
-	for w: Array in _walkers:
-		var n: Node3D = w[0]
-		if _shot < 0:
-			n.position.z += float(w[1]) * float(w[2]) * delta
-			if n.position.z < -38.0 or n.position.z > 0.6:   # turn round at the ends of the lane
-				n.position.z = clampf(n.position.z, -38.0, 0.6)
-				w[1] = -float(w[1])
-				n.rotation.y += PI
+	var t := Time.get_ticks_msec() * 0.001
+	for l: Array in _swing:      # each lantern hangs from its string and turns a little in the draught
+		var a := Vector3(sin(t * 1.25 + l[3]) * 0.045 + sin(t * 0.53 + l[3] * 2.0) * 0.03, 0.0, sin(t * 0.97 + l[3] * 1.7) * 0.05)
+		var n: Node3D = l[0]
+		n.rotation.x = a.x
+		n.rotation.z = a.z
+		n.position = l[1] + Basis.from_euler(a) * Vector3(0.0, -float(l[2]), 0.0)
+	_frames += 1
 	if _shot >= 0:
 		_picture()
 		return
-	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
-	_turn(stick * stick.length() * 2.6 * delta)
-	var speed := Vector2(_body.velocity.x, _body.velocity.z).length()
-	_bob += speed * delta * 2.1
-	var lift := sin(_bob * 2.0) * 0.012 * minf(speed / 2.3, 1.0)
-	_cam.global_transform = Transform3D(Basis.from_euler(Vector3(_pitch, _body.rotation.y, 0.0)),
-		_body.get_global_transform_interpolated().origin + _head + Vector3(0.0, lift, 0.0))
+	if _frames > 20:
+		_cover.color.a = maxf(0.0, _cover.color.a - delta * 0.9)
+	_times.append(delta)
+	if _times.size() > 240:
+		_times.remove_at(0)
+	if _frames % 20 == 0 and _readout.visible:
+		var sum := 0.0
+		var worst := 0.0
+		for x in _times:
+			sum += x
+			worst = maxf(worst, x)
+		_readout.text = "%d FPS   slowest %d   graphics card %.1f ms   %s\nF2 / Back: high or low    C / Y: first or third person    Shift / LB: hurry    F3: hide this" % [
+			roundi(_times.size() / sum), roundi(1.0 / worst),
+			RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), "HIGH" if high else "LOW"]
 
 
 func _picture() -> void:
@@ -535,10 +605,20 @@ func _picture() -> void:
 		get_tree().quit()
 		return
 	var s: PackedStringArray = _shots[_shot]
-	var e := s[1].split_floats(",")
 	var a := s[2].split_floats(",")
-	_cam.fov = float(s[3])
-	_cam.look_at_from_position(Vector3(e[0], e[1], e[2]), Vector3(a[0], a[1], a[2]))
+	if s[1] == "tp":
+		if _wait == 0:
+			player.place(Vector3(a[0], 0.0, a[1]), deg_to_rad(a[2]))
+		player.cam.make_current()
+	else:
+		if _cam == null:
+			_cam = Camera3D.new()
+			_cam.far = 160.0
+			add_child(_cam)
+		var e := s[1].split_floats(",")
+		_cam.make_current()
+		_cam.fov = float(s[3])
+		_cam.look_at_from_position(Vector3(e[0], e[1], e[2]), Vector3(a[0], a[1], a[2]))
 	_wait += 1
 	if _wait >= (16 if _shot == 0 else 8):
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SLICE_OUT") + "/" + s[0] + ".png")

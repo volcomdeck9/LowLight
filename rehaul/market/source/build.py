@@ -5,7 +5,9 @@ import bpy, bmesh, math, json, sys, random
 from mathutils import Vector as V, Matrix as M, Euler, noise
 OUT = sys.argv[-1]
 bpy.ops.wm.read_factory_settings(use_empty=True)
-D = {"lights": [], "steam": [], "people": [], "boxes": []}
+D = {"lights": [], "steam": [], "people": [], "boxes": [], "sounds": []}
+def face(dx, dy):   # the facing (degrees) people use, from a direction on the ground
+    return round(math.degrees(math.atan2(dx, -dy)) - 180, 1)
 MATS = {}
 def mat(n):
     if n not in MATS: MATS[n] = bpy.data.materials.new(n)
@@ -43,7 +45,9 @@ class Kit:
         """p centre, d size. grain 'z'/'y': the texture's x runs along that axis (boards)."""
         bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); 
         for v in bm.verts: v.co = V((v.co.x * d[0], v.co.y * d[1], v.co.z * d[2]))
-        b = min(b, min(d) * .45)
+        b = min(b, min(d) * .45); thin = min(d)
+        if thin < .018: b = 0
+        elif thin < .06: seg = 1
         if b > 0: bmesh.ops.bevel(bm, geom=list(bm.edges), offset=b, segments=seg, affect="EDGES", profile=.5)
         uv = "box"
         if grain:
@@ -174,10 +178,11 @@ def stool(k, p, h=.62, m="paint_red"):
     k.tube([(p[0] + math.cos(i / 20 * math.tau) * .165, p[1] + math.sin(i / 20 * math.tau) * .165, p[2] + .2) for i in range(21)], .008, "steel_dark", 6)
 def lantern_mesh(name, skin, r=.2, h=.44, ribs=11):
     k = Kit(); pr = []
-    for i in range(ribs * 4 + 1):
-        t = i / (ribs * 4); y = t * 2 - 1; prof = (1 - abs(y) ** 3.2 * .48); pr.append((r * prof * (1 - .028 * abs(math.sin(t * ribs * math.pi)) ** 1.0 + .014), h * (.5 - t)))
-    k.lathe((0, 0, 0), pr[::-1], skin, 32, uvm=True)
-    for i in range(ribs + 1): t = i / ribs; y = t * 2 - 1; q = r * (1 - abs(y) ** 3.2 * .48) * 1.016; k.tube([(math.cos(a / 24 * math.tau) * q, math.sin(a / 24 * math.tau) * q, h * (.5 - t)) for a in range(25)], .0022, "rubber", 4)
+    q4 = 4 if r > .3 else 2
+    for i in range(ribs * q4 + 1):
+        t = i / (ribs * q4); y = t * 2 - 1; prof = (1 - abs(y) ** 3.2 * .48); pr.append((r * prof * (1 - .028 * abs(math.sin(t * ribs * math.pi)) ** 1.0 + .014), h * (.5 - t)))
+    k.lathe((0, 0, 0), pr[::-1], skin, 32 if r > .3 else 22, uvm=True)
+    for i in range(ribs + 1 if r > .3 else 0): t = i / ribs; y = t * 2 - 1; q = r * (1 - abs(y) ** 3.2 * .48) * 1.016; k.tube([(math.cos(a / 24 * math.tau) * q, math.sin(a / 24 * math.tau) * q, h * (.5 - t)) for a in range(25)], .0022, "rubber", 4)
     for s in (1, -1): k.lathe((0, 0, s * h * .5 - (.0 if s > 0 else .035)), [(0, 0), (r * .52, 0), (r * .54, .006), (r * .54, .03), (r * .5, .036), (0, .036)], "lacquer", 24)
     k.tube([(0, 0, h * .5 + .03), (0, 0, h * .5 + .14)], .004, "rubber", 6); k.tube([(0, 0, -h * .5 - .03), (0, 0, -h * .5 - .10)], .003, "tassel", 6); k.lathe((0, 0, -h * .5 - .28), [(.004, 0), (.022, .0), (.018, .1), (.012, .16), (.016, .175), (.006, .19)], "tassel", 10); return k
 def sag(a, b, d, n=14): a, b = V(a), V(b); return [a.lerp(b, i / n) - V((0, 0, d * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)]
@@ -233,9 +238,10 @@ def st_noodle(W, dp):
     shelf(k, W - .5, dp - .16, 1.72); [([bowl(k, (-W * .36 + i * .24, dp - .16, 1.735 + j * .026), "ceramic" if i % 2 else "ceramic_blue") for j in range(R.randint(3, 7))]) for i in range(5)]; [bottle(k, (W * .14 + i * .085, dp - .16, 1.735), R.choice(GL), rr(.24, .32)) for i in range(10)]
     for i in range(4): k.quad((-W * .34 + i * .36, dp - .03, 1.42), .26, .38, f"menu_{i}")
     k.tube([(-W * .4, dp - .34, 1.62), (W * .4, dp - .34, 1.62)], .008, "steel"); [(k.tube([(x, dp - .34, 1.62), (x, dp - .34, 1.36)], .006, "steel"), k.ball((x, dp - .34, 1.33), .05, "steel", (1, 1, .6), 2)) for x in (-W * .16, -W * .10, W * .3, W * .36)]
-    for x in (-W * .3, -W * .1, W * .1, W * .3): stool(k, (x + rr(-.05, .05), -.36 + rr(-.05, .03), 0))
+    for j, x in enumerate((-W * .3, -W * .1, W * .1, W * .3)):
+        q = (x + rr(-.05, .05), -.36 + rr(-.05, .03)); stool(k, (*q, 0)); L.append(("seat", (*q, .62), (x if j in (0, 3) else x * 1.2, .20, 1.12)))
     L += [("lamp", lamp(k, (-W * .26, .62, z + .0), wire=.45), 2.6, 5., True), ("lamp", lamp(k, (W * .22, .62, z + .02), wire=.45), 2.6, 5., False), ("cook", (0, dp - .5, 1.2))]
-    signboard(k, W * .72, 2.86, "sign_0", -.62); L.append(("sign", (0, -.95, 2.8), RED)); return k, L
+    signboard(k, W * .72, 2.86, "sign_0", -.62); L.append(("sign", (0, -.95, 2.8), RED)); L.append(("vend", (-W * .06, .98), [((-W * .06, 1.62, 1.36), .10, .08, .02, .55, 1), ((-W * .02, .36, 1.07), .20, .07, .0, .5, -1)])); return k, L
 def st_fish(W, dp):
     k = Kit(); L = []; z = frame(k, W, dp, "canvas_teal", back="tile"); 
     k.box((0, .55, .30), (W - .3, .9, .60), "tile", .01)
@@ -253,7 +259,7 @@ def st_fish(W, dp):
     for i, (x, y) in enumerate(((-W * .36, dp - .35), (-W * .36, dp - .35), (-W * .2, dp - .32))): bin_(k, (x, y, .25 * (i % 2)), m=["plastic_blue", "plastic_white", "plastic_blue"][i], rz=rr(-.08, .08))
     for x in (-W * .34, W * .38): bin_(k, (x, -.22, 0), (.40, .32, .24), "plastic_white", rr(-.1, .1)); k.ball((x, -.22, .20), .17, "ice", (1, .8, .3), 3, .15, 5)
     L += [("lamp", lamp(k, (-W * .05, .45, z), wire=.42, m="shade_green"), 3.0, 5., True), ("lamp", lamp(k, (W * .33, .5, z + .02), wire=.42, m="shade_green"), 2.6, 4.5, False)]
-    signboard(k, W * .66, 2.86, "sign_4", -.62); L.append(("sign", (0, -.95, 2.8), COLD)); return k, L
+    signboard(k, W * .66, 2.86, "sign_4", -.62); L.append(("sign", (0, -.95, 2.8), COLD)); L.append(("vend", (-W * .02, 1.30), [((-W * .02, .86, .99), .28, .06, .05, .22, -1)])); return k, L
 def st_fruit(W, dp):
     k = Kit(); L = []; z = frame(k, W, dp, "canvas_tan", back="planks_green")
     kinds = [("f_orange", .043, (1, 1, .93), .03), ("f_red", .040, (1, 1, .95), .05), ("f_green", .052, (1, 1, .9), .06), ("f_melon", .10, (1, 1, .95), .02), ("f_purple", .034, (1, 1, 2.6), .06), ("f_yellow", .045, (1, 1, 1.25), .06), ("f_leaf", .085, (1, 1, .85), .30), ("f_pink", .055, (1, 1, 1.3), .25)]
@@ -269,7 +275,7 @@ def st_fruit(W, dp):
     for i in range(3): crate(k, (W * .3, dp - .3, i * .28), (.52, .36, .26), "planks", rr(-.1, .1))
     for i in range(7): x = -W * .36 + i * W * .12; k.tube([(x, .25, z + .02), (x, .25, z - .12)], .003, "rubber", 5); [k.ball((x + rr(-.03, .03), .25 + rr(-.03, .03), z - .16 - j * .035), .024, ["f_white", "f_red"][i % 2], (1, 1, 1), 2) for j in range(8)]
     L += [("lamp", lamp(k, (-W * .24, .30, z - .08), wire=.5), 2.4, 4.5, True), ("lamp", lamp(k, (W * .24, .30, z - .05), wire=.5), 2.4, 4.5, False)]
-    signboard(k, W * .6, 2.84, "sign_3", -.62, .44); L.append(("sign", (0, -.95, 2.8), WARM)); return k, L
+    signboard(k, W * .6, 2.84, "sign_3", -.62, .44); L.append(("sign", (0, -.95, 2.8), WARM)); L.append(("vend", (W * .5 + .16, .10), [])); return k, L
 def st_grill(W, dp):
     k = Kit(); L = []; z = frame(k, W, dp, "canvas_red", back="corrugated", wood=False); counter(k, W - .2, .5, .94, "planks", "steel", foot=False)
     k.box((-W * .08, .26, 1.02), (W * .62, .26, .13), "iron", .008); k.box((-W * .08, .26, 1.075), (W * .59, .19, .03), "coal", .002)
@@ -284,7 +290,7 @@ def st_grill(W, dp):
     for i in range(6): bottle(k, (W * .28 + (i % 3) * .08, dp - .46 + (i // 3) * .09, .85), R.choice(GL))
     k.lathe((-W * .44, -.05, 0), [(0, 0), (.13, 0), (.14, .02), (.14, .42), (.11, .50), (.05, .53), (.05, .6), (0, .6)], "paint_teal", 22); k.tube(sag((-W * .44, -.05, .58), (-W * .3, .2, .9), .12), .008, "rubber")
     noren(k, W * .4, z + .27, "noren_2", -.10, .3, 3)
-    L += [("lamp", lamp(k, (W * .30, .40, z - .02), wire=.45), 2.4, 4.6, True)]; signboard(k, W * .62, 2.86, "sign_1", -.62); L.append(("sign", (0, -.95, 2.8), BULB)); return k, L
+    L += [("lamp", lamp(k, (W * .30, .40, z - .02), wire=.45), 2.4, 4.6, True)]; signboard(k, W * .62, 2.86, "sign_1", -.62); L.append(("sign", (0, -.95, 2.8), BULB)); L.append(("vend", (-W * .10, .86), [((-W * .10, .36, 1.18), .34, .04, .04, .28, -1)])); return k, L
 def st_parts(W, dp):
     k = Kit(); L = []; z = frame(k, W, dp, "canvas_teal", back="planks", wood=False); counter(k, W - .2, .7, .86, "planks_green", "planks", foot=False)
     def crt(p, s=.34, rz=0, scr="crt_a"):
@@ -301,7 +307,7 @@ def st_parts(W, dp):
     k.lathe((W * .06, dp - .1, 1.25), [(.17, 0), (.18, .01), (.18, .05), (.17, .06)], "steel_dark", 28, (math.pi / 2, 0, 0)); [k.box((W * .06 + math.cos(a) * .08, dp - .13, 1.25 + math.sin(a) * .08), (.15, .006, .06), "plastic_dark", .004, (.4, -a, 0)) for a in (0, 2.09, 4.18)]
     for i, x in enumerate((-W * .36, W * .3)): bin_(k, (x, -.24, 0), (.46, .34, .24), ["plastic_red", "plastic_blue"][i], rr(-.1, .1)); [k.box((x + rr(-.15, .15), -.24 + rr(-.1, .1), .2 + rr(0, .05)), (rr(.05, .16), rr(.04, .12), rr(.03, .07)), R.choice(["plastic_dark", "plastic_grey", "steel", "pcb"]), .005, (rr(-.5, .5), rr(-.5, .5), rr(0, 3))) for _ in range(12)]
     k.tube([(-W * .42, .16, z - .16), (W * .42, .16, z - .16)], .014, "tube_cold", 10); L += [("lamp", (0, .1, z - .24), 1.9, 4.6, True, COLD), ("tube", (0, .55, z - .5)), ("crt", (-W * .28, .1, 1.1))]
-    signboard(k, W * .62, 2.84, "sign_2", -.62, .46); L.append(("sign", (0, -.95, 2.78), TEAL)); return k, L
+    signboard(k, W * .62, 2.84, "sign_2", -.62, .46); L.append(("sign", (0, -.95, 2.78), TEAL)); L.append(("vend", (W * .10, 1.12), [((W * .10, .42, .95), .05, .05, .02, .9, -1)])); return k, L
 def st_tea(W, dp):
     k = Kit(); L = []; z = frame(k, W, dp, "canvas_tan", back="planks_red"); counter(k, W - .2, .56, .96, "planks_green", "planks", foot=False)
     F = ["tea_a", "tea_b", "tea_c", "tea_d", "f_orange", "tea_e"]
@@ -313,24 +319,34 @@ def st_tea(W, dp):
         k.lathe((x, -.28, 0), [(0, 0), (.15, 0), (.20, .06), (.21, .2), (.19, .34), (.205, .37), (.215, .345), (.205, .325)], "sack", 24, wob=.02); k.lathe((x, -.28, .34), [(0, .07), (.09, .045), (.19, 0)], F[(i * 2 + 1) % 6], 20, wob=.02)
     for i in range(6): x = -W * .38 + i * W * .15; k.tube([(x, .2, z + .03), (x, .2, z - .05)], .003, "rubber", 4); k.ball((x, .2, z - .16), .05, ["herb_a", "herb_b"][i % 2], (.8, .8, 2.0), 3, .5, 4)
     L += [("lamp", lamp(k, (-W * .2, .45, z - .02), wire=.45), 2.6, 4.8, True), ("lamp", lamp(k, (W * .28, .45, z), wire=.45), 2.2, 4.5, False)]
-    signboard(k, W * .64, 2.86, "sign_3", -.62, .46); L.append(("sign", (0, -.95, 2.8), BULB)); return k, L
+    signboard(k, W * .64, 2.86, "sign_3", -.62, .46); L.append(("sign", (0, -.95, 2.8), BULB)); L.append(("vend", (-W * .05, .95), [((-W * .08, .30, 1.10), .12, .06, .05, .4, -1), ((W * .02, 1.70, 1.35), .16, .03, .06, .25, 1)])); return k, L
 
 # --- the lane -----------------------------------------------------------------------------------------
-HW = 2.75; LEN = 39.0; SW = 3.5; DP = 2.05
+R2 = random.Random(3); HW = 2.75; LEN = 39.0; SW = 3.5; DP = 2.05
 left = [st_noodle, st_fish, st_parts, st_fruit, st_grill, st_tea, st_noodle, st_parts, st_fish]; right = [st_fruit, st_grill, st_tea, st_noodle, st_parts, st_fish, st_fruit, st_tea, st_grill]
 for side, row in ((-1, left), (1, right)):
     for i, fn in enumerate(row):
         W = SW + rr(-.12, .12); y = 2.6 + i * 4.02 + rr(-.08, .08); k, L = fn(W, DP); rz = math.pi / 2 if side < 0 else -math.pi / 2; x = side * (HW + rr(-.05, .08)); k.obj(f"stall_{'LR'[side > 0]}{i}", (x, y, 0), rz)
         T = M.Translation((x, y, 0)) @ M.Rotation(rz, 4, "Z"); near = i < 6
         for e in L:
+            if e[0] in ("vend", "seat"): continue
             p = T @ V(e[1])
             if e[0] == "steam": D["steam"].append({"p": gd(p), "s": e[2]})
             elif e[0] == "lamp": light(p - V((0, 0, .04)), e[5] if len(e) > 5 else BULB, e[2] * 1.5, e[3], "spot", shadow=near, to=p - V((0, 0, 2)), ang=74, size=.05); light(p - V((0, 0, .25)), e[5] if len(e) > 5 else BULB, .8, 3.0, "leak")
             elif e[0] == "sign" and near: light(p, e[2], .8, 3.4)
-            elif e[0] == "tube": light(p, COLD, 1.5, 3.6, "leak")
+            elif e[0] == "tube": light(p, COLD, .7, 3.2, "leak")
             elif e[0] == "coal": light(p, [1, .32, .08], 1.0, 2.2)
             elif e[0] == "cook": light(p, [1, .5, .2], .5, 2.0)
             elif e[0] == "crt" and near: light(p, [.45, .8, 1], .45, 2.2)
+        ax, dpv = T.to_3x3() @ V((1, 0, 0)), T.to_3x3() @ V((0, 1, 0)); nm = fn.__name__[3:]
+        for e in L:
+            if e[0] == "vend" and i < 7:
+                q = T @ V((*e[1], 0)); D["people"].append({"p": gd(q), "f": face(-dpv.x, -dpv.y), "a": "vend", "kind": nm, "tasks": [{"c": gd(T @ V(c)), "u": gd(ax * ru), "v": gd(dpv * rv), "l": l, "w": w, "f": face(dpv.x * to, dpv.y * to)} for c, ru, rv, l, w, to in e[2]]})
+            if e[0] == "seat" and i < 7 and R2.random() < .6: q = T @ V(e[1]); D["people"].append({"p": gd((q.x, q.y, 0)), "f": face(dpv.x, dpv.y), "a": "sit", "seat": q.z, "bowl": gd(T @ V(e[2]))})
+        c = gd(T @ V((0, .4, 1.2)))
+        if nm == "grill": D["sounds"].append({"p": c, "n": "sizzle", "db": -7, "r": 11})
+        if nm == "noodle": D["sounds"].append({"p": gd(T @ V((0, 1.5, 1.2))), "n": "simmer", "db": -8, "r": 8})
+        if nm == "parts": D["sounds"] += [{"p": c, "n": "hum", "db": -20, "r": 5}] + ([{"p": c, "n": "radio", "db": -15, "r": 9}] if i == 2 else [])
         D["boxes"].append({"p": gd((x + side * (DP / 2 - .05), y, 1.2)), "d": [DP + .1, 2.4, W]})
 # ground
 def flat(x0, x1, y0, y1, z, m, step=2.0, name="ground"):
@@ -381,13 +397,13 @@ def column(x, y):
 for yy in (6, 20, 34): [light((x, yy, 8.8), [.42, .52, .85], 2.2, 10.0, "fill") for x in (-3, 3)]
 for x in (-7.4, 7.4):
     for y in (-.2, 13.6, 27.4, 41): column(x, y)
-k = Kit(); k.box((0, 16, 12.1), (60, 62, .4), "concrete", 0)
-for y in (-.2, 13.6, 27.4, 41, -13): k.box((0, y, 11.35), (60, 1.5, 1.1), "concrete", .04)
-for i in range(13): k.box((-25 + i * 4.2, 16, 11.6), (.5, 60, .7), "concrete", .03)
-for x, r in ((-3.3, .22), (-2.7, .12), (3.6, .28), (4.4, .1)): k.tube([(x, -13, 10.6), (x, 45, 10.6)], r, "paint_grey" if r > .15 else "steel_dark", 14); [k.box((x, -12 + j * 4.6, 10.6 + r), (r * 2.4, .06, .5), "steel_dark", .004) for j in range(13)]
-k.box((0, 16, 10.5), (.7, 58, .07), "steel_dark", .005); k.obj("deck")
+k = Kit(); k.box((0, 20, 12.1), (68, 54, .4), "concrete", 0); k.box((0, -7.1, 11.7), (68, .5, 1.5), "concrete", .05)
+for y in (-.2, 13.6, 27.4, 41): k.box((0, y, 11.35), (60, 1.5, 1.1), "concrete", .04)
+for i in range(13): k.box((-25 + i * 4.2, 20, 11.6), (.5, 53, .7), "concrete", .03)
+for x, r in ((-3.3, .22), (-2.7, .12), (3.6, .28), (4.4, .1)): k.tube([(x, -6.8, 10.6), (x, 45, 10.6)], r, "paint_grey" if r > .15 else "steel_dark", 14); [k.box((x, -6 + j * 4.2, 10.6 + r), (r * 2.4, .06, .5), "steel_dark", .004) for j in range(13)]
+k.box((0, 19.5, 10.5), (.7, 52, .07), "steel_dark", .005); k.obj("deck")
 # tenements behind the stalls
-def tenement(side, y0, L_, st, m):
+def tenement(side, y0, L_, st, m, at=None):
     k = Kit(); x = 0; H = st * 2.9 + .5; k.box((1.5, L_ / 2, H / 2), (3, L_, H), m, .02); n = max(1, int(L_ / 2.3)); lit = []
     for f in range(st):
         z = f * 2.9 + .45; k.box((-.05, L_ / 2, z + 2.55), (.16, L_ + .04, .14), "concrete", .012)
@@ -404,12 +420,25 @@ def tenement(side, y0, L_, st, m):
                 for j in range(4):
                     c = R.choice(["wash_a", "wash_b", "wash_c", "wash_d"]); hh = rr(.4, .75); sd = rr(0, 9); k.sheet(lambda u, v, j=j, hh=hh, sd=sd: V((-.5 + .03 * math.sin(u * 6 + sd) * (1 - v), y - .7 + j * .37 + u * .32, zc + .76 - (1 - v) * hh)), 8, 5, c, (.3, hh), .004)
     [k.tube([(-.1, yy, 0), (-.1, yy, H - .2)], .055, "paint_grey", 12) for yy in (.18, L_ - .3)]; k.box((-.1, L_ / 2, H + .02), (.5, L_ + .1, .12), "concrete", .015)
+    if at: k.obj("tenement_far", at[:3], at[3]); return
     if side > 0: ob = k.obj("tenement", (7.6 * 1.0 + .0, y0, 0), 0)
     else: ob = k.obj("tenement", (-7.6, y0 + L_, 0), math.pi)
     D["boxes"].append({"p": gd((side * 9.1, y0 + L_ / 2, 3)), "d": [3, 6, L_]})
 for s in (-1, 1):
     y = 1.2
     for L_, st, m in (((11.2, 3, "plaster"), (12.6, 3, "tile_dark"), (12.2, 3, "plaster")) if s < 0 else ((11.2, 3, "tile_dark"), (12.6, 3, "plaster"), (12.2, 3, "concrete"))): tenement(s, y + .3, L_, st, m); y += L_ + 1.3
+q = math.pi / 2
+for x0, L_, st, m in ((-34, 15.5, 5, "plaster"), (-18.2, 13.4, 4, "tile_dark"), (-4.5, 16.2, 5, "concrete"), (12, 22, 4, "plaster")): tenement(1, 0, L_, st, m, (x0, -14.6, -.14, -q))   # across the street
+for x0, m in ((31, "tile_dark"), (-11.4, "plaster")): tenement(1, 0, 19.4, 3, m, (x0, 1.7, 0, q))                     # either side of the market, on the street
+tenement(1, 0, 17, 4, "concrete", (33.5, -15, -.14, 0)); tenement(1, 0, 17, 4, "plaster", (-33.5, 2, -.14, math.pi))
+k = Kit(); k.box((0, -13.6, -.07), (68, 2.0, .16), "concrete", .02)
+for i, (x, w, m) in enumerate(((-9.5, 3.6, "sign_1"), (-1.5, 4.2, "sign_0"), (6.5, 3.8, "sign_4"), (15, 4.0, "sign_3"), (-19, 3.6, "sign_2"))):   # shops: a lit front under a sign, or a shutter
+    k.box((x, -14.35, 2.75), (w, .35, .72), "paint_dark", .02); k.quad((x, -14.165, 2.75), w - .1, .62, m, (0, 0, math.pi))
+    if i % 2 == 0:
+        k.quad((x, -14.50, 1.25), w - .3, 2.2, "shopfront", (0, 0, math.pi)); [k.box((x + (j - 1.5) * (w - .3) / 3, -14.46, 1.25), (.06, .1, 2.2), "steel_dark", .006) for j in range(4)]; k.box((x, -14.46, .16), (w - .2, .14, .32), "tile", .01)
+    else: k.box((x, -14.48, 1.25), (w - .2, .06, 2.3), "corrugated", .004)
+    light((x, -13.6, 2.4), [[1, .8, .55], [1, .35, .2], [.8, .9, 1], [1, .7, .4], [.4, 1, .9]][i], 2.2 if i % 2 == 0 else 1.2, 6.0, "fill")
+k.obj("shops"); [light((x, -9.0, 7.0), c, 3.2, 14.0, "fill") for x, c in ((-20, [.5, .62, .95]), (-7, [1, .68, .42]), (7, [.5, .62, .95]), (20, [1, .68, .42]))]
 k = Kit(); k.box((0, 45, 4.4), (22, 3, 9.4), "plaster", .02)   # the lane's end
 for f in range(3):
     for i in range(7): x = -8.4 + i * 2.8; zc = 1.8 + f * 2.9; k.quad((x, 43.46, zc), 1.3, 1.35, f"window_{R.randint(0, 3)}" if R.random() < .6 else "window_off"); [k.box((x + s * .7, 43.44, zc), (.08, .14, 1.5), "paint_dark", .006) for s in (-1, 1)]; [k.box((x, 43.44, zc + s * .72), (1.48, .14, .08), "paint_dark", .006) for s in (-1, 1)]
@@ -420,15 +449,17 @@ for i, (s, y, z, m, c) in enumerate(((-1, 4.7, 4.6, "blade_1", TEAL), (1, 6.6, 4
 # loose things: tables, bags, cartons, a hand cart, bins
 def table(x, y, rz=0):
     k = Kit(); k.lathe((0, 0, .68), [(0, 0), (.34, 0), (.36, .012), (.36, .03), (.34, .036), (0, .036)], "steel", 30); k.cyl((0, 0, .02), .03, .67, "steel_dark"); k.lathe((0, 0, 0), [(0, 0), (.22, 0), (.23, .02), (.05, .05), (0, .05)], "iron", 22); [bowl(k, (math.cos(a) * .17, math.sin(a) * .17, .716), R.choice(["ceramic", "ceramic_blue"]), .085, "noodles") for a in (.4, 3.4)]; bottle(k, (.02, .02, .716), "glass_green", .25); [stool(k, (math.cos(a) * .62, math.sin(a) * .62, 0), .46, "teal") for a in (.4, 2.6, 4.4)]; k.obj("table", (x, y, 0), rz); D["boxes"].append({"p": gd((x, y, .4)), "d": [.8, .8, .8]})
+    for a in (.4, 2.6, 4.4)[:2 if y < 30 else 1]:
+        c, s_ = math.cos(a + rz), math.sin(a + rz); D["people"].append({"p": gd((x + c * .62, y + s_ * .62, 0)), "f": face(-c, -s_), "a": "sit", "seat": .46, "bowl": gd((x + c * .19, y + s_ * .19, .80))})
 for x, y in ((-1.35, 17.2), (1.35, 25.0), (-1.3, 31.3)): table(x, y, rr(0, 6))
 k = Kit()
-for x, y, n in ((-3.6, -.7, 4), (3.7, -.75, 3), (4.2, -.4, 2)):
+for x, y, n in ((-3.75, -.55, 4), (4.75, .15, 2)):
     for i in range(n): k.ball((x + rr(-.35, .35), y + rr(-.2, .25), .2), rr(.2, .28), "bag", (1, 1, .85), 4, .28, 3.2)
-for x, y, z, d, r_ in ((-4.6, -.9, 0, (.6, .45, .42), .2), (-4.55, -.88, .42, (.46, .4, .34), -.3), (5.1, -.8, 0, (.55, .55, .5), .1), (5.05, -.82, .5, (.5, .38, .3), .5), (5.75, -.9, 0, (.42, .4, .36), -.2)): k.box((x, y, z + d[2] / 2), d, "cardboard", .006, (0, 0, r_)); k.box((x, y, z + d[2] / 2), (.055, d[1] + .003, d[2] + .003), "tape", 0, (0, 0, r_))
-for i in range(3): crate(k, (-5.5 + rr(-.03, .03), -.8, i * .29), (.56, .4, .27), "planks", rr(-.1, .1))
-for i in range(4): bin_(k, (6.7 + rr(-.03, .03), -.8, i * .245), (.46, .34, .24), ["plastic_red", "plastic_blue", "plastic_white", "plastic_red"][i], rr(-.08, .08))
+for x, y, z, d, r_ in ((-4.7, -.75, 0, (.6, .45, .42), .2), (-4.68, -.74, .42, (.46, .4, .34), -.3), (7.7, -1.35, 0, (.55, .5, .5), .1), (7.65, -1.34, .5, (.5, .38, .3), .5)): k.box((x, y, z + d[2] / 2), d, "cardboard", .006, (0, 0, r_)); k.box((x, y, z + d[2] / 2), (.055, d[1] + .003, d[2] + .003), "tape", 0, (0, 0, r_))
+for i in range(3): crate(k, (-7.0 + rr(-.03, .03), -1.35, i * .29), (.56, .4, .27), "planks", rr(-.1, .1))
+for i in range(4): bin_(k, (6.95 + rr(-.03, .03), -1.35, i * .245), (.46, .34, .24), ["plastic_red", "plastic_blue", "plastic_white", "plastic_red"][i], rr(-.08, .08))
 for s, a, b in ((-1, 1, 2), (1, 0, 3)):
-    k.quad((s * 3.55, .735, 1.45), .46, .68, f"poster_{a}", (0, .04, 0)); k.quad((s * 4.1, .737, 1.35), .46, .68, f"poster_{b}", (0, -.03, 0)); k.quad((s * 3.6, .74, .72), .40, .6, f"menu_{a}", (0, -.02, 0))
+    k.quad((s * 3.55, .735, 1.40), .46, .68, f"poster_{a}", (0, .04, 0)); k.quad((s * 4.1, .737, 1.35), .46, .68, f"poster_{b}", (0, -.03, 0)); k.quad((s * 3.6, .74, .72), .40, .6, f"menu_{a}", (0, -.02, 0))
 k.obj("loose")
 k = Kit()   # hand cart
 k.box((0, 0, .52), (.78, 1.35, .045), "planks", .006, grain="y"); [k.box((s * .37, 0, .57), (.05, 1.5, .06), "timber", .006, grain="y") for s in (-1, 1)]; [k.tube([(s * .37, -.7, .57), (s * .33, -1.35, .74)], .02, "timber") for s in (-1, 1)]; k.tube([(-.33, -1.35, .74), (.33, -1.35, .74)], .02, "timber")
@@ -439,8 +470,44 @@ for s in (-1, 1): [light((s * 6.0, yy, 5.2), c, 1.8, 8.0, "fill") for yy, c in (
 k = Kit(); 
 for x in (-13, 13): k.cyl((x, -2.4, 0), .075, 6.2, "paint_dark", 14, r2=.05); k.tube([(x, -2.4, 6.1), (x, -2.9, 6.45), (x, -4.0, 6.5)], .04, "paint_dark"); k.box((x, -4.3, 6.48), (.26, .7, .1), "paint_dark", .02); k.box((x, -4.3, 6.425), (.2, .6, .02), "lamp_sodium", .002); light((x, -4.3, 6.35), [1, .58, .24], 9, 15, "spot", shadow=True, to=(x * .55, -.6, .6), ang=56)
 k.obj("streetlamps"); [light((x, -5.5, 6.5), [.55, .68, 1.0], 2.2, 13.0, "fill") for x in (-6, 6)]; light((0, -4.0, 3.4), [1, .55, .34], .9, 7.0, "fill")
+def vending(x, y, body):
+    k = Kit(); k.box((0, 0, .95), (1.0, .72, 1.86), body, .03, seg=3); k.box((-.10, -.365, 1.18), (.70, .03, 1.16), "vend_glow", .004)
+    for r_ in range(3):
+        k.box((-.10, -.375, .66 + r_ * .36), (.70, .05, .02), "steel", .003)
+        for i in range(6): bottle(k, (-.38 + i * .112, -.40, .67 + r_ * .36), R2.choice(GL + ["f_red", "plastic_blue", "f_orange"]), .24, .032)
+    k.box((-.10, -.42, 1.18), (.74, .012, 1.2), "glass", .003); k.box((.36, -.365, 1.25), (.16, .03, .5), "plastic_dark", .006); [k.box((.36, -.385, 1.42 - i * .07), (.09, .012, .035), "bulb_red", .002) for i in range(3)]
+    k.box((0, -.365, .32), (.62, .03, .24), "plastic_dark", .01); k.box((0, -.37, 1.83), (.96, .02, .16), "vend_glow", .003); [k.box((s * .42, -.2, .02), (.08, .3, .05), "rubber", .004) for s in (-1, 1)]
+    k.obj("vending", (x, y, 0)); light((x, y - .75, 1.25), [.80, .93, 1.0], 1.5, 4.2); D["boxes"].append({"p": gd((x, y, 1)), "d": [1.0, 2, .75]}); D["sounds"].append({"p": gd((x, y - .2, .8)), "n": "hum", "db": -17, "r": 5})
+vending(-5.75, .62, "paint_red"); vending(5.75, .62, "paint_teal")
+k = Kit()
+for s in (-1, 1): p = lamp(k, (s * 3.95, .52, 2.18), wire=.02); k.tube([(s * 3.95, .52, 2.36), (s * 3.95, .74, 2.40)], .012, "steel_dark"); light(V(p) - V((0, 0, .04)), BULB, 3.4, 4.2, "spot", shadow=s < 0, to=(s * 3.95, .45, 0), ang=66, size=.05); light(V(p) - V((0, 0, .3)), BULB, .7, 2.4, "leak")
+k.obj("gate_lamps")
+def wheel(k, p, r, w, spokes=0):
+    pr = [(r - .5 * w + math.cos(a) * w * .5, math.sin(a) * w * .5) for a in [q / 10 * math.tau for q in range(11)]]; k.lathe(p, pr, "rubber", 30, (0, math.pi / 2, 0)); k.lathe(p, [(0, -w * .36), (r * .62, -w * .36), (r * .74, -w * .2), (r * .74, w * .2), (r * .62, w * .36), (0, w * .36)], "steel_dark", 22, (0, math.pi / 2, 0)); k.cyl((p[0] - w * .6, p[1], p[2]), r * .22, w * 1.2, "steel", 14, (0, math.pi / 2, 0))
+def scooter(x, y, rz, paint):   # along y, front at -y
+    k = Kit(); wheel(k, (0, -.62, .23), .23, .10); wheel(k, (0, .55, .23), .23, .11)
+    k.ball((0, -.62, .40), .17, paint, (.52, 1.25, .62), 3); k.tube([(0, -.62, .24), (0, -.50, .62), (0, -.42, 1.0)], .026, "steel_dark", 10); k.ball((0, -.47, .70), .25, paint, (.92, .34, 1.35), 3); k.ball((0, -.545, .88), .085, "steel", (1, .7, 1), 3); k.ball((0, -.575, .88), .072, "bulb", (1, .6, 1), 2)
+    k.box((0, -.10, .30), (.30, .60, .08), "plastic_dark", .02, seg=3); k.ball((0, .38, .50), .34, paint, (.56, 1.15, .70), 3); k.box((0, .32, .76), (.27, .66, .10), "bag", .045, (-.05, 0, 0), seg=4); k.box((0, .76, .46), (.18, .05, .10), "lamp_tail", .01); k.box((0, .80, .30), (.2, .02, .12), "plastic_white", .003)
+    k.tube([(-.33, -.36, 1.02), (-.16, -.42, 1.0), (.16, -.42, 1.0), (.33, -.36, 1.02)], .013, "steel_dark", 8); [k.tube([(s * .24, -.385, 1.01), (s * .35, -.352, 1.02)], .020, "rubber", 10) for s in (-1, 1)]; [k.tube([(s * .2, -.41, 1.0), (s * .27, -.46, 1.2)], .006, "steel_dark", 6) for s in (-1, 1)]; [k.ball((s * .28, -.465, 1.24), .062, "plastic_dark", (1, .28, .8), 2) for s in (-1, 1)]
+    k.box((0, .74, .86), (.32, .30, .03), "steel_dark", .006); k.box((0, .74, 1.08), (.42, .42, .40), "plastic_red", .03, seg=3); k.box((0, .74, 1.29), (.44, .44, .04), "plastic_dark", .012); k.quad((0, .528, 1.09), .3, .22, "menu_1"); k.tube([(.10, .3, .24), (.13, .62, .28), (.13, .82, .30)], .035, "steel", 10); k.tube([(-.06, .1, .28), (-.16, .16, .02)], .012, "steel_dark"); k.obj("scooter", (x, y, 0), rz, ); D["boxes"].append({"p": gd((x, y, .5)), "d": [.7, 1, 1.4] if abs(math.sin(rz)) < .7 else [1.4, 1, .7]})
+scooter(-8.9, -.95, 1.25, "paint_teal"); scooter(8.6, -.85, 1.75, "paint_white"); scooter(9.6, -.8, 1.62, "paint_red")
+def van(name, paint):   # a boxy delivery van, front at +x, its origin on the road
+    k = Kit(); pr = [(-2.0, .34), (-2.02, 1.0), (-1.96, 1.86), (-1.80, 1.98), (.95, 2.0), (1.22, 1.88), (1.66, 1.12), (1.98, 1.02), (2.05, .80), (2.03, .34)]   # side outline
+    n = len(pr); bm = bmesh.new(); W2 = .82; rows = []
+    for y, sh in ((-W2, 0), (-W2 + .06, 1), (W2 - .06, 1), (W2, 0)):
+        rows.append([bm.verts.new((x * (1 if sh else .985), y * (1 - .06 * max(0, (z - 1.0))), .34 + (z - .34) * (1 if sh else .975))) for x, z in pr])
+    for a, b in zip(rows, rows[1:]): [bm.faces.new([a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]]) for i in range(n)]
+    bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); k.done(bm, paint)
+    k.box((1.465, 0, 1.50), (.03, 1.36, .72), "window_off", .004, (0, -.525, 0)); [k.box((.92, s * .80, 1.46), (.74, .03, .50), "window_off", .02, (s * .045, 0, 0)) for s in (-1, 1)]; k.box((-2.02, 0, 1.45), (.03, 1.2, .55), "window_off", .02)
+    [k.box((x, s * .826, 1.1), (.012, .01, 1.35), "dark", 0) for x in (.48, -.75) for s in (-1, 1)]; [k.box((.62, s * .84, 1.05), (.13, .03, .03), "steel_dark", .004) for s in (-1, 1)]
+    for s in (-1, 1): k.box((2.03, s * .58, .84), (.05, .28, .15), "lamp_head", .02); k.box((-2.03, s * .68, 1.0), (.04, .12, .30), "lamp_tail", .01); k.box((1.28, s * .98, 1.28), (.07, .16, .22), "plastic_dark", .02); k.box((0, s * .82, .40), (4.0, .05, .14), "plastic_dark", .015)
+    k.box((2.06, 0, .46), (.10, 1.6, .22), "plastic_dark", .03, seg=3); k.box((-2.05, 0, .46), (.10, 1.6, .22), "plastic_dark", .03, seg=3); k.box((2.055, 0, .72), (.02, .7, .10), "steel_dark", .004)
+    for x in (-1.25, 1.25):
+        for s in (-1, 1): k.push((x, s * .74, .31), (0, 0, q)); wheel(k, (0, 0, 0), .31, .19); k.pop(); k.box((x, s * .815, .46), (.80, .03, .36), "dark", .02)
+    k.box((-.4, 0, 2.10), (1.1, .5, .2), "paint_dark", .02); k.quad((-.4, -.255, 2.10), 1.0, .18, "sign_0"); k.quad((-.4, .255, 2.10), 1.0, .18, "sign_0", (0, 0, math.pi)); k.obj(name, (0, -60, 0))
+van("van_a", "paint_white"); van("van_b", "paint_teal")
 # people: place, facing (degrees, 0 looks up the lane away from the gate), what they do
-D["people"] = [{"p": gd(p), "f": f, "a": a} for p, f, a in (((-2.0, 14.0, 0), 90, "stand"), ((-.7, 6.9, 0), 0, "walk"), ((.75, 9.0, 0), 180, "walk"), ((1.95, 6.5, 0), -90, "stand"), ((-2.05, 6.4, 0), 90, "stand"), ((-.3, 15.4, 0), 180, "walk"), ((1.9, 14.6, 0), -90, "stand"), ((.4, 20.5, 0), 0, "walk"), ((2.0, 19.0, 0), -90, "stand"), ((-1.9, 22.6, 0), 90, "stand"), ((-.6, 28, 0), 180, "walk"), ((3.9, 6.6, 0), 90, "stand"), ((-3.95, 6.6, 0), -90, "stand"), ((-3.9, 2.7, 0), -90, "stand"), ((4.0, 10.7, 0), 90, "stand"), ((3.95, 14.7, 0), 90, "stand"), ((-4.0, 18.7, 0), -90, "stand"))]
+D["people"] += [{"p": gd(p), "f": f, "a": a} for p, f, a in (((-1.95, 14.0, 0), 90, "stand"), ((-.7, 6.9, 0), 0, "walk"), ((.75, 9.0, 0), 180, "walk"), ((1.95, 6.5, 0), -90, "stand"), ((-1.95, 6.4, 0), 90, "stand"), ((-.3, 15.4, 0), 180, "walk"), ((1.9, 14.3, 0), -90, "stand"), ((.4, 20.5, 0), 0, "walk"), ((-1.9, 22.6, 0), 90, "stand"), ((-.6, 28, 0), 180, "walk"), ((.9, 33, 0), 180, "walk"), ((-2.0, 9.6, 0), -30, "talk"), ((-1.55, 10.3, 0), 150, "talk"), ((4.0, -.55, 0), 60, "talk"), ((3.3, -.25, 0), -120, "talk"))]
 json.dump(D, open(OUT + "/market.json", "w"), indent=0)
 bpy.ops.export_scene.gltf(filepath=OUT + "/market.glb", export_format="GLB", export_apply=False, export_materials="EXPORT", export_image_format="NONE", export_tangents=False, export_yup=True)
 print("objects", len(bpy.data.objects), "meshes", len(bpy.data.meshes), "tris", sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects), "lights", len(D["lights"]), "materials", len(MATS)); print(sorted(MATS))
