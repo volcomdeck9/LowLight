@@ -61,6 +61,7 @@ One rule from a part's entry applies everywhere: a new CC BY asset gets a line i
 | `rendering.md` | ps1/sky/post shaders, mainland.gd, lod.gd, vfx.gd, and the grit pass (lighting.gd, normals.gd, the palette and neon clean-up records) |
 | `sound.md` | music.gd moods and tracks, sfx.gd sounds, engines and ambience |
 | `testing.md` | test and picture hooks (`LOWLIGHT_*`), camera points for every district, the test folders, the Steam Deck export, `tools/layout_dump.gd`. Read it before running Godot |
+| `rehaul.md` | rehaul/ (the new-look test scene: its own rules, Blender and texture sources) |
 | `performance.md` | per-frame savings (resting cars, far boats) and the profilers |
 
 ## Rules for the look (do not break these)
