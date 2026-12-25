@@ -31,3 +31,13 @@ Kiln's night market, on its own, loaded by nothing in the game. Open `rehaul/mar
   2-core container put `[threading] worker_pool/max_threads=16` in an untracked override.cfg.
 - Test: `tools/tests/market_walk.gd` (headless, `--fixed-fps 60 -s`): walks, hurries, bumps the stalls, follows the
   walkers for 90 s; ends "MARKET OK".
+- Movement (24 Dec 2026, `rehaul/market/motion.gd`, used by walker.gd and folk.gd). Over the clip run, in this order: Torso
+  (back and head), Hands (reach, wrist, fingers, a tool), Legs (a planted foot stays where it was put; standing, a foot
+  more than 9 cm or 24 degrees out steps, one at a time; moving, past 15 cm it steps early). walker.gd turns idle, walk,
+  run and sprint into loops that start on the same foot (`Motion.cycle`) and mixes them by speed in an AnimationTree, so
+  hero.gd's `play` / `move` and its own foot and arm passes are NOT used there. Turns are a spring (`SPIN`, `SPIN_MOST`).
+- folk.gd: a vendor's work is a list of beats in `_beat` by trade and job (where the tool's tip goes, how long, how long it
+  stays); a new trade needs a case there and a line in `TOOLS` / `LEFT`. How people move draws from `_moves`, never from
+  `_rng`, or everyone's looks reshuffle. Layers run only in front of the camera within `NEAR`, feet within `FEET`, clips
+  stop behind the camera: with that the crowd costs what it did without the layers.
+- To measure a foot, read bones in `Skeleton3D.skeleton_updated`: outside it `get_bone_global_pose` is the clip alone.
